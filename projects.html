@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Projects · Logan Mansfield</title>
-    <meta name="description" content="Projects by Logan Mansfield, Data Analyst: a fraud-detection pipeline on Databricks and Supabase, Owl Park (a multiplayer web app on Cloudflare Workers), Quack Query (natural language to SQL on DuckDB), Lighthouse (a local-first desktop app), attendance forecasting, a data-quality pipeline, and more.">
+    <meta name="description" content="Projects by Logan Mansfield, Data Analyst: a fraud-detection pipeline on Databricks and Supabase, Owl Park (a multiplayer web app on Cloudflare Workers), Quack Query (natural language to SQL on DuckDB), Patch Board (a tracker for software vulnerabilities), Lighthouse (a local-first desktop app), attendance forecasting, a data-quality pipeline, and more.">
     <meta name="author" content="Logan Mansfield">
     <meta property="og:site_name" content="Logan Mansfield">
     <meta property="og:locale" content="en_US">
     <meta property="og:title" content="Projects · Logan Mansfield">
-    <meta property="og:description" content="Fraud-detection pipeline, Owl Park, Quack Query, Lighthouse, attendance forecasting, and more.">
+    <meta property="og:description" content="Fraud-detection pipeline, Quack Query, Patch Board, Owl Park, Lighthouse, attendance forecasting, and more.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://loganmansfield.org/projects">
     <meta property="og:image" content="https://loganmansfield.org/assets/share-card.jpg">
@@ -92,7 +92,7 @@
             <div class="hero__main">
                 <p class="eyebrow">Selected work · 2026</p>
                 <h1 class="hero__name" id="projects-title">Projects.</h1>
-                <p class="hero__role">Builds I&rsquo;m proud of: a fraud-detection pipeline, a multiplayer park, a plain-English SQL tool, a local-first desktop app, forecasting models, and a few smaller tools. Each one runs end to end, from source data to something a person can use.</p>
+                <p class="hero__role">Builds I&rsquo;m proud of: a fraud-detection pipeline, a plain-English SQL tool, a vulnerability tracker, a multiplayer park, a local-first desktop app, forecasting models, and a few smaller tools. Each one runs end to end, from source data to something a person can use.</p>
                 <div class="view-switch" role="group" aria-label="Show projects as" data-view-switch hidden>
                     <button type="button" class="view-switch__btn" data-view="grid" aria-pressed="true">Cards</button>
                     <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">List</button>
@@ -162,26 +162,25 @@
                     </details>
                 </article>
 
-                <article class="project project--featured" id="owl-park">
+                <article class="project project--featured" id="patch-board">
                     <div class="project__body">
                         <div class="project__head">
-                            <p class="project__eyebrow">Product analytics · Multiplayer web app</p>
+                            <p class="project__eyebrow">Security · Vulnerability tracking</p>
                             <span class="project__date">2026</span>
                         </div>
-                        <h3 class="project__title">Owl Park <span class="project__badge project__badge--live">Live</span></h3>
-                        <p class="project__desc">A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.</p>
-                        <ul class="project__tags"><li>Cloudflare Workers</li><li>Shopify</li><li>PostgreSQL (Supabase)</li><li>SQL</li></ul>
+                        <h3 class="project__title">Patch Board <span class="project__badge project__badge--live">Live</span></h3>
+                        <p class="project__desc">Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.</p>
+                        <ul class="project__tags"><li>NIST NVD</li><li>CISA KEV</li><li>Vercel</li></ul>
                         <div class="project__links">
-                            <a class="project__link" href="https://exploreowlpark.com" target="_blank" rel="noopener">Visit the park ↗</a>
-                            <a class="project__link" href="#owl-park-flow" data-flow-open="owl-park-flow">How the data flows</a>
+                            <a class="project__link" href="https://software-cve-detection.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
                         </div>
                     </div>
                     <details class="case">
                         <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
                         <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">Sales and visits are only worth analyzing if every event lands exactly once, even when a send fails.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">Signed Shopify webhooks issue the tickets. Each event goes to an outbox in the same step as the action it records, then ships in batches, and event ids make a resend land once.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Visits and sales arrive in a type 2 player dimension and fact tables, with views for minutes per room, free-to-paid conversion and lifetime value.</dd></div>
+                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">New vulnerabilities land every day, and it&rsquo;s hard to see which touch the software you actually run, or which are already being exploited.</dd></div>
+                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">You pick your software from NIST&rsquo;s product catalog. The board pulls the last 30 days of CVEs and vendor fixes for it, puts ones on CISA&rsquo;s known-exploited list first, and checks Ubuntu and Windows advisories directly.</dd></div>
+                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Live, and it installs on an iPhone Home Screen. Known-exploited matches stay on the board past 30 days, and it checks for new ones hourly while open.</dd></div>
                         </dl>
                     </details>
                 </article>
@@ -213,6 +212,30 @@ ORDER BY sort_order;</code></pre>
                 <span class="section-head__hint">Analytics, forecasting, and tools</span>
             </header>
             <div class="project-grid" data-sql-piece="projects-more">
+
+                <article class="project" id="owl-park">
+                    <div class="project__body">
+                        <div class="project__head">
+                            <p class="project__eyebrow">Product analytics · Multiplayer web app</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Owl Park <span class="project__badge project__badge--live">Live</span></h3>
+                        <p class="project__desc">A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.</p>
+                        <ul class="project__tags"><li>Cloudflare Workers</li><li>Shopify</li><li>PostgreSQL (Supabase)</li><li>SQL</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://exploreowlpark.com" target="_blank" rel="noopener">Visit the park ↗</a>
+                            <a class="project__link" href="#owl-park-flow" data-flow-open="owl-park-flow">How the data flows</a>
+                        </div>
+                    </div>
+                    <details class="case">
+                        <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
+                        <dl class="case__rows">
+                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">Sales and visits are only worth analyzing if every event lands exactly once, even when a send fails.</dd></div>
+                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">Signed Shopify webhooks issue the tickets. Each event goes to an outbox in the same step as the action it records, then ships in batches, and event ids make a resend land once.</dd></div>
+                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Visits and sales arrive in a type 2 player dimension and fact tables, with views for minutes per room, free-to-paid conversion and lifetime value.</dd></div>
+                        </dl>
+                    </details>
+                </article>
 
                 <article class="project" id="lighthouse">
                     <div class="project__body">
