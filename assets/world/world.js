@@ -482,11 +482,28 @@ export function init(root) {
     if (tk.holding && cur !== wsI) returnRing();
     if (tk.crow === 'in' || tk.crow === 'out') {
       if (tk.crow === 'in') perchTop(tk.to);
-      tk.ct = Math.min(1, tk.ct + dt / 1.8); const e = tk.ct, a = 1 - e;
+      // In: a gliding approach that slows down, a flare (body up, quick big
+      // flaps) and a little squash on touchdown. Out: a crouch, then a leap.
+      const dur = tk.crow === 'in' ? 2.2 : 1.6; tk.ct = Math.min(1, tk.ct + dt / dur);
+      const raw = tk.ct, e = tk.crow === 'in' ? 1 - Math.pow(1 - raw, 2.2) : (raw < .1 ? 0 : Math.pow((raw - .1) / .9, 1.6)), a = 1 - e;
       crowM.position.set(a * a * tk.from.x + 2 * a * e * tk.ctrl.x + e * e * tk.to.x, a * a * tk.from.y + 2 * a * e * tk.ctrl.y + e * e * tk.to.y, a * a * tk.from.z + 2 * a * e * tk.ctrl.z + e * e * tk.to.z);
-      crowM.lookAt(tv2.set(tk.to.x, crowM.position.y, tk.to.z)); const f = Math.sin(t * 22) * .9; crowM.userData.wings[0].rotation.z = f; crowM.userData.wings[1].rotation.z = -f;
-      if (e >= 1) { if (tk.crow === 'in') tk.crow = 'here'; else { tk.crow = 'away'; crowM.visible = false; } }
-    } else if (tk.crow === 'here') { perchTop(crowM.position); crowM.lookAt(tv2.set(owl.position.x, crowM.position.y, owl.position.z)); crowM.userData.wings.forEach(w => { w.rotation.z = 0; }); crowM.rotation.x = Math.sin(t * 2.4) * .08; }
+      crowM.lookAt(tv2.set(tk.to.x, crowM.position.y, tk.to.z));
+      const flare = tk.crow === 'in' ? Math.max(0, (raw - .72) / .28) : 0, crouch = tk.crow === 'out' && raw < .1 ? Math.sin(raw / .1 * Math.PI) : 0;
+      const glide = tk.crow === 'in' && raw > .3 && raw < .7, rate = flare > 0 ? 30 : 20, amp = glide ? .15 : (flare > 0 ? 1.2 : .9);
+      const f = crouch ? .2 : Math.sin(t * rate) * amp + (glide ? -.55 : 0) - flare * .3;
+      crowM.userData.wings[0].rotation.z = f; crowM.userData.wings[1].rotation.z = -f;
+      crowM.rotation.x = tk.crow === 'in' ? -.6 * flare + .2 * (1 - flare) * Math.min(1, raw * 3) : .35 * Math.min(1, raw * 4);
+      crowM.scale.set(1, 1 - crouch * .2, 1);
+      if (raw >= 1) { if (tk.crow === 'in') { tk.crow = 'here'; tk.landT = t; } else { tk.crow = 'away'; crowM.visible = false; crowM.scale.set(1, 1, 1); } }
+    } else if (tk.crow === 'here') {
+      // Perched: settle from the landing, then hop-turn to keep an eye on the owl, a head bob, a wing ruffle now and then.
+      perchTop(crowM.position); const since = t - (tk.landT || 0), settle = Math.max(0, 1 - since / .35);
+      crowM.scale.set(1 + settle * .12, 1 - settle * .22, 1 + settle * .12);
+      const hop = Math.max(0, Math.sin(t * 1.3)) > .97 ? Math.sin((t * 1.3 % (Math.PI * 2)) * 8) * .03 : 0; crowM.position.y += Math.max(0, hop);
+      crowM.lookAt(tv2.set(owl.position.x, crowM.position.y, owl.position.z));
+      const ruffle = (t % 6) < .3 ? Math.sin(t * 40) * .25 : 0; crowM.userData.wings[0].rotation.z = ruffle; crowM.userData.wings[1].rotation.z = -ruffle;
+      crowM.rotation.x = Math.sin(t * 2.4) * .08 + (settle * -.3);
+    }
     if (tk.gT >= 0) { tk.gT += dt / 10; geese.position.lerpVectors(tk.gFrom, tk.gTo, tk.gT); geese.position.y += Math.sin(tk.gT * 6) * .2;
       geese.children.forEach((gz, i) => { const f = Math.sin(t * 7 + i) * .6; gz.userData.wings[0].rotation.z = f; gz.userData.wings[1].rotation.z = -f; });
       if (tk.gT >= 1) { tk.gT = -1; geese.visible = false; } }
