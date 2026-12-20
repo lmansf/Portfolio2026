@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Logan Mansfield · Data Analyst · Tampa, FL</title>
-    <meta name="description" content="Logan Mansfield — IT Point of Sale Systems Analyst and Data Analyst in Tampa, FL (open to remote). Responsible for the ticketing and webstore platforms at ZooTampa; builds data pipelines, forecasts, and dashboards with SQL, Python, Power BI, DuckDB, and Databricks. Microsoft PL-300 certified.">
+    <meta name="description" content="Logan Mansfield — IT Point of Sale Systems Analyst and Data Analyst in Tampa, FL (open to remote). Responsible for the ticketing and webstore platforms at ZooTampa; builds data pipelines, forecasts, and dashboards with SQL, Power BI, Python, Databricks, and Airflow. Microsoft PL-300 certified.">
     <meta name="author" content="Logan Mansfield">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <meta property="og:site_name" content="Logan Mansfield">
@@ -209,22 +209,6 @@ FROM resume;</code></pre>
                 <article class="project project--featured">
                     <div class="project__body">
                         <div class="project__head">
-                            <p class="project__eyebrow">Latest · LLM + SQL in the browser</p>
-                            <span class="project__date">2026</span>
-                        </div>
-                        <h3 class="project__title">Quack Query</h3>
-                        <p class="project__desc">Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.</p>
-                        <ul class="project__tags"><li>DuckDB-Wasm</li><li>SQL</li><li>LLM APIs</li><li>Vercel serverless</li></ul>
-                        <div class="project__links">
-                            <a class="project__link" href="https://quack-query.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
-                            <a class="project__link" href="https://github.com/lmansf/Quack-Query" target="_blank" rel="noopener">GitHub ↗</a>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="project project--featured">
-                    <div class="project__body">
-                        <div class="project__head">
                             <p class="project__eyebrow">Data engineering · Fraud analytics · Chapter 2</p>
                             <span class="project__date">2026</span>
                         </div>
@@ -242,14 +226,30 @@ FROM resume;</code></pre>
                 <article class="project project--featured">
                     <div class="project__body">
                         <div class="project__head">
-                            <p class="project__eyebrow">Security · Vulnerability tracking</p>
+                            <p class="project__eyebrow">Latest · LLM + SQL in the browser</p>
                             <span class="project__date">2026</span>
                         </div>
-                        <h3 class="project__title">Patch Board</h3>
-                        <p class="project__desc">Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.</p>
-                        <ul class="project__tags"><li>NIST NVD</li><li>CISA KEV</li><li>Vercel</li></ul>
+                        <h3 class="project__title">Quack Query</h3>
+                        <p class="project__desc">Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.</p>
+                        <ul class="project__tags"><li>DuckDB-Wasm</li><li>SQL</li><li>LLM APIs</li><li>Vercel serverless</li></ul>
                         <div class="project__links">
-                            <a class="project__link" href="https://software-cve-detection.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
+                            <a class="project__link" href="https://quack-query.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
+                            <a class="project__link" href="https://github.com/lmansf/Quack-Query" target="_blank" rel="noopener">GitHub ↗</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="project project--featured">
+                    <div class="project__body">
+                        <div class="project__head">
+                            <p class="project__eyebrow">Forecasting · Machine learning</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Attendance Forecasting</h3>
+                        <p class="project__desc">Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.</p>
+                        <ul class="project__tags"><li>Python</li><li>XGBoost</li><li>scikit-learn</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://github.com/lmansf/Attendance-Projections" target="_blank" rel="noopener">GitHub ↗</a>
                         </div>
                     </div>
                 </article>
@@ -372,15 +372,15 @@ ORDER BY sort_order;</code></pre>
                         <h3 class="toolkit__label" id="tk-data">Data stack</h3>
                         <ul class="chip-list" aria-labelledby="tk-data">
                             <li class="chip">SQL</li>
-                            <li class="chip">Python · pandas</li>
-                            <li class="chip">DuckDB</li>
-                            <li class="chip">Databricks</li>
-                            <li class="chip">Spark SQL / PySpark</li>
-                            <li class="chip">Postgres / Supabase</li>
-                            <li class="chip">Apache Airflow</li>
-                            <li class="chip">Microsoft Fabric</li>
                             <li class="chip">Power BI</li>
                             <li class="chip">Excel</li>
+                            <li class="chip">Python · pandas</li>
+                            <li class="chip">Spark SQL / PySpark</li>
+                            <li class="chip">Databricks</li>
+                            <li class="chip">Microsoft Fabric</li>
+                            <li class="chip">Postgres / Supabase</li>
+                            <li class="chip">DuckDB</li>
+                            <li class="chip">Apache Airflow</li>
                         </ul>
                     </div>
                     <div class="toolkit__group">
@@ -642,7 +642,7 @@ ORDER BY min(sort_order);</code></pre>
             </header>
             <div class="about__body">
                 <p>I&rsquo;m a data analyst in Tampa, FL, moving into analytics engineering. I came to data through analysis, three years turning esports performance numbers into scouting and tactical decisions, and then moved into the systems side: today I&rsquo;m responsible for the ticketing and webstore platforms behind ZooTampa&rsquo;s admissions revenue, from product and pricing setup to vendors and the point-of-sale hardware across the park. That job taught me where operational data comes from and how it breaks.</p>
-                <p>My analytics work is self-driven and public. I hold the Microsoft PL-300 and a LearnSQL certification of competency, and on my own time I ship data tools: natural-language-to-SQL on DuckDB in the browser, theme-park attendance forecasting, a fraud-detection pipeline over simulated webstore checkouts, and a local-first desktop analytics assistant. I&rsquo;m looking for analytics engineering and data analyst roles where I own the path from source system to trusted model.</p>
+                <p>My analytics work is self-driven and public. I hold the Microsoft PL-300 and a LearnSQL certification of competency, and on my own time I ship data tools: real-time fraud detection on PostgreSQL and Airflow, streaming ETL on Databricks, natural-language-to-SQL on DuckDB in the browser, and theme-park attendance forecasting. I&rsquo;m looking for data analyst and analytics engineering roles where I own the path from source system to trusted model.</p>
                 <p>What I care about is <strong>data people can trust</strong>: clear models, honest metrics, and reporting a non-technical stakeholder can read at a glance, plus the question behind the number: why a channel underperformed, whether a pricing change did what it was supposed to, and what the pipeline missed.</p>
             </div>
         </section>

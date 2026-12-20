@@ -16,10 +16,10 @@ CREATE TABLE projects (
     sort_order INTEGER
 );
 INSERT INTO projects VALUES
-    ('quack-query', 'Quack Query', 'Live', 'Latest · LLM + SQL in the browser', 2026, true, 'active', 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.', ['DuckDB-Wasm', 'SQL', 'LLM APIs', 'Vercel serverless'], [{'label': 'Open the live app', 'url': 'https://quack-query.vercel.app'}, {'label': 'GitHub', 'url': 'https://github.com/lmansf/Quack-Query'}], 1),
-    ('fraud', 'Fraud Detection Pipeline', 'Running', 'Data engineering · Fraud analytics · Chapter 2', 2026, true, 'active', 'Chapter two: a new real-time model scores every simulated webstore checkout as it lands in Supabase, and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. Chapter one, the baseline rules it now runs beside, flagged about half the fraud and no legitimate orders.', ['Databricks', 'Python', 'PostgreSQL (Supabase)', 'Apache Airflow', 'SQL'], [{'label': 'How the data flows', 'url': '/projects#fraud-flow'}, {'label': 'Live numbers', 'url': '/live'}, {'label': 'View on GitHub', 'url': 'https://github.com/lmansf/fraud-detection-pipeline'}], 2),
-    ('patch-board', 'Patch Board', 'Live', 'Security · Vulnerability tracking', 2026, true, 'active', 'Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.', ['NIST NVD', 'CISA KEV', 'Vercel'], [{'label': 'Open the live app', 'url': 'https://software-cve-detection.vercel.app'}], 3),
-    ('attendance', 'Attendance Forecasting', NULL, 'Forecasting · Machine learning', 2026, false, 'active', 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation. The last 30 operating days are held out as an unseen live forecast.', ['Python', 'XGBoost', 'scikit-learn'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Attendance-Projections'}], 4),
+    ('fraud', 'Fraud Detection Pipeline', 'Running', 'Data engineering · Fraud analytics · Chapter 2', 2026, true, 'active', 'Chapter two: a new real-time model scores every simulated webstore checkout as it lands in Supabase, and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. Chapter one, the baseline rules it now runs beside, flagged about half the fraud and no legitimate orders.', ['Databricks', 'Python', 'PostgreSQL (Supabase)', 'Apache Airflow', 'SQL'], [{'label': 'How the data flows', 'url': '/projects#fraud-flow'}, {'label': 'Live numbers', 'url': '/live'}, {'label': 'View on GitHub', 'url': 'https://github.com/lmansf/fraud-detection-pipeline'}], 1),
+    ('quack-query', 'Quack Query', 'Live', 'Latest · LLM + SQL in the browser', 2026, true, 'active', 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.', ['DuckDB-Wasm', 'SQL', 'LLM APIs', 'Vercel serverless'], [{'label': 'Open the live app', 'url': 'https://quack-query.vercel.app'}, {'label': 'GitHub', 'url': 'https://github.com/lmansf/Quack-Query'}], 2),
+    ('attendance', 'Attendance Forecasting', NULL, 'Forecasting · Machine learning', 2026, true, 'active', 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.', ['Python', 'XGBoost', 'scikit-learn'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Attendance-Projections'}], 3),
+    ('patch-board', 'Patch Board', 'Live', 'Security · Vulnerability tracking', 2026, false, 'active', 'Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.', ['NIST NVD', 'CISA KEV', 'Vercel'], [{'label': 'Open the live app', 'url': 'https://software-cve-detection.vercel.app'}], 4),
     ('owl-park', 'Owl Park', 'Live', 'Product analytics · Multiplayer web app', 2026, false, 'active', 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.', ['Cloudflare Workers', 'Shopify', 'PostgreSQL (Supabase)', 'SQL'], [{'label': 'Visit the park', 'url': 'https://exploreowlpark.com'}, {'label': 'How the data flows', 'url': '/projects#owl-park-flow'}], 5),
     ('lighthouse', 'Lighthouse', 'v0.15', 'Desktop app', 2026, false, 'active', 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read. A Rust engine in a Tauri 2 shell handles extraction, on-device OCR and embeddings, and hybrid retrieval. A question over a spreadsheet becomes one read-only SQL query, run by DataFusion and shown verbatim. Use the bundled private model or bring your own key. Installers for Windows, macOS, and Linux.', ['Rust', 'Tauri 2', 'DataFusion', 'Next.js'], [{'label': 'lhvault.app', 'url': 'https://lhvault.app'}, {'label': 'GitHub', 'url': 'https://github.com/lmansf/lighthouse'}], 6),
     ('usl', 'USL Attendance Forecasting', NULL, 'Forecasting · Machine learning', 2026, false, 'active', 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw → staging → marts). Two models share every upstream table and differ only by league-position features, so the error gap measures what promotion and relegation will do to attendance from 2028.', ['Python', 'XGBoost', 'DuckDB'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'}], 7),
@@ -54,15 +54,15 @@ CREATE TABLE skills (
 );
 INSERT INTO skills VALUES
     ('SQL', 'Data stack', 1),
-    ('Python · pandas', 'Data stack', 2),
-    ('DuckDB', 'Data stack', 3),
-    ('Databricks', 'Data stack', 4),
+    ('Power BI', 'Data stack', 2),
+    ('Excel', 'Data stack', 3),
+    ('Python · pandas', 'Data stack', 4),
     ('Spark SQL / PySpark', 'Data stack', 5),
-    ('Postgres / Supabase', 'Data stack', 6),
-    ('Apache Airflow', 'Data stack', 7),
-    ('Microsoft Fabric', 'Data stack', 8),
-    ('Power BI', 'Data stack', 9),
-    ('Excel', 'Data stack', 10),
+    ('Databricks', 'Data stack', 6),
+    ('Microsoft Fabric', 'Data stack', 7),
+    ('Postgres / Supabase', 'Data stack', 8),
+    ('DuckDB', 'Data stack', 9),
+    ('Apache Airflow', 'Data stack', 10),
     ('scikit-learn', 'Forecasting & ML', 11),
     ('XGBoost', 'Forecasting & ML', 12),
     ('Gateway Galaxy 8 · eGalaxy', 'Platforms I run at ZooTampa', 13),

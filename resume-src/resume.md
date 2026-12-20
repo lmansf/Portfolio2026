@@ -5,14 +5,14 @@ Tampa, FL | 443-929-5292 | lmansf96@gmail.com | linkedin.com/in/lmansf96 | githu
 
 ## Professional Summary
 
-IT systems analyst responsible for the ticketing and webstore platforms behind ZooTampa's admissions revenue; three prior years as a data analyst; Microsoft PL-300 (Power BI) certified. Builds self-directed data projects end to end: real-time fraud detection on PostgreSQL and Airflow, natural-language-to-SQL on DuckDB, and attendance forecasting. Targeting analytics engineering and data analyst roles that turn source-system knowledge into trusted data models.
+IT systems analyst responsible for the ticketing and webstore platforms behind ZooTampa's admissions revenue; three prior years as a data analyst; Microsoft PL-300 (Power BI) certified. Builds self-directed data projects end to end: real-time fraud detection on PostgreSQL and Airflow, streaming ETL on Databricks, and natural-language-to-SQL on DuckDB. Targeting data analyst and analytics engineering roles that turn source-system knowledge into trusted data models.
 
 ## Skills
 
 **Analytics and Business Intelligence (BI):** SQL, Power BI, Excel, dashboards and KPI reporting, data modeling, statistical modeling, forecasting
-**Data Engineering:** Python (pandas, scikit-learn, XGBoost), DuckDB, Databricks, Spark SQL / PySpark, Microsoft Fabric, PostgreSQL (Supabase), Apache Airflow, ETL/ELT pipelines
-**Systems and Platforms:** Gateway Galaxy 8 and eGalaxy ticketing/webstore, PAR Pixel point of sale (POS), HTML, CSS, JavaScript
+**Data Engineering:** Python (pandas, scikit-learn, XGBoost), Spark SQL / PySpark, Databricks, Microsoft Fabric, PostgreSQL (Supabase), DuckDB, Apache Airflow, ETL/ELT pipelines
 **Business Analysis:** requirements gathering, SOP documentation, stakeholder reporting, POS hardware inventory and maintenance
+**Systems and Platforms:** Gateway Galaxy 8 and eGalaxy ticketing/webstore, PAR Pixel point of sale (POS), HTML, CSS, JavaScript
 
 ## Professional Experience
 

@@ -62,8 +62,8 @@ to its `#t-<name>` entry, so it needs no edits when tables change. It
 shows only from 880px wide and is hidden in text mode; phones keep the
 generated lists.
 
-The three featured project synopses (Quack Query, Fraud Detection Pipeline,
-Patch Board) are the same text on Home and `/projects` and stay at about two
+The three featured project synopses (Fraud Detection Pipeline, Quack Query,
+Attendance Forecasting, in the résumé's order) are the same text on Home and `/projects` and stay at about two
 short lines each; the detail lives in the "How the data flows" diagrams.
 Their markup exists once, in the fallback section at the end of
 `projects.html`'s `<main>`: `assets/pipeline.js` opens each diagram in a
