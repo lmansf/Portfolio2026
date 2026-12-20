@@ -108,7 +108,11 @@ export function twRock(s = 1) { const r = add(new THREE.Group(), soft(new THREE.
 export function twLantern(on = true) {
   const g = new THREE.Group();
   add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(.02, .5, 0), new THREE.Vector3(.1, .85, 0), new THREE.Vector3(.22, .9, 0)]), 12, .025, 6), SM(TW.wood[2]));
-  const body = add(g, lathe([[0, .18], [.06, .16], [.075, .13], [.065, .02], [.05, 0], [0, 0]], 14), SM(TW.metal, { metalness: .6, roughness: .4 }), .22, .72, 0);
+  // Brass hood and base with the bulb open between them. (This used to be one
+  // closed shell that only looked open because it was inside out.)
+  const brass = SM(TW.metal, { metalness: .6, roughness: .4 });
+  const body = add(g, lathe([[0, .18], [.06, .16], [.075, .13], [.04, .12], [0, .12]], 14), brass, .22, .72, 0);
+  add(g, lathe([[0, 0], [.05, 0], [.065, .02], [.04, .035], [0, .035]], 14), brass, .22, .72, 0).castShadow = false;
   const bulb = add(g, new THREE.SphereGeometry(.045, 12, 10), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false }), .22, .8, 0);
   const light = new THREE.PointLight(TW.lamp[1], on ? 1.4 : 0, 2.2); light.position.set(.22, .78, 0); g.add(light);
   g.userData = { lantern: true, on, light, bulb, live: true }; body.castShadow = false;

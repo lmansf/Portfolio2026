@@ -330,7 +330,11 @@ export function init(root) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Phones skip the live shadow map (style bible: baked light plus the owl's blob
+  // shadow on phones). It redrew every mesh a second time each frame, and the
+  // baked ground doesn't take live shadows anyway. Desktop keeps it for props.
+  const phone = innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
+  renderer.shadowMap.enabled = !phone; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(TW.fog, 26, 70);
   const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
