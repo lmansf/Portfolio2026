@@ -106,7 +106,7 @@ def toolkit(doc):
 def now_strip(doc):
     vals = {r.find(cls="now__label").clean_text().lower(): r.find(cls="now__value").clean_text()
             for r in site.main_of(doc).find_all(cls="now__row")}
-    return [(vals.get("now"), vals.get("building"), vals.get("latest"))]
+    return [(vals.get("now"), vals.get("finished"), vals.get("latest"))]
 
 
 def credentials(doc):

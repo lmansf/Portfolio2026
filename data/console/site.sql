@@ -16,16 +16,16 @@ CREATE TABLE projects (
     sort_order INTEGER
 );
 INSERT INTO projects VALUES
-    ('fraud', 'Fraud Detection Pipeline', 'Running', 'Data engineering · Fraud analytics · Chapter 2', 2026, true, 'active', 'Chapter two: a new real-time model scores every simulated webstore checkout as it lands in Supabase, and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. Chapter one, the baseline rules it now runs beside, flagged about half the fraud and no legitimate orders.', ['Databricks', 'Python', 'PostgreSQL (Supabase)', 'Apache Airflow', 'SQL'], [{'label': 'How the data flows', 'url': '/projects#fraud-flow'}, {'label': 'Live numbers', 'url': '/live'}, {'label': 'View on GitHub', 'url': 'https://github.com/lmansf/fraud-detection-pipeline'}], 1),
+    ('fraud', 'Fraud Detection Pipeline', 'Retired', 'Fraud analytics · Data engineering · Retired', 2026, true, 'active', 'Ran Oct 14 to Nov 23, 2026, now retired. Its real-time model scored every simulated webstore checkout as it landed in Supabase and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15; the baseline rules before it flagged about half the fraud and no legitimate orders.', ['Databricks', 'Python', 'PostgreSQL (Supabase)', 'Apache Airflow', 'SQL'], [{'label': 'How the data flows', 'url': '/projects#fraud-flow'}, {'label': 'Final numbers', 'url': '/live'}, {'label': 'View on GitHub', 'url': 'https://github.com/lmansf/fraud-detection-pipeline'}], 1),
     ('quack-query', 'Quack Query', 'Live', 'Latest · LLM + SQL in the browser', 2026, true, 'active', 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.', ['DuckDB-Wasm', 'SQL', 'LLM APIs', 'Vercel serverless'], [{'label': 'Open the live app', 'url': 'https://quack-query.vercel.app'}, {'label': 'GitHub', 'url': 'https://github.com/lmansf/Quack-Query'}], 2),
     ('attendance', 'Attendance Forecasting', NULL, 'Forecasting · Machine learning', 2026, true, 'active', 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.', ['Python', 'XGBoost', 'scikit-learn'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Attendance-Projections'}], 3),
     ('patch-board', 'Patch Board', 'Live', 'Security · Vulnerability tracking', 2026, false, 'active', 'Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.', ['NIST NVD', 'CISA KEV', 'Vercel'], [{'label': 'Open the live app', 'url': 'https://software-cve-detection.vercel.app'}], 4),
-    ('owl-park', 'Owl Park', 'Live', 'Product analytics · Multiplayer web app', 2026, false, 'active', 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.', ['Cloudflare Workers', 'Shopify', 'PostgreSQL (Supabase)', 'SQL'], [{'label': 'Visit the park', 'url': 'https://exploreowlpark.com'}, {'label': 'How the data flows', 'url': '/projects#owl-park-flow'}], 5),
-    ('lighthouse', 'Lighthouse', 'v0.15', 'Desktop app', 2026, false, 'active', 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read. A Rust engine in a Tauri 2 shell handles extraction, on-device OCR and embeddings, and hybrid retrieval. A question over a spreadsheet becomes one read-only SQL query, run by DataFusion and shown verbatim. Use the bundled private model or bring your own key. Installers for Windows, macOS, and Linux.', ['Rust', 'Tauri 2', 'DataFusion', 'Next.js'], [{'label': 'lhvault.app', 'url': 'https://lhvault.app'}, {'label': 'GitHub', 'url': 'https://github.com/lmansf/lighthouse'}], 6),
-    ('usl', 'USL Attendance Forecasting', NULL, 'Forecasting · Machine learning', 2026, false, 'active', 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw → staging → marts). Two models share every upstream table and differ only by league-position features, so the error gap measures what promotion and relegation will do to attendance from 2028.', ['Python', 'XGBoost', 'DuckDB'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'}], 7),
-    ('roll-call', 'Roll Call', NULL, 'Data quality · Pipeline', 2026, false, 'active', 'A daily manatee-count pipeline for Blue Spring State Park, built around its data-quality layer: freshness, volume, distribution, and cross-source checks that quarantine suspect observations, open incidents, and email what newly broke. DuckDB on a systemd timer; an Evidence dashboard on Vercel.', ['Python', 'DuckDB', 'Evidence', 'Resend'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Manatee-Role-Call'}], 8),
-    ('nowcast', 'Attendance Nowcast', NULL, 'Learning project · Data assimilation', 2026, false, 'active', 'A Kalman-filter nowcast of daily theme-park attendance: predict from yesterday’s state, then correct with today’s partial signals, weighting each by its uncertainty. Written up as a five-notebook series from the scalar filter upward.', ['Python', 'Kalman filter', 'Notebooks'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Attendance-Nowcast'}], 9),
-    ('rfm', 'Member Segmentation (RFM)', NULL, 'Analytics · Power BI', 2025, false, 'active', 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.', ['Power BI', 'SQL', 'Segmentation'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Member-Segmentation-Analysis'}], 10),
+    ('rfm', 'Member Segmentation (RFM)', NULL, 'Analytics · Power BI', 2025, false, 'active', 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.', ['Power BI', 'SQL', 'Segmentation'], [{'label': 'Open the dashboard', 'url': 'https://member-segmentation-analysis.vercel.app'}, {'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Member-Segmentation-Analysis'}], 5),
+    ('owl-park', 'Owl Park', 'Live', 'Product analytics · Multiplayer web app', 2026, false, 'active', 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.', ['Cloudflare Workers', 'Shopify', 'PostgreSQL (Supabase)', 'SQL'], [{'label': 'Visit the park', 'url': 'https://exploreowlpark.com'}, {'label': 'How the data flows', 'url': '/projects#owl-park-flow'}], 6),
+    ('lighthouse', 'Lighthouse', 'v0.15', 'Desktop app', 2026, false, 'active', 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read. A Rust engine in a Tauri 2 shell handles extraction, on-device OCR and embeddings, and hybrid retrieval. A question over a spreadsheet becomes one read-only SQL query, run by DataFusion and shown verbatim. Use the bundled private model or bring your own key. Installers for Windows, macOS, and Linux.', ['Rust', 'Tauri 2', 'DataFusion', 'Next.js'], [{'label': 'lhvault.app', 'url': 'https://lhvault.app'}, {'label': 'GitHub', 'url': 'https://github.com/lmansf/lighthouse'}], 7),
+    ('usl', 'USL Attendance Forecasting', NULL, 'Forecasting · Machine learning', 2026, false, 'active', 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw → staging → marts). Two models share every upstream table and differ only by league-position features, so the error gap measures what promotion and relegation will do to attendance from 2028.', ['Python', 'XGBoost', 'DuckDB'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'}], 8),
+    ('roll-call', 'Roll Call', NULL, 'Data quality · Pipeline', 2026, false, 'active', 'A daily manatee-count pipeline for Blue Spring State Park, built around its data-quality layer: freshness, volume, distribution, and cross-source checks that quarantine suspect observations, open incidents, and email what newly broke. DuckDB on a systemd timer; an Evidence dashboard on Vercel.', ['Python', 'DuckDB', 'Evidence', 'Resend'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Manatee-Role-Call'}], 9),
+    ('nowcast', 'Attendance Nowcast', NULL, 'Learning project · Data assimilation', 2026, false, 'active', 'A Kalman-filter nowcast of daily theme-park attendance: predict from yesterday’s state, then correct with today’s partial signals, weighting each by its uncertainty. Written up as a five-notebook series from the scalar filter upward.', ['Python', 'Kalman filter', 'Notebooks'], [{'label': 'View on GitHub', 'url': 'https://github.com/lmansf/Attendance-Nowcast'}], 10),
     ('efrog', 'eFrog', 'Retired', 'Machine learning · Audio', 2026, false, 'archived', 'An audio-classification model that identified 19 Floridian frog species from a recording. The web app is retired; the model and code are still on GitHub.', ['Python', 'Audio ML'], [{'label': 'GitHub', 'url': 'https://github.com/lmansf/efrog'}], 11),
     ('owl-park-pipeline', 'Owl Park Data Architecture', 'Archived', 'End-to-end pipeline', 2025, false, 'archived', 'The first Owl Park: a simulated ticket-sales ecosystem where n8n agents role-played customers and managed stock, Supabase stored the orders, Microsoft Fabric modeled them medallion-style, and Power BI turned them into decisions. Retired, but the architecture diagram is still worth a look.', ['n8n', 'Supabase', 'Microsoft Fabric', 'Power BI'], [{'label': 'View the architecture diagram', 'url': '/owl-park'}], 12);
 
@@ -53,21 +53,25 @@ CREATE TABLE skills (
     sort_order INTEGER
 );
 INSERT INTO skills VALUES
-    ('SQL', 'Data stack', 1),
-    ('Power BI', 'Data stack', 2),
-    ('Excel', 'Data stack', 3),
-    ('Python · pandas', 'Data stack', 4),
-    ('Spark SQL / PySpark', 'Data stack', 5),
-    ('Databricks', 'Data stack', 6),
-    ('Microsoft Fabric', 'Data stack', 7),
-    ('Postgres / Supabase', 'Data stack', 8),
-    ('DuckDB', 'Data stack', 9),
-    ('Apache Airflow', 'Data stack', 10),
-    ('scikit-learn', 'Forecasting & ML', 11),
-    ('XGBoost', 'Forecasting & ML', 12),
-    ('Gateway Galaxy 8 · eGalaxy', 'Platforms I run at ZooTampa', 13),
-    ('PAR Pixel POS', 'Platforms I run at ZooTampa', 14),
-    ('HTML · CSS · JavaScript', 'Platforms I run at ZooTampa', 15);
+    ('Dashboards · KPI reporting', 'Analysis & reporting', 1),
+    ('Data modeling', 'Analysis & reporting', 2),
+    ('Stakeholder reporting', 'Analysis & reporting', 3),
+    ('Forecasting', 'Analysis & reporting', 4),
+    ('SQL', 'Data stack', 5),
+    ('Power BI', 'Data stack', 6),
+    ('Excel', 'Data stack', 7),
+    ('Python · pandas', 'Data stack', 8),
+    ('Spark SQL / PySpark', 'Data stack', 9),
+    ('Databricks', 'Data stack', 10),
+    ('Microsoft Fabric', 'Data stack', 11),
+    ('Postgres / Supabase', 'Data stack', 12),
+    ('DuckDB', 'Data stack', 13),
+    ('Apache Airflow', 'Data stack', 14),
+    ('scikit-learn', 'Forecasting & ML', 15),
+    ('XGBoost', 'Forecasting & ML', 16),
+    ('Gateway Galaxy 8 · eGalaxy', 'Platforms I run at ZooTampa', 17),
+    ('PAR Pixel POS', 'Platforms I run at ZooTampa', 18),
+    ('HTML · CSS · JavaScript', 'Platforms I run at ZooTampa', 19);
 
 -- Certifications and workshops.
 CREATE TABLE credentials (
@@ -85,7 +89,7 @@ CREATE TABLE resume (
     name VARCHAR,
     headline VARCHAR,
     now VARCHAR,
-    building VARCHAR,
+    finished VARCHAR,
     latest VARCHAR,
     location VARCHAR,
     email VARCHAR,
@@ -95,7 +99,7 @@ CREATE TABLE resume (
     site VARCHAR
 );
 INSERT INTO resume VALUES
-    ('Logan Mansfield', 'IT analyst moving into analytics engineering', 'IT Point of Sale Systems Analyst at ZooTampa at Lowry Park', 'A fraud-detection pipeline over simulated webstore checkouts, with live daily numbers', 'Quack Query — ask a data file questions in plain English; an LLM writes the SQL and DuckDB runs it in your browser', 'Tampa, FL', 'lmansf96@gmail.com', 'https://www.linkedin.com/in/lmansf96/', 'https://github.com/lmansf', '/assets/loganmansfield.pdf', 'https://loganmansfield.org');
+    ('Logan Mansfield', 'IT analyst moving into data analytics', 'IT Point of Sale Systems Analyst at ZooTampa at Lowry Park', 'A fraud-detection pipeline over simulated webstore checkouts, Oct 14 to Nov 23, 2026, with its final numbers', 'Quack Query — ask a data file questions in plain English; an LLM writes the SQL and DuckDB runs it in your browser', 'Tampa, FL', 'lmansf96@gmail.com', 'https://www.linkedin.com/in/lmansf96/', 'https://github.com/lmansf', '/assets/loganmansfield.pdf', 'https://loganmansfield.org');
 
 -- ── The nest box: a small hunt for people who poke around ──
 -- Hand-written (not built from the pages); build_console_data.py appends it

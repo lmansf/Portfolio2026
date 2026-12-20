@@ -123,9 +123,8 @@ the card (see the README's "Assets" section).
 The résumé (`assets/loganmansfield.pdf` and `assets/resume_ats.txt`) is
 generated, not hand-edited: change `resume-src/resume.md` and run
 `python3 resume-src/build.py` (reportlab + Carlito; see the README's
-"Assets" section). It must stay one Letter page. Content rules: the B.S.
-Biology (Towson, 2019) is hidden for now at Logan's request (restore steps in
-the README's "Hidden for now" section); no sticky-navigation claim; no dbt, CRM ownership, UAT, or
+"Assets" section). It must stay one Letter page. Content rules: education is an A.A. (Carroll Community College, 2016); Logan did not
+finish a bachelor's degree, so never list one (README, "Education"); no sticky-navigation claim; no dbt, CRM ownership, UAT, or
 M365/D365 admin; titles and dates unchanged; LinkedIn is `in/lmansf96`.
 
 The nest-box hunt (README, "The nest-box hunt"; contract in

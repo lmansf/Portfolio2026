@@ -11,17 +11,17 @@ page and one archived project page:
 
 - **Home** (`index.html`, `/`) — intro and contact buttons
   (résumé PDF, email, LinkedIn, GitHub), a three-line "now" strip, three
-  featured projects, an experience timeline, credentials (certifications; the
-  degree line is hidden for now, see "Hidden for now" below)
-  and a toolkit grouped into data stack / forecasting & ML / platforms run at
-  ZooTampa, a "Tools over time" chart (see "Tools over time" below), a short
+  featured projects, an experience timeline, credentials (certifications and
+  the A.A. under them) and a toolkit grouped into analysis & reporting / data
+  stack / forecasting & ML / platforms run at ZooTampa, a "Tools over time" chart (see "Tools over time" below), a short
   about, and the fastest ways to connect.
 - **Projects** (`projects.html`, `/projects`) — featured, in the résumé's order: the Fraud
-  Detection Pipeline (scheduled and retrained weekly by an Airflow DAG),
-  Quack Query, and Attendance Forecasting;
-  then Patch Board (live at software-cve-detection.vercel.app), Owl Park,
-  Lighthouse, USL Attendance Forecasting, Roll
-  Call, Attendance Nowcast, Member Segmentation (RFM), and two retired cards:
+  Detection Pipeline (retired: it ran Oct 14 to Nov 23, 2026, scheduled and
+  retrained weekly by an Airflow DAG), Quack Query, and Attendance Forecasting;
+  then Patch Board (live at software-cve-detection.vercel.app), Member
+  Segmentation (RFM, with its dashboard at member-segmentation-analysis.vercel.app),
+  Owl Park, Lighthouse, USL Attendance Forecasting, Roll
+  Call, Attendance Nowcast, and two retired cards:
   eFrog (code only, no live link) and the archived Owl Park data architecture.
   Featured synopses are kept to about two short lines; the detail lives in
   the diagrams. The clickable pipeline diagrams for the Fraud Detection
@@ -38,9 +38,11 @@ page and one archived project page:
   keep the two in step when editing card copy.
 - **Owl Park** (`owl-park-infographic.html`, `/owl-park`) — a standalone
   infographic of the archived end-to-end data pipeline.
-- **Live data** (`live.html`, `/live`) — daily numbers from the fraud
-  pipeline, and the new real-time model side by side with the rules (see
-  "Live fraud data" below).
+- **Live data** (`live.html`, `/live`) — the final numbers from the retired
+  fraud pipeline, and its real-time model side by side with the rules (see
+  "Live fraud data" below). `data-live-retired` on `<main>` keeps the page's
+  own retired note in place of the stale-data note and calls the snapshot's
+  last day a partial day.
 - **Data status** (`status.html`, `/status`) — the nightly data run's
   latest results: each source, every check grouped by table (failures
   first), and recent runs (see "The nightly data run" below).
@@ -501,23 +503,22 @@ hardware); SQL/Python/Power BI are portfolio and analyst skills. Don't claim
 anything Logan hasn't confirmed (no CRM ownership, UAT, M365/D365
 admin, or dbt as a skill).
 
-### Hidden for now: the degree
+### Education
 
-At Logan's request (Nov 2026) the B.S. in Biology (Towson University, 2019)
-is hidden everywhere it showed. To bring it back:
+Logan's education is an A.A. in General Studies (Carroll Community College,
+2016), with biology coursework at Towson University and the University of
+South Florida. He did not finish a bachelor's degree, so never list one. It
+shows under Credentials on Home, in the résumé's "Education and
+Certifications" section, and in `llms.txt`.
 
-1. **Résumé** — in `resume-src/resume.md`, delete the three-line `<!--`
-   note above the degree and the `-->` line below it, move the two degree
-   lines under the heading, rename the heading back to
-   `## Education and Certifications`, and run `python3 resume-src/build.py`.
-2. **Home page** — in `index.html`, uncomment the `section-note` line under
-   Credentials, and add back to the Person JSON-LD:
-   `"alumniOf": { "@type": "CollegeOrUniversity", "name": "Towson University", "url": "https://www.towson.edu/" },`
-   and, last in `hasCredential`:
-   `{ "@type": "EducationalOccupationalCredential", "credentialCategory": "degree", "name": "Bachelor of Science in Biology", "recognizedBy": { "@type": "CollegeOrUniversity", "name": "Towson University" } }`
-3. **`llms.txt`** — add `- Education: Bachelor of Science in Biology, Towson University`
-   back under Key facts, after Certifications.
-4. Bump the home `<lastmod>` in `sitemap.xml`.
+### Retired sources
+
+A source whose project is retired keeps its last snapshot on purpose. In
+`data/pipeline/models.json` its tables' `freshness` blocks carry `"retired":
+"YYYY-MM-DD"`; the nightly run then checks only that the final snapshot is
+there (not that it is recent), the trust badges read "final snapshot", and
+the catalog says it is no longer refreshed. The fraud snapshot has been
+retired since 2026-11-23.
 
 ## Live fraud data (`/live`)
 

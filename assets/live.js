@@ -30,6 +30,8 @@ import { metric } from './metrics.js';
     'use strict';
 
     const root = document.querySelector('[data-live]');
+    // On a retired project the snapshot's last day is a cut-off day, not today.
+    const PARTIAL_WORD = root && root.hasAttribute('data-live-retired') ? 'partial day' : 'so far';
     if (!root) return;
 
     const SNAPSHOT_URL = '/data/fraud-snapshot.json';
@@ -184,7 +186,8 @@ import { metric } from './metrics.js';
         }
 
         const stale = root.querySelector('[data-live-stale]');
-        if (!stale) return;
+        // A retired project keeps its own note in the HTML: its last snapshot is final, not stale.
+        if (!stale || root.hasAttribute('data-live-retired')) return;
         const ageH = (Date.now() - Date.parse(s.generated_at)) / 36e5;
         const pausedH = s.latest_event_at ? (Date.parse(s.generated_at) - Date.parse(s.latest_event_at)) / 36e5 : 0;
         const notes = [];
@@ -305,9 +308,9 @@ import { metric } from './metrics.js';
             const hit = el('rect', {
                 class: 'hit', x: m.left + step * i, y: m.top, width: Math.max(step, 1), height: ih,
                 tabindex: '0', role: 'img',
-                'aria-label': `${fmtDay(day, { weekday: 'short', month: 'short', day: 'numeric' })}${partial ? ', so far' : ''}: ${fmtInt(d.fraud)} fraudulent orders, ${fmtInt(d.fraud_caught)} caught, ${fmtInt(missed)} missed, out of ${fmtInt(d.checkouts)} checkouts`
+                'aria-label': `${fmtDay(day, { weekday: 'short', month: 'short', day: 'numeric' })}${partial ? `, ${PARTIAL_WORD}` : ''}: ${fmtInt(d.fraud)} fraudulent orders, ${fmtInt(d.fraud_caught)} caught, ${fmtInt(missed)} missed, out of ${fmtInt(d.checkouts)} checkouts`
             }, col);
-            const html = `<strong>${esc(fmtDay(day, { weekday: 'short', month: 'short', day: 'numeric' }))}${partial ? ' (so far)' : ''}</strong>` +
+            const html = `<strong>${esc(fmtDay(day, { weekday: 'short', month: 'short', day: 'numeric' }))}${partial ? ` (${PARTIAL_WORD})` : ''}</strong>` +
                 ttRow('Checkouts', fmtInt(d.checkouts)) +
                 ttRow('Fraud caught', fmtInt(d.fraud_caught), 'caught') +
                 ttRow('Fraud missed', fmtInt(missed), 'missed') +
@@ -328,7 +331,9 @@ import { metric } from './metrics.js';
                 ? `On full days the model caught between ${fmtPct(Math.min(...rates))} and ${fmtPct(Math.max(...rates))} of fraud.`
                 : '';
             if (missingDays.length) text += ` No checkouts ran ${fmtDay(missingDays[0])} to ${fmtDay(missingDays[missingDays.length - 1])} while the generator was paused.`;
-            if (byDay.has(todayEt)) text += ' The lighter bar is today, still in progress.';
+            if (byDay.has(todayEt)) text += root.hasAttribute('data-live-retired')
+                ? ` The lighter bar is ${fmtDay(todayEt)}, a partial day: the last snapshot was taken part way through it.`
+                : ' The lighter bar is today, still in progress.';
             caption.textContent = text.trim();
         }
     }
@@ -669,7 +674,7 @@ import { metric } from './metrics.js';
         const body = root.querySelector('[data-table="daily"]');
         if (!body) return;
         body.innerHTML = s.daily.slice().reverse().map((d) =>
-            `<tr><td>${esc(fmtDay(d.day, { weekday: 'short', month: 'short', day: 'numeric' }))}${d.day === todayEt ? ' (so far)' : ''}</td>` +
+            `<tr><td>${esc(fmtDay(d.day, { weekday: 'short', month: 'short', day: 'numeric' }))}${d.day === todayEt ? ` (${PARTIAL_WORD})` : ''}</td>` +
             `<td>${fmtInt(d.checkouts)}</td><td>${fmtInt(d.reviewed)}</td><td>${fmtInt(d.declined)}</td>` +
             `<td>${fmtInt(d.fraud)}</td><td>${fmtInt(d.fraud_caught)}</td><td>${fmtInt(d.false_declines)}</td>` +
             `<td>${fmtMoney(d.fraud_dollars_stopped || 0)}</td></tr>`

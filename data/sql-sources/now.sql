@@ -1,2 +1,2 @@
-SELECT now, building, latest
+SELECT now, finished, latest
 FROM resume;

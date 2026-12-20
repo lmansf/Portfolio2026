@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live fraud data · Logan Mansfield</title>
-    <meta name="description" content="Live daily numbers from Logan Mansfield's fraud-detection pipeline: simulated theme-park webstore checkouts scored by a rules model in Supabase. Catch rate, good customers declined, fraud dollars stopped, score distribution, and fraud patterns, refreshed every day.">
+    <title>Fraud data, final numbers · Logan Mansfield</title>
+    <meta name="description" content="Final numbers from Logan Mansfield's fraud-detection pipeline, retired Nov 23, 2026: simulated theme-park webstore checkouts scored by rules and a real-time model in Supabase. Catch rate, good customers declined, fraud dollars stopped, score distribution, and fraud patterns.">
     <meta name="author" content="Logan Mansfield">
     <meta property="og:site_name" content="Logan Mansfield">
     <meta property="og:locale" content="en_US">
-    <meta property="og:title" content="Live fraud data · Logan Mansfield">
-    <meta property="og:description" content="Daily numbers from a fraud-detection pipeline over simulated webstore checkouts, refreshed every day.">
+    <meta property="og:title" content="Fraud data, final numbers · Logan Mansfield">
+    <meta property="og:description" content="Final numbers from a fraud-detection pipeline over simulated webstore checkouts, which ran Oct 14 to Nov 23, 2026.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://loganmansfield.org/live">
     <meta property="og:image" content="https://loganmansfield.org/assets/share-card.jpg">
@@ -88,18 +88,18 @@
         </div>
     </nav>
 
-    <main id="main-content" class="page page-live" data-live>
+    <main id="main-content" class="page page-live" data-live data-live-retired>
         <section class="hero" aria-labelledby="live-title">
             <div class="hero__main">
-                <p class="eyebrow">Live data · Fraud Detection Pipeline</p>
-                <h1 class="hero__name" id="live-title">Fraud, scored daily.</h1>
-                <p class="hero__role">These are the real outputs of my fraud-detection pipeline, refreshed every day. Its newest chapter: since November 14 a real-time model scores every theme-park webstore checkout as it lands, and the first section below puts it head to head with the rules that scored them before. A generator plays out the checkouts, including five kinds of fraud, and the results land in Postgres on Supabase. A daily job runs one read-only SQL query over those tables and publishes only the totals you see here.</p>
+                <p class="eyebrow">Final numbers · Fraud Detection Pipeline (retired)</p>
+                <h1 class="hero__name" id="live-title">Fraud, scored as it landed.</h1>
+                <p class="hero__role">These are the final outputs of my fraud-detection pipeline, which ran on simulated theme-park webstore checkouts from October 14 to November 23, 2026, and is now retired. Its last chapter: from November 14 a real-time model scored every checkout as it landed, and the first section below puts it head to head with the rules that scored them before. A generator played out the checkouts, including five kinds of fraud, and the results landed in Postgres on Supabase. A daily job ran one read-only SQL query over those tables and published only the totals you see here; its last snapshot is from November 15.</p>
                 <div class="live-meta" aria-live="polite">
                     <span class="live-pill live-pill--sim">Simulated data</span>
                     <span class="live-pill" data-live-model>Rules: rules-v0</span>
                     <span class="live-meta__text" data-live-updated>Loading the latest numbers…</span>
                 </div>
-                <p class="live-stale" data-live-stale hidden></p>
+                <p class="live-stale" data-live-stale>This project is retired. These are its last published numbers, from November 15, 2026; the generator ran until November 23.</p>
             </div>
         </section>
 
@@ -721,9 +721,9 @@ from patterns;</code></pre>
                 <a href="/assets/loganmansfield.pdf" target="_blank" rel="noopener">Résumé</a>
             </div>
             <p class="footer-ask"><span class="footer-ask__label">Ask an AI about my work:</span>
-                <a href="https://chatgpt.com/?hints=search&amp;q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20analytics%20engineering%20work%3F" target="_blank" rel="noopener">ChatGPT</a>
-                <a href="https://claude.ai/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20analytics%20engineering%20work%3F" target="_blank" rel="noopener">Claude</a>
-                <a href="https://www.perplexity.ai/search/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20analytics%20engineering%20work%3F" target="_blank" rel="noopener">Perplexity</a>
+                <a href="https://chatgpt.com/?hints=search&amp;q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20data%20analytics%20work%3F" target="_blank" rel="noopener">ChatGPT</a>
+                <a href="https://claude.ai/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20data%20analytics%20work%3F" target="_blank" rel="noopener">Claude</a>
+                <a href="https://www.perplexity.ai/search/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20data%20analytics%20work%3F" target="_blank" rel="noopener">Perplexity</a>
             </p>
         </div>
     </footer>

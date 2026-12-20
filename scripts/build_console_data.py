@@ -229,7 +229,7 @@ def resume(doc):
         "name": name,
         "headline": headline,
         "now": now.get("now"),
-        "building": now.get("building"),
+        "finished": now.get("finished"),
         "latest": now.get("latest"),
         "location": location.strip() or None,
         "email": links.get("email"),
@@ -281,7 +281,7 @@ SCHEMAS = {
     "credentials": ("Certifications and workshops.", [
         ("credential", "VARCHAR"), ("detail", "VARCHAR"), ("sort_order", "INTEGER")]),
     "resume": ("One row: who I am and where to reach me.", [
-        ("name", "VARCHAR"), ("headline", "VARCHAR"), ("now", "VARCHAR"), ("building", "VARCHAR"),
+        ("name", "VARCHAR"), ("headline", "VARCHAR"), ("now", "VARCHAR"), ("finished", "VARCHAR"),
         ("latest", "VARCHAR"), ("location", "VARCHAR"), ("email", "VARCHAR"), ("linkedin", "VARCHAR"),
         ("github", "VARCHAR"), ("resume_pdf", "VARCHAR"), ("site", "VARCHAR")]),
 }
