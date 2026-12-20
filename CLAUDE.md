@@ -176,6 +176,23 @@ never hand-edit inside the markers. Its scroll play-in is section 6 of `assets/m
 `models.json` and `metrics.json`: rerun it after changing either, and edit
 only the hero outside its `<!-- catalog -->` block.
 
+The 3D world (`/world`, `world.html`) is the front door: `assets/world-gate.js`
+(loaded as `world-gate.min.js`, render-blocking in Home's head right after
+`theme.min.js`) sends Home visitors to `/world` unless they chose the classic
+site (`/?view=classic`, remembered in localStorage `lm-view`; `/?view=world`
+clears it), are in Text mode, have no WebGL2, or are a crawler or link
+preview, so search results and shared links keep the classic Home. The world's
+"Classic view" button links to `/?view=classic`. Its source is in
+`assets/world/` (`world.js` islands, `twilight.js` Lantern Twilight look,
+`owl.js`, `models.js`, `kit.js`, three.js r170 in `vendor/`), bundled with
+`npx --yes esbuild@0.24.2 assets/world/entry.js --bundle --format=esm --minify --target=es2022 --outfile=assets/world/world.min.js`
+and `world.css` minified to `world.min.css`. `assets/world/models/*.glb`
+(owl, trees) and `assets/world/baked/light-*.webp` (ground light maps) are
+made in Blender; keep the owl's part names, and keep card copy in `world.js`
+in step with the résumé's facts and the site rules above. Keep the world
+static under `prefers-reduced-motion`, and keep `/world` in `notfound.js`'s
+`SITE_PAGES`.
+
 ## Validate portfolio PRs through the `no-mistakes` gate
 
 Before opening a pull request for this portfolio, validate the change with the
