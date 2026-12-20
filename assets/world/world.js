@@ -641,10 +641,12 @@ export function init(root) {
     g.userData.dress.children.forEach(ch => visit(ch, 0));
     return out;
   });
-  const occS = new THREE.Vector3();
+  const occS = new THREE.Vector3(), occBox = new THREE.Box3();
   occluders = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
     if (!o.isMesh || !o.visible) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
-    o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return; out.push(o); }); return out; });
+    o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
+    // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
+    occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5) return; out.push(o); }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
