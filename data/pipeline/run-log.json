@@ -1,54 +1,54 @@
 {
   "_about": "Written by scripts/data_run.py on every data run. latest is the newest run in full; history is the last 30 runs, newest first. /status and the SQL source trust badges read it.",
   "latest": {
-    "id": "2026-12-20T12:09:11Z",
-    "started_at": "2026-12-20T12:09:11Z",
-    "finished_at": "2026-12-20T12:09:16Z",
-    "seconds": 5.0,
-    "trigger": "nightly",
-    "commit": "617eb29",
-    "status": "failed",
-    "passed": 113,
+    "id": "2026-12-20T17:31:15Z",
+    "started_at": "2026-12-20T17:31:15Z",
+    "finished_at": "2026-12-20T17:31:19Z",
+    "seconds": 4.0,
+    "trigger": "after a merge",
+    "commit": "627c16a",
+    "status": "passed",
+    "passed": 122,
     "total": 122,
     "sources": [
       {
         "name": "site_pages",
         "status": "ok",
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "detail": "Rebuilt the site tables from index.html and projects.html."
       },
       {
         "name": "fraud_snapshot",
         "status": "ok",
         "as_of": "2026-11-15T22:27:45Z",
-        "detail": "Read data/fraud-snapshot.json, published from Supabase by the Fraud snapshot job."
+        "detail": "Read data/fraud-snapshot.json, the final snapshot of the retired fraud project; it is no longer refreshed."
       },
       {
         "name": "github",
         "status": "ok",
-        "as_of": "2026-12-20T12:09:11Z",
-        "detail": "Pulled 298 public events and 70 public repositories."
+        "as_of": "2026-12-20T17:31:15Z",
+        "detail": "Pulled 295 public events and 70 public repositories."
       }
     ],
     "tables": {
       "projects": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "rows": 12
       },
       "experience": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "rows": 3
       },
       "skills": {
-        "as_of": "2026-12-20T12:09:11Z",
-        "rows": 14
+        "as_of": "2026-12-20T17:31:15Z",
+        "rows": 19
       },
       "credentials": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "rows": 3
       },
       "resume": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "rows": 1
       },
       "fraud_totals": {
@@ -88,11 +88,11 @@
         "rows": 9
       },
       "github_activity": {
-        "as_of": "2026-12-20T12:09:11Z",
-        "rows": 14
+        "as_of": "2026-12-20T17:31:15Z",
+        "rows": 15
       },
       "github_repos": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "rows": 70
       }
     },
@@ -193,7 +193,7 @@
         "node": "skills",
         "name": "at least 3 rows",
         "status": "pass",
-        "detail": "14 rows"
+        "detail": "19 rows"
       },
       {
         "id": "skills.not_null",
@@ -212,7 +212,7 @@
       {
         "id": "skills.accepted_values",
         "node": "skills",
-        "name": "category is one of Data stack, Forecasting & ML, Platforms I run at ZooTampa",
+        "name": "category is one of Analysis & reporting, Data stack, Forecasting & ML, Platforms I run at ZooTampa",
         "status": "pass",
         "detail": "all expected"
       },
@@ -261,7 +261,7 @@
       {
         "id": "resume.not_null",
         "node": "resume",
-        "name": "no blanks in name, headline, now, building, latest, email",
+        "name": "no blanks in name, headline, now, finished, latest, email",
         "status": "pass",
         "detail": "none blank"
       },
@@ -310,9 +310,9 @@
       {
         "id": "fraud_totals.freshness",
         "node": "fraud_totals",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_daily.documented",
@@ -359,9 +359,9 @@
       {
         "id": "fraud_daily.freshness",
         "node": "fraud_daily",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_score_bins.documented",
@@ -401,9 +401,9 @@
       {
         "id": "fraud_score_bins.freshness",
         "node": "fraud_score_bins",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_patterns.documented",
@@ -443,9 +443,9 @@
       {
         "id": "fraud_patterns.freshness",
         "node": "fraud_patterns",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_compare.documented",
@@ -506,9 +506,9 @@
       {
         "id": "fraud_compare.freshness",
         "node": "fraud_compare",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_compare_patterns.documented",
@@ -562,9 +562,9 @@
       {
         "id": "fraud_compare_patterns.freshness",
         "node": "fraud_compare_patterns",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_compare_sweep.documented",
@@ -611,9 +611,9 @@
       {
         "id": "fraud_compare_sweep.freshness",
         "node": "fraud_compare_sweep",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_compare_day_one.documented",
@@ -674,9 +674,9 @@
       {
         "id": "fraud_compare_day_one.freshness",
         "node": "fraud_compare_day_one",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "fraud_metrics.documented",
@@ -716,9 +716,9 @@
       {
         "id": "fraud_metrics.freshness",
         "node": "fraud_metrics",
-        "name": "updated within 36 hours",
-        "status": "fail",
-        "detail": "35 days old"
+        "name": "final snapshot of a project retired 2026-11-23",
+        "status": "pass",
+        "detail": "as of 2026-11-15"
       },
       {
         "id": "github_activity.documented",
@@ -732,7 +732,7 @@
         "node": "github_activity",
         "name": "any number of rows",
         "status": "pass",
-        "detail": "14 rows"
+        "detail": "15 rows"
       },
       {
         "id": "github_activity.not_null",
@@ -968,7 +968,7 @@
     ],
     "pieces": {
       "now": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "resume.documented",
@@ -978,7 +978,7 @@
         ]
       },
       "featured": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "projects.documented",
@@ -992,7 +992,7 @@
         ]
       },
       "experience": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "experience.documented",
@@ -1004,7 +1004,7 @@
         ]
       },
       "credentials": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "credentials.documented",
@@ -1015,7 +1015,7 @@
         ]
       },
       "toolkit": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "skills.documented",
@@ -1027,7 +1027,7 @@
         ]
       },
       "projects-featured": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "projects.documented",
@@ -1041,7 +1041,7 @@
         ]
       },
       "projects-more": {
-        "as_of": "2026-12-20T12:09:11Z",
+        "as_of": "2026-12-20T17:31:15Z",
         "max_hours": 36,
         "checks": [
           "projects.documented",
@@ -1066,7 +1066,8 @@
           "fraud_totals.caught_fraud_is_no_more_than_all_fraud",
           "fraud_totals.freshness",
           "live-totals.matches_page"
-        ]
+        ],
+        "retired": true
       },
       "live-daily": {
         "as_of": "2026-11-15T22:27:45Z",
@@ -1080,7 +1081,8 @@
           "fraud_daily.the_days_add_up_to_the_30_day_totals",
           "fraud_daily.freshness",
           "live-daily.matches_page"
-        ]
+        ],
+        "retired": true
       },
       "live-scores": {
         "as_of": "2026-11-15T22:27:45Z",
@@ -1093,7 +1095,8 @@
           "fraud_score_bins.the_bins_add_up_to_the_30_day_totals",
           "fraud_score_bins.freshness",
           "live-scores.matches_page"
-        ]
+        ],
+        "retired": true
       },
       "live-patterns": {
         "as_of": "2026-11-15T22:27:45Z",
@@ -1106,7 +1109,8 @@
           "fraud_patterns.the_patterns_add_up_to_all_fraud",
           "fraud_patterns.freshness",
           "live-patterns.matches_page"
-        ]
+        ],
+        "retired": true
       },
       "live-compare": {
         "as_of": "2026-11-15T22:27:45Z",
@@ -1122,7 +1126,8 @@
           "fraud_compare.both_scorers_saw_the_same_checkouts",
           "fraud_compare.freshness",
           "live-compare.matches_page"
-        ]
+        ],
+        "retired": true
       },
       "live-compare-patterns": {
         "as_of": "2026-11-15T22:27:45Z",
@@ -1137,7 +1142,8 @@
           "fraud_compare_patterns.the_patterns_add_up_to_each_scorer_s_catches",
           "fraud_compare_patterns.freshness",
           "live-compare-patterns.matches_page"
-        ]
+        ],
+        "retired": true
       },
       "live-compare-sweep": {
         "as_of": "2026-11-15T22:27:45Z",
@@ -1151,11 +1157,21 @@
           "fraud_compare_sweep.caught_fraud_is_no_more_than_flagged",
           "fraud_compare_sweep.freshness",
           "live-compare-sweep.matches_page"
-        ]
+        ],
+        "retired": true
       }
     }
   },
   "history": [
+    {
+      "id": "2026-12-20T17:31:15Z",
+      "finished_at": "2026-12-20T17:31:19Z",
+      "trigger": "after a merge",
+      "status": "passed",
+      "passed": 122,
+      "total": 122,
+      "failed": []
+    },
     {
       "id": "2026-12-20T12:09:11Z",
       "finished_at": "2026-12-20T12:09:16Z",
@@ -1691,25 +1707,6 @@
     {
       "id": "2026-11-21T14:37:08Z",
       "finished_at": "2026-11-21T14:37:14Z",
-      "trigger": "nightly",
-      "status": "failed",
-      "passed": 113,
-      "total": 122,
-      "failed": [
-        "fraud_totals.freshness",
-        "fraud_daily.freshness",
-        "fraud_score_bins.freshness",
-        "fraud_patterns.freshness",
-        "fraud_compare.freshness",
-        "fraud_compare_patterns.freshness",
-        "fraud_compare_sweep.freshness",
-        "fraud_compare_day_one.freshness",
-        "fraud_metrics.freshness"
-      ]
-    },
-    {
-      "id": "2026-11-20T15:25:04Z",
-      "finished_at": "2026-11-20T15:25:10Z",
       "trigger": "nightly",
       "status": "failed",
       "passed": 113,
