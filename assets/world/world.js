@@ -11,7 +11,7 @@ import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence
 import { model } from './models.js';
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -63,33 +63,7 @@ const BAKE_GAIN = 2.0; // light maps are stored at half brightness
 const LINKS = { 'All projects': '/projects', 'Résumé PDF': '/resume', 'GitHub': 'https://github.com/lmansf', 'Email me': 'mailto:lmansf96@gmail.com', 'LinkedIn': 'https://www.linkedin.com/in/lmansf96' };
 const COLORS = { data: '#56c2d8', workshop: '#c8f169', oak: '#ff7a59', about: '#ff8fb1' };
 
-// ── An island: grass cap with a lip, earth band, and a rocky underside ──
-function wobble(geo, r, amt, phase, keepTop) {
-  const p = geo.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const a = Math.atan2(v.z, v.x), f = 1 + amt * (Math.sin(3 * a + phase) * .6 + Math.sin(7 * a + phase * 2) * .4);
-    v.x *= f; v.z *= f;
-    if (!keepTop) { const n = Math.sin(v.x * 5.1 + phase) * Math.cos(v.z * 4.3) * .08; v.x += n * r * .3; v.z += n * r * .3; }
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  geo.computeVertexNormals(); return geo;
-}
-function island(r, phase, kind = 'grass') {
-  // Lantern Twilight: a soft painted grass top that rolls over its rim, an
-  // optional cobbled plaza, and a layered painted cliff, all smooth-shaded.
-  const g = new THREE.Group(), f = 2 / r;
-  const top = tadd(g, soft(lathe([[r * 1.01, -.3], [r * .99, -.16], [r * .94, -.04], [r * .83, .02], [0, .02]], 56), .03, f), PM('grass')); top.userData.ground = true;
-  if (kind === 'city') { const plaza = tadd(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('cobbles')); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true; }
-  const depth = r * 1.25;
-  tadd(g, soft(lathe([[r * 1.01, -.28], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - depth * .45], [r * .26, -1.25 - depth * .8], [0, -1.25 - depth]], 40), .07, f * 1.6), PM('cliff'));
-  for (let i = 0; i < 7; i++) { // hanging roots and vines
-    const a = phase + i * .93, x = Math.cos(a) * r * .99, z = Math.sin(a) * r * .99, L = .4 + rnd() * .9;
-    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x, -.2, z), new THREE.Vector3(x * 1.03, -.2 - L * .5, z * 1.03), new THREE.Vector3(x * .99, -.2 - L, z * .99)]);
-    tadd(g, new THREE.TubeGeometry(curve, 8, .018, 5), SM(TW.grass[2]));
-  }
-  return g;
-}
+// Island bases (grass top and rocky underside) come from islandBase() in twilight.js (Environments).
 const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e.at[1], .6]);
 function scatter(g, r, n, avoid = [], id) {
   avoid = avoid.concat(clearings(id));
@@ -279,7 +253,6 @@ function dress(def) {
     // Lantern strings between the towers.
     for (const [a, b] of [[[.35, 2.2, -1.3], [-1.55, 1.25, -1.05]], [[.35, 2.0, -1.3], [1.85, 1.45, -.55]], [[1.85, 1.3, -.55], [2.2, 1.0, .85]], [[-1.55, 1.2, -1.05], [-2.3, 1.2, .05]]])
       deco.add(lanternString(new THREE.Vector3(...a), new THREE.Vector3(...b), .3, 8));
-    const dp = duckPond(); dp.position.set(-1.3, 0, 1.35); g.add(dp); g.userData.dp = dp;
     const l1 = twLantern(true); l1.position.set(.95, 0, .45); g.add(l1);
     g.userData.screens = screens;
     perch.set(.4, 0, .75);
@@ -340,7 +313,11 @@ export function init(root) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Phones skip the live shadow map (style bible: baked light plus the owl's blob
+  // shadow on phones). It redrew every mesh a second time each frame, and the
+  // baked ground doesn't take live shadows anyway. Desktop keeps it for props.
+  const phone = innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
+  renderer.shadowMap.enabled = !phone; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(TW.fog, 26, 70);
   const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
@@ -361,7 +338,7 @@ export function init(root) {
   const islets = [], bridges = [];
   const isles = ISLANDS.map((def, i) => {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
-    grp.add(island(def.r, i * 1.7 + .4, def.id === 'data' ? 'city' : 'grass'));
+    grp.add(islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass'));
     grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : 650, [], def.id === 'data' ? def.r * .8 : 0));
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
@@ -382,7 +359,7 @@ export function init(root) {
   });
   // Islets: scenery only, no label, no ring, no beacon. The owl can still land on them.
   for (const [x, y, z, r] of ISLETS) {
-    const gi = island(r, x, 'grass'); gi.position.set(x, y, z); gi.add(grassField(r * .85, 140));
+    const gi = islandBase(r, x, 'grass', r >= 1 ? { spring: { at: [-.1, .05], r: .3, toward: 2.56 } } : {}); gi.position.set(x, y, z); gi.add(grassField(r * .85, 140, gi.userData.grassAvoid));
     const t = twTree(.45 + r * .25); t.position.set((rnd() - .5) * r * .5, 0, (rnd() - .5) * r * .5); gi.add(t);
     if (r > .8) { const k = twRock(1); k.position.set(r * .4, 0, -r * .3); gi.add(k); }
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
@@ -413,10 +390,9 @@ export function init(root) {
   // A waterfall off the data island's rim.
   const dataIsle = isles[0], fallFrom = new THREE.Vector3(2.15, -.05, 2.75);
   const fallGeo = new THREE.BoxGeometry(.05, .2, .05), fallMat = new THREE.MeshStandardMaterial({ color: '#bfefff', emissive: '#7fd6ef', emissiveIntensity: .7, transparent: true, opacity: .85 });
-  const fall = new THREE.InstancedMesh(fallGeo, fallMat, 90); dataIsle.add(fall);
+  const fall = new THREE.InstancedMesh(fallGeo, fallMat, 90); fall.visible = false;
   const fallSeeds = Array.from({ length: 90 }, () => [rnd(), (rnd() - .5) * .35, (rnd() - .5) * .25]);
   const brook = new THREE.CatmullRomCurve3([[-1.3, .03, 1.35], [-.2, .03, 1.9], [1.1, .03, 2.15], [2.2, .03, 2.8]].map(p => new THREE.Vector3(...p)));
-  const stream = mesh(new THREE.TubeGeometry(brook, 30, .14, 6), SM('#3a7a9a', { roughness: .15, emissive: '#1e4a66', emissiveIntensity: .5 })); stream.scale.y = .25; dataIsle.add(stream);
 
   // The owl.
   const owl = buildOwl(); owl.scale.setScalar(.17); scene.add(owl);
