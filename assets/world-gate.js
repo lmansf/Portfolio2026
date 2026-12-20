@@ -1,16 +1,16 @@
-/* Home's front door. Visitors start in the 3D world (/world) unless they
- * chose the classic site: the world's "Classic view" button links to
- * /?view=classic, which is remembered in localStorage ("lm-view"), and
- * /?view=world clears it again. Crawlers and link previews, Text mode, and
- * anyone who arrives with ?view=classic always get this page, so search
- * results, shared links and the résumé's link keep the classic site.
+/* Home's front door. For now the classic site is the default: visitors stay
+ * on Home unless they open the 3D world themselves. The "3D world" link goes
+ * to /?view=world, which remembers that choice in localStorage ("lm-view")
+ * and sends them to /world; the world's "Classic view" button links to
+ * /?view=classic, which remembers that instead. Crawlers and link previews,
+ * Text mode, and browsers without working WebGL2 always get this page.
  * Loaded render-blocking in Home's <head>, right after theme.min.js. */
 (function () {
     try {
         var view = new URLSearchParams(location.search).get('view');
         if (view === 'classic') { localStorage.setItem('lm-view', 'classic'); return; }
-        if (view === 'world') localStorage.removeItem('lm-view');
-        if (localStorage.getItem('lm-view') === 'classic') return;
+        if (view === 'world') localStorage.setItem('lm-view', 'world');
+        if (localStorage.getItem('lm-view') !== 'world') return;
         if (document.documentElement.classList.contains('text-mode')) return;
         if (/bot|crawl|spider|slurp|preview|lighthouse|facebookexternalhit|embedly|whatsapp|telegram|slack/i.test(navigator.userAgent) || navigator.webdriver) return;
         if (!webgl2()) return;
