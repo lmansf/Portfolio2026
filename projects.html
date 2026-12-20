@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Projects · Logan Mansfield</title>
-    <meta name="description" content="Projects by Logan Mansfield, Data Analyst: a fraud-detection pipeline on Supabase and Apache Airflow, Owl Park (a multiplayer web app on Cloudflare Workers), Quack Query (natural language to SQL on DuckDB), Patch Board (a tracker for software vulnerabilities), Lighthouse (a local-first desktop app), attendance forecasting, a data-quality pipeline, and more.">
+    <meta name="description" content="Projects by Logan Mansfield, Data Analyst: a fraud-detection pipeline on Supabase and Apache Airflow, Quack Query (natural language to SQL on DuckDB), attendance forecasting with XGBoost, Patch Board (a tracker for software vulnerabilities), Owl Park (a multiplayer web app on Cloudflare Workers), Lighthouse (a local-first desktop app), a data-quality pipeline, and more.">
     <meta name="author" content="Logan Mansfield">
     <meta property="og:site_name" content="Logan Mansfield">
     <meta property="og:locale" content="en_US">
     <meta property="og:title" content="Projects · Logan Mansfield">
-    <meta property="og:description" content="Fraud-detection pipeline, Quack Query, Patch Board, Owl Park, Lighthouse, attendance forecasting, and more.">
+    <meta property="og:description" content="Fraud-detection pipeline, Quack Query, attendance forecasting, Patch Board, Owl Park, Lighthouse, and more.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://loganmansfield.org/projects">
     <meta property="og:image" content="https://loganmansfield.org/assets/share-card.jpg">
@@ -92,7 +92,7 @@
             <div class="hero__main">
                 <p class="eyebrow">Selected work · 2026</p>
                 <h1 class="hero__name" id="projects-title">Projects.</h1>
-                <p class="hero__role">Builds I&rsquo;m proud of: a fraud-detection pipeline, a plain-English SQL tool, a vulnerability tracker, a multiplayer park, a local-first desktop app, forecasting models, and a few smaller tools. Each one runs end to end, from source data to something a person can use.</p>
+                <p class="hero__role">Builds I&rsquo;m proud of: a fraud-detection pipeline, a plain-English SQL tool, forecasting models, a vulnerability tracker, a multiplayer park, a local-first desktop app, and a few smaller tools. Each one runs end to end, from source data to something a person can use.</p>
                 <div class="view-switch" role="group" aria-label="Show projects as" data-view-switch hidden>
                     <button type="button" class="view-switch__btn" data-view="grid" aria-pressed="true">Cards</button>
                     <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">List</button>
@@ -107,30 +107,6 @@
                 <span class="section-head__hint">The three I&rsquo;d show first</span>
             </header>
             <div class="project-grid project-grid--featured" data-sql-piece="projects-featured">
-
-                <article class="project project--featured" id="quack-query">
-                    <div class="project__body">
-                        <div class="project__head">
-                            <p class="project__eyebrow">Latest · LLM + SQL in the browser</p>
-                            <span class="project__date">2026</span>
-                        </div>
-                        <h3 class="project__title">Quack Query <span class="project__badge project__badge--live">Live</span></h3>
-                        <p class="project__desc">Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.</p>
-                        <ul class="project__tags"><li>DuckDB-Wasm</li><li>SQL</li><li>LLM APIs</li><li>Vercel serverless</li></ul>
-                        <div class="project__links">
-                            <a class="project__link" href="https://quack-query.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
-                            <a class="project__link" href="https://github.com/lmansf/Quack-Query" target="_blank" rel="noopener">GitHub ↗</a>
-                        </div>
-                    </div>
-                    <details class="case">
-                        <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
-                        <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">Asking a data file a question usually means writing SQL, or uploading the file to someone else&rsquo;s server.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">An LLM writes one read-only SELECT from the table profiles, and DuckDB runs it in the browser, so the file never leaves the device.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Live. Every answer shows its SQL, which you can edit. Read-only checks run on both server and browser, the public endpoint limits requests per IP, DuckDB is locked against file and network access, and columns that look personal are kept from the model.</dd></div>
-                        </dl>
-                    </details>
-                </article>
 
                 <article class="project project--featured" id="fraud">
                     <div class="project__body">
@@ -162,25 +138,49 @@
                     </details>
                 </article>
 
-                <article class="project project--featured" id="patch-board">
+                <article class="project project--featured" id="quack-query">
                     <div class="project__body">
                         <div class="project__head">
-                            <p class="project__eyebrow">Security · Vulnerability tracking</p>
+                            <p class="project__eyebrow">Latest · LLM + SQL in the browser</p>
                             <span class="project__date">2026</span>
                         </div>
-                        <h3 class="project__title">Patch Board <span class="project__badge project__badge--live">Live</span></h3>
-                        <p class="project__desc">Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.</p>
-                        <ul class="project__tags"><li>NIST NVD</li><li>CISA KEV</li><li>Vercel</li></ul>
+                        <h3 class="project__title">Quack Query <span class="project__badge project__badge--live">Live</span></h3>
+                        <p class="project__desc">Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.</p>
+                        <ul class="project__tags"><li>DuckDB-Wasm</li><li>SQL</li><li>LLM APIs</li><li>Vercel serverless</li></ul>
                         <div class="project__links">
-                            <a class="project__link" href="https://software-cve-detection.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
+                            <a class="project__link" href="https://quack-query.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
+                            <a class="project__link" href="https://github.com/lmansf/Quack-Query" target="_blank" rel="noopener">GitHub ↗</a>
                         </div>
                     </div>
                     <details class="case">
                         <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
                         <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">New vulnerabilities land every day, and it&rsquo;s hard to see which touch the software you actually run, or which are already being exploited.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">You pick your software from NIST&rsquo;s product catalog. The board pulls the last 30 days of CVEs and vendor fixes for it, puts ones on CISA&rsquo;s known-exploited list first, and checks Ubuntu and Windows advisories directly.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Live, and it installs on an iPhone Home Screen. Known-exploited matches stay on the board past 30 days, and it checks for new ones hourly while open.</dd></div>
+                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">Asking a data file a question usually means writing SQL, or uploading the file to someone else&rsquo;s server.</dd></div>
+                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">An LLM writes one read-only SELECT from the table profiles, and DuckDB runs it in the browser, so the file never leaves the device.</dd></div>
+                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Live. Every answer shows its SQL, which you can edit. Read-only checks run on both server and browser, the public endpoint limits requests per IP, DuckDB is locked against file and network access, and columns that look personal are kept from the model.</dd></div>
+                        </dl>
+                    </details>
+                </article>
+
+                <article class="project project--featured" id="attendance">
+                    <div class="project__body">
+                        <div class="project__head">
+                            <p class="project__eyebrow">Forecasting · Machine learning</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Attendance Forecasting</h3>
+                        <p class="project__desc">Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.</p>
+                        <ul class="project__tags"><li>Python</li><li>XGBoost</li><li>scikit-learn</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://github.com/lmansf/Attendance-Projections" target="_blank" rel="noopener">View on GitHub ↗</a>
+                        </div>
+                    </div>
+                    <details class="case">
+                        <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
+                        <dl class="case__rows">
+                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">A park needs to know daily attendance far enough ahead to set staffing.</dd></div>
+                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">XGBoost on weather, calendar and flight-volume features, checked with rolling-origin cross-validation so every test fold comes after the data it was trained on.</dd></div>
+                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">The last 30 operating days are held out as an unseen live forecast, and the full analysis is in a notebook on GitHub.</dd></div>
                         </dl>
                     </details>
                 </article>
@@ -213,25 +213,25 @@ ORDER BY sort_order;</code></pre>
             </header>
             <div class="project-grid" data-sql-piece="projects-more">
 
-                <article class="project" id="attendance">
+                <article class="project" id="patch-board">
                     <div class="project__body">
                         <div class="project__head">
-                            <p class="project__eyebrow">Forecasting · Machine learning</p>
+                            <p class="project__eyebrow">Security · Vulnerability tracking</p>
                             <span class="project__date">2026</span>
                         </div>
-                        <h3 class="project__title">Attendance Forecasting</h3>
-                        <p class="project__desc">Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation. The last 30 operating days are held out as an unseen live forecast.</p>
-                        <ul class="project__tags"><li>Python</li><li>XGBoost</li><li>scikit-learn</li></ul>
+                        <h3 class="project__title">Patch Board <span class="project__badge project__badge--live">Live</span></h3>
+                        <p class="project__desc">Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.</p>
+                        <ul class="project__tags"><li>NIST NVD</li><li>CISA KEV</li><li>Vercel</li></ul>
                         <div class="project__links">
-                            <a class="project__link" href="https://github.com/lmansf/Attendance-Projections" target="_blank" rel="noopener">View on GitHub ↗</a>
+                            <a class="project__link" href="https://software-cve-detection.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
                         </div>
                     </div>
                     <details class="case">
                         <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
                         <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">A park needs to know daily attendance far enough ahead to set staffing.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">XGBoost on weather, calendar and flight-volume features, checked with rolling-origin cross-validation so every test fold comes after the data it was trained on.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">The last 30 operating days are held out as an unseen live forecast, and the full analysis is in a notebook on GitHub.</dd></div>
+                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">New vulnerabilities land every day, and it&rsquo;s hard to see which touch the software you actually run, or which are already being exploited.</dd></div>
+                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">You pick your software from NIST&rsquo;s product catalog. The board pulls the last 30 days of CVEs and vendor fixes for it, puts ones on CISA&rsquo;s known-exploited list first, and checks Ubuntu and Windows advisories directly.</dd></div>
+                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Live, and it installs on an iPhone Home Screen. Known-exploited matches stay on the board past 30 days, and it checks for new ones hourly while open.</dd></div>
                         </dl>
                     </details>
                 </article>
@@ -283,7 +283,6 @@ ORDER BY sort_order;</code></pre>
                         </dl>
                     </details>
                 </article>
-
 
                 <article class="project" id="usl">
                     <div class="project__body">
