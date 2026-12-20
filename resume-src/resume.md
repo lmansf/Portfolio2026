@@ -5,12 +5,12 @@ Tampa, FL | 443-929-5292 | lmansf96@gmail.com | linkedin.com/in/lmansf96 | githu
 
 ## Professional Summary
 
-IT systems analyst responsible for the ticketing and webstore platforms behind ZooTampa's admissions revenue; three prior years as a data analyst; Microsoft PL-300 (Power BI) certified. Builds self-directed data projects end to end: a fraud-detection pipeline on Databricks and Supabase, natural-language-to-SQL on DuckDB, and attendance forecasting. Targeting analytics engineering and data analyst roles that turn source-system knowledge into trusted data models.
+IT systems analyst responsible for the ticketing and webstore platforms behind ZooTampa's admissions revenue; three prior years as a data analyst; Microsoft PL-300 (Power BI) certified. Builds self-directed data projects end to end: real-time fraud detection on PostgreSQL and Airflow, natural-language-to-SQL on DuckDB, and attendance forecasting. Targeting analytics engineering and data analyst roles that turn source-system knowledge into trusted data models.
 
 ## Skills
 
 **Analytics and Business Intelligence (BI):** SQL, Power BI, Excel, dashboards and KPI reporting, data modeling, statistical modeling, forecasting
-**Data Engineering:** Python (pandas, scikit-learn, XGBoost), DuckDB, Databricks, Spark SQL / PySpark, Microsoft Fabric, PostgreSQL (Supabase), ETL/ELT pipelines
+**Data Engineering:** Python (pandas, scikit-learn, XGBoost), DuckDB, Databricks, Spark SQL / PySpark, Microsoft Fabric, PostgreSQL (Supabase), Apache Airflow, ETL/ELT pipelines
 **Systems and Platforms:** Gateway Galaxy 8 and eGalaxy ticketing/webstore, PAR Pixel point of sale (POS), HTML, CSS, JavaScript
 **Business Analysis:** requirements gathering, SOP documentation, stakeholder reporting, POS hardware inventory and maintenance
 
@@ -37,18 +37,15 @@ Excel Esports | London, UK | Aug 2019 - Jul 2022
 
 ## Projects (Self-Directed, Code on GitHub)
 
-**Fraud Detection Pipeline** | Databricks, Python, PostgreSQL (Supabase), SQL | github.com/lmansf/fraud-detection-pipeline
-- Built a scheduled Databricks job that simulates webstore checkouts (normal guests plus five fraud patterns), scores every order with a baseline rules model, and lands four raw tables in Supabase, with fraud labels arriving days to weeks later like chargebacks.
-- Across about 39,000 simulated orders, the baseline flagged about half the fraud and no legitimate orders: the bar a trained model has to clear.
+**Real-Time Fraud Detection Pipeline** | Python, SQL, PostgreSQL (Supabase), Apache Airflow | github.com/lmansf/fraud-detection-pipeline
+- Built an end-to-end pipeline scoring simulated theme-park checkouts with an ML fraud model alongside a rules engine; an Airflow DAG includes weekly model retraining.
+- In its first 24 hours live (Nov 14 to 15, 2026), the model caught 110 of 111 fraudulent orders and beat the rules baseline.
 
 **Quack Query** | DuckDB-Wasm, Vercel serverless, LLM APIs | quack-query.vercel.app | github.com/lmansf/Quack-Query
 - Built a browser-based natural-language-to-SQL tool on in-browser DuckDB: an LLM writes one read-only query from automatic table profiles and join-key hints, validated on server and client; the public endpoint is rate-limited, locked against file and network access, and withholds personal-data columns from the model.
 
 **Attendance Forecasting** | Python, XGBoost, scikit-learn | github.com/lmansf/Attendance-Projections
-- Forecast daily theme park attendance from weather, calendar, and flight features; a gradient-boosted tree, ridge, and random forest blend selected by rolling-origin cross-validation beat a tuned XGBoost by about 6% MAE out of fold and cut mean bias from +90 to -7 guests per day.
-
-**Lighthouse** | Rust, Tauri, DataFusion, on-device OCR and embeddings | lhvault.app | github.com/lmansf/lighthouse
-- Shipped a local-first desktop app (v0.15) that answers questions about a small set of files with citations; a question over a spreadsheet becomes one read-only SQL query, shown verbatim and run by DataFusion.
+- Forecast daily theme park attendance with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.
 
 <!-- Degree hidden for now (Nov 2026). To restore: delete these three note
 lines and the closing arrow line, move the two degree lines under the heading,

@@ -97,7 +97,7 @@
                         "description": "Builds data pipelines, forecasts, and dashboards with SQL, Python, Power BI, DuckDB, and Databricks."
                     }
                 ],
-                "knowsAbout": ["SQL", "Data Modeling", "Power BI", "Microsoft Fabric", "Python", "Analytics Engineering", "ETL", "Data Warehousing", "DuckDB", "Databricks", "Spark SQL", "PySpark", "Ticketing Systems", "Point of Sale Systems"],
+                "knowsAbout": ["SQL", "Data Modeling", "Power BI", "Microsoft Fabric", "Python", "Analytics Engineering", "ETL", "Data Warehousing", "DuckDB", "Databricks", "Spark SQL", "PySpark", "Apache Airflow", "Ticketing Systems", "Point of Sale Systems"],
                 "hasCredential": [
                     { "@type": "EducationalOccupationalCredential", "credentialCategory": "certification", "name": "Microsoft Certified: Power BI Data Analyst Associate (PL-300)", "recognizedBy": { "@type": "Organization", "name": "Microsoft" } },
                     { "@type": "EducationalOccupationalCredential", "credentialCategory": "certification", "name": "SQL Certification of Competency", "recognizedBy": { "@type": "Organization", "name": "LearnSQL.com" } }
@@ -214,7 +214,7 @@ FROM resume;</code></pre>
                         </div>
                         <h3 class="project__title">Quack Query</h3>
                         <p class="project__desc">Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.</p>
-                        <ul class="project__tags"><li>DuckDB-Wasm</li><li>SQL</li><li>LLM APIs</li></ul>
+                        <ul class="project__tags"><li>DuckDB-Wasm</li><li>SQL</li><li>LLM APIs</li><li>Vercel serverless</li></ul>
                         <div class="project__links">
                             <a class="project__link" href="https://quack-query.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
                             <a class="project__link" href="https://github.com/lmansf/Quack-Query" target="_blank" rel="noopener">GitHub ↗</a>
@@ -230,7 +230,7 @@ FROM resume;</code></pre>
                         </div>
                         <h3 class="project__title">Fraud Detection Pipeline</h3>
                         <p class="project__desc">Chapter two: a new real-time model scores every simulated webstore checkout as it lands in Supabase, and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. Chapter one, the baseline rules it now runs beside, flagged about half the fraud and no legitimate orders.</p>
-                        <ul class="project__tags"><li>Databricks</li><li>Python</li><li>PostgreSQL (Supabase)</li><li>SQL</li></ul>
+                        <ul class="project__tags"><li>Databricks</li><li>Python</li><li>PostgreSQL (Supabase)</li><li>Apache Airflow</li><li>SQL</li></ul>
                         <div class="project__links">
                             <a class="project__link" href="/projects#fraud-flow" data-flow-open="fraud-flow">How the data flows</a>
                             <a class="project__link" href="/live">Live numbers →</a>
@@ -377,6 +377,7 @@ ORDER BY sort_order;</code></pre>
                             <li class="chip">Databricks</li>
                             <li class="chip">Spark SQL / PySpark</li>
                             <li class="chip">Postgres / Supabase</li>
+                            <li class="chip">Apache Airflow</li>
                             <li class="chip">Microsoft Fabric</li>
                             <li class="chip">Power BI</li>
                             <li class="chip">Excel</li>

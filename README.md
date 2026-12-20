@@ -17,10 +17,11 @@ page and one archived project page:
   ZooTampa, a "Tools over time" chart (see "Tools over time" below), a short
   about, and the fastest ways to connect.
 - **Projects** (`projects.html`, `/projects`) — featured: Quack Query (the
-  latest build, first), the Fraud Detection Pipeline (running on a schedule;
-  links to the branch that holds the code), and Owl Park (live at
-  exploreowlpark.com);
-  then Lighthouse, Attendance Forecasting, USL Attendance Forecasting, Roll
+  latest build, first), the Fraud Detection Pipeline (scheduled and retrained
+  weekly by an Airflow DAG), and Patch Board (live at
+  software-cve-detection.vercel.app);
+  then Attendance Forecasting (on the résumé, so it leads), Owl Park,
+  Lighthouse, USL Attendance Forecasting, Roll
   Call, Attendance Nowcast, Member Segmentation (RFM), and two retired cards:
   eFrog (code only, no live link) and the archived Owl Park data architecture.
   Featured synopses are kept to about two short lines; the detail lives in
