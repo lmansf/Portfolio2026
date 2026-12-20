@@ -121,7 +121,7 @@
                 {"type": "row_count", "min": 3},
                 {"type": "not_null", "columns": ["skill", "category"]},
                 {"type": "unique", "columns": ["skill"]},
-                {"type": "accepted_values", "column": "category", "values": ["Data stack", "Forecasting & ML", "Platforms I run at ZooTampa"]}
+                {"type": "accepted_values", "column": "category", "values": ["Analysis & reporting", "Data stack", "Forecasting & ML", "Platforms I run at ZooTampa"]}
             ]
         },
         "credentials": {
@@ -151,7 +151,7 @@
                 "name": "Full name.",
                 "headline": "The hero's first clause.",
                 "now": "The \"Now\" row of the strip.",
-                "building": "The \"Building\" row of the strip.",
+                "finished": "The \"Finished\" row of the strip: the last project wrapped up.",
                 "latest": "The \"Latest\" row of the strip.",
                 "location": "Home base, from the footer.",
                 "email": "Contact email from the Email button.",
@@ -162,7 +162,7 @@
             },
             "tests": [
                 {"type": "row_count", "min": 1, "max": 1},
-                {"type": "not_null", "columns": ["name", "headline", "now", "building", "latest", "email"]}
+                {"type": "not_null", "columns": ["name", "headline", "now", "finished", "latest", "email"]}
             ]
         },
         "fraud_totals": {
@@ -170,7 +170,7 @@
             "label": "fraud_totals",
             "upstream": ["stg_fraud_base"],
             "where": "data/fraud-snapshot.json → totals",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "One row: the fraud pipeline's last 30 days in total.",
             "columns": {
                 "checkouts": "Checkouts scored.",
@@ -203,7 +203,7 @@
             "label": "fraud_daily",
             "upstream": ["stg_fraud_base"],
             "where": "data/fraud-snapshot.json → daily",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "One row per America/New_York day with checkouts in the last 30 days.",
             "columns": {
                 "day": "Calendar day, America/New_York.",
@@ -233,7 +233,7 @@
             "label": "fraud_score_bins",
             "upstream": ["stg_fraud_base"],
             "where": "data/fraud-snapshot.json → score_bins",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "The model's score histogram: checkouts per 0.05-wide score bin, split by the answer key.",
             "columns": {
                 "score_from": "Bottom of the bin (inclusive).",
@@ -255,7 +255,7 @@
             "label": "fraud_patterns",
             "upstream": ["stg_fraud_base"],
             "where": "data/fraud-snapshot.json → patterns",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "Fraud and the share caught, by the generator's fraud pattern.",
             "columns": {
                 "pattern": "The kind of fraud the generator played out.",
@@ -276,7 +276,7 @@
             "label": "fraud_compare",
             "upstream": ["stg_fraud_compare_base"],
             "where": "data/fraud-snapshot.json → compare",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "The rules and the new model side by side on the same checkouts: one row per scorer.",
             "columns": {
                 "scorer": "rules or model.",
@@ -306,7 +306,7 @@
             "label": "fraud_compare_patterns",
             "upstream": ["stg_fraud_compare_base"],
             "where": "data/fraud-snapshot.json → compare_patterns",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "Fraud caught by each scorer, by the generator's fraud pattern, on the checkouts both scorers saw.",
             "columns": {
                 "pattern": "The kind of fraud the generator played out.",
@@ -330,7 +330,7 @@
             "label": "fraud_compare_sweep",
             "upstream": ["stg_fraud_compare_base"],
             "where": "data/fraud-snapshot.json → compare_sweep",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "What each scorer would flag at a few other cutoffs, on the checkouts both scorers saw.",
             "columns": {
                 "scorer": "rules or model.",
@@ -352,7 +352,7 @@
             "label": "fraud_compare_day_one",
             "upstream": ["fraud_supabase", "fraud_model_audit"],
             "where": "data/fraud-snapshot.json → compare_day_one",
-            "freshness": {"from": "fraud_snapshot", "max_hours": 36},
+            "freshness": {"from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23"},
             "description": "The rules and the new model over the model's first 24 hours live, a fixed window (orders placed from Nov 14, 22:27:41 UTC, to 24 hours later), counting only rows loaded and model scores recorded before Nov 15, 22:57:41 UTC (the window end plus 30 minutes). The site's copy quotes these counts, so both the order window and the load/score cutoff are fixed; claims in metrics.json check the copy against them.",
             "columns": {
                 "scorer": "rules or model.",
@@ -380,7 +380,7 @@
             "label": "fraud_metrics",
             "upstream": ["fraud_totals"],
             "where": "data/pipeline/metrics.sql, from data/pipeline/metrics.json",
-            "freshness": { "from": "fraud_snapshot", "max_hours": 36 },
+            "freshness": { "from": "fraud_snapshot", "max_hours": 36, "retired": "2026-11-23" },
             "description": "One row per site metric over fraud_totals: the definitions every page reads, with today's value. Each metric is also a macro, like catch_rate(fraud_caught, fraud).",
             "columns": {
                 "metric": "The metric's name, as metrics.json and its macro call it.",

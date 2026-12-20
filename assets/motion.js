@@ -539,7 +539,7 @@
     }
 
     function mountLivePulse() {
-        var links = document.querySelectorAll('main a.project__link[href="/live"]');
+        var links = document.querySelectorAll('main a.project__link[href="/live"]:not([data-final])');
         if (!links.length) return;
         getSnapshot().then(function (s) {
             if (!s || typeof s.generated_at !== 'string') return;

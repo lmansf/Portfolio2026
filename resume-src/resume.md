@@ -1,11 +1,11 @@
 # LOGAN MANSFIELD
 
-IT Point of Sale Systems Analyst | Data Analyst moving into Analytics Engineering
+IT Point of Sale Systems Analyst | Data Analyst
 Tampa, FL | 443-929-5292 | lmansf96@gmail.com | linkedin.com/in/lmansf96 | github.com/lmansf | loganmansfield.org
 
 ## Professional Summary
 
-IT systems analyst responsible for the ticketing and webstore platforms behind ZooTampa's admissions revenue; three prior years as a data analyst; Microsoft PL-300 (Power BI) certified. Builds self-directed data projects end to end: real-time fraud detection on PostgreSQL and Airflow, streaming ETL on Databricks, and natural-language-to-SQL on DuckDB. Targeting data analyst and analytics engineering roles that turn source-system knowledge into trusted data models.
+IT systems analyst responsible for the ticketing and webstore platforms behind ZooTampa's admissions revenue; three prior years as a data analyst; Microsoft PL-300 (Power BI) certified. Builds self-directed data projects end to end: real-time fraud detection on PostgreSQL and Airflow, streaming ETL on Databricks, and natural-language-to-SQL on DuckDB. Targeting data analyst roles first, and data engineering roles second, that turn source-system knowledge into trusted reporting.
 
 ## Skills
 
@@ -37,8 +37,8 @@ Excel Esports | London, UK | Aug 2019 - Jul 2022
 
 ## Projects (Self-Directed, Code on GitHub)
 
-**Real-Time Fraud Detection Pipeline** | Python, SQL, PostgreSQL (Supabase), Apache Airflow | github.com/lmansf/fraud-detection-pipeline
-- Built an end-to-end pipeline scoring simulated theme-park checkouts with an ML fraud model alongside a rules engine; an Airflow DAG includes weekly model retraining.
+**Real-Time Fraud Detection Pipeline (Oct to Nov 2026, retired)** | Python, SQL, PostgreSQL (Supabase), Apache Airflow | github.com/lmansf/fraud-detection-pipeline
+- Built an end-to-end pipeline that scored simulated theme-park checkouts with an ML fraud model alongside a rules engine; an Airflow DAG included weekly model retraining.
 - In its first 24 hours live (Nov 14 to 15, 2026), the model caught 110 of 111 fraudulent orders and beat the rules baseline.
 
 **Quack Query** | DuckDB-Wasm, Vercel serverless, LLM APIs | quack-query.vercel.app | github.com/lmansf/Quack-Query
@@ -47,13 +47,9 @@ Excel Esports | London, UK | Aug 2019 - Jul 2022
 **Attendance Forecasting** | Python, XGBoost, scikit-learn | github.com/lmansf/Attendance-Projections
 - Forecast daily theme park attendance with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.
 
-<!-- Degree hidden for now (Nov 2026). To restore: delete these three note
-lines and the closing arrow line, move the two degree lines under the heading,
-and rename it back to "## Education and Certifications" (see README).
-**Bachelor of Science (B.S.), Biology**, Towson University | 2019
-Coursework in biostatistics and field research methods at Towson University and the University of South Florida
--->
-## Certifications
+## Education and Certifications
 
+**Associate of Arts (A.A.), General Studies**, Carroll Community College | 2016
+Coursework in biology, biostatistics and field research methods at Towson University and the University of South Florida
 Microsoft Certified: Power BI Data Analyst Associate (PL-300)
 LearnSQL.com SQL Certification of Competency | Microsoft Fabric in a Day Workshop

@@ -19,11 +19,13 @@
 # showing the last committed snapshot. An empty 30-day window (generator
 # paused) also skips quietly, leaving the committed snapshot in place so the
 # page's stale and paused notices carry the message.
+#
+# Retired: the fraud project ended on 2026-11-23, and the committed snapshot
+# (Nov 15) is its final one, so the daily schedule is off. A manual run would
+# replace that snapshot; only do it if the project comes back.
 name: Fraud snapshot
 
 on:
-  schedule:
-    - cron: "35 5 * * *"   # 05:35 UTC, about half past midnight in Tampa
   workflow_dispatch:
 
 permissions:

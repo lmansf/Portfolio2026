@@ -917,6 +917,8 @@ function trustText(info, now = Date.now()) {
     const checks = `${info.passed} of ${info.total} checks passed`;
     const when = Date.parse(info.as_of);
     if (!Number.isFinite(when)) return { text: `no data yet · ${checks}`, ok: false };
+    // A retired project's last snapshot is final on purpose, so it isn't called stale.
+    if (info.retired) return { text: `final snapshot · ${checks}`, ok: info.passed === info.total };
     const hours = Math.max(0, (now - when) / 36e5);
     const fresh = hours <= (Number.isFinite(info.max_hours) ? info.max_hours : 36);
     return {

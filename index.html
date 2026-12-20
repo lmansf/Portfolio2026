@@ -97,7 +97,7 @@
                         "description": "Builds data pipelines, forecasts, and dashboards with SQL, Python, Power BI, DuckDB, and Databricks."
                     }
                 ],
-                "knowsAbout": ["SQL", "Data Modeling", "Power BI", "Microsoft Fabric", "Python", "Analytics Engineering", "ETL", "Data Warehousing", "DuckDB", "Databricks", "Spark SQL", "PySpark", "Apache Airflow", "Ticketing Systems", "Point of Sale Systems"],
+                "knowsAbout": ["SQL", "Data Modeling", "Power BI", "Microsoft Fabric", "Python", "Data Analysis", "Data Visualization", "Dashboards", "KPI Reporting", "Data Engineering", "ETL", "Data Warehousing", "DuckDB", "Databricks", "Spark SQL", "PySpark", "Apache Airflow", "Ticketing Systems", "Point of Sale Systems"],
                 "hasCredential": [
                     { "@type": "EducationalOccupationalCredential", "credentialCategory": "certification", "name": "Microsoft Certified: Power BI Data Analyst Associate (PL-300)", "recognizedBy": { "@type": "Organization", "name": "Microsoft" } },
                     { "@type": "EducationalOccupationalCredential", "credentialCategory": "certification", "name": "SQL Certification of Competency", "recognizedBy": { "@type": "Organization", "name": "LearnSQL.com" } }
@@ -146,7 +146,7 @@
                 <div class="hero-pipe__labels">
                     <a class="hero-pipe__stage" href="/projects#owl-park"><span class="hero-pipe__kind">Ingest</span><span class="hero-pipe__what">Owl Park webstore</span><span class="hero-pipe__num" data-hero-num="ingest"></span></a>
                     <a class="hero-pipe__stage" href="/projects#fraud"><span class="hero-pipe__kind">Transform</span><span class="hero-pipe__what">Real-time model</span><span class="hero-pipe__num" data-hero-num="transform"></span></a>
-                    <a class="hero-pipe__stage" href="/live"><span class="hero-pipe__kind">Serve</span><span class="hero-pipe__what">Live numbers</span><span class="hero-pipe__num" data-hero-num="serve"></span></a>
+                    <a class="hero-pipe__stage" href="/live"><span class="hero-pipe__kind">Serve</span><span class="hero-pipe__what">Final numbers</span><span class="hero-pipe__num" data-hero-num="serve"></span></a>
                 </div>
                 <p class="hero-pipe__note" data-hero-note hidden></p>
                 <button type="button" class="hero-pipe__replay" data-hero-replay hidden>Replay</button>
@@ -156,7 +156,7 @@
                 <div class="hero__intro">
                     <h1 class="hero__name" id="home-name">Logan Mansfield.</h1>
                     <p class="hero__role">
-                        IT analyst moving into <em>analytics engineering</em>: I build the pipelines, models, and dashboards that turn raw operational data into decisions. By day I&rsquo;m responsible for the ticketing and webstore platforms behind ZooTampa&rsquo;s admissions revenue; my SQL, Python, and modeling work is self-driven and on GitHub.
+                        IT analyst moving into <em>data analytics</em>: I build the dashboards, models, and pipelines that turn raw operational data into decisions. By day I&rsquo;m responsible for the ticketing and webstore platforms behind ZooTampa&rsquo;s admissions revenue; my SQL, Python, and modeling work is self-driven and on GitHub.
                     </p>
                     <div class="contact-row" role="group" aria-label="Contact">
                         <a class="btn btn--primary" href="/assets/loganmansfield.pdf" target="_blank" rel="noopener">Résumé <span class="btn__meta">PDF</span> <span class="arrow" aria-hidden="true">↗</span></a>
@@ -173,8 +173,8 @@
                     <span class="now__value">IT Point of Sale Systems Analyst at ZooTampa at Lowry Park</span>
                 </div>
                 <div class="now__row">
-                    <span class="now__label">Building</span>
-                    <span class="now__value">A <a href="/projects#fraud">fraud-detection pipeline</a> over simulated webstore checkouts, with <a href="/live">live daily numbers</a></span>
+                    <span class="now__label">Finished</span>
+                    <span class="now__value">A <a href="/projects#fraud">fraud-detection pipeline</a> over simulated webstore checkouts, Oct 14 to Nov 23, 2026, with its <a href="/live">final numbers</a></span>
                 </div>
                 <div class="now__row">
                     <span class="now__label">Latest</span>
@@ -185,7 +185,7 @@
             <details class="sql-src" data-sql-source="now" data-sql-label="the now strip">
                 <summary class="sql-src__toggle" aria-label="SQL source for the now strip">SQL source<span class="sql-src__trust" data-sql-trust hidden></span></summary>
                 <div class="sql-src__panel">
-                    <pre class="sql-src__code" tabindex="0"><code>SELECT now, building, latest
+                    <pre class="sql-src__code" tabindex="0"><code>SELECT now, finished, latest
 FROM resume;</code></pre>
                     <ol class="sql-src__lineage" aria-label="Lineage, from raw source to the table this query reads"><li class="sql-src__step"><span class="sql-src__layer">raw</span> <a class="sql-src__node" href="/catalog#t-site_pages" title="index.html, projects.html">Page markup</a></li><li class="sql-src__step"><span class="sql-src__layer">staging</span> <a class="sql-src__node" href="/catalog#t-stg_site_rows" title="scripts/build_console_data.py">Parsed page rows</a></li><li class="sql-src__step"><span class="sql-src__layer">mart</span> <a class="sql-src__node" href="/catalog#t-resume" title="data/console/site.sql"><code>resume</code></a></li></ol>
                     <p class="sql-src__note">This query writes what&rsquo;s shown above, from <a href="https://github.com/lmansf/Portfolio2026/blob/main/data/console/site.sql" target="_blank" rel="noopener">the site&rsquo;s own tables</a>; a check fails the build if it ever stops matching. <a href="/status#t-resume">See its checks</a>.</p>
@@ -209,15 +209,15 @@ FROM resume;</code></pre>
                 <article class="project project--featured">
                     <div class="project__body">
                         <div class="project__head">
-                            <p class="project__eyebrow">Data engineering · Fraud analytics · Chapter 2</p>
+                            <p class="project__eyebrow">Fraud analytics · Data engineering · Retired</p>
                             <span class="project__date">2026</span>
                         </div>
                         <h3 class="project__title">Fraud Detection Pipeline</h3>
-                        <p class="project__desc">Chapter two: a new real-time model scores every simulated webstore checkout as it lands in Supabase, and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. Chapter one, the baseline rules it now runs beside, flagged about half the fraud and no legitimate orders.</p>
+                        <p class="project__desc">Ran Oct 14 to Nov 23, 2026, now retired. Its real-time model scored every simulated webstore checkout as it landed in Supabase and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15; the baseline rules before it flagged about half the fraud and no legitimate orders.</p>
                         <ul class="project__tags"><li>Databricks</li><li>Python</li><li>PostgreSQL (Supabase)</li><li>Apache Airflow</li><li>SQL</li></ul>
                         <div class="project__links">
                             <a class="project__link" href="/projects#fraud-flow" data-flow-open="fraud-flow">How the data flows</a>
-                            <a class="project__link" href="/live">Live numbers →</a>
+                            <a class="project__link" href="/live" data-final>Final numbers →</a>
                             <a class="project__link" href="https://github.com/lmansf/fraud-detection-pipeline" target="_blank" rel="noopener">GitHub ↗</a>
                         </div>
                     </div>
@@ -358,16 +358,22 @@ ORDER BY sort_order;</code></pre>
                     </div>
                 </details>
                 <!-- /sql-source -->
-                <!-- Degree hidden for now (Nov 2026). To restore, uncomment the line below and put
-                     "alumniOf" and the degree credential back in the Person JSON-LD (see README, "Hidden for now").
-                <p class="section-note"><strong>B.S., Biology</strong>, Towson University, 2019. Coursework in biostatistics and field research methods at Towson and the University of South Florida.</p>
-                -->
+                <p class="section-note"><strong>A.A., General Studies</strong>, Carroll Community College, 2016. Coursework in biology, biostatistics and field research methods at Towson University and the University of South Florida.</p>
             </div>
             <div>
                 <header class="section-head">
                     <h2 class="section-head__title">Toolkit</h2>
                 </header>
                 <div class="toolkit" data-sql-piece="toolkit">
+                    <div class="toolkit__group">
+                        <h3 class="toolkit__label" id="tk-analysis">Analysis &amp; reporting</h3>
+                        <ul class="chip-list" aria-labelledby="tk-analysis">
+                            <li class="chip">Dashboards · KPI reporting</li>
+                            <li class="chip">Data modeling</li>
+                            <li class="chip">Stakeholder reporting</li>
+                            <li class="chip">Forecasting</li>
+                        </ul>
+                    </div>
                     <div class="toolkit__group">
                         <h3 class="toolkit__label" id="tk-data">Data stack</h3>
                         <ul class="chip-list" aria-labelledby="tk-data">
@@ -641,8 +647,8 @@ ORDER BY min(sort_order);</code></pre>
                 <h2 class="section-head__title" id="home-about">About</h2>
             </header>
             <div class="about__body">
-                <p>I&rsquo;m a data analyst in Tampa, FL, moving into analytics engineering. I came to data through analysis, three years turning esports performance numbers into scouting and tactical decisions, and then moved into the systems side: today I&rsquo;m responsible for the ticketing and webstore platforms behind ZooTampa&rsquo;s admissions revenue, from product and pricing setup to vendors and the point-of-sale hardware across the park. That job taught me where operational data comes from and how it breaks.</p>
-                <p>My analytics work is self-driven and public. I hold the Microsoft PL-300 and a LearnSQL certification of competency, and on my own time I ship data tools: real-time fraud detection on PostgreSQL and Airflow, streaming ETL on Databricks, natural-language-to-SQL on DuckDB in the browser, and theme-park attendance forecasting. I&rsquo;m looking for data analyst and analytics engineering roles where I own the path from source system to trusted model.</p>
+                <p>I&rsquo;m a data analyst in Tampa, FL. I came to data through analysis, three years turning esports performance numbers into scouting and tactical decisions, and then moved into the systems side: today I&rsquo;m responsible for the ticketing and webstore platforms behind ZooTampa&rsquo;s admissions revenue, from product and pricing setup to vendors and the point-of-sale hardware across the park. That job taught me where operational data comes from and how it breaks.</p>
+                <p>My analytics work is self-driven and public. I hold the Microsoft PL-300 and a LearnSQL certification of competency, use Power BI and SQL for reporting at ZooTampa, and on my own time ship data tools: a Power BI member segmentation with a dashboard you can open, theme-park attendance forecasting, natural-language-to-SQL on DuckDB in the browser, streaming ETL on Databricks, and a real-time fraud detection pipeline on PostgreSQL and Airflow, now retired. I&rsquo;m looking for data analyst roles first, and data engineering roles second, where I own the path from source system to a trusted dashboard.</p>
                 <p>What I care about is <strong>data people can trust</strong>: clear models, honest metrics, and reporting a non-technical stakeholder can read at a glance, plus the question behind the number: why a channel underperformed, whether a pricing change did what it was supposed to, and what the pipeline missed.</p>
             </div>
         </section>
@@ -685,9 +691,9 @@ ORDER BY min(sort_order);</code></pre>
                 <a href="/assets/loganmansfield.pdf" target="_blank" rel="noopener">Résumé</a>
             </div>
             <p class="footer-ask"><span class="footer-ask__label">Ask an AI about my work:</span>
-                <a href="https://chatgpt.com/?hints=search&amp;q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20analytics%20engineering%20work%3F" target="_blank" rel="noopener">ChatGPT</a>
-                <a href="https://claude.ai/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20analytics%20engineering%20work%3F" target="_blank" rel="noopener">Claude</a>
-                <a href="https://www.perplexity.ai/search/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20analytics%20engineering%20work%3F" target="_blank" rel="noopener">Perplexity</a>
+                <a href="https://chatgpt.com/?hints=search&amp;q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20data%20analytics%20work%3F" target="_blank" rel="noopener">ChatGPT</a>
+                <a href="https://claude.ai/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20data%20analytics%20work%3F" target="_blank" rel="noopener">Claude</a>
+                <a href="https://www.perplexity.ai/search/new?q=What%20does%20https%3A%2F%2Floganmansfield.org%20show%20about%20Logan%20Mansfield%27s%20data%20analytics%20work%3F" target="_blank" rel="noopener">Perplexity</a>
             </p>
         </div>
     </footer>

@@ -189,8 +189,12 @@ def extract(started, offline):
     # Fraud snapshot (published by the Fraud snapshot workflow)
     snapshot = read_json(SNAPSHOT_JSON)
     if isinstance(snapshot, dict) and parse_iso(snapshot.get("generated_at")):
+        retired = any((n.get("freshness") or {}).get("from") == "fraud_snapshot" and (n.get("freshness") or {}).get("retired")
+                      for n in (read_json(MODELS) or {}).get("nodes", {}).values())
         sources.append({"name": "fraud_snapshot", "status": "ok", "as_of": iso(parse_iso(snapshot["generated_at"])),
-                        "detail": "Read data/fraud-snapshot.json, published from Supabase by the Fraud snapshot job."})
+                        "detail": ("Read data/fraud-snapshot.json, the final snapshot of the retired fraud project; it is no longer refreshed."
+                                   if retired else
+                                   "Read data/fraud-snapshot.json, published from Supabase by the Fraud snapshot job.")})
     else:
         snapshot = None
         sources.append({"name": "fraud_snapshot", "status": "failed", "as_of": None,
@@ -354,7 +358,12 @@ def run_checks(con, models, sources, started, pages, snapshot):
                     continue
                 label = f"updated within {fresh['max_hours']} hours"
                 when = parse_iso(as_of) if as_of else None
-                if when is None:
+                if fresh.get("retired"):
+                    # A retired source is frozen on purpose: its last snapshot is final, so the
+                    # check asks only that it is there, not that it is recent.
+                    add(f"{name}.freshness", name, f"final snapshot of a project retired {fresh['retired']}",
+                        when is not None, f"as of {when.date().isoformat()}" if when else "no snapshot")
+                elif when is None:
                     add(f"{name}.freshness", name, label, False, "no successful pull yet")
                 else:
                     hours = (started - when).total_seconds() / 3600
@@ -403,10 +412,14 @@ def run_checks(con, models, sources, started, pages, snapshot):
             "matches" if err is None else err.split("\n")[0], piece=piece)
         ids = [c["id"] for c in checks if c["node"] in spec["tables"] and c.get("piece") in (None, piece)]
         as_ofs = [tables[t]["as_of"] for t in spec["tables"]]
-        limits = [nodes[t]["freshness"]["max_hours"] for t in spec["tables"] if nodes[t].get("freshness")]
+        limits = [nodes[t]["freshness"]["max_hours"] for t in spec["tables"]
+                  if nodes[t].get("freshness") and not nodes[t]["freshness"].get("retired")]
+        retired = any((nodes[t].get("freshness") or {}).get("retired") for t in spec["tables"])
         pieces[piece] = {"as_of": min((a for a in as_ofs if a), default=None)
                          if all(as_ofs) else None,
                          "max_hours": min(limits, default=SITE_MAX_HOURS), "checks": ids}
+        if retired:
+            pieces[piece]["retired"] = True
     captioned = set(captions.TABLE_SOURCES) | set(captions.LIVE_SOURCES)
     for piece in sorted(captioned - set(models["pieces"])):
         broken.append(f"SQL source caption {piece} has no entry under pieces in models.json")
@@ -535,6 +548,8 @@ def trust_badges(run):
             "table": mine[0]["node"] if mine else None,
             "failed": [c["name"] for c in mine if c["status"] != "pass"],
         }
+        if info.get("retired"):
+            out[piece]["retired"] = True
     return out
 
 

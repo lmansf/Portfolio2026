@@ -73,6 +73,8 @@ def column_types():
 
 def test_text(node, t):
     if t["type"] == "freshness":
+        if node["freshness"].get("retired"):
+            return f"final snapshot of a project retired {node['freshness']['retired']}"
         return f"updated within {node['freshness']['max_hours']} hours"
     return data_run.describe_test(t)
 
@@ -111,7 +113,9 @@ def mart(name, node, models, types, ind):
         fact("Owner", esc(node.get("owner", models["owner"]))),
         fact("Built from", chain),
         fact("Lives in", esc(node.get("where", ""))),
-        fact("Freshness", f"Rebuilt every run; expected within {max_hours} hours of {esc(source)}"),
+        fact("Freshness", f"Final snapshot of a project retired {esc(fresh['retired'])}; no longer refreshed"
+             if fresh and fresh.get("retired") else
+             f"Rebuilt every run; expected within {max_hours} hours of {esc(source)}"),
     ]
     if readers:
         facts.append(fact("Shown on", "; ".join(readers)))
