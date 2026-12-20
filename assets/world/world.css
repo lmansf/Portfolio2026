@@ -82,3 +82,61 @@ body.world{margin:0;overflow:hidden}
 .world-noscript{margin:40vh auto 0;max-width:30ch;text-align:center;color:#fff}
 .world-noscript a{color:#ffe2a3}
 .tw-top nav a:not(.tw-classic){color:var(--ink)}.tw-card a{color:inherit}
+
+/* ── Project doorways (Animation & Gameplay): name tags, prompt, panel ── */
+.tw-extags{position:absolute;inset:0;z-index:2;pointer-events:none}
+.tw-extag{position:absolute;left:0;top:0;opacity:0;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 10px;border:0;border-radius:999px;background:rgba(18,26,52,.78);color:#e9fbff;font:600 13px/1 "Schibsted Grotesk",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(159,230,247,.45),0 6px 18px -8px rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .3s,background .2s,box-shadow .2s}
+.tw-extag::before{content:"";width:8px;height:8px;border-radius:50%;background:#9fe6f7;box-shadow:0 0 8px 2px rgba(159,230,247,.8)}
+.tw-extag.seen::before{background:#ffe2a3;box-shadow:0 0 8px 2px rgba(255,226,163,.7)}
+.tw-extag:hover,.tw-extag.near{background:rgba(255,253,248,.95);color:#17222b;box-shadow:0 0 0 2px #9fe6f7,0 8px 22px -8px rgba(0,0,0,.6)}
+.tw-prompt{position:absolute;z-index:5;left:50%;bottom:172px;transform:translate(-50%,12px);opacity:0;pointer-events:none;display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 10px 0 14px;border:0;border-radius:999px;background:#fffdf8;color:#17222b;font:600 16px/1.2 "Schibsted Grotesk",sans-serif;cursor:pointer;box-shadow:0 0 0 3px rgba(159,230,247,.7),0 14px 34px -12px rgba(8,14,40,.7);transition:opacity .25s,transform .3s cubic-bezier(.2,.9,.3,1.4);max-width:calc(100% - 28px)}
+.tw-prompt.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.tw-prompt b{font-weight:700}
+.tw-prompt__txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw-prompt__orb{flex:none;width:14px;height:14px;border-radius:50%;background:#9fe6f7;box-shadow:0 0 12px 3px rgba(127,214,239,.9);animation:tw-orb 1.6s ease-in-out infinite}
+.tw-prompt kbd{flex:none;min-width:30px;height:30px;display:inline-grid;place-items:center;border-radius:9px;background:#17222b;color:#fff;font:600 13px/1 "JetBrains Mono",monospace}
+@keyframes tw-orb{50%{transform:scale(1.25);box-shadow:0 0 18px 5px rgba(127,214,239,.9)}}
+@media(hover:none),(pointer:coarse){.tw-prompt kbd{display:none}.tw-prompt{padding:0 20px 0 16px}}
+.tw.ex-open .tw-prompt{opacity:0;pointer-events:none}
+.tw-ex{position:absolute;z-index:6;left:clamp(14px,3vw,36px);bottom:150px;width:min(390px,calc(100% - 28px));max-height:calc(100svh - 300px);overflow:auto;padding:22px 22px 20px;border-radius:22px;background:#fffdf8;color:#17222b;box-shadow:0 0 0 1px rgba(159,230,247,.6),0 28px 70px -24px rgba(8,14,40,.75);opacity:0;transform:translateY(12px) scale(.98);transform-origin:50% 100%;transition:opacity .22s,transform .3s cubic-bezier(.2,.9,.3,1.2)}
+.tw-ex.on{opacity:1;transform:none}
+.tw-ex small{display:block;padding-right:40px;font:600 12.5px/1.3 "JetBrains Mono",monospace;color:#1d8f86}
+.tw-ex h2{margin:8px 0 8px;font-size:clamp(23px,2.3vw,28px);line-height:1.1;letter-spacing:-.025em}
+.tw-ex p{margin:0 0 16px;color:#4b5966}
+.tw-ex__close{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;border-radius:50%;background:#f1ede3;color:#17222b;font:500 26px/1 "Schibsted Grotesk",sans-serif;cursor:pointer}
+.tw-ex__links{display:flex;flex-wrap:wrap;gap:8px}
+.tw-ex__links a{min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:12px;font-weight:600;text-decoration:none;color:#17222b;background:#f1ede3;transition:transform .3s cubic-bezier(.2,.9,.3,1.4)}
+.tw-ex__links a:first-child{background:#17222b;color:#fff}
+.tw-ex__links a:hover{transform:translateY(-2px)}
+.tw-ex__none{font-size:14.5px;color:#6b7884}
+@media(max-width:760px){
+  .tw-ex{left:10px;right:10px;width:auto;top:auto;bottom:10px;max-height:62svh;border-radius:22px 22px 18px 18px;transform-origin:50% 100%}
+  .tw.ex-open .tw-card,.tw.ex-open .tw-stops{visibility:hidden}
+  .tw-prompt{bottom:136px;font-size:16.5px}
+  .tw-extag{font-size:12.5px;min-height:30px}
+}
+/* Ring pickup: an icon on screen while the owl carries it */
+.tw-ringhud{position:absolute;z-index:4;right:clamp(14px,3vw,36px);top:84px;margin:0;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:16px;background:rgba(23,34,43,.88);color:#fff;font:500 14px/1.25 "Schibsted Grotesk",sans-serif;opacity:0;transform:translateY(-8px) scale(.9);pointer-events:none;transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.3,1.6)}
+.tw-ringhud.on{opacity:1;transform:none}
+.tw-ringhud svg{width:30px;height:30px;fill:none;stroke:#ffcf6a;stroke-width:3.2;filter:drop-shadow(0 0 5px rgba(255,207,106,.9))}
+.tw-ringhud.on svg{animation:tw-ring 1.8s ease-in-out infinite}
+.tw-ringhud b{display:block;font-weight:700;color:#ffcf6a}
+@keyframes tw-ring{50%{transform:rotate(18deg) scale(1.12)}}
+@media(max-width:1180px){.tw-ringhud{top:150px}}
+@media(max-width:760px){.tw-ringhud{top:auto;bottom:196px;right:10px}}
+/* Coach: step two explains the rings */
+.tw-coach__ex{display:none}
+.tw-coach.ex{top:auto;bottom:210px;transform:translate(-50%,0)}
+.tw-coach.ex .tw-coach__touch,.tw-coach.ex .tw-coach__keys{display:none}
+.tw-coach.ex .tw-coach__ex{display:inline}
+.tw-coach.ex .tw-coach__hand{border-color:#9fe6f7;box-shadow:0 0 12px 2px rgba(159,230,247,.8)}
+.tw-coach.gone{opacity:0}
+@media(prefers-reduced-motion:reduce){.tw-prompt__orb,.tw-ringhud.on svg{animation:none}}
+.tw-extag.far{gap:0;padding:0;min-height:0;width:22px;height:22px;justify-content:center;background:rgba(18,26,52,.55)}
+.tw-extag.far span{display:none}
+.tw-extag.far:hover span{display:inline}
+.tw-extag.far:hover{width:auto;padding:0 12px 0 10px;gap:6px}
+
+.tw.ex-open .tw-card{opacity:0;pointer-events:none}
+@media(max-width:760px){.tw-coach{top:auto;bottom:200px;transform:translate(-50%,0)}.tw-coach.gone{transform:translate(-50%,10px)}}
+.tw-stats{position:absolute;z-index:9;left:10px;top:50%;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.7);color:#9fe6f7;font:12px/1.4 "JetBrains Mono",monospace;pointer-events:none}
