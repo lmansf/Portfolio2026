@@ -9,9 +9,9 @@
 // are no model files to download.
 import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence, sign, homeTree, gate, flamingo, pond, arena, plant, forecast, duckPond, postbox, tick } from './kit.js';
 import { model } from './models.js';
-import { makeBloom, burst } from './fx.js';
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
+import { makeBloom, burst } from './fx.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase } from './twilight.js';
 
 const ISLANDS = [
@@ -473,7 +473,7 @@ export function init(root) {
     if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
       tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; scene.attach(ws.ring); emit('ring-pickup'); ex.burst(tv.clone().setY(tv.y - .3), '#ffcf6a'); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; scene.attach(ws.ring); emit('ring-pickup'); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
@@ -641,10 +641,12 @@ export function init(root) {
     g.userData.dress.children.forEach(ch => visit(ch, 0));
     return out;
   });
-  const occS = new THREE.Vector3();
+  const occS = new THREE.Vector3(), occBox = new THREE.Box3();
   occluders = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
     if (!o.isMesh || !o.visible) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
-    o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return; out.push(o); }); return out; });
+    o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
+    // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
+    occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5) return; out.push(o); }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
@@ -796,7 +798,7 @@ export function init(root) {
     if (fx) fx.render(); else renderer.render(scene, camera);
   }
   function frame(dtO, skipDraw) {
-    const fT0 = performance.now();
+    const fT0 = performance.now(); if (STATS && !skipDraw) renderer.info.reset();
     const dt = dtO !== undefined ? dtO : Math.min(clock.getDelta(), .05); if (dtO !== undefined) clock.elapsedTime += dtO;
     const t = clock.elapsedTime, k = 1 - Math.pow(.02, dt);
     focus.lerp(focusTo, k); dist += (distTo - dist) * k;
@@ -858,7 +860,6 @@ export function init(root) {
       lookTmp.set(camera.position.x, owl.position.y, camera.position.z); owl.lookAt(lookTmp);
       aState = { onGround: true };
     }
-    for (let i = bursts.length - 1; i >= 0; i--) if (!bursts[i](dt)) bursts.splice(i, 1);
     // Arrived at (or stuck on the way to) a project you tapped: open it.
     if (pendingEx && fly >= 1 && mode === 'walk' && !airborne) {
       const d = Math.hypot(pendingEx.world.x - owl.position.x, pendingEx.world.z - owl.position.z);
@@ -867,6 +868,7 @@ export function init(root) {
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
     anim.update(dt, t, aState);
+    for (let i = bursts.length - 1; i >= 0; i--) if (!bursts[i](dt)) bursts.splice(i, 1);
     if (skipDraw) placeCamera(dt); else { draw(dt); instrument(fT0); }
   }
 
@@ -904,7 +906,7 @@ export function init(root) {
   // part and critter transforms in window.__animlog (last 600 frames).
   const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search);
   let statsEl = null, statsN = 0, statsT = performance.now(), statsMs = 0;
-  if (STATS) { statsEl = document.createElement('pre'); statsEl.className = 'tw-stats'; wrap.append(statsEl); renderer.info.autoReset = true; }
+  if (STATS) { statsEl = document.createElement('pre'); statsEl.className = 'tw-stats'; wrap.append(statsEl); renderer.info.autoReset = false; } // counts every pass (bloom included) per frame
   const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
   function instrument(t0) {
     if (STATS) { statsN++; statsMs += performance.now() - t0; const now = performance.now(); if (now - statsT > 500) { const i = renderer.info; statsEl.textContent = `fps ${(statsN * 1000 / (now - statsT)).toFixed(0)}  frame ${(statsMs / statsN).toFixed(1)} ms\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(1)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}`; statsN = 0; statsMs = 0; statsT = now; } }

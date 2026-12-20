@@ -99,11 +99,11 @@ export function createExhibits(opts) {
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { t: { value: 0 }, c: { value: SPIRIT.clone() } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
-    fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float a = pow(1.-vU.y, 1.8)*.26; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(c, a); }' });
+    fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float a = pow(1.-vU.y, 2.)*.16; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(c, a); }' });
   const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .2, 1.9, 20, 1, true).translate(0, 1.1, 0), beamMat, N);
-  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshBasicMaterial({ color: CORE, toneMapped: false }), N);
+  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshBasicMaterial({ color: CORE.clone().lerp(SPIRIT, .5).multiplyScalar(.85), toneMapped: false }), N);
   const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), color: SPIRIT, size: .55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), color: SPIRIT, size: .4, opacity: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   // Invisible, generous hit shapes so a tap anywhere near the marker counts.
   const hit = new THREE.InstancedMesh(new THREE.CylinderGeometry(.38, .38, 1.1, 10).translate(0, .55, 0), new THREE.MeshBasicMaterial({ visible: false }), N);
   for (const m of [disc, ring, beam, orb, hit]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; scene.add(m); }
