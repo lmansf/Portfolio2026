@@ -4,5 +4,12 @@
 import { html, init } from './world.js';
 const stage = document.getElementById('stage');
 stage.innerHTML = html;
-init(stage);
-document.documentElement.classList.add('world-ready');
+try {
+  init(stage);
+  document.documentElement.classList.add('world-ready');
+} catch (e) {
+  // No working WebGL (switched off, or no GPU): the islands can't draw, so
+  // open the classic site rather than leave an empty sky.
+  console.error(e);
+  location.replace('/?view=classic');
+}
