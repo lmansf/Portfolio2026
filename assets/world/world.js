@@ -10,7 +10,7 @@
 import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence, sign, homeTree, gate, flamingo, pond, arena, plant, forecast, duckPond, postbox, tick } from './kit.js';
 import { model } from './models.js';
 import { makeBloom, burst } from './fx.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -270,7 +270,6 @@ function dress(def) {
     // Lantern strings between the towers.
     for (const [a, b] of [[[.35, 2.2, -1.3], [-1.55, 1.25, -1.05]], [[.35, 2.0, -1.3], [1.85, 1.45, -.55]], [[1.85, 1.3, -.55], [2.2, 1.0, .85]], [[-1.55, 1.2, -1.05], [-2.3, 1.2, .05]]])
       deco.add(lanternString(new THREE.Vector3(...a), new THREE.Vector3(...b), .3, 8));
-    const dp = duckPond(); dp.position.set(-1.3, 0, 1.35); g.add(dp); g.userData.dp = dp;
     const l1 = twLantern(true); l1.position.set(.95, 0, .45); g.add(l1);
     g.userData.screens = screens;
     perch.set(.4, 0, .75);
@@ -358,7 +357,7 @@ export function init(root) {
   const islets = [], bridges = [];
   const isles = ISLANDS.map((def, i) => {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
-    grp.add(island(def.r, i * 1.7 + .4, def.id === 'data' ? 'city' : 'grass'));
+    grp.add(islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass'));
     grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : 650, [], def.id === 'data' ? def.r * .8 : 0));
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
@@ -379,7 +378,7 @@ export function init(root) {
   });
   // Islets: scenery only, no label, no ring, no beacon. The owl can still land on them.
   for (const [x, y, z, r] of ISLETS) {
-    const gi = island(r, x, 'grass'); gi.position.set(x, y, z); gi.add(grassField(r * .85, 140));
+    const gi = islandBase(r, x, 'grass', r >= 1 ? { spring: { at: [-.1, .05], r: .3, toward: 2.56 } } : {}); gi.position.set(x, y, z); gi.add(grassField(r * .85, 140, gi.userData.grassAvoid));
     const t = twTree(.45 + r * .25); t.position.set((rnd() - .5) * r * .5, 0, (rnd() - .5) * r * .5); gi.add(t);
     if (r > .8) { const k = twRock(1); k.position.set(r * .4, 0, -r * .3); gi.add(k); }
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
@@ -410,10 +409,10 @@ export function init(root) {
   // A waterfall off the data island's rim.
   const dataIsle = isles[0], fallFrom = new THREE.Vector3(2.15, -.05, 2.75);
   const fallGeo = new THREE.BoxGeometry(.05, .2, .05), fallMat = new THREE.MeshStandardMaterial({ color: '#bfefff', emissive: '#7fd6ef', emissiveIntensity: .7, transparent: true, opacity: .85 });
-  const fall = new THREE.InstancedMesh(fallGeo, fallMat, 90); dataIsle.add(fall);
+  const fall = new THREE.InstancedMesh(fallGeo, fallMat, 90); fall.visible = false;
   const fallSeeds = Array.from({ length: 90 }, () => [rnd(), (rnd() - .5) * .35, (rnd() - .5) * .25]);
   const brook = new THREE.CatmullRomCurve3([[-1.3, .03, 1.35], [-.2, .03, 1.9], [1.1, .03, 2.15], [2.2, .03, 2.8]].map(p => new THREE.Vector3(...p)));
-  const stream = mesh(new THREE.TubeGeometry(brook, 30, .14, 6), SM('#3a7a9a', { roughness: .15, emissive: '#1e4a66', emissiveIntensity: .5 })); stream.scale.y = .25; dataIsle.add(stream);
+  
 
   // The owl.
   const owl = buildOwl(); owl.scale.setScalar(.17); scene.add(owl);
