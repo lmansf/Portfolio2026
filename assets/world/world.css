@@ -139,3 +139,4 @@ body.world{margin:0;overflow:hidden}
 
 .tw.ex-open .tw-card{opacity:0;pointer-events:none}
 @media(max-width:760px){.tw-coach{top:auto;bottom:200px;transform:translate(-50%,0)}.tw-coach.gone{transform:translate(-50%,10px)}}
+.tw-stats{position:absolute;z-index:9;left:10px;top:50%;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.7);color:#9fe6f7;font:12px/1.4 "JetBrains Mono",monospace;pointer-events:none}

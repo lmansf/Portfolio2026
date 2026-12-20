@@ -402,9 +402,12 @@ export function init(root) {
   // Project doorways: walk into a glowing ring (or tap it, or its name tag)
   // and the project opens in a panel with its links.
   let pendingEx = null;
+  // Readable events for QA and the studio (ring pickup, panel open, bursts):
+  // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
+  const emit = (type, detail = {}) => { const ev = { type, t: +performance.now().toFixed(0), ...detail }; (window.__worldEvents = window.__worldEvents || []).push(ev); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); wrap.dispatchEvent(new CustomEvent('world:event', { detail: ev, bubbles: true })); };
   const ex = createExhibits({ scene, isles, wrap, camera, reduce,
     onWalkTo: (pos, e) => walkToExhibit(e),
-    onOpen: () => { anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
+    onOpen: e => { emit('panel-open', { id: e.id }); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {
     coachTo(1); if (mode !== 'walk') setMode('walk');
     keys.clear();
@@ -467,12 +470,12 @@ export function init(root) {
     if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
       tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; scene.attach(ws.ring); ex.burst(tv.clone().setY(tv.y - .3), '#ffcf6a'); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; scene.attach(ws.ring); emit('ring-pickup'); ex.burst(tv.clone().setY(tv.y - .3), '#ffcf6a'); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
-    if (tk.holding && !tk.on && cur === wsI && d < .9) { setOn(true, t); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Owl OS is awake'; toastSay('The ring woke up Owl OS. Look who came to see.'); }
-    if (tk.on && (d > 1.6 || !tk.holding || cur !== wsI)) { setOn(false, t); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Bring it to the computer'; }
+    if (tk.holding && !tk.on && cur === wsI && d < .9) { setOn(true, t); emit('owl-os-on'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Owl OS is awake'; toastSay('The ring woke up Owl OS. Look who came to see.'); }
+    if (tk.on && (d > 1.6 || !tk.holding || cur !== wsI)) { setOn(false, t); emit('owl-os-off'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Bring it to the computer'; }
     if (tk.holding && cur !== wsI) returnRing();
     if (tk.crow === 'in' || tk.crow === 'out') {
       if (tk.crow === 'in') perchTop(tk.to);
@@ -790,6 +793,7 @@ export function init(root) {
     renderer.render(scene, camera);
   }
   function frame(dtO, skipDraw) {
+    const fT0 = performance.now();
     const dt = dtO !== undefined ? dtO : Math.min(clock.getDelta(), .05); if (dtO !== undefined) clock.elapsedTime += dtO;
     const t = clock.elapsedTime, k = 1 - Math.pow(.02, dt);
     focus.lerp(focusTo, k); dist += (distTo - dist) * k;
@@ -859,7 +863,7 @@ export function init(root) {
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
     anim.update(dt, t, aState);
-    if (skipDraw) placeCamera(dt); else draw(dt);
+    if (skipDraw) placeCamera(dt); else { draw(dt); instrument(fT0); }
   }
 
   // Baked light (Blender, Cycles): each island's ground has the light it
@@ -892,6 +896,19 @@ export function init(root) {
   blob.renderOrder = 2; scene.add(blob);
   const blobTick = () => { const gr = ground(owl.position.x, owl.position.z); blob.visible = !!(gr && !gr.blocked) && wrap.dataset.baked === 'yes'; if (blob.visible) { blob.position.set(owl.position.x, gr.y + .035, owl.position.z); const h = Math.max(0, owl.position.y - gr.y); blob.scale.setScalar(Math.max(.4, 1 - h * .3)); blob.material.opacity = .4 * Math.max(.2, 1 - h * .4); } };
 
+  // ?stats: frame time and renderer counts on screen. ?animlog: per-frame owl
+  // part and critter transforms in window.__animlog (last 600 frames).
+  const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search);
+  let statsEl = null, statsN = 0, statsT = performance.now(), statsMs = 0;
+  if (STATS) { statsEl = document.createElement('pre'); statsEl.className = 'tw-stats'; wrap.append(statsEl); renderer.info.autoReset = true; }
+  const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
+  function instrument(t0) {
+    if (STATS) { statsN++; statsMs += performance.now() - t0; const now = performance.now(); if (now - statsT > 500) { const i = renderer.info; statsEl.textContent = `fps ${(statsN * 1000 / (now - statsT)).toFixed(0)}  frame ${(statsMs / statsN).toFixed(1)} ms\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(1)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}`; statsN = 0; statsMs = 0; statsT = now; } }
+    if (ANIMLOG) { const u = owl.userData, L = (window.__animlog = window.__animlog || []);
+      L.push({ t: +clock.elapsedTime.toFixed(3), pos: r3(owl.position), yaw: +owl.rotation.y.toFixed(3), rigPos: r3(u.rig.position), rigRot: r3(u.rig.rotation), rigScale: r3(u.rig.scale), wingL: r3(u.wingL.rotation), wingR: r3(u.wingR.rotation), neck: r3(u.neck.rotation), lid: +u.lids[0].rotation.x.toFixed(3),
+        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state) });
+      if (L.length > 600) L.shift(); }
+  }
   // Test hook for the studio's QA scripts (?debug only).
   if (/[?&]debug\b/.test(location.search)) window.__world = { owl, isles, ex, colliders, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow }; } };
   size();

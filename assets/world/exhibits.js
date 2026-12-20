@@ -165,6 +165,7 @@ export function createExhibits(opts) {
   shock.renderOrder = 6; scene.add(shock);
   let sparkT = -1;
   function burst(at, color = '#ffe2a3') {
+    wrap.dispatchEvent(new CustomEvent('world:event', { bubbles: true, detail: { type: 'burst', color, at: [+at.x.toFixed(2), +at.y.toFixed(2), +at.z.toFixed(2)] } }));
     if (reduce && reduce.matches) return;
     sparkMat.color.set(color); shock.material.color.set(color);
     for (let i = 0; i < SPARKS; i++) {
