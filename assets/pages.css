@@ -2102,3 +2102,222 @@ html.text-mode .scroll-pipe { display: none !important; }
     .tl__tip { display: none; }
     .tl__box--work { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ──────────────────── Fraud dashboard (Home) ────────────────────
+ * Drawn by assets/home-dash.js from /data/fraud-snapshot.json, aggregates
+ * only. The four tiles are plain text in the markup, so they read without
+ * JavaScript; the charts replace short fallback sentences once drawn.
+ * Colours come from the tokens: bars in the site's teal, the rules in the
+ * same light graphite /live uses (3:1 on panels in Day and Night). */
+.hdash {
+    --hdash-rules: #8a959d;
+    --hdash-model: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+    .hdash { --hdash-rules: #66737b; }
+}
+.hdash__intro {
+    max-width: 62ch;
+    margin: 0 0 1.25rem;
+    color: var(--ink-2);
+    line-height: 1.6;
+}
+.hdash__window {
+    display: block;
+    margin-top: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+}
+.hdash__tiles {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0 0 1rem;
+}
+@media (min-width: 800px) { .hdash__tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hdash__tile {
+    padding: 0.9rem 1rem;
+    background: var(--surface-1);
+    border: var(--bw) solid var(--hairline);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-sm);
+}
+.hdash__tile dt {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-3);
+}
+.hdash__tile dd { margin: 0; }
+.hdash__num {
+    margin-top: 0.2rem !important;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(1.45rem, 3vw, 1.9rem);
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--ink-1);
+    font-variant-numeric: tabular-nums;
+}
+.hdash__of {
+    margin-top: 0.2rem !important;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+}
+.hdash__grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 800px) {
+    .hdash__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hdash__panel--wide { grid-column: 1 / -1; }
+}
+.hdash__panel {
+    margin: 0;
+    padding: 1rem 1.1rem 1.1rem;
+    background: var(--surface-1);
+    border: var(--bw) solid var(--hairline);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+}
+.hdash__panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+.hdash__panel-title {
+    font-weight: 700;
+    color: var(--ink-1);
+}
+.hdash__switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.2rem;
+    background: var(--surface-2);
+    border-radius: var(--r-md);
+}
+.hdash__switch-btn {
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.35rem 0.65rem;
+    border: 0;
+    border-radius: calc(var(--r-md) - 3px);
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+.hdash__switch-btn:hover { color: var(--ink-1); }
+.hdash__switch-btn[aria-pressed="true"] {
+    background: var(--surface-1);
+    color: var(--accent-ink);
+    box-shadow: var(--shadow-sm);
+}
+.hdash__switch-btn:focus-visible,
+.hdash__chart:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+.hdash__chart { border-radius: var(--r-sm); }
+.hdash__svg {
+    display: block;
+    width: 100%;
+    height: clamp(170px, 26vw, 230px);
+    overflow: visible;
+}
+.hdash__svg .hdash__gridline { stroke: var(--rule-soft); stroke-width: 1; }
+.hdash__svg .hdash__base { stroke: var(--hairline); stroke-width: 1; }
+.hdash__tick {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    fill: var(--ink-3);
+}
+.hdash__bar { fill: var(--accent); opacity: 0.55; }
+.hdash__bar.is-selected { opacity: 1; }
+.hdash__hit { fill: transparent; cursor: pointer; }
+.hdash__readout {
+    min-height: 1.4em;
+    margin: 0.6rem 0 0;
+    font-size: 0.9rem;
+    color: var(--ink-1);
+    font-variant-numeric: tabular-nums;
+}
+.hdash__bars {
+    display: grid;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hdash__bar-row { display: grid; gap: 0.3rem; }
+.hdash__bar-head,
+.hdash__pair-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+}
+.hdash__bar-name { font-weight: 600; color: var(--ink-1); }
+.hdash__bar-value,
+.hdash__pair-value {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.hdash__track {
+    height: 10px;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+}
+.hdash__fill {
+    height: 100%;
+    min-width: 2px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+}
+.hdash__fill--rules { background: var(--hdash-rules); }
+.hdash__fill--model { background: var(--hdash-model); }
+.hdash__compare { display: grid; gap: 1rem; }
+.hdash__pair { display: grid; gap: 0.4rem; }
+.hdash__pair-label {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-3);
+}
+.hdash__pair-row {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+    align-items: center;
+}
+.hdash__pair-name { color: var(--ink-1); font-weight: 600; }
+.hdash__note,
+.hdash__foot {
+    margin: 0.75rem 0 0;
+    font-size: 0.8rem;
+    color: var(--ink-3);
+}
+.hdash__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-top: 1rem;
+    font-size: 0.875rem;
+}
+.hdash__fallback { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
+.hdash.is-drawn .hdash__fallback { display: none; }
+html.text-mode .hdash__grid { display: none; }
+@media print {
+    .hdash__panel, .hdash__tile { box-shadow: none; break-inside: avoid; }
+    .hdash__switch { display: none; }
+    .hdash__bar, .hdash__fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
