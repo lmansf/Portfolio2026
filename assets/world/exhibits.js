@@ -1,0 +1,241 @@
+// Project doorways (Animation & Gameplay team). Every project on the site has a
+// place in the world you can walk up to: a glowing ring on the ground with a
+// soft beam of light and a floating orb above it, plus a name tag. Walk into
+// the ring and a prompt appears ("Open Owl Park", E or tap); open it and a
+// panel shows what the project is, with its links. Tap a ring or its name tag
+// from anywhere on the island and the owl walks there and opens it.
+//
+// Where each project sits is data (EXHIBITS below, island-local x/z), so the
+// Level & Experience Designer can move them in one place. Copy follows the
+// site's rules and the projects page; keep it in step with projects.html.
+import * as THREE from './vendor/three.module.min.js';
+
+export const EXHIBITS = [
+  // Data work (hub): the featured three, then the rest of the data projects.
+  { id: 'fraud', isle: 'data', at: [.6, -.3], title: 'Fraud Detection Pipeline', tag: 'Retired',
+    text: 'Ran Oct 14 to Nov 23, 2026, now retired. Its real-time model scored every simulated webstore checkout as it landed in Supabase and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. The big screen on the tower plays its data.',
+    links: [['Final numbers', '/live'], ['Project details', '/projects#fraud'], ['GitHub', 'https://github.com/lmansf/fraud-detection-pipeline']] },
+  { id: 'quack-query', isle: 'data', at: [-2.3, .75], title: 'Quack Query', tag: 'Live',
+    text: 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.',
+    links: [['Open the app', 'https://quack-query.vercel.app'], ['GitHub', 'https://github.com/lmansf/Quack-Query']] },
+  { id: 'attendance', isle: 'data', at: [2.1, .2], title: 'Attendance Forecasting', tag: '2026',
+    text: 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.',
+    links: [['GitHub', 'https://github.com/lmansf/Attendance-Projections'], ['Project details', '/projects#attendance']] },
+  { id: 'rfm', isle: 'data', at: [1.45, 1.35], title: 'Member Segmentation (RFM)', tag: '',
+    text: 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.',
+    links: [['Open the dashboard', 'https://member-segmentation-analysis.vercel.app'], ['GitHub', 'https://github.com/lmansf/Member-Segmentation-Analysis']] },
+  { id: 'usl', isle: 'data', at: [-1.1, -.35], title: 'USL Attendance Forecasting', tag: '',
+    text: 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw, staging, marts).',
+    links: [['GitHub', 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'], ['Project details', '/projects#usl']] },
+  { id: 'nowcast', isle: 'data', at: [-.55, -1.75], title: 'Attendance Nowcast', tag: '',
+    text: 'A Kalman-filter nowcast of daily theme-park attendance: predict from yesterday’s state, then correct with today’s partial signals, weighting each by its uncertainty.',
+    links: [['GitHub', 'https://github.com/lmansf/Attendance-Nowcast'], ['Project details', '/projects#nowcast']] },
+  { id: 'roll-call', isle: 'data', at: [1.55, -1.6], title: 'Roll Call', tag: '',
+    text: 'A daily manatee-count pipeline for Blue Spring State Park, built around its data-quality layer: freshness, volume, distribution, and cross-source checks that quarantine suspect observations.',
+    links: [['GitHub', 'https://github.com/lmansf/Manatee-Role-Call'], ['Project details', '/projects#roll-call']] },
+  { id: 'owl-park-pipeline', isle: 'data', at: [-2.6, -.75], title: 'Owl Park Data Architecture', tag: 'Archived',
+    text: 'The first Owl Park: a simulated ticket-sales ecosystem where agents role-played customers, Supabase stored the orders, Microsoft Fabric modeled them medallion-style, and Power BI turned them into dashboards.',
+    links: [['Architecture diagram', '/owl-park'], ['Project details', '/projects#owl-park-pipeline']] },
+  // Games & software, around the great oak.
+  { id: 'owl-park', isle: 'oak', at: [1.35, 1.25], title: 'Owl Park', tag: 'Live',
+    text: 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.',
+    links: [['Visit the park', 'https://exploreowlpark.com'], ['Project details', '/projects#owl-park']] },
+  { id: 'patch-board', isle: 'oak', at: [-.25, 1.55], title: 'Patch Board', tag: 'Live',
+    text: 'Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.',
+    links: [['Open the app', 'https://software-cve-detection.vercel.app'], ['Project details', '/projects#patch-board']] },
+  { id: 'crow-game', isle: 'oak', at: [-.95, 1.15], title: 'Crow Game', tag: 'In progress',
+    text: 'An endless runner in the making: an Everglades crow lost in Miami’s sewers, chased by a cat.', links: [] },
+  { id: 'lighthouse', isle: 'oak', at: [.55, 1.85], title: 'Lighthouse', tag: 'v0.15',
+    text: 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read.',
+    links: [['lhvault.app', 'https://lhvault.app'], ['GitHub', 'https://github.com/lmansf/lighthouse']] },
+  { id: 'efrog', isle: 'oak', at: [-1.55, .35], title: 'eFrog', tag: 'Retired',
+    text: 'An audio-classification model that identified 19 Floridian frog species from a recording. The web app is retired; the model and code are still on GitHub.',
+    links: [['GitHub', 'https://github.com/lmansf/efrog']] },
+  // Hardware & AI tinkering.
+  { id: 'owl-os', isle: 'workshop', at: [-.2, .95], title: 'Owl OS', tag: 'Tinkering',
+    text: 'A custom look for BlackArch Linux. Bring the ring to this computer and see what happens.', links: [] },
+  { id: 'ring-unlock', isle: 'workshop', at: [1.05, .85], title: 'Ring Unlock', tag: 'Tinkering',
+    text: 'A smart ring as the key for a tablet’s security update. The ring is on the desk: walk over it to pick it up.', links: [] },
+  { id: 'cat-finder', isle: 'workshop', at: [1.25, -.2], title: 'Wi-Fi Cat Finder', tag: 'In progress',
+    text: 'Finding the cat through walls from Wi-Fi signals.', links: [] },
+  // Career: about and résumé.
+  { id: 'resume', isle: 'about', at: [-.2, .55], title: 'Résumé', tag: 'PDF',
+    text: 'PL-300 (Power BI Data Analyst Associate), a LearnSQL SQL certificate and Fabric in a Day. Based in Tampa, FL.',
+    links: [['Open the résumé', '/resume']] },
+  { id: 'zootampa', isle: 'about', at: [1.2, .42], title: 'ZooTampa', tag: '2022 to now',
+    text: 'IT Point of Sale Systems Analyst since 2024: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals. Before that, Guest Engagement Coordinator (2022 to 2024): overhauled the department’s reporting, saving about four coordinator hours a week.',
+    links: [['Résumé', '/resume']] },
+  { id: 'esports', isle: 'about', at: [-1.35, .3], title: 'Excel Esports', tag: '2019 to 2022',
+    text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
+  { id: 'contact', isle: 'about', at: [.95, 1.35], title: 'Get in touch', tag: '',
+    text: 'The postbox reaches Logan directly.',
+    links: [['Email me', 'mailto:lmansf96@gmail.com'], ['LinkedIn', 'https://www.linkedin.com/in/lmansf96'], ['GitHub', 'https://github.com/lmansf']] },
+];
+
+const SPIRIT = new THREE.Color('#9fe6f7'), CORE = new THREE.Color('#e9fbff');
+const REACH = .62;      // how close the owl must be for the prompt
+const TAG_RANGE = 5.5;  // name tags show within this distance of the owl
+const TAG_FULL = 2.6;   // closer than this the tag shows its name; farther, just a dot
+
+function radialTex(inner = 'rgba(255,255,255,1)', mid = 'rgba(200,245,255,.35)') {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, inner); g.addColorStop(.35, mid); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// Builds the markers (five instanced draws for all of them) and the panel.
+// opts: { scene, isles (groups with userData.def.id), wrap, camera, reduce,
+//         onWalkTo(worldPos, exhibit), onOpen(exhibit), say(msg) }
+export function createExhibits(opts) {
+  const { scene, isles, wrap, camera, reduce } = opts;
+  const list = EXHIBITS.map(e => ({ ...e, group: isles.find(g => g.userData.def.id === e.isle) })).filter(e => e.group);
+  const N = list.length;
+  list.forEach((e, i) => { e.i = i; e.local = new THREE.Vector3(e.at[0], 0, e.at[1]); e.world = new THREE.Vector3(); e.near = 0; e.seen = false; });
+
+  // ── Markers ──
+  const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.9)', 'rgba(160,235,255,.35)'), color: SPIRIT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const disc = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 32).rotateX(-Math.PI / 2), discMat, N);
+  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: SPIRIT, toneMapped: false }), N);
+  const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { t: { value: 0 }, c: { value: SPIRIT.clone() } },
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
+    fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float a = pow(1.-vU.y, 1.8)*.26; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(c, a); }' });
+  const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .2, 1.9, 20, 1, true).translate(0, 1.1, 0), beamMat, N);
+  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshBasicMaterial({ color: CORE, toneMapped: false }), N);
+  const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), color: SPIRIT, size: .55, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  // Invisible, generous hit shapes so a tap anywhere near the marker counts.
+  const hit = new THREE.InstancedMesh(new THREE.CylinderGeometry(.38, .38, 1.1, 10).translate(0, .55, 0), new THREE.MeshBasicMaterial({ visible: false }), N);
+  for (const m of [disc, ring, beam, orb, hit]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; scene.add(m); }
+  halo.frustumCulled = false; scene.add(halo);
+  disc.renderOrder = 3; beam.renderOrder = 4; halo.renderOrder = 5;
+
+  // ── Name tags (DOM, tappable) ──
+  const tagBox = document.createElement('div'); tagBox.className = 'tw-extags'; wrap.querySelector('.tw-labels').after(tagBox);
+  list.forEach(e => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tw-extag'; b.tabIndex = -1;
+    b.innerHTML = `<span></span>`; b.firstChild.textContent = e.title;
+    b.addEventListener('click', ev => { ev.stopPropagation(); opts.onWalkTo(e.world, e); });
+    tagBox.append(b); e.tagEl = b;
+  });
+
+  // ── Prompt and panel ──
+  const prompt = document.createElement('button'); prompt.type = 'button'; prompt.className = 'tw-prompt';
+  prompt.innerHTML = '<span class="tw-prompt__orb" aria-hidden="true"></span><span class="tw-prompt__txt">Open <b></b></span><kbd aria-hidden="true">E</kbd>';
+  wrap.append(prompt);
+  const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'false'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
+  wrap.append(panel);
+  let nearest = null, openEx = null, lastFocus = null;
+  prompt.addEventListener('click', () => { if (nearest) open(nearest); });
+
+  function open(e) {
+    openEx = e; e.seen = true; lastFocus = document.activeElement;
+    const isleLabel = e.group.userData.def.label;
+    panel.innerHTML = `<button class="tw-ex__close" type="button" aria-label="Close">×</button><small></small><h2 id="tw-ex-title"></h2><p></p><div class="tw-ex__links"></div>`;
+    panel.querySelector('small').textContent = e.tag ? `${isleLabel} · ${e.tag}` : isleLabel;
+    panel.querySelector('h2').textContent = e.title;
+    panel.querySelector('p').textContent = e.text;
+    const box = panel.querySelector('.tw-ex__links');
+    if (!e.links.length) { const n = document.createElement('span'); n.className = 'tw-ex__none'; n.textContent = 'No page for this one yet.'; box.append(n); }
+    for (const [label, href] of e.links) {
+      const a = document.createElement('a'); a.href = href; a.textContent = label;
+      if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; a.textContent += ' ↗'; }
+      box.append(a);
+    }
+    panel.querySelector('.tw-ex__close').addEventListener('click', close);
+    panel.hidden = false; wrap.classList.add('ex-open');
+    requestAnimationFrame(() => panel.classList.add('on'));
+    (panel.querySelector('.tw-ex__links a') || panel.querySelector('.tw-ex__close')).focus({ preventScroll: true });
+    burst(e.world);
+    opts.onOpen && opts.onOpen(e);
+  }
+  function close() {
+    if (!openEx) return; openEx = null; panel.classList.remove('on'); wrap.classList.remove('ex-open');
+    setTimeout(() => { if (!openEx) panel.hidden = true; }, reduce && reduce.matches ? 0 : 220);
+    if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+  }
+  addEventListener('keydown', ev => { if (ev.key === 'Escape' && openEx) { ev.preventDefault(); close(); } });
+
+  // ── A little burst of light when something opens or is picked up ──
+  const SPARKS = 28, sparkGeo = new THREE.BufferGeometry(), sparkPos = new Float32Array(SPARKS * 3), sparkVel = new Float32Array(SPARKS * 3);
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  const sparkMat = new THREE.PointsMaterial({ map: radialTex(), color: '#ffe2a3', size: .16, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const sparks = new THREE.Points(sparkGeo, sparkMat); sparks.frustumCulled = false; sparks.renderOrder = 6; scene.add(sparks);
+  const shock = new THREE.Mesh(new THREE.TorusGeometry(.3, .02, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a3', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  shock.renderOrder = 6; scene.add(shock);
+  let sparkT = -1;
+  function burst(at, color = '#ffe2a3') {
+    if (reduce && reduce.matches) return;
+    sparkMat.color.set(color); shock.material.color.set(color);
+    for (let i = 0; i < SPARKS; i++) {
+      sparkPos.set([at.x, at.y + .35, at.z], i * 3);
+      const a = Math.random() * 6.28, up = .8 + Math.random() * 1.6, out = .6 + Math.random() * 1.1;
+      sparkVel.set([Math.cos(a) * out, up, Math.sin(a) * out], i * 3);
+    }
+    sparkGeo.attributes.position.needsUpdate = true; shock.position.set(at.x, at.y + .05, at.z); sparkT = 0;
+  }
+
+  // ── Per frame ──
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), v = new THREE.Vector3();
+  function update(dt, t, owlPos, cur, canPrompt) {
+    // Place markers on their (bobbing) islands.
+    let best = null, bestD = 1e9;
+    for (const e of list) {
+      e.group.localToWorld(e.world.copy(e.local)); e.world.y += .03;
+      const d = Math.hypot(e.world.x - owlPos.x, e.world.z - owlPos.z), dy = Math.abs(e.world.y - owlPos.y);
+      const inReach = d < REACH && dy < .6 && canPrompt;
+      if (inReach && d < bestD) { best = e; bestD = d; }
+      e.near += ((inReach ? 1 : 0) - e.near) * Math.min(1, dt * 10);
+      const pulse = reduce && reduce.matches ? 1 : 1 + Math.sin(t * 2.4 + e.i) * .06;
+      const s = pulse * (1 + e.near * .25);
+      m4.compose(e.world, q.identity(), sc.setScalar(s)); disc.setMatrixAt(e.i, m4); ring.setMatrixAt(e.i, m4); hit.setMatrixAt(e.i, m4);
+      m4.compose(e.world, q.identity(), sc.set(1, 1 + e.near * .2, 1)); beam.setMatrixAt(e.i, m4);
+      const bob = reduce && reduce.matches ? 0 : Math.sin(t * 1.8 + e.i * 1.7) * .06;
+      p.set(e.world.x, e.world.y + .78 + bob + e.near * .12, e.world.z);
+      m4.compose(p, q.identity(), sc.setScalar(1 + e.near * .5)); orb.setMatrixAt(e.i, m4);
+      haloGeo.attributes.position.setXYZ(e.i, p.x, p.y, p.z);
+    }
+    for (const m of [disc, ring, beam, orb, hit]) m.instanceMatrix.needsUpdate = true;
+    haloGeo.attributes.position.needsUpdate = true;
+    beamMat.uniforms.t.value = t;
+
+    // Prompt for the nearest one in reach.
+    if (best !== nearest) {
+      nearest = best;
+      if (best) { prompt.querySelector('b').textContent = best.title; prompt.classList.add('on'); }
+      else prompt.classList.remove('on');
+    }
+    if (openEx && (!best || best !== openEx) && Math.hypot(openEx.world.x - owlPos.x, openEx.world.z - owlPos.z) > 1.6) close();
+
+    // Name tags: on the island you're on, within range, facing the camera.
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    for (const e of list) {
+      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.world.distanceTo(owlPos);
+      v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera);
+      const show = onIsle && v.z < 1 && d < TAG_RANGE && e !== openEx;
+      const op = show ? Math.min(1, (TAG_RANGE - d) / 1.5) : 0;
+      e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
+      e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', d > TAG_FULL && e !== nearest); e.tagEl.classList.toggle('seen', e.seen);
+      if (op > 0) e.tagEl.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
+    }
+
+    // Sparks.
+    if (sparkT >= 0) {
+      sparkT += dt; const k = sparkT / .9;
+      for (let i = 0; i < SPARKS; i++) { sparkVel[i * 3 + 1] -= 3.2 * dt; for (let c = 0; c < 3; c++) sparkPos[i * 3 + c] += sparkVel[i * 3 + c] * dt * .5; }
+      sparkGeo.attributes.position.needsUpdate = true; sparkMat.opacity = Math.max(0, 1 - k);
+      shock.scale.setScalar(1 + k * 3); shock.material.opacity = Math.max(0, .9 - k * 1.2);
+      if (k >= 1) { sparkT = -1; sparkMat.opacity = 0; shock.material.opacity = 0; }
+    }
+  }
+
+  return {
+    list, update, open, close, burst,
+    get nearest() { return nearest; }, get openEx() { return openEx; },
+    hitMesh: hit,
+    byInstance: i => list[i],
+    countOn: id => list.filter(e => e.isle === id).length,
+    // Spots to keep clear of trees and rocks, island-local, for scatter().
+    clearings: id => list.filter(e => e.isle === id).map(e => [e.at[0], e.at[1], .55]),
+  };
+}
