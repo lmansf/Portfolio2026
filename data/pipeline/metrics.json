@@ -112,7 +112,7 @@
             "denominator": 111
         },
         {
-            "pages": ["projects.html"],
+            "pages": ["index.html", "projects.html"],
             "quote": "the new model caught 110 of 111 fraudulent orders",
             "metric": "catch_rate",
             "table": "fraud_compare_day_one",
@@ -121,7 +121,7 @@
             "denominator": 111
         },
         {
-            "pages": ["projects.html"],
+            "pages": ["index.html", "projects.html"],
             "quote": "where the rules caught 52",
             "metric": "catch_rate",
             "table": "fraud_compare_day_one",
@@ -146,6 +146,22 @@
             "where": { "scorer": "model" },
             "numerator": 110,
             "denominator": 111
+        },
+        {
+            "pages": ["index.html"],
+            "quote": "1,668 of 3,269 fraudulent orders",
+            "metric": "catch_rate",
+            "table": "fraud_totals",
+            "numerator": 1668,
+            "denominator": 3269
+        },
+        {
+            "pages": ["index.html"],
+            "quote": "0 of 52,548 good customers",
+            "metric": "false_decline_rate",
+            "table": "fraud_totals",
+            "numerator": 0,
+            "denominator": 52548
         }
     ]
 }

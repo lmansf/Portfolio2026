@@ -270,6 +270,68 @@ ORDER BY sort_order;</code></pre>
             <!-- /sql-source -->
         </section>
 
+        <!-- Dashboard: drawn by assets/home-dash.js from /data/fraud-snapshot.json (aggregates only) -->
+        <section class="hdash" aria-labelledby="home-dash" data-home-dash>
+            <header class="section-head">
+                <h2 class="section-head__title" id="home-dash">Fraud dashboard</h2>
+                <span class="section-head__hint">Simulated webstore checkouts, final numbers</span>
+            </header>
+            <p class="hdash__intro">The last 30 days of the retired fraud-detection pipeline, drawn from its final published snapshot. Every checkout was scored by the rules; the new model ran beside them from Nov 14. <span class="hdash__window" data-dash="window">Oct 16 to Nov 15, 2026 · 23 days with checkouts</span></p>
+
+            <dl class="hdash__tiles">
+                <div class="hdash__tile">
+                    <dt>Checkouts scored</dt>
+                    <dd class="hdash__num" data-dash="checkouts">55,817</dd>
+                    <dd class="hdash__of">by the rules, as each one landed</dd>
+                </div>
+                <div class="hdash__tile">
+                    <dt>Fraud caught</dt>
+                    <dd class="hdash__num" data-dash="catch">51%</dd>
+                    <dd class="hdash__of" data-dash="catch-of">1,668 of 3,269 fraudulent orders</dd>
+                </div>
+                <div class="hdash__tile">
+                    <dt>Good customers declined</dt>
+                    <dd class="hdash__num" data-dash="declined">0%</dd>
+                    <dd class="hdash__of" data-dash="declined-of">0 of 52,548 good customers</dd>
+                </div>
+                <div class="hdash__tile">
+                    <dt>Fraud dollars stopped</dt>
+                    <dd class="hdash__num" data-dash="dollars">$446K</dd>
+                    <dd class="hdash__of" data-dash="dollars-of">27% of fraud dollars</dd>
+                </div>
+            </dl>
+
+            <div class="hdash__grid">
+                <figure class="hdash__panel hdash__panel--wide">
+                    <figcaption class="hdash__panel-head">
+                        <span class="hdash__panel-title">By day</span>
+                        <span class="hdash__switch" role="group" aria-label="Metric to chart" data-dash-switch></span>
+                    </figcaption>
+                    <div class="hdash__chart" data-dash-chart>
+                        <p class="hdash__fallback">The daily chart needs JavaScript. Every day&rsquo;s numbers are in the table on <a href="/live">the final numbers page</a>.</p>
+                    </div>
+                    <p class="hdash__readout" data-dash-readout aria-live="polite"></p>
+                </figure>
+
+                <figure class="hdash__panel">
+                    <figcaption class="hdash__panel-head"><span class="hdash__panel-title">Catch rate by fraud pattern</span></figcaption>
+                    <ol class="hdash__bars" data-dash-patterns>
+                        <li class="hdash__fallback">Card testing was caught most often (70%), and fraud rings least (9%).</li>
+                    </ol>
+                </figure>
+
+                <figure class="hdash__panel">
+                    <figcaption class="hdash__panel-head"><span class="hdash__panel-title">New model vs rules, first 24 hours</span></figcaption>
+                    <div class="hdash__compare" data-dash-compare>
+                        <p class="hdash__fallback">In its first 24 hours, the new model caught 110 of 111 fraudulent orders, where the rules caught 52.</p>
+                    </div>
+                    <p class="hdash__note" data-dash="compare-window">2,075 checkouts scored by both, from Nov 14 to Nov 15</p>
+                </figure>
+            </div>
+
+            <p class="hdash__foot">Counts and totals only; no customer rows leave the database. <a class="project__link" href="/live" data-final>Full breakdown →</a></p>
+        </section>
+
         <div class="wf-divider" aria-hidden="true">
             <span class="wf-divider__mark"><span class="crow-mark"></span></span>
         </div>
@@ -703,6 +765,7 @@ ORDER BY min(sort_order);</code></pre>
     <script defer src="/assets/pipeline.min.js"></script>
     <script defer src="/assets/motion.min.js"></script>
     <script defer src="/assets/scroll-pipe.min.js"></script>
+    <script defer src="/assets/home-dash.min.js"></script>
     <script type="module" src="/assets/sql-source.min.js"></script>
 </body>
 </html>

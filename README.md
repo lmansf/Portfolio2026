@@ -682,12 +682,26 @@ over a denominator in `fraud_*` columns (columns joined by `+` or `-`), on
   states, so "caught 110 of 111 fraudulent orders in its first 24 hours
   live" is checked against `fraud_compare_day_one` every night.
 
-After changing `metrics.json` or `live.js`:
+After changing `metrics.json`, `live.js` or `home-dash.js`:
 
     python3 scripts/build_metrics.py
     npx esbuild assets/live.js --bundle --format=iife --minify --outfile=assets/live.min.js --allow-overwrite
+    npx esbuild assets/home-dash.js --bundle --format=iife --minify --outfile=assets/home-dash.min.js --allow-overwrite
 
-CI (`Console data`) fails when `metrics.sql` or `live.min.js` is stale.
+CI (`Console data`) fails when `metrics.sql`, `live.min.js` or
+`home-dash.min.js` is stale.
+
+### The fraud dashboard on Home
+
+The "Fraud dashboard" section on Home is drawn by **`assets/home-dash.js`**
+from the same `/data/fraud-snapshot.json` the `/live` page reads: aggregates
+only, no database key, no customer rows. The four headline tiles are plain
+text in `index.html`, so they read without JavaScript, and two of them are
+`metrics.json` claims checked every night; the script draws the daily chart
+(a metric switch, read by hover, tap or the arrow keys), catch rate by fraud
+pattern, and the new model against the rules in its first 24 hours. Every
+rate comes from `metric()` in `metrics.js`. Text mode hides the charts and
+keeps the tiles.
 
 ### The data catalog (`/catalog`)
 

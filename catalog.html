@@ -385,9 +385,10 @@
                     <p class="cat-metric__desc">Share of fraudulent orders flagged: sent to review or declined by the rules, or marked as fraud by the new model. <code>fraud_caught / fraud</code>, on <code>fraud_totals</code>, <code>fraud_daily</code>, <code>fraud_patterns</code> as <code>caught / fraud</code>, <code>fraud_compare</code> as <code>caught / fraud</code>, <code>fraud_compare_patterns</code> as <code>caught / fraud</code>, <code>fraud_compare_day_one</code> as <code>caught / fraud</code>.</p>
                     <p class="cat-metric__claim">Home and Projects quote it as &ldquo;flagged about half the fraud&rdquo;; the nightly run checks it stays 40% to 60%.</p>
                     <p class="cat-metric__claim">Home and Projects quote it as &ldquo;caught 110 of 111 fraudulent orders in its first 24 hours live&rdquo;; the nightly run checks it is still 110 of 111 on <code>fraud_compare_day_one</code> (scorer model).</p>
-                    <p class="cat-metric__claim">Projects quote it as &ldquo;the new model caught 110 of 111 fraudulent orders&rdquo;; the nightly run checks it is still 110 of 111 on <code>fraud_compare_day_one</code> (scorer model).</p>
-                    <p class="cat-metric__claim">Projects quote it as &ldquo;where the rules caught 52&rdquo;; the nightly run checks it is still 52 of 111 on <code>fraud_compare_day_one</code> (scorer rules).</p>
+                    <p class="cat-metric__claim">Home and Projects quote it as &ldquo;the new model caught 110 of 111 fraudulent orders&rdquo;; the nightly run checks it is still 110 of 111 on <code>fraud_compare_day_one</code> (scorer model).</p>
+                    <p class="cat-metric__claim">Home and Projects quote it as &ldquo;where the rules caught 52&rdquo;; the nightly run checks it is still 52 of 111 on <code>fraud_compare_day_one</code> (scorer rules).</p>
                     <p class="cat-metric__claim">Projects quote it as &ldquo;110 of 111 caught&rdquo;; the nightly run checks it is still 110 of 111 on <code>fraud_compare_day_one</code> (scorer model).</p>
+                    <p class="cat-metric__claim">Home quote it as &ldquo;1,668 of 3,269 fraudulent orders&rdquo;; the nightly run checks it is still 1,668 of 3,269 on <code>fraud_totals</code>.</p>
                 </li>
                 <li class="cat-metric" id="m-miss_rate">
                     <p class="cat-metric__head"><span class="cat-metric__label">Fraud approved</span> <code class="cat-metric__sig">miss_rate(fraud, fraud_caught)</code></p>
@@ -396,6 +397,7 @@
                 <li class="cat-metric" id="m-false_decline_rate">
                     <p class="cat-metric__head"><span class="cat-metric__label">Good customers declined</span> <code class="cat-metric__sig">false_decline_rate(false_declines, legit)</code></p>
                     <p class="cat-metric__desc">Share of legitimate orders the rules declined outright. <code>false_declines / legit</code>, on <code>fraud_totals</code>.</p>
+                    <p class="cat-metric__claim">Home quote it as &ldquo;0 of 52,548 good customers&rdquo;; the nightly run checks it is still 0 of 52,548 on <code>fraud_totals</code>.</p>
                 </li>
                 <li class="cat-metric" id="m-legit_flag_rate">
                     <p class="cat-metric__head"><span class="cat-metric__label">Good customers flagged</span> <code class="cat-metric__sig">legit_flag_rate(flagged, fraud_caught, legit)</code></p>

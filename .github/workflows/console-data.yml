@@ -59,3 +59,7 @@ jobs:
         run: |
           npx --yes esbuild@0.24.2 assets/live.js --bundle --format=iife --minify --outfile="$RUNNER_TEMP/live.min.js" --log-level=warning
           cmp "$RUNNER_TEMP/live.min.js" assets/live.min.js || { echo "assets/live.min.js is stale: rebuild it with esbuild (see the README)"; exit 1; }
+      - name: Check the Home dashboard bundle is current
+        run: |
+          npx --yes esbuild@0.24.2 assets/home-dash.js --bundle --format=iife --minify --outfile="$RUNNER_TEMP/home-dash.min.js" --log-level=warning
+          cmp "$RUNNER_TEMP/home-dash.min.js" assets/home-dash.min.js || { echo "assets/home-dash.min.js is stale: rebuild it with esbuild (see the README)"; exit 1; }
