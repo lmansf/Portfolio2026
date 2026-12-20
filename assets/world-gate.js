@@ -13,7 +13,17 @@
         if (localStorage.getItem('lm-view') === 'classic') return;
         if (document.documentElement.classList.contains('text-mode')) return;
         if (/bot|crawl|spider|slurp|preview|lighthouse|facebookexternalhit|embedly|whatsapp|telegram|slack/i.test(navigator.userAgent) || navigator.webdriver) return;
-        if (!window.WebGL2RenderingContext) return;
+        if (!webgl2()) return;
         location.replace('/world' + location.hash);
     } catch (e) { /* storage blocked: stay on the classic page */ }
+    // A browser can know WebGL2 and still have it switched off (no GPU,
+    // blocklisted driver), so try a real context and hand it straight back.
+    function webgl2() {
+        if (!window.WebGL2RenderingContext) return false;
+        var gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) return false;
+        var lose = gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+        return true;
+    }
 })();
