@@ -1,0 +1,222 @@
+// Characters & Props: Blender-built props and critters for the sky islands.
+// models/props.glb  hollow oak, tinker desk, career island set, lantern,
+//                   signpost, entry frame, ring (one file, roots by name)
+// models/critters.glb  crow, goose, cat
+// models/city.glb   the Data island's cyberpunk city kit
+// Everything is painted in vertex colour (colour x top-light gradient x baked
+// occlusion; see /mnt/project-files/sky-islands/blender/charprops/). Each
+// builder returns a fresh Group, or null when its file couldn't load, so the
+// caller can keep its code-built fallback. Node names lose their dots in
+// three.js ("TinkerDesk.Screen" -> "TinkerDeskScreen").
+import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
+import { PM, screen as twScreen } from './twilight.js';
+
+const ROOTS = {};
+// Painted colour keeps reading on faces the dusk lights barely reach (the same
+// trick models.js uses for Environments' pieces). Glow materials stay unlit.
+const lit = new WeakSet();
+function paintLit(m, k = .28) {
+  if (lit.has(m)) return; lit.add(m);
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + ';\n#endif'); };
+  m.customProgramCacheKey = () => 'cpLit' + k;
+}
+function prep(scene) {
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    if (/^glow/.test(m.name)) {
+      // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
+      if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
+      o.castShadow = false;
+    } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
+  });
+  for (const r of scene.children) ROOTS[r.name] = r;
+}
+if (!/[?&](nomodels|noprops)\b/.test(location.search)) {
+  const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+  const files = await Promise.all(['props.glb', 'critters.glb', 'city.glb'].map(f => L.loadAsync(u(f)).catch(() => null)));
+  for (const g of files) if (g) prep(g.scene);
+}
+// A fresh copy of a root: geometry and materials are shared, transforms are not.
+export function prop(name) { const r = ROOTS[name]; if (!r) return null; const c = r.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); return c; }
+export const hasProps = () => !!ROOTS.HollowOak;
+const find = (g, n) => g.getObjectByName(n);
+// Fewer draw calls: fold every static mesh of a group into one mesh per
+// material (and attribute set). Meshes whose name matches `keep`, and
+// everything under a kept node, stay separate so code can still move, hide or
+// repaint them. Cached per root, so each prop is merged once.
+const merged = new Map();
+function mergeStatic(g, keep) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map(), drop = [];
+  const kept = o => { for (let p = o; p && p !== g; p = p.parent) if (keep.test(p.name)) return true; return false; };
+  g.traverse(o => {
+    if (!o.isMesh || kept(o) || o.children.length) return;
+    const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const key = o.material.uuid + '|' + Object.keys(geo.attributes).sort().join() + '|' + !!geo.index;
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [], shadow: o.castShadow }); buckets.get(key).geos.push(geo); drop.push(o);
+  });
+  for (const o of drop) o.parent.remove(o);
+  for (const { mat, geos, shadow } of buckets.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = shadow; m.receiveShadow = true; m.name = g.name + 'Static'; g.add(m); }
+  return g;
+}
+const KEEP = {
+  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
+  PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
+  Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen$|Stream/,
+};
+for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
+// The city kit is merged as one group (its roots never move on their own).
+if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+
+// ── Games island: the hollow great oak ──
+// Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
+export const OAK_META = {"exhibits": [{"id": "owlpark", "at": [-0.562, -0.144], "face": -1.822, "screen": "HollowOakAlcove0Screen"}, {"id": "crow", "at": [-0.247, -0.525], "face": -2.702, "screen": "HollowOakAlcove1Screen"}, {"id": "patch", "at": [0.247, -0.525], "face": 2.702, "screen": "HollowOakAlcove2Screen"}, {"id": "lighthouse", "at": [0.562, -0.144], "face": 1.822, "screen": "HollowOakAlcove3Screen"}], "colliders": [[0.517, 0.993, 0.2], [0.704, 0.871, 0.2], [0.863, 0.714, 0.2], [0.988, 0.528, 0.2], [1.073, 0.321, 0.2], [1.115, 0.102, 0.2], [1.113, -0.122, 0.2], [1.067, -0.341, 0.2], [0.978, -0.546, 0.2], [0.85, -0.729, 0.2], [0.688, -0.884, 0.2], [0.499, -1.003, 0.2], [0.29, -1.082, 0.2], [0.069, -1.118, 0.2], [-0.155, -1.109, 0.2], [-0.372, -1.056, 0.2], [-0.574, -0.962, 0.2], [-0.754, -0.828, 0.2], [-0.903, -0.662, 0.2], [-1.017, -0.469, 0.2], [-1.09, -0.258, 0.2], [-1.119, -0.036, 0.2], [-1.104, 0.187, 0.2], [-1.045, 0.403, 0.2], [-0.944, 0.602, 0.2], [-0.806, 0.778, 0.2], [-0.635, 0.922, 0.2], [-0.4, 0.98, 0.1], [-0.4, 1.16, 0.1], [-0.4, 1.34, 0.1], [0.4, 0.98, 0.1], [0.4, 1.16, 0.1], [0.4, 1.34, 0.1], [-0.805, 1.172, 0.2], [-0.828, 1.429, 0.15], [-0.86, 1.654, 0.11], [0.816, 1.187, 0.2], [0.844, 1.456, 0.15], [0.879, 1.691, 0.11], [1.392, -0.177, 0.2], [1.581, -0.358, 0.15], [1.752, -0.503, 0.11], [-1.419, -0.081, 0.2], [-1.637, -0.221, 0.15], [-1.834, -0.333, 0.11], [0.73, -1.154, 0.2], [0.73, -1.379, 0.15], [0.743, -1.573, 0.11], [-0.823, -1.136, 0.2], [-0.865, -1.371, 0.15], [-0.913, -1.578, 0.11]], "cutaway": ["HollowOakWall00", "HollowOakWall01", "HollowOakWall02", "HollowOakWall03", "HollowOakWall04", "HollowOakWall05", "HollowOakWall06", "HollowOakWall07", "HollowOakWall08", "HollowOakWall09"], "door": {"at": [0, 1.447], "width": 0.6, "height": 0.88, "face": 3.141592653589793}, "canopySeat": {"y": 2.3, "r": 1.25}, "lights": {"lantern": [0.016, 0.91, -0.881], "doorLantern": [0.014, 0.83, 1.31]}};
+export function hollowOak() {
+  const g = prop('HollowOak'); if (!g) return null;
+  const m = OAK_META, d = m.door.at;
+  g.userData = {
+    exhibits: m.exhibits.map(e => ({ id: e.id, at: e.at, face: e.face })),
+    colliders: m.colliders,
+    cutaway: m.cutaway.map(n => find(g, n)).filter(Boolean),
+    screens: m.exhibits.map(e => ({ mesh: find(g, e.screen), kind: e.id })).filter(s => s.mesh),
+    // For world.js's wall ring: centre, radius, door angle (atan2(z, x)) and
+    // half-width of the opening in radians.
+    hollow: { x: 0, z: 0, r: 1.1, door: Math.atan2(d[1], d[0]), gap: (m.door.width / 2) / Math.hypot(d[0], d[1]) + .05 },
+    door: m.door, canopySeat: m.canopySeat,
+    lanterns: ['HollowOakLanternGlow', 'HollowOakDoorLanternGlow'].map(n => find(g, n)).filter(Boolean),
+  };
+  return g;
+}
+
+// ── Data island: the cyberpunk city kit ──
+// Roots sit at their suggested spots in island-local units.
+export const CITY_META = {"exhibits": [{"id": "fraud", "at": [0.35, -0.3], "face": 3.142}, {"id": "quack", "at": [-1.215, 0.085], "face": -2.442}, {"id": "attendance", "at": [1.372, 0.151], "face": 2.422}, {"id": "more", "at": [-0.856, 1.645], "face": -2.792}], "colliders": [[0.35, -1.3, 0.68], [-1.75, -0.55, 0.5], [1.9, -0.45, 0.5], [-2.55, -1.9, 0.384], [-1.0, -2.6, 0.31], [1.45, -2.55, 0.397], [2.8, -1.7, 0.298], [-2.95, 0.25, 0.341], [3.05, -0.35, 0.31], [-1.0, 1.25, 0.2], [2.182, 0.676, 0.07], [2.718, 1.424, 0.07]], "screens": [{"mesh": "CityHQScreen", "kind": "fraud"}, {"mesh": "CityTowerAScreen", "kind": "sql"}, {"mesh": "CityTowerBScreen", "kind": "forecast"}, {"mesh": "CityBlock3Screen", "kind": "kpi"}, {"mesh": "CityBlock1Screen", "kind": "flow"}, {"mesh": "CityKioskScreen", "kind": "segments"}, {"mesh": "CityBillboardScreen", "kind": "kpi"}], "streams": ["CityHQStream"]};
+export function cyberCity() {
+  if (!ROOTS.City) return null;
+  const g = ROOTS.City.clone(true);
+  const m = CITY_META;
+  g.userData = { exhibits: m.exhibits, colliders: m.colliders,
+    screens: m.screens.map(s => ({ mesh: find(g, s.mesh), kind: s.kind })).filter(s => s.mesh),
+    streams: m.streams.map(n => find(g, n)).filter(Boolean) };
+  return g;
+}
+
+// ── Tinker island: desk, monitor (Owl OS screen), ring pad ──
+// Desk top about 1.0 x .5 at height .55; front faces +z.
+export function tinkerDesk() {
+  const g = prop('TinkerDesk'); if (!g) return null;
+  g.userData = { desk: g, mon: find(g, 'TinkerDeskMonitor'), scr: find(g, 'TinkerDeskScreen'), tablet: find(g, 'TinkerDeskTabletScreen'),
+    ringPad: find(g, 'TinkerDeskRingPad'), bulb: find(g, 'TinkerDeskLampBulb') };
+  return g;
+}
+// Put a canvas texture (e.g. twilight.js osTex) on the monitor screen.
+export function setScreen(mesh, tex) { if (!mesh) return; mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); }
+export function ringModel() { const g = prop('Ring'); if (g) g.userData.live = true; return g; }
+
+// ── Career island, in path order ──
+export function esportsCorner() { const g = prop('EsportsCorner'); if (g) g.userData = { screens: ['EsportsCornerScreen', 'EsportsCornerMonScreen'].map(n => find(g, n)).filter(Boolean) }; return g; }
+export function zooGate() { const g = prop('ZooGate'); if (g) { g.userData = { spinners: ['ZooGateSpinner0', 'ZooGateSpinner1'].map(n => find(g, n)).filter(Boolean) }; g.userData.spinners.forEach(s => { s.userData.live = true; }); } return g; }
+export function posCorner() { const g = prop('PosCorner'); if (g) g.userData = { leds: [0, 1, 2, 3].map(i => find(g, 'PosCornerLed' + i)).filter(Boolean), screen: find(g, 'PosCornerScreen') }; return g; }
+export function credBoard() { const g = prop('CredBoard'); if (g) g.userData = { certs: [0, 1, 2].map(i => find(g, 'CredBoardCert' + i)).filter(Boolean) }; return g; }
+export function postbox() { const g = prop('Postbox'); if (g) { g.userData = { flag: find(g, 'PostboxFlag') }; if (g.userData.flag) g.userData.flag.userData.live = true; } return g; }
+
+// ── Kit ──
+export function lantern() { const g = prop('Lantern'); if (g) { const lamp = find(g, 'LanternLamp'); g.userData = { lantern: true, lamp, glass: find(g, 'LanternGlass'), live: true }; } return g; }
+export function signpost() { const g = prop('Signpost'); if (g) g.userData = { boards: [0, 1].map(i => find(g, 'SignpostBoard' + i)).filter(Boolean) }; return g; }
+export function entryFrame() { const g = prop('EntryFrame'); if (g) g.userData = { glow: find(g, 'EntryFrameGlow'), panel: find(g, 'EntryFramePanel') }; return g; }
+
+// ── Critters (wings flap with rotation.z, like the code-built ones) ──
+const winged = (name, l, r) => { const g = prop(name); if (g) g.userData.wings = [find(g, l), find(g, r)]; return g; };
+export const crow = () => winged('Crow', 'CrowWingL', 'CrowWingR');
+export const goose = () => { const g = winged('Goose', 'GooseWingL', 'GooseWingR'); if (g) g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g; };
+export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(g, 'CatTail'), live: true }; return g; }
+
+// ── Swap the code-built pieces of an island for these models ──
+// world.js calls dressProps(id, g) at the end of dress(def), where g is the
+// island's dress group. It keeps every handle world.js and anim.js read
+// (userData.ws fields, oak.userData.arcade/egg, gate spinners, pb.flag,
+// screens), so nothing else has to change; with no models it does nothing.
+const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
+function swapLanterns(g) {
+  const found = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
+  found.forEach(o => {
+    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false;
+    o.children.filter(c => c.isMesh).forEach(c => { c.visible = false; });
+    o.add(L); o.userData.cp = true;
+    // world.js dims or lights the lantern through userData.bulb.
+    if (L.userData.glass) o.userData.bulb = L.userData.glass;
+  });
+}
+export function dressProps(id, g) {
+  if (!hasProps()) return;
+  const u = g.userData;
+  if (id === 'workshop' && u.ws) {
+    const ws = u.ws, w = ws.userData, D = tinkerDesk();
+    if (D) {
+      const old = w.desk; D.position.copy(old.position); D.rotation.copy(old.rotation); ws.remove(old); ws.add(D);
+      const d = D.userData;
+      setScreen(d.scr, w.offT); w.scr = d.scr;
+      if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
+      w.desk = D; w.mon = d.mon;
+      // The ring: the same pivot conventions as the old torus (its axis on local z).
+      const R = ringModel();
+      if (R) {
+        const ring = new THREE.Group(); R.rotation.x = -Math.PI / 2; R.scale.setScalar(1.35); ring.add(R); ring.userData.live = true;
+        D.updateMatrixWorld(true); const p = d.ringPad.position.clone(); p.y += .03;
+        ring.position.copy(p); ring.rotation.set(Math.PI / 2.4, 0, 0); D.add(ring);
+        w.ring = ring; w.ringHome = ring.position.clone(); w.ringRot = ring.rotation.clone();
+      }
+    }
+    const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
+  }
+  if (id === 'oak' && u.oak) {
+    const o = u.oak, H = hollowOak();
+    if (H) {
+      // Keep Environments' canopy and the door light; the hollow replaces the
+      // trunk, the painted door, the arcade cabinet, the crow stub and the sign.
+      for (const c of [...o.children]) { if (c.isLight || c.name === 'OakCanopy' || c.position.y > 2 || c === o.userData.egg) continue; o.remove(c); }
+      o.add(H);
+      const frame = H.getObjectByName('HollowOakDoorFrame'); if (frame) frame.userData.oakEgg = true;
+      if (o.userData.egg) o.userData.egg.position.set(-.16, .07, 1.25);
+      o.userData.arcade = { material: {} }; // world.js pulses it; the alcove screens glow instead
+      o.userData.hollow = H.userData.hollow; o.userData.exhibits = H.userData.exhibits; o.userData.cutaway = H.userData.cutaway; o.userData.screens = H.userData.screens;
+    }
+  }
+  if (id === 'data') {
+    const city = cyberCity();
+    if (city) {
+      const bricks = PM('bricks');
+      for (const c of [...g.children]) {
+        let brick = false; c.traverse(m => { if (m.material === bricks) brick = true; });
+        if (brick) g.remove(c);
+        else if (c.userData.noCollide) for (const d of [...c.children]) if (!(d.material && d.material.isShaderMaterial)) c.remove(d); // keep the light lanes, drop floor screens and strings
+      }
+      g.add(city);
+      // The city's holo screens carry the same live charts world.js redraws.
+      u.screens = city.userData.screens.map(sc => { const tex = twScreen(sc.kind); setScreen(sc.mesh, tex); return tex; });
+      u.city = city;
+    }
+  }
+  if (id === 'about') {
+    // Career island, in path order: esports -> zoo admissions -> IT/POS -> credentials -> contact.
+    const rm = c => { if (c) g.remove(c); };
+    const E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
+    if (Z) {
+      rm(u.gate);
+      g.add(placed(Z, 1.25, -.2, -.35, .7)); u.gate = Z;
+    }
+    // Flamingos and the bench tell no part of the story; they go.
+    // (world.js places them at these spots: two flamingos and the bench)
+    const at = (c, x, z) => Math.abs(c.position.x - x) < .01 && Math.abs(c.position.z - z) < .01;
+    for (const c of [...g.children]) if (at(c, -1.25, .75) || at(c, -.95, .9) || at(c, -.35, 1.25)) g.remove(c);
+    if (E) g.add(placed(E, -1.55, .05, .7, .6));
+    if (P) g.add(placed(P, 1.95, .6, -1.15, .75));
+    if (B) g.add(placed(B, .2, .05, -.1, .75));
+    if (M) { rm(u.pb); g.add(placed(M, .95, .95, -.35, 1)); u.pb = M; }
+    u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M };
+  }
+  swapLanterns(g);
+}

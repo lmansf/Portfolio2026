@@ -5,6 +5,7 @@
 // wingL, wingR) plus rig, an inner group for idle bobbing.
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 // The sculpted owl from Blender (models/owl.glb): body, head with a carved
 // facial disc, feathered ear tufts, layered wings, a tail fan, toes and beak,
@@ -16,7 +17,7 @@ if (!/[?&]codeowl\b/.test(location.search)) {
   try {
     const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
-    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
+    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
     if (!PARTS.Body || !PARTS.Head) PARTS = null;
   } catch (e) { PARTS = null; }
 }
@@ -83,25 +84,52 @@ export function buildOwl() {
 }
 
 function sculpted(owl, rig, { fluff, dark, blush, add }) {
-  const O = new THREE.Vector3();
-  const body = part('Body', rig, O); part('Tail', rig, O); part('Feet', rig, O);
+  // Owl v3 (Characters & Props, Dec 20): EyeL/EyeR are painted lenses seated in
+  // the face, the blush is painted on the head and FootL/FootR are separate.
+  // Older files (one Feet mesh, no eyes) still load: the code-built eyes and
+  // cheeks below are used for them.
+  const O = new THREE.Vector3(), v3 = !!(PARTS.EyeL && PARTS.FootL);
+  const body = part('Body', rig, O); part('Tail', rig, O);
+  if (PARTS.Feet) part('Feet', rig, O);
+  else if (PARTS.FootL && PARTS.FootR) {
+    // anim.js steps the feet by splitting one 'Feet' mesh at x = 0; hand it
+    // the two feet merged in place so its rig keeps working.
+    const geos = ['FootL', 'FootR'].map(n => { const m = PARTS[n]; m.updateMatrix(); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return g; });
+    const feet = new THREE.Mesh(mergeGeometries(geos), PARTS.FootL.material); feet.name = 'Feet'; feet.castShadow = true; rig.add(feet);
+  }
   const wing = (side, name) => { const piv = new THREE.Group(); piv.position.set(side * .62, 1.02, -.02); rig.add(piv); part(name, piv, piv.position); return piv; };
   const wingL = wing(-1, 'WingL'), wingR = wing(1, 'WingR');
   const neck = new THREE.Group(); neck.position.y = 1.34; rig.add(neck);
   const head = new THREE.Group(); head.position.y = .24; neck.add(head);
   const HO = new THREE.Vector3(0, 1.58, 0);
   for (const n of ['Head', 'TuftL', 'TuftR', 'Beak']) part(n, head, HO);
+  const hl = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6, roughness: .2 });
+  const lidM = mat('#ecd3ae', { roughness: .85 });
   const eyes = [], lids = [];
   for (const s of [-1, 1]) {
-    const eye = new THREE.Group(); eye.position.set(s * .25, .04, .74); head.add(eye);
-    add(eye, new THREE.SphereGeometry(.19, 32, 24), dark, 0, 0, 0, 1, 1.08, .8);
-    add(eye, new THREE.SphereGeometry(.055, 16, 12), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), -.06, .07, .13);
-    add(eye, new THREE.SphereGeometry(.024, 12, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), .05, -.04, .14);
+    const eye = new THREE.Group(); head.add(eye);
+    if (v3) {
+      const m = PARTS[s < 0 ? 'EyeL' : 'EyeR'];
+      eye.position.copy(m.position).sub(HO);
+      const e = m.clone(); e.position.set(0, 0, 0); e.material = m.material.clone(); e.material.roughness = .15; eye.add(e);
+      // Catchlights sit on the lens surface (light from the upper left).
+      add(eye, new THREE.SphereGeometry(.055, 12, 8), hl, -.06, .07, s < 0 ? .025 : .052, 1, 1, .45);
+      add(eye, new THREE.SphereGeometry(.024, 12, 8), hl, .05, -.04, s < 0 ? .079 : .059, 1, 1, .45);
+      // Lid: a soft cream cap that rolls down over the lens to blink.
+      const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+      add(lidPivot, new THREE.SphereGeometry(.18, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM, 0, 0, .01, 1, 1.02, .62);
+      lidPivot.rotation.x = -1.5; lids.push(lidPivot);
+    } else {
+      eye.position.set(s * .25, .04, .74);
+      add(eye, new THREE.SphereGeometry(.19, 32, 24), dark, 0, 0, 0, 1, 1.08, .8);
+      add(eye, new THREE.SphereGeometry(.055, 16, 12), hl, -.06, .07, .13);
+      add(eye, new THREE.SphereGeometry(.024, 12, 8), hl, .05, -.04, .14);
+      const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+      add(lidPivot, new THREE.SphereGeometry(.205, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), fluff, 0, 0, 0, 1, 1.08, .85);
+      lidPivot.rotation.x = -1.5; lids.push(lidPivot);
+      add(head, new THREE.SphereGeometry(.09, 16, 12), blush, s * .46, -.2, .58, 1, .6, .35);
+    }
     eyes.push(eye);
-    const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
-    add(lidPivot, new THREE.SphereGeometry(.205, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), fluff, 0, 0, 0, 1, 1.08, .85);
-    lidPivot.rotation.x = -1.5; lids.push(lidPivot);
-    add(head, new THREE.SphereGeometry(.09, 16, 12), blush, s * .46, -.2, .58, 1, .6, .35);
   }
   wingL.rotation.z = -.14; wingR.rotation.z = .14;
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
