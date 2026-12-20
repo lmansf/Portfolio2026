@@ -57,7 +57,14 @@ export function PM(kind, o = {}) { // painted material by texture kind
 const sm = new Map();
 export function SM(color, o = {}) { const k = color + JSON.stringify(o); if (!sm.has(k)) sm.set(k, new THREE.MeshStandardMaterial({ color, roughness: .85, ...o })); return sm.get(k); }
 export function add(parent, geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
-export const lathe = (pts, seg = 32) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
+// LatheGeometry only faces outward when the profile runs the "right" way
+// round (counter-clockwise in the radius/height plane, closed along the axis).
+// A profile drawn top-down, like the island undersides, tower roofs and the
+// lantern body, came out inside-out: the outside was culled and you saw the
+// inner faces through it. So every profile is oriented here before it's spun.
+export const latheArea = pts => { const q = [...pts, [0, pts[pts.length - 1][1]], [0, pts[0][1]]]; let a = 0;
+  for (let i = 0; i < q.length; i++) { const [x0, y0] = q[i], [x1, y1] = q[(i + 1) % q.length]; a += x0 * y1 - x1 * y0; } return a / 2; };
+export const lathe = (pts, seg = 32) => new THREE.LatheGeometry((latheArea(pts) < 0 ? [...pts].reverse() : pts).map(([x, y]) => new THREE.Vector2(x, y)), seg);
 export function soft(geo, amt, f = 3) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), n = Math.sin(X * f + Y * 2.1) * Math.cos(Z * f * .9 + Y) * amt; p.setXYZ(i, X * (1 + n), Y, Z * (1 + n)); } geo.computeVertexNormals(); return geo; }
 
 // ── Grass: blade cards (two crossed quads) in one instanced draw that sways ──
