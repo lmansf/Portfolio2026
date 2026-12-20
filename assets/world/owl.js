@@ -1,0 +1,110 @@
+// A small, round, friendly owl, modeled in code: a big soft head, large
+// glossy eyes with bright catchlights, rosy cheeks, a tiny beak, rounded ear
+// tufts and stubby wings. Smooth shading and warm colours, nothing sharp.
+// It keeps the same handles as the first owl (neck, head, eyes, lids, body,
+// wingL, wingR) plus rig, an inner group for idle bobbing.
+import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+
+// The sculpted owl from Blender (models/owl.glb): body, head with a carved
+// facial disc, feathered ear tufts, layered wings, a tail fan, toes and beak,
+// each hand-painted (procedural brushwork and occlusion baked to textures).
+// The eyes, lids and cheeks stay live here so the owl can blink and look.
+// If the file can't load, the code-built owl below is used instead.
+let PARTS = null;
+if (!/[?&]codeowl\b/.test(location.search)) {
+  try {
+    const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+    const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
+    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
+    if (!PARTS.Body || !PARTS.Head) PARTS = null;
+  } catch (e) { PARTS = null; }
+}
+const part = (name, parent, origin) => { const m = PARTS[name].clone(); m.position.sub(origin); m.castShadow = true; parent.add(m); return m; };
+
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .72, ...o });
+
+export function buildOwl() {
+  const owl = new THREE.Group();
+  const rig = new THREE.Group(); owl.add(rig);
+  const fluff = mat('#c98b5a'), wingC = mat('#a86d43'), cream = mat('#fbe7c6'), dark = mat('#2b1a12', { roughness: .12 });
+  const orange = mat('#f2a23a', { roughness: .5 }), blush = mat('#ff9e94', { roughness: .9, transparent: true, opacity: .85 });
+  const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); parent.add(o); return o; };
+
+  if (PARTS) return sculpted(owl, rig, { fluff, dark, blush, add });
+  // Body: a round pear with a cream belly.
+  const body = add(rig, new THREE.SphereGeometry(.72, 40, 28), fluff, 0, .72, 0, 1, .98, .92);
+  add(rig, new THREE.SphereGeometry(.56, 36, 24), cream, 0, .64, .4, .9, .98, .62);
+  // Three soft chevrons on the belly.
+  for (const [x, y] of [[-.14, .74], [.14, .74], [0, .56]]) {
+    const v = add(rig, new THREE.TorusGeometry(.06, .016, 8, 16, Math.PI), mat('#e7c79c'), x, y, .67);
+    v.rotation.z = Math.PI;
+  }
+  // Wings hang from the shoulders, so flapping swings them from the top.
+  const wing = side => {
+    const piv = new THREE.Group(); piv.position.set(side * .62, 1.02, -.02); rig.add(piv);
+    const w = add(piv, new THREE.SphereGeometry(.3, 28, 20), wingC, side * .06, -.32, 0, .42, 1, .78);
+    w.rotation.z = side * .12; return piv;
+  };
+  const wingL = wing(-1), wingR = wing(1);
+  wingL.rotation.z = -.14; wingR.rotation.z = .14;
+  // Stubby tail and feet.
+  const tail = add(rig, new THREE.SphereGeometry(.18, 20, 14), wingC, 0, .3, -.66, 1, .5, 1); tail.rotation.x = .6;
+  for (const s of [-1, 1]) add(rig, new THREE.SphereGeometry(.13, 20, 12), orange, s * .24, .05, .42, 1, .45, 1.25);
+
+  // Head, on its own pivot so it can tilt and turn a little.
+  const neck = new THREE.Group(); neck.position.y = 1.34; rig.add(neck);
+  const head = new THREE.Group(); head.position.y = .24; neck.add(head);
+  add(head, new THREE.SphereGeometry(.8, 48, 32), fluff, 0, 0, 0, 1.08, .94, .98);
+  // Face: a cream heart made of two overlapping discs.
+  for (const s of [-1, 1]) { const f = add(head, new THREE.SphereGeometry(.34, 36, 24), cream, s * .23, -.03, .6, 1, 1.05, .5); f.rotation.y = s * .25; }
+  // Rounded ear tufts.
+  for (const s of [-1, 1]) { const t = add(head, new THREE.SphereGeometry(.17, 24, 16), fluff, s * .5, .6, .02, .7, 1.25, .7); t.rotation.z = s * -.45; }
+
+  const eyes = [], lids = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group(); eye.position.set(s * .25, .04, .78); head.add(eye);
+    add(eye, new THREE.SphereGeometry(.19, 32, 24), dark, 0, 0, 0, 1, 1.08, .8);
+    add(eye, new THREE.SphereGeometry(.055, 16, 12), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), -.06, .07, .13);
+    add(eye, new THREE.SphereGeometry(.024, 12, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), .05, -.04, .14);
+    eyes.push(eye);
+    // Lid: a soft cap that rolls down over the eye to blink.
+    const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+    add(lidPivot, new THREE.SphereGeometry(.205, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), fluff, 0, 0, 0, 1, 1.08, .85);
+    lidPivot.rotation.x = -1.5; lids.push(lidPivot);
+    add(head, new THREE.SphereGeometry(.09, 16, 12), blush, s * .46, -.2, .6, 1, .6, .35);
+  }
+  // A tiny beak, pointing down.
+  const beak = add(head, new THREE.ConeGeometry(.06, .13, 16), orange, 0, -.16, .82); beak.rotation.x = Math.PI + .35;
+
+  owl.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig });
+  return owl;
+}
+
+function sculpted(owl, rig, { fluff, dark, blush, add }) {
+  const O = new THREE.Vector3();
+  const body = part('Body', rig, O); part('Tail', rig, O); part('Feet', rig, O);
+  const wing = (side, name) => { const piv = new THREE.Group(); piv.position.set(side * .62, 1.02, -.02); rig.add(piv); part(name, piv, piv.position); return piv; };
+  const wingL = wing(-1, 'WingL'), wingR = wing(1, 'WingR');
+  const neck = new THREE.Group(); neck.position.y = 1.34; rig.add(neck);
+  const head = new THREE.Group(); head.position.y = .24; neck.add(head);
+  const HO = new THREE.Vector3(0, 1.58, 0);
+  for (const n of ['Head', 'TuftL', 'TuftR', 'Beak']) part(n, head, HO);
+  const eyes = [], lids = [];
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Group(); eye.position.set(s * .25, .04, .74); head.add(eye);
+    add(eye, new THREE.SphereGeometry(.19, 32, 24), dark, 0, 0, 0, 1, 1.08, .8);
+    add(eye, new THREE.SphereGeometry(.055, 16, 12), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), -.06, .07, .13);
+    add(eye, new THREE.SphereGeometry(.024, 12, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), .05, -.04, .14);
+    eyes.push(eye);
+    const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+    add(lidPivot, new THREE.SphereGeometry(.205, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), fluff, 0, 0, 0, 1, 1.08, .85);
+    lidPivot.rotation.x = -1.5; lids.push(lidPivot);
+    add(head, new THREE.SphereGeometry(.09, 16, 12), blush, s * .46, -.2, .58, 1, .6, .35);
+  }
+  wingL.rotation.z = -.14; wingR.rotation.z = .14;
+  owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true });
+  return owl;
+}
