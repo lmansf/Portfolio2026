@@ -78,9 +78,10 @@ def featured_cards(doc, featured):
             for r in site.projects(doc) if r["featured"] == featured]
 
 
-def project_cards(doc, featured):
+def project_cards(doc, featured, category=None):
     return [(r["title"], r["badge"], r["eyebrow"], r["year"], r["summary"], r["tags"])
-            for r in site.projects(doc) if r["featured"] == featured]
+            for r in site.projects(doc)
+            if r["featured"] == featured and (category is None or r["category"] == category)]
 
 
 def timeline(doc):
@@ -121,7 +122,7 @@ TABLE_SOURCES = {
     "credentials": ("index.html", credentials),
     "toolkit": ("index.html", toolkit),
     "projects-featured": ("projects.html", lambda d: project_cards(d, True)),
-    "projects-more": ("projects.html", lambda d: project_cards(d, False)),
+    "projects-more": ("projects.html", lambda d: project_cards(d, False, "data")),
 }
 
 # name -> (the upstream CTEs to quote, the key of the final json_build_object

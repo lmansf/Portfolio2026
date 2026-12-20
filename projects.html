@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Projects · Logan Mansfield</title>
-    <meta name="description" content="Projects by Logan Mansfield, Data Analyst: a fraud-detection pipeline on Supabase and Apache Airflow, Quack Query (natural language to SQL on DuckDB), attendance forecasting with XGBoost, Patch Board (a tracker for software vulnerabilities), Owl Park (a multiplayer web app on Cloudflare Workers), Lighthouse (a local-first desktop app), a data-quality pipeline, and more.">
+    <meta name="description" content="Projects by Logan Mansfield, Data Analyst: a fraud-detection pipeline on Supabase and Apache Airflow, Quack Query (natural language to SQL on DuckDB), attendance forecasting with XGBoost, a data-quality pipeline, and, beyond the data work, hardware tinkering, Patch Board (a tracker for software vulnerabilities), Owl Park (a multiplayer web app on Cloudflare Workers), a browser game, and Lighthouse (a local-first desktop app).">
     <meta name="author" content="Logan Mansfield">
     <meta property="og:site_name" content="Logan Mansfield">
     <meta property="og:locale" content="en_US">
@@ -92,7 +92,7 @@
             <div class="hero__main">
                 <p class="eyebrow">Selected work · 2026</p>
                 <h1 class="hero__name" id="projects-title">Projects.</h1>
-                <p class="hero__role">Builds I&rsquo;m proud of: a fraud-detection pipeline, a plain-English SQL tool, forecasting models, a vulnerability tracker, a Power BI member segmentation, a multiplayer park, a local-first desktop app, and a few smaller tools. Each one runs end to end, from source data to something a person can use.</p>
+                <p class="hero__role">Data work comes first: a fraud-detection pipeline, a plain-English SQL tool, forecasting models, a Power BI member segmentation, and a data-quality pipeline. Below it is the range: hardware tinkering on my own machines, a multiplayer owl park, a browser game, a vulnerability tracker, and a local-first desktop app.</p>
                 <div class="view-switch" role="group" aria-label="Show projects as" data-view-switch hidden>
                     <button type="button" class="view-switch__btn" data-view="grid" aria-pressed="true">Cards</button>
                     <button type="button" class="view-switch__btn" data-view="list" aria-pressed="false">List</button>
@@ -103,13 +103,23 @@
         <!-- Featured -->
         <section aria-labelledby="projects-featured">
             <header class="section-head">
-                <h2 class="section-head__title" id="projects-featured">Featured</h2>
-                <span class="section-head__hint">The three I&rsquo;d show first</span>
+                <h2 class="section-head__title" id="projects-featured">Data work</h2>
+                <span class="section-head__hint">Featured: the three I&rsquo;d show first</span>
             </header>
             <div class="project-grid project-grid--featured" data-sql-piece="projects-featured">
 
-                <article class="project project--featured" id="fraud">
+                <article class="project project--featured" data-category="data" id="fraud">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-l" d="M48 40H96M144 40H186"/>
+                            <rect class="v-b" x="12" y="26" width="36" height="28" rx="6"/><path class="v-l" d="M20 35h20M20 41h14M20 47h17"/>
+                            <rect class="v-ab" x="96" y="22" width="48" height="36" rx="8"/><text class="v-x" x="120" y="44" text-anchor="middle">score</text>
+                            <rect class="v-b" x="186" y="26" width="42" height="28" rx="6"/><path class="v-a" d="M198 40l6 6 12-12"/>
+                            <circle class="v-d" cx="62" cy="40" r="3"/><circle class="v-d" cx="78" cy="40" r="3"/><circle class="v-d" cx="160" cy="40" r="3"/>
+                            <path class="v-t" d="M152 46c6 14 14 22 30 24"/><circle class="v-td" cx="184" cy="70" r="4"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Fraud analytics · Data engineering · Retired</p>
                             <span class="project__date">2026</span>
@@ -138,8 +148,19 @@
                     </details>
                 </article>
 
-                <article class="project project--featured" id="quack-query">
+                <article class="project project--featured" data-category="data" id="quack-query">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-b" x="10" y="16" width="62" height="30" rx="10"/><path class="v-b" d="M24 46l-4 12 14-12"/>
+                            <text class="v-x" x="41" y="35" text-anchor="middle">ask?</text>
+                            <path class="v-l" d="M76 34h22"/>
+                            <rect class="v-ab" x="98" y="20" width="50" height="28" rx="6"/><text class="v-x" x="123" y="38" text-anchor="middle">SQL</text>
+                            <path class="v-l" d="M152 34h20"/>
+                            <rect class="v-b" x="172" y="12" width="58" height="56" rx="6"/>
+                            <path class="v-l" d="M172 26h58M172 40h58M172 54h58M194 12v56"/><path class="v-a" d="M178 33h10M200 33h24"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Latest · LLM + SQL in the browser</p>
                             <span class="project__date">2026</span>
@@ -162,8 +183,16 @@
                     </details>
                 </article>
 
-                <article class="project project--featured" id="attendance">
+                <article class="project project--featured" data-category="data" id="attendance">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-l" d="M14 66H226"/>
+                            <path class="v-l" d="M14 54l18-12 18 8 18-20 18 10 18-14 18 16 18-8 18 6"/>
+                            <path class="v-a v-dash" d="M176 40l16-10 16 6 18-12"/>
+                            <path class="v-l v-dash" d="M176 14v52"/><circle class="v-ad" cx="226" cy="24" r="3.5"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Forecasting · Machine learning</p>
                             <span class="project__date">2026</span>
@@ -201,43 +230,23 @@ ORDER BY sort_order;</code></pre>
             <!-- /sql-source -->
         </section>
 
-        <div class="wf-divider" aria-hidden="true">
-            <span class="wf-divider__mark"><span class="crow-mark"></span></span>
-        </div>
-
-        <!-- More -->
-        <section aria-labelledby="projects-more">
-            <header class="section-head">
-                <h2 class="section-head__title" id="projects-more">More builds</h2>
-                <span class="section-head__hint">Analytics, forecasting, and tools</span>
+        <section class="subsection" aria-labelledby="projects-more">
+            <header class="subsection__head">
+                <h3 class="subsection__title" id="projects-more">More data builds</h3>
+                <span class="section-head__hint">Analytics, forecasting, and pipelines</span>
             </header>
             <div class="project-grid" data-sql-piece="projects-more">
 
-                <article class="project" id="patch-board">
+                <article class="project" data-category="data" id="rfm">
                     <div class="project__body">
-                        <div class="project__head">
-                            <p class="project__eyebrow">Security · Vulnerability tracking</p>
-                            <span class="project__date">2026</span>
-                        </div>
-                        <h3 class="project__title">Patch Board <span class="project__badge project__badge--live">Live</span></h3>
-                        <p class="project__desc">Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.</p>
-                        <ul class="project__tags"><li>NIST NVD</li><li>CISA KEV</li><li>Vercel</li></ul>
-                        <div class="project__links">
-                            <a class="project__link" href="https://software-cve-detection.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
-                        </div>
-                    </div>
-                    <details class="case">
-                        <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
-                        <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">New vulnerabilities land every day, and it&rsquo;s hard to see which touch the software you actually run, or which are already being exploited.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">You pick your software from NIST&rsquo;s product catalog. The board pulls the last 30 days of CVEs and vendor fixes for it, puts ones on CISA&rsquo;s known-exploited list first, and checks Ubuntu and Windows advisories directly.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Live, and it installs on an iPhone Home Screen. Known-exploited matches stay on the board past 30 days, and it checks for new ones hourly while open.</dd></div>
-                        </dl>
-                    </details>
-                </article>
-
-                <article class="project" id="rfm">
-                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <circle class="v-ad" cx="44" cy="32" r="4"/><circle class="v-ad" cx="56" cy="42" r="4"/><circle class="v-ad" cx="38" cy="48" r="4"/><circle class="v-ad" cx="52" cy="26" r="4"/>
+                            <circle class="v-td" cx="116" cy="44" r="4"/><circle class="v-td" cx="128" cy="34" r="4"/><circle class="v-td" cx="132" cy="50" r="4"/><circle class="v-td" cx="118" cy="56" r="4"/>
+                            <circle class="v-d" cx="192" cy="30" r="4"/><circle class="v-d" cx="204" cy="40" r="4"/><circle class="v-d" cx="188" cy="46" r="4"/><circle class="v-d" cx="200" cy="54" r="4"/>
+                            <ellipse class="v-l" cx="47" cy="38" rx="22" ry="20"/><ellipse class="v-l" cx="124" cy="45" rx="22" ry="20"/><ellipse class="v-l" cx="196" cy="42" rx="22" ry="20"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Analytics · Power BI</p>
                             <span class="project__date">2025</span>
@@ -260,56 +269,17 @@ ORDER BY sort_order;</code></pre>
                     </details>
                 </article>
 
-                <article class="project" id="owl-park">
+                <article class="project" data-category="data" id="usl">
                     <div class="project__body">
-                        <div class="project__head">
-                            <p class="project__eyebrow">Product analytics · Multiplayer web app</p>
-                            <span class="project__date">2026</span>
-                        </div>
-                        <h3 class="project__title">Owl Park <span class="project__badge project__badge--live">Live</span></h3>
-                        <p class="project__desc">A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.</p>
-                        <ul class="project__tags"><li>Cloudflare Workers</li><li>Shopify</li><li>PostgreSQL (Supabase)</li><li>SQL</li></ul>
-                        <div class="project__links">
-                            <a class="project__link" href="https://exploreowlpark.com" target="_blank" rel="noopener">Visit the park ↗</a>
-                            <a class="project__link" href="#owl-park-flow" data-flow-open="owl-park-flow">How the data flows</a>
-                        </div>
-                    </div>
-                    <details class="case">
-                        <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
-                        <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">Sales and visits are only worth analyzing if every event lands exactly once, even when a send fails.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">Signed Shopify webhooks issue the tickets. Each event goes to an outbox in the same step as the action it records, then ships in batches, and event ids make a resend land once.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Visits and sales arrive in a type 2 player dimension and fact tables, with views for minutes per room, free-to-paid conversion and lifetime value.</dd></div>
-                        </dl>
-                    </details>
-                </article>
-
-                <article class="project" id="lighthouse">
-                    <div class="project__body">
-                        <div class="project__head">
-                            <p class="project__eyebrow">Desktop app</p>
-                            <span class="project__date">2026</span>
-                        </div>
-                        <h3 class="project__title">Lighthouse <span class="project__badge">v0.15</span></h3>
-                        <p class="project__desc">A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read. A Rust engine in a Tauri 2 shell handles extraction, on-device OCR and embeddings, and hybrid retrieval. A question over a spreadsheet becomes one read-only SQL query, run by DataFusion and shown verbatim. Use the bundled private model or bring your own key. Installers for Windows, macOS, and Linux.</p>
-                        <ul class="project__tags"><li>Rust</li><li>Tauri 2</li><li>DataFusion</li><li>Next.js</li></ul>
-                        <div class="project__links">
-                            <a class="project__link" href="https://lhvault.app" target="_blank" rel="noopener">lhvault.app ↗</a>
-                            <a class="project__link" href="https://github.com/lmansf/lighthouse" target="_blank" rel="noopener">GitHub ↗</a>
-                        </div>
-                    </div>
-                    <details class="case">
-                        <summary class="case__toggle">Case file<span class="case__hint"> · problem, fix, result</span></summary>
-                        <dl class="case__rows">
-                            <div class="case__row"><dt class="case__label">Problem</dt><dd class="case__text">Getting answers from a small set of private files without sending them to a server.</dd></div>
-                            <div class="case__row"><dt class="case__label">Fix</dt><dd class="case__text">A Rust engine handles extraction, on-device OCR, embeddings and hybrid retrieval. A question about a spreadsheet becomes one read-only SQL query, run by DataFusion and shown verbatim.</dd></div>
-                            <div class="case__row"><dt class="case__label">Result</dt><dd class="case__text">Version 0.15 ships installers for Windows, macOS and Linux, and every answer cites the passage it came from.</dd></div>
-                        </dl>
-                    </details>
-                </article>
-
-                <article class="project" id="usl">
-                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-l" d="M14 68H226"/>
+                            <rect class="v-b" x="26" y="40" width="14" height="28" rx="2"/><rect class="v-ab" x="42" y="34" width="14" height="34" rx="2"/>
+                            <rect class="v-b" x="78" y="30" width="14" height="38" rx="2"/><rect class="v-ab" x="94" y="22" width="14" height="46" rx="2"/>
+                            <rect class="v-b" x="130" y="44" width="14" height="24" rx="2"/><rect class="v-ab" x="146" y="36" width="14" height="32" rx="2"/>
+                            <rect class="v-b" x="182" y="26" width="14" height="42" rx="2"/><rect class="v-ab" x="198" y="14" width="14" height="54" rx="2"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Forecasting · Machine learning</p>
                             <span class="project__date">2026</span>
@@ -331,8 +301,16 @@ ORDER BY sort_order;</code></pre>
                     </details>
                 </article>
 
-                <article class="project" id="roll-call">
+                <article class="project" data-category="data" id="roll-call">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-l" d="M14 66H226"/>
+                            <path class="v-a" d="M14 50l24-6 24 4 24-10 24 6"/><path class="v-a v-dash" d="M110 44l24 2"/><path class="v-a" d="M134 46l24-8 24 4 24-6 20 2"/>
+                            <circle class="v-ad" cx="38" cy="44" r="3"/><circle class="v-ad" cx="86" cy="38" r="3"/><circle class="v-ad" cx="158" cy="38" r="3"/><circle class="v-ad" cx="206" cy="36" r="3"/>
+                            <path class="v-t v-dash" d="M122 28v14"/><rect class="v-tb" x="110" y="8" width="24" height="20" rx="4"/><path class="v-t" d="M117 13l10 10M127 13l-10 10"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Data quality · Pipeline</p>
                             <span class="project__date">2026</span>
@@ -354,8 +332,17 @@ ORDER BY sort_order;</code></pre>
                     </details>
                 </article>
 
-                <article class="project" id="nowcast">
+                <article class="project" data-category="data" id="nowcast">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-l" d="M14 66H226"/>
+                            <path class="v-l v-dash" d="M14 48c30-4 60-14 90-12s60 14 120 6"/>
+                            <path class="v-band" d="M14 42c30-4 60-14 90-12s60 14 120 6v14c-60 8-90-6-120-8s-60 8-90 12z"/>
+                            <path class="v-a" d="M14 46c30-6 60-18 90-14s60 18 120 8"/>
+                            <circle class="v-td" cx="150" cy="26" r="4"/><path class="v-t" d="M150 30v8"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Learning project · Data assimilation</p>
                             <span class="project__date">2026</span>
@@ -377,8 +364,16 @@ ORDER BY sort_order;</code></pre>
                     </details>
                 </article>
 
-                <article class="project project--archived" id="efrog">
+                <article class="project project--archived" data-category="data" id="efrog">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-a" d="M10 40h10l4-14 5 28 5-20 4 12 4-6h8l4-18 5 34 5-24 4 14 4-6h10"/>
+                            <path class="v-l" d="M108 40h22"/>
+                            <circle class="v-b" cx="178" cy="44" r="22"/><circle class="v-b" cx="166" cy="24" r="7"/><circle class="v-b" cx="190" cy="24" r="7"/>
+                            <circle class="v-d" cx="166" cy="24" r="2.5"/><circle class="v-d" cx="190" cy="24" r="2.5"/><path class="v-l" d="M166 50c8 6 16 6 24 0"/>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">Machine learning · Audio</p>
                             <span class="project__date">2026</span>
@@ -392,8 +387,17 @@ ORDER BY sort_order;</code></pre>
                     </div>
                 </article>
 
-                <article class="project project--archived" id="owl-park-pipeline">
+                <article class="project project--archived" data-category="data" id="owl-park-pipeline">
                     <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-tb" x="18" y="28" width="52" height="24" rx="5"/><text class="v-x" x="44" y="44" text-anchor="middle">bronze</text>
+                            <path class="v-l" d="M70 40h24"/>
+                            <rect class="v-b" x="94" y="28" width="52" height="24" rx="5"/><text class="v-x" x="120" y="44" text-anchor="middle">silver</text>
+                            <path class="v-l" d="M146 40h24"/>
+                            <rect class="v-ab" x="170" y="28" width="52" height="24" rx="5"/><text class="v-x" x="196" y="44" text-anchor="middle">gold</text>
+                          </svg>
+                        </figure>
                         <div class="project__head">
                             <p class="project__eyebrow">End-to-end pipeline</p>
                             <span class="project__date">2025</span>
@@ -409,21 +413,209 @@ ORDER BY sort_order;</code></pre>
 
             </div>
             <!-- sql-source: projects-more -->
-            <details class="sql-src" data-sql-source="projects-more" data-sql-label="the more builds">
-                <summary class="sql-src__toggle" aria-label="SQL source for the more builds">SQL source<span class="sql-src__trust" data-sql-trust hidden></span></summary>
+            <details class="sql-src" data-sql-source="projects-more" data-sql-label="the more data builds">
+                <summary class="sql-src__toggle" aria-label="SQL source for the more data builds">SQL source<span class="sql-src__trust" data-sql-trust hidden></span></summary>
                 <div class="sql-src__panel">
                     <pre class="sql-src__code" tabindex="0"><code>SELECT title, badge, eyebrow, year, summary, tags
 FROM projects
-WHERE NOT featured
+WHERE NOT featured AND category = 'data'
 ORDER BY sort_order;</code></pre>
                     <ol class="sql-src__lineage" aria-label="Lineage, from raw source to the table this query reads"><li class="sql-src__step"><span class="sql-src__layer">raw</span> <a class="sql-src__node" href="/catalog#t-site_pages" title="index.html, projects.html">Page markup</a></li><li class="sql-src__step"><span class="sql-src__layer">staging</span> <a class="sql-src__node" href="/catalog#t-stg_site_rows" title="scripts/build_console_data.py">Parsed page rows</a></li><li class="sql-src__step"><span class="sql-src__layer">mart</span> <a class="sql-src__node" href="/catalog#t-projects" title="data/console/site.sql"><code>projects</code></a></li></ol>
                     <p class="sql-src__note">This query writes what&rsquo;s shown above, from <a href="https://github.com/lmansf/Portfolio2026/blob/main/data/console/site.sql" target="_blank" rel="noopener">the site&rsquo;s own tables</a>; a check fails the build if it ever stops matching. <a href="/status#t-projects">See its checks</a>.</p>
                 </div>
             </details>
             <!-- /sql-source -->
+        </section>
+
+        <!-- Range: two smaller categories, side by side from 960px -->
+        <section aria-labelledby="projects-range">
+            <header class="section-head">
+                <h2 class="section-head__title" id="projects-range">Range</h2>
+                <span class="section-head__hint">What I build when it isn&rsquo;t data</span>
+            </header>
+            <div class="range">
+                <section class="range__tile" aria-labelledby="projects-hardware">
+                    <header class="range__head">
+                        <h3 class="range__title" id="projects-hardware">Hardware tinkering &amp; AI</h3>
+                        <p class="range__hint">Side builds on my own machines</p>
+                    </header>
+                    <div class="project-grid project-grid--compact">
+
+                <article class="project project--compact" data-category="hardware" id="owl-os">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-screen" x="60" y="6" width="120" height="68" rx="8"/>
+                            <circle class="v-eye" cx="106" cy="32" r="9"/><circle class="v-eye" cx="134" cy="32" r="9"/>
+                            <circle class="v-ad" cx="106" cy="32" r="3.5"/><circle class="v-ad" cx="134" cy="32" r="3.5"/><path class="v-t" d="M116 42l4 5 4-5"/>
+                            <rect class="v-track" x="84" y="58" width="72" height="5" rx="2.5"/><rect class="v-fillbar" x="84" y="58" width="46" height="5" rx="2.5"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Linux · Desktop look</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Owl OS</h3>
+                        <p class="project__desc">A visual layer over BlackArch Linux: custom startup and shutdown animations and a stylized Hyprland desktop. It changes the look, not what the system does.</p>
+                        <ul class="project__tags"><li>BlackArch Linux</li><li>Hyprland</li></ul>
+                    </div>
+                </article>
+
+                <article class="project project--compact" data-category="hardware" id="ring-unlock">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <circle class="v-ring" cx="40" cy="40" r="18"/><circle class="v-l" cx="40" cy="40" r="11"/>
+                            <path class="v-a" d="M72 28c6 6 6 18 0 24M84 22c10 10 10 26 0 36M96 16c14 14 14 34 0 48"/>
+                            <rect class="v-b" x="128" y="12" width="92" height="56" rx="7"/>
+                            <rect class="v-ab" x="164" y="40" width="22" height="18" rx="3"/><path class="v-a" d="M169 40v-7a6 6 0 0 1 12 0"/>
+                            <path class="v-l" d="M138 22h24M138 30h16"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Security · Bluetooth</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Ring Unlock</h3>
+                        <p class="project__desc">A security update for a touchscreen Arch Linux tablet that my ring unlocks over Bluetooth. With the ring in range, the tablet opens up the BlackArch security tools, which otherwise run only as root.</p>
+                        <ul class="project__tags"><li>Python</li><li>Bluetooth (BlueZ)</li><li>BlackArch Linux</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://github.com/lmansf/ring-vault-demo" target="_blank" rel="noopener">Presence demo on GitHub ↗</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="project project--compact" data-category="hardware" id="cat-finder">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-b" x="20" y="8" width="200" height="64" rx="4"/>
+                            <path class="v-l" d="M110 8v24M110 48v24M110 40h40M170 40h50"/>
+                            <circle class="v-ad" cx="30" cy="18" r="4"/><circle class="v-ad" cx="210" cy="18" r="4"/><circle class="v-ad" cx="120" cy="64" r="4"/>
+                            <path class="v-a v-dash" d="M30 18L120 64M210 18L120 64M30 18H210"/>
+                            <circle class="v-td" cx="160" cy="56" r="5"/><path class="v-t" d="M152 52c-4-6-4-12 2-16M168 52c4-6 4-12-2-16"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Wi-Fi sensing · ESP32</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Wi-Fi Cat Finder <span class="project__badge project__badge--muted">In progress</span></h3>
+                        <p class="project__desc">Early experiments test whether Wi-Fi signals between small ESP32 boards can pick up motion, stillness and direction, and tell which room an animal is in. No cat found yet. The aim is to monitor how animals use their space, for their welfare.</p>
+                        <ul class="project__tags"><li>ESP32</li><li>Wi-Fi sensing</li></ul>
+                    </div>
+                </article>
+
+                    </div>
+                </section>
+                <section class="range__tile" aria-labelledby="projects-software">
+                    <header class="range__head">
+                        <h3 class="range__title" id="projects-software">Games &amp; software</h3>
+                        <p class="range__hint">Things people can play or use</p>
+                    </header>
+                    <div class="project-grid project-grid--compact">
+
+                <article class="project project--compact" data-category="software" id="owl-park">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-b" x="14" y="8" width="212" height="64" rx="10"/>
+                            <path class="v-l v-dash" d="M40 60c20-30 50-30 80-20s60 0 80-26"/>
+                            <circle class="v-tb" cx="120" cy="38" r="12"/>
+                            <circle class="v-ad" cx="52" cy="46" r="4"/><circle class="v-ad" cx="92" cy="34" r="4"/><circle class="v-ad" cx="160" cy="44" r="4"/><circle class="v-ad" cx="196" cy="22" r="4"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Multiplayer game · Product analytics</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Owl Park <span class="project__badge project__badge--live">Live</span></h3>
+                        <p class="project__desc">A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.</p>
+                        <ul class="project__tags"><li>Cloudflare Workers</li><li>Shopify</li><li>PostgreSQL (Supabase)</li><li>SQL</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://exploreowlpark.com" target="_blank" rel="noopener">Visit the park ↗</a>
+                            <a class="project__link" href="#owl-park-flow" data-flow-open="owl-park-flow">How the data flows</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="project project--compact" data-category="software" id="crow-game">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <path class="v-l" d="M14 70h52M92 56h44M160 44h36M206 30h24"/>
+                            <path class="v-a v-dash" d="M40 62c10-26 40-26 54-10M116 48c10-22 40-24 56-8"/>
+                            <path class="v-crow" d="M176 26l10-6 8 4 8-2-6 6 4 6-10-2-8 4z"/>
+                            <circle class="v-td" cx="220" cy="20" r="4"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Game · Browser and mobile</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Crow Game</h3>
+                        <p class="project__desc">A 2D metroidvania in HTML5 canvas: a hurricane-blown crow crosses six Miami districts to get home to the Everglades, unlocking hops, glides and flight to reach new areas.</p>
+                        <ul class="project__tags"><li>JavaScript</li><li>HTML5 canvas</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://github.com/lmansf/crow-game" target="_blank" rel="noopener">View on GitHub ↗</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="project project--compact" data-category="software" id="patch-board">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-b" x="14" y="8" width="212" height="64" rx="6"/>
+                            <path class="v-l" d="M14 29h212M14 50h212"/>
+                            <rect class="v-dangerb" x="24" y="14" width="34" height="10" rx="5"/><path class="v-l" d="M68 19h80"/>
+                            <rect class="v-tb" x="24" y="35" width="34" height="10" rx="5"/><path class="v-l" d="M68 40h96"/>
+                            <rect class="v-ab" x="24" y="56" width="34" height="10" rx="5"/><path class="v-l" d="M68 61h64"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Security · Vulnerability tracking</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Patch Board <span class="project__badge project__badge--live">Live</span></h3>
+                        <p class="project__desc">Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.</p>
+                        <ul class="project__tags"><li>NIST NVD</li><li>CISA KEV</li><li>Vercel</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://software-cve-detection.vercel.app" target="_blank" rel="noopener">Open the live app ↗</a>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="project project--compact" data-category="software" id="lighthouse">
+                    <div class="project__body">
+                        <figure class="project__visual" aria-hidden="true">
+                          <svg viewBox="0 0 240 80" preserveAspectRatio="xMidYMid meet" focusable="false">
+                            <rect class="v-b" x="20" y="8" width="70" height="64" rx="5"/>
+                            <path class="v-l" d="M30 20h50M30 30h44M30 50h48M30 60h36"/><rect class="v-hl" x="28" y="35" width="54" height="8" rx="2"/>
+                            <path class="v-beam" d="M196 24L94 34v10l102 10z"/>
+                            <path class="v-b" d="M188 72l6-48h12l6 48z"/><rect class="v-ab" x="190" y="16" width="20" height="10" rx="2"/>
+                          </svg>
+                        </figure>
+                        <div class="project__head">
+                            <p class="project__eyebrow">Desktop app</p>
+                            <span class="project__date">2026</span>
+                        </div>
+                        <h3 class="project__title">Lighthouse <span class="project__badge">v0.15</span></h3>
+                        <p class="project__desc">A local-first desktop app that answers questions about a small set of files and cites the passages it read. A Rust engine in a Tauri 2 shell turns a spreadsheet question into one read-only SQL query. Installers for Windows, macOS, and Linux.</p>
+                        <ul class="project__tags"><li>Rust</li><li>Tauri 2</li><li>DataFusion</li><li>Next.js</li></ul>
+                        <div class="project__links">
+                            <a class="project__link" href="https://lhvault.app" target="_blank" rel="noopener">lhvault.app ↗</a>
+                            <a class="project__link" href="https://github.com/lmansf/lighthouse" target="_blank" rel="noopener">GitHub ↗</a>
+                        </div>
+                    </div>
+                </article>
+
+                    </div>
+                </section>
+            </div>
 
             <p class="projects-more">
-                More, including learning repos for dbt, Dagster, Docker, and assembly, on <a href="https://github.com/lmansf" target="_blank" rel="noopener">GitHub &rarr;</a>
+                More, including learning repos for Dagster, Docker, and assembly, on <a href="https://github.com/lmansf" target="_blank" rel="noopener">GitHub &rarr;</a>
             </p>
         </section>
 
