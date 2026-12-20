@@ -176,13 +176,15 @@ never hand-edit inside the markers. Its scroll play-in is section 6 of `assets/m
 `models.json` and `metrics.json`: rerun it after changing either, and edit
 only the hero outside its `<!-- catalog -->` block.
 
-The 3D world (`/world`, `world.html`) is the front door: `assets/world-gate.js`
-(loaded as `world-gate.min.js`, render-blocking in Home's head right after
-`theme.min.js`) sends Home visitors to `/world` unless they chose the classic
-site (`/?view=classic`, remembered in localStorage `lm-view`; `/?view=world`
-clears it), are in Text mode, have no working WebGL2 (the gate tries a real context), or are a crawler or link
-preview, so search results and shared links keep the classic Home. The world's
-"Classic view" button links to `/?view=classic`, and `/world` itself falls back to `/?view=classic` if the islands can't start. Its source is in
+The 3D world (`/world`, `world.html`) is opt-in for now; the classic Home is
+the default. `assets/world-gate.js` (loaded as `world-gate.min.js`,
+render-blocking in Home's head right after `theme.min.js`) sends Home visitors
+to `/world` only if they chose it (`/?view=world`, the "3D world" link,
+remembered in localStorage `lm-view`; `/?view=classic` remembers the classic
+site instead), and never in Text mode, without working WebGL2 (the gate tries
+a real context), or for a crawler or link preview. The world's "Classic view"
+button links to `/?view=classic`, and `/world` itself falls back to
+`/?view=classic` if the islands can't start. Its source is in
 `assets/world/` (`world.js` islands, `twilight.js` Lantern Twilight look,
 `owl.js`, `models.js`, `kit.js`, three.js r170 in `vendor/`), bundled with
 `npx --yes esbuild@0.24.2 assets/world/entry.js --bundle --format=esm --minify --target=es2022 --outfile=assets/world/world.min.js`
