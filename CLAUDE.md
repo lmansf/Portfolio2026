@@ -185,12 +185,16 @@ site instead), and never in Text mode, without working WebGL2 (the gate tries
 a real context), or for a crawler or link preview. The world's "Classic view"
 button links to `/?view=classic`, and `/world` itself falls back to
 `/?view=classic` if the islands can't start. Its source is in
-`assets/world/` (`world.js` islands, `twilight.js` Lantern Twilight look,
-`owl.js`, `models.js`, `kit.js`, three.js r170 in `vendor/`), bundled with
+`assets/world/` (`world.js` islands, `exhibits.js` project doorways and
+panels, `anim.js` owl animation, `props.js` Blender props, critters and city,
+`fx.js` glow and sparks, `twilight.js` Lantern Twilight look, `owl.js`,
+`models.js`, `kit.js`, three.js r170 in `vendor/`), bundled with
 `npx --yes esbuild@0.24.2 assets/world/entry.js --bundle --format=esm --minify --target=es2022 --outfile=assets/world/world.min.js`
 and `world.css` minified to `world.min.css`. `assets/world/models/*.glb`
-(owl, trees) and `assets/world/baked/light-*.webp` (ground light maps) are
-made in Blender; keep the owl's part names, and keep card copy in `world.js`
+(owl, trees, nature, props, critters, city) and
+`assets/world/baked/light-*.webp` (ground light maps) are made in Blender;
+`scripts/world_budget.py` checks their size and inside-out faces. Keep the
+owl's part names, and keep card copy in `world.js` and `exhibits.js`
 in step with the résumé's facts and the site rules above. Keep the world
 static under `prefers-reduced-motion`, and keep `/world` in `notfound.js`'s
 `SITE_PAGES`.
