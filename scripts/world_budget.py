@@ -24,7 +24,7 @@ BUDGET = {
     "owl_tris": (4000, 6000),                    # style bible section 9
     "small_prop_tris_max": 1500,
 }
-# Leaf and grass cards are double-sided on purpose, with normals bent outward
+# Leaf and grass cards (by name, or a double-sided alpha-cut material) are double-sided on purpose, with normals bent outward
 # from the canopy, so their winding is expected to disagree; skip them.
 FOLIAGE = re.compile(r"canopy|leaf|leaves|grass|card", re.I)
 CTYPE = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -94,7 +94,9 @@ def check_glb(path: Path):
                 ok = np.linalg.norm(face, axis=1) > 1e-10
                 vn = nrm[tri[:, 0]] + nrm[tri[:, 1]] + nrm[tri[:, 2]]
                 mf += int(np.sum((np.einsum("ij,ij->i", face, vn) < 0) & ok))
-        cards = bool(FOLIAGE.search(mesh.get("name", "")))
+        cut = any(mats[q["material"]].get("alphaMode") in ("MASK", "BLEND") and mats[q["material"]].get("doubleSided")
+                  for q in mesh["primitives"] if "material" in q)
+        cards = bool(FOLIAGE.search(mesh.get("name", ""))) or cut
         out["meshes"].append({"name": mesh.get("name", "?"), "tris": mt, "flipped": mf, "cards": cards})
         out["tris"] += mt
         if not cards:
