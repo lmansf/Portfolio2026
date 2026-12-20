@@ -9,6 +9,7 @@
 // are no model files to download.
 import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence, sign, homeTree, gate, flamingo, pond, arena, plant, forecast, duckPond, postbox, tick } from './kit.js';
 import { model } from './models.js';
+import { makeBloom, burst } from './fx.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose } from './twilight.js';
 
 const ISLANDS = [
@@ -338,11 +339,13 @@ export function init(root) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(TW.fog, 26, 70);
   const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+  // Gentle bloom on lanterns, screens and sparks (fx.js); null means plain rendering.
+  const fx = makeBloom(renderer, scene, camera, { phone }), bursts = [];
 
   // Sky dome: warm near the horizon, clear blue above.
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.3,.29,.5), hor = vec3(1.,.77,.54), mid = vec3(.48,.5,.72), top = vec3(.14,.16,.35); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(c,1.); }' })));
+    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.3,.29,.5), hor = vec3(1.,.77,.54), mid = vec3(.48,.5,.72), top = vec3(.14,.16,.35); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(pow(c, vec3(2.2)) * .75, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
 
   scene.add(new THREE.HemisphereLight('#9fb2e8', '#2a2440', 1.1));
   const fill = new THREE.DirectionalLight('#a9b8ff', .55); fill.position.set(6, 10, 14); scene.add(fill);
@@ -459,7 +462,7 @@ export function init(root) {
     if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
       tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .5) { tk.holding = true; scene.attach(ws.ring); toastSay('You picked up the ring. Bring it to the computer.'); } }
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .5) { tk.holding = true; scene.attach(ws.ring); if (!reduce.matches) { const at = new THREE.Vector3(); ws.ring.getWorldPosition(at); bursts.push(burst(scene, at, '#ffd27a', 36)); } toastSay('You picked up the ring. Bring it to the computer.'); } }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
     if (tk.holding && !tk.on && cur === wsI && d < .9) setOn(true, t);
@@ -546,7 +549,7 @@ export function init(root) {
   }
   function size() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
-    renderer.setSize(w, h, false); camera.aspect = w / h;
+    renderer.setSize(w, h, false); if (fx) fx.setSize(w, h); camera.aspect = w / h;
     if (w >= 760) camera.setViewOffset(w, h, -w * .15, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
     camera.updateProjectionMatrix(); if (reduce.matches) draw();
   }
@@ -705,7 +708,7 @@ export function init(root) {
       labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
       labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
-    renderer.render(scene, camera);
+    if (fx) fx.render(); else renderer.render(scene, camera);
   }
   function frame() {
     const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, k = 1 - Math.pow(.02, dt);
@@ -767,6 +770,7 @@ export function init(root) {
       neck.rotation.z = Math.sin(t * .8) * .1; neck.rotation.y = Math.sin(t * .35) * .3; owl.userData.rig.position.y = Math.sin(t * 2.2) * .05;
     }
     const blink = (t % 3.7) < .13; for (const l of lids) l.rotation.x = blink ? .35 : -1.5;
+    for (let i = bursts.length - 1; i >= 0; i--) if (!bursts[i](dt)) bursts.splice(i, 1);
     draw(dt);
   }
 
