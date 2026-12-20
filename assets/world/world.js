@@ -12,6 +12,7 @@ import { model } from './models.js';
 import { makeBloom, burst } from './fx.js';
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
+import { dressProps, crow as cpCrow, goose as cpGoose } from './props.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase } from './twilight.js';
 
 const ISLANDS = [
@@ -267,6 +268,7 @@ function dress(def) {
     perch.set(.5, 0, 1.05);
     scatter(g, r, 6, [[0, -.2, 1.4], [-.95, .75, .4], [1, 1, .5], [.5, 1.05, .3]], 'oak');
   }
+  dressProps(id, g); // Characters & Props: Blender models replace the code-built pieces
   return { g, perch };
 }
 
@@ -459,8 +461,8 @@ export function init(root) {
   // crow flies in to land on it; leave with the ring and the crow goes, and
   // geese fly across the sky, like Owl OS starting up and shutting down.
   const wsI = ISLANDS.findIndex(d => d.id === 'workshop'), ws = isles[wsI].userData.dress.userData.ws.userData;
-  const crowM = twCrow(); crowM.visible = false; scene.add(crowM);
-  const geese = new THREE.Group(); for (let i = 0; i < 7; i++) { const gz = twGoose(), k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); gz.position.set(k * .55, 0, -Math.abs(k) * .5); geese.add(gz); } geese.visible = false; scene.add(geese);
+  const crowM = cpCrow() || twCrow(); crowM.visible = false; scene.add(crowM);
+  const geese = new THREE.Group(); for (let i = 0; i < 7; i++) { const gz = cpGoose() || twGoose(), k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); gz.position.set(k * .55, 0, -Math.abs(k) * .5); geese.add(gz); } geese.visible = false; scene.add(geese);
   const tk = { holding: false, on: false, crow: 'away', ct: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), ctrl: new THREE.Vector3(), gT: -1, gFrom: new THREE.Vector3(), gTo: new THREE.Vector3() };
   const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const perchTop = out => ws.mon.localToWorld(out.set(0, .34 + .26, -.02));
