@@ -199,7 +199,7 @@ function dress(def) {
   const g = new THREE.Group(), id = def.id, r = def.r;
   const perch = new THREE.Vector3(0, 0, 0);
   if (id === 'about') {
-    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-.5, 0, -.5); g.add(t); g.userData.nest = t.userData.nest; g.userData.homeTree = t;
+    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open g.userData.nest = t.userData.nest; g.userData.homeTree = t;
     const gt = gate(); gt.scale.setScalar(.62); gt.position.set(1.05, 0, -.35); gt.rotation.y = -.5; g.add(gt); g.userData.gate = gt;
     for (let i = 0; i < 2; i++) { const f = flamingo(); f.scale.setScalar(.75); f.position.set(-1.25 + i * .3, 0, .75 + i * .15); f.rotation.y = 1.2 + i; g.add(f); }
     const pb = postbox(); pb.position.set(.6, 0, 1.05); pb.scale.setScalar(1.1); g.add(pb); g.userData.pb = pb;
@@ -207,7 +207,7 @@ function dress(def) {
     const stump = mesh(new THREE.CylinderGeometry(.16, .2, .25, 9), M(C.bark), .35, .12, .35); g.add(stump);
     const l = twLantern(true); l.position.set(1.4, 0, .5); g.add(l);
     perch.set(.35, .25, .35);
-    scatter(g, r, 8, [[-.5, -.5, 1], [1.05, -.35, .9], [-1.1, .8, .5], [.6, 1.05, .4], [-.35, 1.25, .4], [.35, .35, .4], [1.4, .5, .3]], 'about');
+    scatter(g, r, 8, [[-1.36, -1.36, 1], [1.05, -.35, .9], [-1.1, .8, .5], [.6, 1.05, .4], [-.35, 1.25, .4], [.35, .35, .4], [1.4, .5, .3]], 'about');
     stones(g, [[-.9, 1.6], [-.2, .9], [.3, .4], [1.2, -.1], [2.1, -.6]]);
   } else if (id === 'data') {
     // A lantern-lit data city: stone towers and halls whose walls carry live
@@ -358,7 +358,7 @@ export function init(root) {
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1 : 0)); // career island: a short open lawn (review 14)
+    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0)); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -457,7 +457,7 @@ export function init(root) {
   // Career island: the stations stand inside a ring of paths round the home
   // tree, so walk round that ring (outside the stations) rather than straight
   // across, in steps of about 30 degrees the short way round (review 22).
-  const CAREER_TREE = new THREE.Vector2(-.5, -.5);
+  const CAREER_TREE = new THREE.Vector2(-1.36, -1.36);
   function careerRoute(e) {
     const i = e.group.userData.i; if (i !== cur || e.isle !== 'about') return [];
     const g = isles[i], o = g.worldToLocal(owl.position.clone()), ht = g.userData.homeTree, T = ht ? new THREE.Vector2(ht.position.x, ht.position.z) : CAREER_TREE; // the tree's real spot (it may move, review 25)
@@ -1061,7 +1061,7 @@ export function init(root) {
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
-        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN });
+        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors }); // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
       });
     }));
