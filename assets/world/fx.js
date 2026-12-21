@@ -15,20 +15,20 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 // mapping. ?grade=shadowMix,sat tunes it for QA; ?nograde turns it off.
 export const GRADE = { shadow: [.046, .040, .098], mix: .35, sat: 1.06 };
 const gt = location.search.match(/[?&]grade=([\d.]+),([\d.]+)/); if (gt) { GRADE.mix = +gt[1]; GRADE.sat = +gt[2]; }
-const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: GRADE.shadow }, uMix: { value: GRADE.mix }, uSat: { value: GRADE.sat }, uGain: { value: new THREE.Vector3(1, 1, 1) } },
+const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: GRADE.shadow }, uMix: { value: GRADE.mix }, uSat: { value: GRADE.sat }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uEdge: { value: .12 }, uKnee: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 uShadow, uGain; uniform float uMix, uSat; varying vec2 vUv;\n' +
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 uShadow, uGain; uniform float uMix, uSat, uEdge, uKnee; varying vec2 vUv;\n' +
     'void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb *= uGain; float l = dot(c.rgb, vec3(.2126, .7152, .0722));\n' +
-    ' float w = uMix * (1. - smoothstep(.0, .12, l)); vec3 tint = uShadow / max(dot(uShadow, vec3(.2126, .7152, .0722)), 1e-4) * l;\n' +
+    ' float w = uMix * (1. - smoothstep(uEdge * uKnee, uEdge, l)); vec3 tint = uShadow / max(dot(uShadow, vec3(.2126, .7152, .0722)), 1e-4) * l;\n' +
     ' vec3 g = mix(c.rgb, tint, w); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, uSat); gl_FragColor = vec4(g, c.a); }' };
 
 // Per-island mood (style bible sec. 7): the grade eases toward the island the camera looks at.
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
 export const MOODS = {
   data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1, tint: [.5, 1.05, 1.2], glow: 1.15 }, // tint: bloom halos lean #7fd6ef, so pale #c9f4ff cores get a cyan halo (slice bar)     // cool night city, darkest content island
-  workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06, sky: [.5, .47, .78] }, // sky: dusk lavender horizon (review 29), lamp stays the hottest point // lamplight in a dark room: blues held down
+  workshop: { gain: [.94, .97, .84], mix: .5, edge: .2, /* edge: darks up to l .2 lean violet, so grass shadows read blue (round 4 shadow hue) */ sat: 1.06, sky: [.485, .455, .757] }, // sky: dusk lavender horizon (review 29), 3% lower so the desk shot sky mean sits under 150, lamp stays the hottest point // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
-  about: { gain: [1.34, 1.24, 1.08], mix: .2, sat: 1.06, fog: .7 }, // bright, open golden hour, warmest; key about 120%, lighter fog
+  about: { gain: [1.34, 1.24, 1.08], mix: 1, edge: .125, knee: .75, sat: 1.06, fog: .7 }, // knee: only darks under l .094 to .125 turn violet, fully, so career shadows read blue (hue 220-290) without half-mixed off-palette greys // bright, open golden hour, warmest; key about 120%, lighter fog
 };
 
 // Per-island sky tint (review 29): patches the sky dome's shader once with a multiplier uniform,
@@ -111,19 +111,19 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   composer.addPass(bloom);
   let grade = null;
   if (!/[?&]nograde\b/.test(location.search)) { grade = new ShaderPass(GradeShader); composer.addPass(grade); }
-  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, fog: 1, sky: [1, 1, 1], tint: [1, 1, 1], glow: 1 }, glow0 = bloom.strength, kit = { sky: undefined, lamp: /[?&]nolamp\b/.test(location.search), owl: /[?&]noowlrim\b/.test(location.search) ? false : undefined }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
+  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, edge: .12, knee: 0, fog: 1, sky: [1, 1, 1], tint: [1, 1, 1], glow: 1 }, glow0 = bloom.strength, kit = { sky: undefined, lamp: /[?&]nolamp\b/.test(location.search), owl: /[?&]noowlrim\b/.test(location.search) ? false : undefined }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
   let halo = null; if (grade && !/[?&]nohalo\b/.test(location.search)) { halo = new ShaderPass(HaloShader); halo.enabled = false; composer.addPass(halo); }
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
   return {
     bloom,
     render() {
       if (mood) {
-        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, fog: 0, sky: [0, 0, 0], tint: [0, 0, 0], glow: 0 };
+        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, edge: 0, knee: 0, fog: 0, sky: [0, 0, 0], tint: [0, 0, 0], glow: 0 };
         const base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
-        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; for (let i = 0; i < 3; i++) t.tint[i] += (m.tint ? m.tint[i] : 1) * a; t.glow += (m.glow || 1) * a; }
+        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.edge += (m.edge || .12) * a; t.knee += (m.knee || 0) * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; for (let i = 0; i < 3; i++) t.tint[i] += (m.tint ? m.tint[i] : 1) * a; t.glow += (m.glow || 1) * a; }
         const now = performance.now(), e = 1 - Math.exp(-Math.min(.25, (now - (cur.t || now)) / 1000) * 2.5); cur.t = now; // eases over about a second, whatever the frame rate
-        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.fog += b; for (let i = 0; i < 3; i++) t.sky[i] += b; for (let i = 0; i < 3; i++) t.tint[i] += b; t.glow += b;
-        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.fog += (t.fog - cur.fog) * e; for (let i = 0; i < 3; i++) cur.sky[i] += (t.sky[i] - cur.sky[i]) * e; for (let i = 0; i < 3; i++) cur.tint[i] += (t.tint[i] - cur.tint[i]) * e; cur.glow += (t.glow - cur.glow) * e;
+        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.edge += .12 * b; t.fog += b; for (let i = 0; i < 3; i++) t.sky[i] += b; for (let i = 0; i < 3; i++) t.tint[i] += b; t.glow += b;
+        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.edge += (t.edge - cur.edge) * e; cur.knee += (t.knee - cur.knee) * e; cur.fog += (t.fog - cur.fog) * e; for (let i = 0; i < 3; i++) cur.sky[i] += (t.sky[i] - cur.sky[i]) * e; for (let i = 0; i < 3; i++) cur.tint[i] += (t.tint[i] - cur.tint[i]) * e; cur.glow += (t.glow - cur.glow) * e;
         for (const v of bloom.bloomTintColors) v.set(...cur.tint); bloom.strength = glow0 * cur.glow;
         if (kit.sky === undefined) kit.sky = skyPatch(scene); if (kit.sky) kit.sky.value.set(...cur.sky);
         if (!kit.lamp) kit.lamp = lampKit(scene);
@@ -131,7 +131,8 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         if (kit.owl) { const d = (w.data || 0) / tot * (1 - rest); cur.owl = (cur.owl || 0) + (d - (cur.owl || 0)) * e; kit.owl.uRim.value.setRGB(.21, .67, .86).multiplyScalar(.55 * cur.owl); kit.owl.uFill.value.setRGB(1, .58, .27).multiplyScalar(.14 * cur.owl); }
         if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
         if (halo) { const d = /halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
-        const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat;
+        if (phone) { if (!kit.mapBtn) kit.mapBtn = document.querySelector('.tw [aria-pressed]'); bloom.enabled = !(kit.mapBtn && kit.mapBtn.getAttribute('aria-pressed') === 'true'); } // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap. Reads the Map button's state; A&G to expose the mode instead (needs.md)
+        const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat; u.uEdge.value = cur.edge; u.uKnee.value = cur.knee;
       }
       composer.render();
     },

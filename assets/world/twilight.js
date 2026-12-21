@@ -4,7 +4,7 @@
 // Shared by the islands sample; every helper stays light enough for phones.
 import * as THREE from './vendor/three.module.min.js';
 import { DAYS } from './kit.js';
-import { model, paintLit } from './models.js';
+import { model, paintLit, coolShadow } from './models.js';
 
 export const TW = {
   grass: ['#6fb39a', '#2f7a6a', '#173f45'], stone: ['#b8b2c9', '#7c7598', '#3d3858'], roof: ['#e0884e', '#b4532e', '#5e2a24'],
@@ -119,7 +119,7 @@ function clumpTexture() {
     x.fillStyle = g; x.beginPath(); x.moveTo(bx - wd, W); const tw = wd * .75; x.bezierCurveTo(bx - wd * .8 + lean * .25, W - h * .45, bx + lean * .75 - wd * .6, W - h * .82, bx + lean - tw, W - h + tw);
     x.quadraticCurveTo(bx + lean, W - h - tw * .6, bx + lean + tw, W - h + tw);
     x.bezierCurveTo(bx + lean * .75 + wd * .6, W - h * .82, bx + wd * .8 + lean * .25, W - h * .45, bx + wd, W); x.closePath(); x.fill(); };
-  const back = ['#2f7a6a', '#3a8574', '#4a9a85'], front = ['#2f7a6a', '#3f8a78', '#58a28a']; // inside the grass ramp, tips held off mint toward #2f7a6a (review 12)
+  const back = ['#367a60', '#41856a', '#4f9a7c'], front = ['#367a60', '#45896f', '#5aa184']; // r4: a touch warmer (more red, less blue) so the cool sky light lands the shaded blades on #2f7a6a, not #186868; // inside the grass ramp, tips held off mint toward #2f7a6a (review 12)
   for (let i = 0; i < 5; i++) { const k = (i + .5) / 5 - .5; blade(W / 2 + k * 46 + (sr() - .5) * 6, 62 + sr() * 30, k * 54 + (sr() - .5) * 10, 8 + sr() * 2.5, back); }
   for (let i = 0; i < 4; i++) { const k = (i + .5) / 4 - .5; blade(W / 2 + k * 38 + (sr() - .5) * 6, 78 + sr() * 30 - Math.abs(k) * 30, k * 46 + (sr() - .5) * 10, 9.5 + sr() * 2.5, front); }
   // a soft light catch along the tips
@@ -140,10 +140,10 @@ float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
 transformed *= fade;
 float bend = uv.y * uv.y;
 transformed.x += sin(uT*1.6 + wp.x*2.1 + wp.z*1.7) * .045 * bend;
-transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
+transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); }; coolShadow(mat); /* r5: grass shadow side leans to #24345c (Evaluator 14:40 ruling) */
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
-  for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), x = Math.cos(ang) * d, z = Math.sin(ang) * d;
+  for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), kf = avoid.shape ? avoid.shape(ang) : 1, x = Math.cos(ang) * d * kf, z = Math.sin(ang) * d * kf; // kf: the island's outline (islandBase puts it on the avoid list)
     let near = 1; { let k = 9; for (const [ax, az, ar] of avoid) k = Math.min(k, Math.hypot(x - ax, z - az) / ar);
       if (k < 1 || (k < 1.7 && sr() > (k - 1) / .7)) continue; // clear inside, thinning out over the next 70% so paths and pools have soft edges
       near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
@@ -237,22 +237,28 @@ export function screen(kind, w = 256, h = 160) {
   let t0 = null; // kpi: when the count started
   const draw = t => {
     frame();
-    if (kind === 'fraud') { title('Fraud flagged by day'); const n = DAYS.length, k = Math.min(n, (t * 4 % (n + 8)) | 0);
-      for (let i = 0; i < n; i++) { const v = DAYS[i][2] / MAXF, bh = v * h * .62; x.fillStyle = i < k ? (i === k - 1 ? B : A) : 'rgba(255,226,163,.18)'; x.fillRect(w * .05 + i * w * .9 / n, h * .9 - bh, w * .9 / n - 2, bh); } }
+    if (kind === 'fraud') { title('Fraud flagged by day'); const n = DAYS.length, bw = w * .9 / n, off = t * 1.2, f = off % 1, s0 = off | 0; /* build-09: slow slide, no pause; the newest bar on the right is lit */
+      x.save(); x.beginPath(); x.rect(w * .05, h * .2, w * .9, h * .72); x.clip();
+      for (let i = 0; i <= n; i++) { const v = DAYS[(i + s0) % n][2] / MAXF, bh = v * h * .62; x.fillStyle = i >= n - 1 ? B : A; x.fillRect(w * .05 + (i - f) * bw, h * .9 - bh, bw - 2, bh); }
+      x.restore(); }
     else if (kind === 'kpi') { title('New model, first 24 hours'); x.fillStyle = A; x.font = `700 ${h * .36 | 0}px "Schibsted Grotesk", sans-serif`; if (t0 === null && t > 0) t0 = t; const n = t0 === null ? 0 : Math.min(110, ((t - t0) * 30) | 0); x.fillText(`${n}`, w * .06, h * .66); /* QA-34: counts up once (3.7 s) from the first frame, then holds 110; no loop back to 0 */
       x.font = `500 ${h * .11 | 0}px "Schibsted Grotesk", sans-serif`; x.fillStyle = B; x.fillText('of 111 fraudulent orders caught', w * .06, h * .86); }
     else if (kind === 'forecast') { title('Attendance forecast'); x.fillStyle = 'rgba(127,214,239,.22)'; x.beginPath();
-      for (let i = 0; i <= 30; i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 - h * .08; i ? x.lineTo(px, py) : x.moveTo(px, py); }
-      for (let i = 30; i >= 0; i--) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 + h * .08; x.lineTo(px, py); } x.fill();
-      x.strokeStyle = A; x.lineWidth = 3; x.beginPath(); const end = (t * 6 % 40) | 0; for (let i = 0; i <= Math.min(30, end); i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 + Math.sin(i * 2.3) * h * .03; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
-    else if (kind === 'segments') { title('Members by segment'); const parts = [.34, .26, .22, .18], cols = [A, B, TW.lamp[2], TW.spirit[2]]; let a0 = -Math.PI / 2 + t * .2;
+      for (let i = 0; i <= 30; i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin((i + t * 8 / (w * .03)) * .5 + 1) * h * .15 - h * .08; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      for (let i = 30; i >= 0; i--) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin((i + t * 8 / (w * .03)) * .5 + 1) * h * .15 + h * .08; x.lineTo(px, py); } x.fill();
+      x.strokeStyle = A; x.lineWidth = 3; x.beginPath(); const sh = t * 8 / (w * .03); /* build-09: the line scrolls left about 8 px a second, seamless */ for (let i = 0; i <= 30; i++) { const u = i + sh, px = w * .05 + i * w * .03, py = h * .55 - Math.sin(u * .5 + 1) * h * .15 + Math.sin(u * 2.3) * h * .03; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+    else if (kind === 'segments') { title('Members by segment'); const parts = [.34, .26, .22, .18], cols = [A, B, TW.lamp[2], TW.spirit[2]]; let a0 = -Math.PI / 2 + t * .7; /* r5: turns about 40 degrees a second so the sign reads as live (build-09 'left sign' 1.11) */
       parts.forEach((p, i) => { x.beginPath(); x.strokeStyle = cols[i]; x.lineWidth = h * .14; x.arc(w * .3, h * .58, h * .25, a0, a0 + p * 6.28 - .05); x.stroke(); a0 += p * 6.28; });
       ['Champions', 'Loyal', 'At risk', 'New'].forEach((s, i) => { x.fillStyle = cols[i]; x.fillRect(w * .6, h * (.35 + i * .14), 10, 10); x.font = `500 ${h * .09 | 0}px "Schibsted Grotesk", sans-serif`; x.fillText(s, w * .6 + 16, h * (.35 + i * .14) + 10); }); }
     else if (kind === 'sql') { title('Quack Query'); x.font = `500 ${h * .085 | 0}px "JetBrains Mono", monospace`; const lines = ['SELECT day,', '  count(*) AS orders,', '  sum(flagged) AS fraud', 'FROM checkouts', 'GROUP BY day', 'ORDER BY day;'];
-      const shown = (t * 8 % 60) | 0; let left = shown; lines.forEach((l, i) => { const s = l.slice(0, Math.max(0, left)); left -= l.length; x.fillStyle = i ? B : A; x.fillText(s, w * .06, h * (.3 + i * .11)); }); }
+      const total = lines.reduce((a, l) => a + l.length, 0), cyc = t * 14 % (total + 28), shown = Math.min(total, cyc | 0); let left = shown, cx = w * .06, cy = h * .3; /* r5: types about 14 characters a second, then runs: a lit result row steps down the table */
+      lines.forEach((l, i) => { const s = l.slice(0, Math.max(0, left)); if (left > 0) { cy = h * (.3 + i * .11); cx = w * .06 + x.measureText(s).width; } left -= l.length; x.fillStyle = i ? B : A; x.fillText(s, w * .06, h * (.3 + i * .11)); });
+      if (shown < total) { if ((t * 3 | 0) % 2 === 0) { x.fillStyle = A; x.fillRect(cx + 2, cy - h * .075, w * .03, h * .09); } } /* blinking block cursor while typing */
+      else { const k = ((cyc - total) / 4.5) | 0; x.fillStyle = 'rgba(127,214,239,.28)'; x.fillRect(w * .04, h * (.21 + (k % 6) * .11), w * .92, h * .1); } }
     else if (kind === 'flow') { // floor screen: data flowing as light dots across a grid
       x.fillStyle = 'rgba(255,226,163,.08)'; for (let i = 0; i < 12; i++) x.fillRect(i * w / 12, 0, 1, h);
       for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) { const px = ((t * (40 + r * 9) + i * w / 5 + r * 30) % (w + 20)) - 10; x.fillStyle = r % 2 ? A : B; x.globalAlpha = .9; x.beginPath(); x.arc(px, h * (.12 + r * .16), 3.5, 0, 7); x.fill(); x.globalAlpha = .25; x.fillRect(px - 26, h * (.12 + r * .16) - 1.5, 26, 3); x.globalAlpha = 1; } }
+    if (kind === 'kpi' || kind === 'sql') { const p = (t * .45) % 1.5 - .25; /* the band is always on the screen somewhere */ const g = x.createLinearGradient(w * (p - .25), 0, w * (p + .25), h); g.addColorStop(0, 'rgba(255,226,163,0)'); g.addColorStop(.5, 'rgba(255,226,163,.16)'); g.addColorStop(1, 'rgba(255,226,163,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); } /* r5: a slow warm sheen sweeps the held KPI and the query sign (the Animator's 'gentle shimmer', 12:00 ask) */
   };
   draw(0); tex.userData.draw = t => { draw(t); tex.needsUpdate = true; }; return tex;
 }
@@ -299,62 +305,192 @@ export function goose() {
 // cool violet tip with baked occlusion), and, with opts.spring, a small
 // spring pool whose stream pours off the rim as a waterfall.
 // The cap mesh keeps userData.ground so the baked light maps still land on it.
+// ── Island outline (style bible sec. 14, round 4 L1): islands aren't discs.
+// outline(shape) returns k(angle), the radius multiplier at each compass angle
+// (angle as atan2(z, x) in the island's own frame), normalised so the mean is 1,
+// so r stays the island's mean radius. shape: { stretch: long/short axis (1.3 to
+// 1.7), axis: angle of the long axis, lobes: [[angle, amount, width], ...]
+// (3 to 5 soft lobes), bay: [angle, depth, width] }. Everything islandBase builds
+// (turf, lip, soil band, rim tufts, underside and its LOD, grass) follows it, and
+// islandBase puts it on g.userData.shape so scatter and colliders can use it too.
+export function outline(shape) {
+  if (!shape) return null;
+  const { lobes = [], stretch = 1, axis = 0, bay = null } = shape, ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const raw = t => { const c = Math.cos(t - axis), sn = Math.sin(t - axis); let k = 1 / Math.sqrt(c * c / (stretch * stretch) + sn * sn);
+    for (const [a, amp, w] of lobes) k *= 1 + amp * Math.exp(-((ang(t, a) / w) ** 2));
+    if (bay) k *= 1 - bay[1] * Math.exp(-((ang(t, bay[0]) / bay[2]) ** 2)); return k; };
+  let m = 0; for (let i = 0; i < 720; i++) m += raw(i / 720 * Math.PI * 2); m /= 720;
+  return t => raw(t) / m;
+}
+// Stretch a geometry's x and z by k(angle); turn is the mesh's own rotation.y in the island
+// frame (a mesh turned by turn sees island angle = its local angle - turn). Heights stay.
+export function warpXZ(geo, k, turn = 0) {
+  if (!k) return geo; const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), f = k(Math.atan2(z, x) - turn); p.setX(i, x * f); p.setZ(i, z * f); }
+  p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
+}
 export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
+  const K = typeof opts.footprint === 'function' ? opts.footprint : outline(opts.shape); // opts.footprint: angle -> edge multiplier (A&G's footprint(def, a)); or opts.shape for outline()
   // turf: a soft dome that rolls over the rim, then a short earth band
   // narrow rim (review 15): the turf rolls over in the last ~5% of the radius, not 10%
   const top = add(g, soft(lathe([[r * 1.004, -.075], [r * .997, -.045], [r * .984, -.014], [r * .958, .011], [r * .9, .018], [r * .6, .022], [0, .02]], 72), .03, f), PM('grass', { vertexColors: true })); top.userData.ground = true;
   { const p = top.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), d = Math.hypot(X, Z); if (d < r * .985) continue;
       const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
       p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals();
-    // painted lip: the turf darkens to grass shadow #173f45 as it rolls over the edge (ratio to the grass texture's #4a9a85)
-    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53], lift = opts.lawn === true ? [1.25, 1.18, 1.34] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
+    // painted lip: the turf darkens to the cooled grass shadow #24345c as it rolls over the edge (ratio to the grass texture's #4a9a85; Evaluator 14:40 ruling)
+    const c = new Float32Array(p.count * 3), lip = [.49, .34, .69], lift = opts.lawn === true ? [1.38, 1.46, 1.3] : [1, 1, 1]; /* r5: greener and lighter, so the baked mid-shade lands on #2f7a6a instead of #29595b (light.py, sky masked) */ // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
     for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getZ(i)) / r, k = Math.min(1, Math.max(0, (d - .955) / .045) + Math.max(0, -p.getY(i)) * 4);
       let lf = lift; if (opts.cool) { const [cx, cz, cr] = opts.cool, w = Math.max(0, 1 - Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) / cr); if (w > 0) { const s = w * w * (3 - 2 * w); lf = lift.map((v, j) => v * (1 + ([-.36, -.24, .04][j]) * s)); } } // cool a warm bake pool back toward #2f7a6a
       for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
     top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
-  g.add(rimTufts(r, seed));
+  warpXZ(top.geometry, K); // follow the outline (after the lip paint, which goes by unwarped radius)
+  g.add(rimTufts(r, seed, K));
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
+  warpXZ(bg, K);
   const bandTex = kind === 'city' ? 'foundation' : 'soil'; // the city stands on dressed stone with a lit seam, the others on soil
   const band = add(g, bg, PM(bandTex, { emissive: '#ffffff', emissiveIntensity: kind === 'city' ? .55 : .35, emissiveMap: TEX[bandTex]().map })); band.castShadow = false; // painted band keeps its colour in shade
   if (kind === 'city') { const pr = r * .92; // plaza out to the kerb (r3: was .8 r with a grass ring outside)
-    const plaza = add(g, soft(new THREE.CircleGeometry(pr, 72), .015, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
-    g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [])); }
+    const pg = soft(new THREE.CircleGeometry(pr, 72), .015, f); if (K) { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = K(Math.atan2(-y, x)); p.setX(i, x * k); p.setY(i, y * k); } pg.computeBoundingSphere(); } // the circle lies in x,y and is turned flat: island angle = atan2(-y, x)
+    const plaza = add(g, pg, PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
+    g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [], K)); }
   const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod'); let base0 = null;
-  if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
+  if (K && opts.native !== false && kind !== 'city') { // r5 L1: the rock is built along the outline (no warped round model); the data hub keeps its modelled base under the city's conduits
+    const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, 1), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0), mat);
+    for (const mm of [h, l]) { mm.castShadow = mm.receiveShadow = false; mm.name = 'IslandUnderside'; }
+    const base = new THREE.LOD(); base.addLevel(h, 0); base.addLevel(l, r * 6); g.userData.underLod = base; g.userData.underFar = r * 6; g.add(base); base0 = h;
+  } else if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
     const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
     // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
     let base = hi;
     if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
-      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); } }
+      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); g.userData.underLod = base; g.userData.underFar = r * 6; } }
+    if (K) for (const mm of [hi, lo]) if (mm) mm.geometry = warpXZ(mm.geometry.clone(), K, seed * 2.39); // the underside follows the outline too (bible sec. 14: no lobed top on a round cone)
     base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base); base0 = base === lo ? lo : hi;
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
     add(g, soft(lathe(pts, 40), .07, f * 1.6), PM('cliff'));
   }
-  g.userData.grassAvoid = [];
+  g.userData.grassAvoid = []; g.userData.shape = K; g.userData.grassAvoid.shape = K; // grassField reads the outline off the avoid list
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
   for (const pth of [].concat(opts.path || [])) { const w = wornPath(r, pth); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); } // one path or a list
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
   if (kind === 'city') g.userData.grassAvoid.push([0, 0, r * .93]); // paving runs to the kerb, so no clumps on it
   if (kind === 'city' && base0) g.add(cityConduits(r, base0, seed)); // lit conduits run down the data island's rock
+  if (kind !== 'city' && typeof opts.footprint === 'function' && opts.meadow !== false) g.add(meadow(r, K, g.userData.grassAvoid, Math.round(seed * 7) + 3)); // r5 L1: dress the added ground (v2 islands only)
   if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
   return g;
 }
 
+// ── Meadow (round 5, L1 "bigger, not emptier"): when an island follows an outline
+// (?layout=v2), the added ground gets low dressing so no stretch of bare turf is wider
+// than two owl-lengths (Art Director condition 4): flower clumps, fern tufts and pebble
+// clusters on a Poisson-disk spread (every spot of turf within .4 of a piece), kept off
+// paths, rings and every clear circle. Its own seeded random stream, so the shared sr()
+// layout of every other piece stays where it was. Three instanced draws per island.
+let meadowTex = null, fernTex = null;
+function flowerCard() { return canvasTex(128, 128, (x, w, h) => {
+  const blade = (bx, hh, lean, col) => { x.strokeStyle = col; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(bx, h); x.quadraticCurveTo(bx + lean * .3, h - hh * .6, bx + lean, h - hh); x.stroke(); };
+  for (let i = 0; i < 9; i++) blade(w * (.18 + i * .08), 40 + (i % 3) * 14, (i - 4) * 5, i % 2 ? TW.grass[1] : '#3e8a72');
+  const heads = [[.3, .48], [.52, .36], [.7, .5], [.42, .62], [.62, .66]];
+  heads.forEach(([u, v], i) => { const cx = w * u, cy = h * v, pr = 7 + (i % 2) * 2, pet = [TW.lamp[0], TW.roof[0], TW.lamp[1], '#c9f4ff', TW.roof[0]][i];
+    x.fillStyle = pet; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; x.beginPath(); x.ellipse(cx + Math.cos(a) * pr * .7, cy + Math.sin(a) * pr * .7, pr * .55, pr * .38, a, 0, 6.3); x.fill(); }
+    x.fillStyle = TW.lamp[2]; x.beginPath(); x.arc(cx, cy, pr * .32, 0, 6.3); x.fill(); }); }).map; }
+function fernCard() { return canvasTex(128, 128, (x, w, h) => { // a low leafy mound (clover-like), round leaves on the grass ramp, lighter on top
+  const leaf = (cx, cy, rr, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rr, rr * .72, 0, 0, 6.3); x.fill(); };
+  for (let k = 0; k < 26; k++) { const t = k / 26, a = (k * 2.4) % 6.283, rad = 34 * Math.sqrt(1 - t), cx = w / 2 + Math.cos(a) * rad, cy = h - 18 - (1 - rad / 34) * 34 + Math.sin(a) * rad * .25;
+    leaf(cx, cy, 9 - t * 3, [ '#3e8a72', TW.grass[1], '#5aa184', TW.grass[0] ][Math.min(3, (t * 4) | 0)]); }
+  x.fillStyle = 'rgba(255,226,163,.9)'; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(w * (.4 + k * .1), h * (.52 + (k % 2) * .08), 3, 0, 6.3); x.fill(); } }).map; } // three tiny blossoms
+function rng(seed) { let a = (seed * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function meadow(r, K, avoid = [], seed = 0, o = {}) {
+  const R = rng(seed + 101), g = new THREE.Group(), dmin = o.spacing || .4, cell = dmin / Math.SQRT2, N = Math.ceil(2 * r * 1.6 / cell), grid = new Int32Array(N * N).fill(-1), pts = [], act = [];
+  const edge = a => r * .93 * (K ? K(a) : 1), ok = (x, z) => { if (Math.hypot(x, z) > edge(Math.atan2(z, x))) return false;
+    for (const [ax, az, ar] of avoid) if (Math.hypot(x - ax, z - az) < ar * (o.clearK ?? .75)) return false; return true; };
+  const gi = v => Math.floor((v + 1.6 * r) / cell);
+  const put = (x, z) => { pts.push([x, z]); act.push(pts.length - 1); grid[gi(z) * N + gi(x)] = pts.length - 1; };
+  const free = (x, z) => { const i0 = gi(x), j0 = gi(z); if (i0 < 0 || j0 < 0 || i0 >= N || j0 >= N) return false;
+    for (let j = Math.max(0, j0 - 2); j <= Math.min(N - 1, j0 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(N - 1, i0 + 2); i++) { const k = grid[j * N + i]; if (k >= 0 && Math.hypot(pts[k][0] - x, pts[k][1] - z) < dmin) return false; } return true; };
+  for (let t = 0; t < 400 && !pts.length; t++) { const a = R() * 6.283, d = Math.sqrt(R()) * r * .8, x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z)) put(x, z); }
+  for (let t = 0; t < 60 && pts.length < 3; t++) { const a = R() * 6.283, d = Math.sqrt(R()) * r * .9, x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z) && free(x, z)) put(x, z); } // seeds for regions a path or ring cuts off
+  while (act.length) { const ai = (R() * act.length) | 0, [px, pz] = pts[act[ai]]; let found = false;
+    for (let k = 0; k < 30; k++) { const a = R() * 6.283, d = dmin * (1 + R()), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (ok(x, z) && free(x, z)) { put(x, z); found = true; break; } }
+    if (!found) act.splice(ai, 1); }
+  // a second sweep from a coarse grid picks up pockets the first spread didn't reach (behind rings and paths)
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -1.6 * r + (i + .5) * cell, z = -1.6 * r + (j + .5) * cell; if (ok(x, z) && free(x, z)) put(x, z); }
+  if (!meadowTex) { meadowTex = flowerCard(); fernTex = fernCard(); }
+  const card = new THREE.BufferGeometry(), P = [], U = [], I = [];
+  for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + .4, cx = Math.cos(a) * .5, cz = Math.sin(a) * .5, b = P.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * cx, v, (u * 2 - 1) * cz); U.push(u, v); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  card.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); card.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); card.setIndex(I); card.computeVertexNormals();
+  { const nn = card.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); } // lit like the turf it stands on
+  const cardMat = map => new THREE.MeshStandardMaterial({ map, alphaTest: .5, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .18 }); // lit like the turf under it (normals up), so no dark backs
+  const peb = soft(new THREE.IcosahedronGeometry(.5, 0), .12, 5); peb.translate(0, .2, 0);
+  const pebMat = coolShadow(new THREE.MeshStandardMaterial({ map: TEX.rockDetail().map, roughness: .85, vertexColors: false, emissive: '#2c2844', emissiveIntensity: .35 }));
+  const kinds = [[], [], []]; for (const [x, z] of pts) { const u = R(); kinds[u < (o.flowers ?? .55) ? 0 : u < .87 ? 1 : 2].push([x, z]); }
+  const mk = (geo, mat, list, size, cols) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length), ob = new THREE.Object3D(), c = new THREE.Color();
+    list.forEach(([x, z], k) => { const d = Math.hypot(x, z), s = size[0] + R() * size[1]; ob.position.set(x, turfY(d, r) - .01, z); ob.rotation.set(0, R() * 6.283, 0); ob.scale.set(s, s * (.8 + R() * .4), s); ob.updateMatrix(); m.setMatrixAt(k, ob.matrix);
+      m.setColorAt(k, c.set(cols[(R() * cols.length) | 0])); });
+    m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true; m.userData.meadow = true; g.add(m); };
+  mk(card, cardMat(meadowTex), kinds[0], [.2, .07], ['#ffffff', '#f2efe6', '#e8f0ea']);
+  mk(card, cardMat(fernTex), kinds[1], [.16, .06], ['#ffffff', '#e3efe8']);
+  mk(peb, pebMat, kinds[2], [.05, .035], [TW.stone[1], TW.cliff[1]]);
+  g.userData.count = pts.length; return g;
+}
+
+// ── Native underside per outline (round 5, Art Director condition 3: no stretched strata). Built along the
+// outline itself, not a round model scaled into it: every ring of the cliff is sampled at even arc length round
+// the edge, the strata ledges and lumps are keyed to arc length in world units, and the rock grain's u runs by
+// arc length too, so a long lobe gets more rock, not bigger rock. Painted strata (vertex colour): a lit ledge lip
+// on the cliff ramp #7c7598, the face #5a5478, the undercut #2c2844, darker with depth. hi and a light LOD.
+function vnoise(x, y, seed) { const h = (i, j) => { const t = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return t - Math.floor(t); };
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }
+export function nativeUnderside(r, K, seed = 0, detail = 1) {
+  const M = 2048; let per = 0; const S = [0]; // arc length of the top edge, sampled finely, to place vertices at even spacing
+  const edge = a => r * (K ? K(a) : 1); let px = edge(0), pz = 0;
+  for (let i = 1; i <= M; i++) { const a = i / M * 6.2832, e = edge(a), x = Math.cos(a) * e, z = Math.sin(a) * e; per += Math.hypot(x - px, z - pz); S.push(per); px = x; pz = z; }
+  const N = Math.max(48, Math.round(per / (detail >= 1 ? .11 : .3))), A = []; // angles at even arc length
+  for (let k = 0, i = 0; k < N; k++) { const want = k / N * per; while (i < M && S[i + 1] < want) i++; const f = (want - S[i]) / Math.max(1e-6, S[i + 1] - S[i]); A.push((i + f) / M * 6.2832); }
+  const d = r * 1.25, prof = [[1.0, -.2], [.995, -.42], [.975, -.62], [.94, -.86], [.88, -1.1], [.8, -1.32], [.7, -1.25 - d * .2], [.58, -1.25 - d * .38], [.45, -1.25 - d * .55], [.32, -1.25 - d * .72], [.18, -1.25 - d * .88]];
+  const rings = []; { const sub = detail >= 1 ? 2 : 1; for (let k = 0; k < prof.length - 1; k++) for (let t = 0; t < sub; t++) { const w = t / sub; rings.push([prof[k][0] + (prof[k + 1][0] - prof[k][0]) * w, prof[k][1] + (prof[k + 1][1] - prof[k][1]) * w]); } rings.push(prof[prof.length - 1]); }
+  const band = .22, P = [], C = [], U = [], I = [], cl = [new THREE.Color(TW.cliff[0]), new THREE.Color(TW.cliff[1]), new THREE.Color(TW.cliff[2])], c = new THREE.Color();
+  rings.forEach(([f, y], j) => { const depth = (-.2 - y) / (d + 1.05), b = ((-y - .2) / band) % 1; // b: 0 at a ledge top, 1 at its undercut
+    const ledge = Math.max(0, 1 - b / .25) * .035 - Math.max(0, (b - .75) / .25) * .03; // a lip that juts and an undercut below it
+    for (let k = 0; k < N; k++) { const a = A[k], s = k / N * per, e = edge(a) * f;
+      const lump = (vnoise(s * f / .55, y / .35, seed) - .5) * .16 * Math.min(1, f * 1.3) + (vnoise(s * f / .18, y / .12, seed + 3) - .5) * .05; // keyed to world arc length
+      const wj = Math.min(1, j / 2), rr = Math.max(.02, e * (1 + lump * wj) + ledge * wj); /* the top ring sits on the outline, under the soil band */ P.push(Math.cos(a) * rr, y + (vnoise(s / .4, j, seed + 7) - .5) * .03 * (j ? 1 : 0), Math.sin(a) * rr);
+      const lit = b < .22 ? 0 : b < .78 ? 1 : 2; c.copy(cl[lit]).lerp(cl[2], Math.min(1, depth * .9)).multiplyScalar(.9 + vnoise(s / .3, y / .2, seed + 11) * .2); C.push(c.r, c.g, c.b);
+      U.push(s * f / 1.2, -y / 1.2); } });
+  const tip = P.length / 3; P.push(0, -1.25 - d * 1.0, 0); C.push(cl[2].r, cl[2].g, cl[2].b); U.push(0, (1.25 + d) / 1.2);
+  for (let j = 0; j < rings.length - 1; j++) for (let k = 0; k < N; k++) { const a0 = j * N + k, a1 = j * N + (k + 1) % N, b0 = a0 + N, b1 = a1 + N; I.push(a0, a1, b0, a1, b1, b0); }
+  for (let k = 0; k < N; k++) { const a0 = (rings.length - 1) * N + k, a1 = (rings.length - 1) * N + (k + 1) % N; I.push(a0, a1, tip); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
+  geo.computeVertexNormals(); { // faces outward: if the first face points in, flip the winding
+    const n = geo.attributes.normal; if (n.getX(0) * P[0] + n.getZ(0) * P[2] < 0) { for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } geo.setIndex(I); geo.computeVertexNormals(); } }
+  geo.computeBoundingSphere(); geo.userData.native = { perimeter: +per.toFixed(3), segments: N, rings: rings.length }; return geo;
+}
+let nativeMat = null;
+function nativeRockMat() { if (nativeMat) return nativeMat; const d = TEX.rockDetail(); nativeMat = new THREE.MeshStandardMaterial({ map: d.map, bumpMap: d.bump, bumpScale: .25, vertexColors: true, roughness: .9, metalness: 0 });
+  nativeMat.map.wrapS = nativeMat.map.wrapT = THREE.RepeatWrapping; paintLit(nativeMat, .55); return nativeMat; }
+
+// Underside detail per island (C&P 16:25 ask, workshop walk triangles): the full 10.3k rock only on the island
+// the owl is on (or when nothing says otherwise); other islands show the 3k LOD of the same shape. A distance switch
+// can't do it without dropping detail from the underside shot (camera 3.3 r away), so world.js calls this on landing.
+export function undersideDetail(base, full) { const l = base && base.userData.underLod; if (!l) return; l.levels[1].distance = full ? base.userData.underFar : 0; }
+
 // ── Rim tufts: grass cards leaning out over the turf edge, dark at the root,
 // so the rim reads as a ragged overhang instead of a smooth bevel (review 15).
 let tuftMat = null;
-function rimTufts(r, seed) {
+function rimTufts(r, seed, K = null) {
   if (!bladeTex) bladeTex = clumpTexture();
-  if (!tuftMat) tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#173f45', emissiveIntensity: .25 });
+  if (!tuftMat) tuftMat = coolShadow(new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#24345c', emissiveIntensity: .25 }));
   const n = Math.round(r * 80), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, .5, 0);
   const m = new THREE.InstancedMesh(geo, tuftMat, n), o = new THREE.Object3D(); o.rotation.order = 'YXZ'; let k = 0;
   for (let i = 0; i < n; i++) { const a = (i + sr() * .7) / n * 6.283, d = r * (.984 + sr() * .018), s = .11 + sr() * .1;
-    o.position.set(Math.cos(a) * d, turfY(d, r) - .012, Math.sin(a) * d);
+    const kf = K ? K(a) : 1; o.position.set(Math.cos(a) * d * kf, turfY(d, r) - .012, Math.sin(a) * d * kf);
     o.rotation.set(.55 + sr() * .45, Math.PI / 2 - a + (sr() - .5) * .9, 0); // face out, lean out over the edge
     o.scale.set(s * 1.4, s, s); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); }
   m.count = k; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true; return m;
@@ -384,14 +520,14 @@ function cityLanes(r, angles) {
 
 // ── City kerb: a low dressed-stone kerb round the plaza with a cyan inlay
 // on top, broken where each walk leaves for a bridge (angles as cityLanes).
-function cityKerb(R, angles) {
+function cityKerb(R, angles, K = null) {
   const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: '#7a7498', map: TEX.rockDetail().map, roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }) /* painted stone grain, not one flat colour (Evaluator's material check) */, inlay = glowMat(LANE);
   const prof = [[R + .035, 0], [R + .035, .058], [R + .022, .07], [R - .018, .07], [R - .03, .058], [R - .03, .018]], v2 = (latheArea(prof) < 0 ? [...prof].reverse() : prof).map(([x, y]) => new THREE.Vector2(x, y));
   const gap = .62 / R, cuts = angles.map(a => ((Math.PI / 2 - a) % 6.283 + 6.283) % 6.283).sort((p, q) => p - q); // lathe phi puts a point at (sin phi, cos phi); a walk at angle a points at (cos a, sin a)
   const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
   for (const [a0, a1] of spans) { const L = a1 - a0, seg = Math.max(6, Math.round(L * 24));
-    const k = new THREE.Mesh(new THREE.LatheGeometry(v2, seg, a0, L), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
-    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbInlay'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
+    const k = new THREE.Mesh(warpXZ(new THREE.LatheGeometry(v2, seg, a0, L), K), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
+    const t = new THREE.Mesh(warpXZ(new THREE.LatheGeometry([new THREE.Vector2(R + .008, .0715), new THREE.Vector2(R - .008, .0715)], seg, a0, L), K), inlay); t.name = 'CityKerbInlay'; g.add(t); } // a flat lathe strip, so it can follow the footprint // the ring's theta 0 is +x; turned to start where the lathe span starts
   g.userData.noCollide = true; return g;
 }
 
@@ -544,8 +680,10 @@ export function twShed() {
     for (let i = 0; i < p.count; i++) { const k = (p.getY(i) - bb.min.y) / Math.max(1e-4, bb.max.y - bb.min.y); t.copy(lo).lerp(hi, k); t.toArray(c, i * 3); }
     geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); win.geometry = geo;
     win.material = new THREE.MeshBasicMaterial({ vertexColors: true }); win.castShadow = false; g.add(win);
-    const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, z = bb.max.z + .006, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, frame = SM(TW.wood[2], { roughness: .9 });
-    const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, .012), frame); m.position.set(x, y, z); m.castShadow = false; g.add(m); };
+    const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, z = bb.max.z + .006, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, frame = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+    // r5: the mullions are painted, not flat: dark wood #2e2228 at the top, catching the window's lamp light (#5a4238) low down where the glow is brightest
+    const bar = (bw, bh, x, y) => { const bg = new THREE.BoxGeometry(bw, bh, .012), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3), c0 = new THREE.Color(TW.wood[1]), c1 = new THREE.Color(TW.wood[2]), cc = new THREE.Color();
+      for (let i = 0; i < bp.count; i++) { cc.copy(c0).lerp(c1, THREE.MathUtils.clamp((y + bp.getY(i) - bb.min.y) / h, 0, 1)); cc.toArray(bc, i * 3); } bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); const m = new THREE.Mesh(bg, frame); m.position.set(x, y, z); m.castShadow = false; g.add(m); };
     bar(.016, h, cx, cy); bar(w, .016, cx, cy + h * .08); // cross mullion, the cross bar a touch above centre
   }
   return g;

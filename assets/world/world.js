@@ -11,10 +11,12 @@ import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence
 import { model } from './models.js';
 import { makeBloom, burst } from './fx.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
-import { createOwlAnim } from './anim.js';
+import { createOwlAnim, turnstiles, turnstileAngle } from './anim.js';
+import { heroPose } from './owl.js'; // hero pose at the data arrival spot (C&P 09:45)
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
+import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META } from './props.js';
+import { oakScreens } from './oakscreens.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -36,6 +38,33 @@ const ISLANDS = [
 // Small uninhabited islets that finish the chain, as a volcano would leave them.
 const ISLETS = [[3.9, 1.9, -3.6, .7], [-3.8, 2.2, -2.2, .6], [16.3, -2.0, -8.5, 1.0], [-10.6, -2.4, 5.2, .85], [9.6, 2.3, -1.0, .5]];
 
+// ── Layout v2 block-out (round 4 L1, Logan Dec 21: "make the islands larger, more spread out, so each project isn't
+// right on top of themselves ... not all be perfectly round"). Behind ?layout=v2 until the Studio Director switches it.
+// Plan: needs.md 14:40 UTC. Each island's edge sits at r * footprint(def, angle); the outline follows bible v1.3 sec. 14.
+export const LAYOUT2 = typeof location !== 'undefined' && /[?&]layout=v2\b/.test(location.search);
+export const FOOTPRINT_SPREAD = { data: 1.55, workshop: 1.6, about: 1.6, oak: 1 }; // ring (and, from C&P, station) spread from the island centre
+const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the island's one notch
+  data: { r: 4.8, pos: [0, 0, 0], a2: .08, p2: -.31, a3: 0, p3: 0, a4: .06, bay: 0, pb: 0, bw: .4 },
+  workshop: { r: 3.3, pos: [11.0, .5, -3.5], a2: .17, p2: -.31, a3: .05, p3: .7, a4: 0, bay: .18, pb: 1.2, bw: .45, a1: -.14, p1: -.31, tip: .3, pt: -.31, tw: .25 }, // r5: one tapered leaf tip (AD 15:05)
+  oak: { r: 3.6, pos: [19.2, -.6, -9.1], a2: .18, p2: -.6, a3: .14, p3: .3, a4: 0, bay: .2, pb: -.9, bw: .4 },
+  about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .4, pb: -2.2, bw: .35 }, // r5: a real concave inlet (AD 15:05)
+};
+// outlineAt: named so it can't clash with the collider footprint(obj, isle) inside the world function.
+export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
+  let e = 0; if (f.tip) { e = a - f.pt; e = Math.atan2(Math.sin(e), Math.cos(e)); e = f.tip * Math.exp(-(e * e) / (f.tw * f.tw)); } // a1/p1: one end narrower; tip/pt/tw: a soft leaf tip
+  return 1 + (f.a1 || 0) * Math.cos(a - (f.p1 || 0)) + e + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
+// edge distance from the island centre toward local (x, z), as a fraction k of the edge
+const edgeR = (def, x, z, k = 1) => def.r * k * outlineAt(def, Math.atan2(z, x));
+if (LAYOUT2) {
+  for (const d of ISLANDS) { const f = FP[d.id]; if (f) { d.r = f.r; d.pos = f.pos.slice(); } }
+  for (const it of ISLETS) { it[0] *= 1.55; it[2] *= 1.55; }
+  // Data plaza: the city's towers are fixed, so its eight rings are placed by hand (relaxed apart: at least 1.75 between
+  // rings, .44 clear of every building footprint, inside .72 of the edge). Other islands spread from their centres.
+  const DATA_V2 = { 'fraud': [0.27, -0.23], 'quack-query': [-1.59, -0.26], 'attendance': [1.99, 0.09], 'rfm': [-1.38, 2.51], 'usl': [2.83, 1.97], 'nowcast': [-3.30, -0.65], 'roll-call': [1.71, -1.64], 'owl-park-pipeline': [-1.11, -3.27] };
+  for (const e of EXHIBITS) { if (DATA_V2[e.id]) { e.at = DATA_V2[e.id].slice(); continue; } const k = FOOTPRINT_SPREAD[e.isle] || 1; e.at = [e.at[0] * k, e.at[1] * k]; }
+}
+// (The block-out's own radial warp is gone: Environments' islandBase takes opts.footprint since a2ca6c1.)
+
 export const html = `
 <div class="tw">
   <canvas tabindex="-1" aria-hidden="true"></canvas>
@@ -44,7 +73,7 @@ export const html = `
     <a class="tw-id" href="/world"><b>Logan Mansfield</b><span>IT analyst moving into data analytics</span></a>
     <nav><button class="tw-mapbtn" type="button" aria-pressed="false">Map</button><a class="tw-classic" href="/?view=classic" title="The same content as a regular page. Your choice is remembered.">Classic view</a><a href="/resume">Résumé</a><a href="https://github.com/lmansf" rel="noopener">GitHub</a></nav>
   </header>
-  <p class="tw-where" aria-hidden="true"><i></i><span></span></p>
+  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
     <button class="tw-arrow" type="button" data-step="-1" aria-label="Previous island">‹</button>
@@ -71,7 +100,7 @@ const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e
 function scatter(g, r, n, avoid = [], id) {
   avoid = avoid.concat(clearings(id));
   for (let i = 0; i < n; i++) {
-    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38) * outlineAt(ISLANDS.find(q => q.id === id) || {}, Math.atan2(Math.sin(a), Math.cos(a))), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
     const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
     if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
@@ -84,7 +113,7 @@ function stones(g, pts) {
   const n = Math.round(curve.getLength() / .22);
   for (let i = 0; i <= n; i++) {
     const p = curve.getPoint(i / n), s = mesh(soft(new THREE.CylinderGeometry(.08 + rnd() * .03, .09, .03, 12), .08, 9), SM('#8a84a8'), p.x, .028, p.z);
-    s.rotation.y = rnd() * 3; g.add(s);
+    s.rotation.y = rnd() * 3; s.userData.ground = true; g.add(s); // baked light map like the turf they sit on
   }
 }
 
@@ -110,15 +139,16 @@ function workshop() {
   }
   g.add(shed);
   // Antenna with pulsing Wi-Fi rings, for the cat finder.
-  const mast = new THREE.Group(); mast.position.set(.95, 0, -.75);
+  const WS = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1; // v2: stations follow their spread rings (C&P 16:40)
+  const mast = new THREE.Group(); mast.position.set(.95 * WS, 0, -.75 * WS);
   tadd(mast, new THREE.CylinderGeometry(.025, .04, 1.3, 10), SM(TW.metal, { metalness: .5, roughness: .4 }), 0, .65, 0);
   tadd(mast, new THREE.SphereGeometry(.05, 12, 10), new THREE.MeshBasicMaterial({ color: TW.spirit[1], toneMapped: false }), 0, 1.32, 0);
   const rings = [];
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.2, .012, 6, 24, Math.PI * .8), new THREE.MeshBasicMaterial({ color: TW.spirit[1], transparent: true, toneMapped: false })); t.name = 'WifiRing'; t.position.y = 1.32; t.rotation.z = Math.PI * .1; rings.push(t); mast.add(t); t.userData.live = true; }
   g.add(mast);
-  const c = cat(); c.position.set(.25, 0, .65); c.rotation.y = -.6; g.add(c); c.userData.live = true;
+  const c = cat(); c.position.set(.25 * WS, 0, .65 * WS); c.rotation.y = -.6; g.add(c); c.userData.live = true;
   // The tinker desk: Owl OS on a brass-framed screen, and the ring beside it.
-  const desk = new THREE.Group(); desk.position.set(.45, 0, .2); desk.rotation.y = -.75; desk.scale.setScalar(.95); g.add(desk);
+  const desk = new THREE.Group(); desk.position.set(.45 * WS, 0, .2 * WS); desk.rotation.y = -.75; desk.scale.setScalar(.95); g.add(desk);
   const rect = (w, h) => { const r = new THREE.Shape(); r.moveTo(-w, -h); r.lineTo(w, -h); r.lineTo(w, h); r.lineTo(-w, h); r.lineTo(-w, -h); return r; };
   const top = tadd(desk, new THREE.ExtrudeGeometry(rect(.5, .25), { depth: .05, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3 }), PM('wood'), 0, .55, 0); top.rotation.x = -Math.PI / 2;
   const leg = lathe([[0, 0], [.05, 0], [.045, .06], [.03, .15], [.045, .3], [.03, .45], [.04, .52], [0, .52]], 12);
@@ -199,7 +229,8 @@ function dress(def) {
   const g = new THREE.Group(), id = def.id, r = def.r;
   const perch = new THREE.Vector3(0, 0, 0);
   if (id === 'about') {
-    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open g.userData.nest = t.userData.nest; g.userData.homeTree = t;
+    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); for (const [o, e, k] of [[tr, '#5a4238', .45], [cn, '#2f7a6a', .3]]) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(e); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = k; } } } // painted self-light so the trunk and canopy don't drop to near-black on the phone close-up (round 4)
+    t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); g.userData.nest = t.userData.nest; g.userData.homeTree = t; // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open
     const gt = gate(); gt.scale.setScalar(.62); gt.position.set(1.05, 0, -.35); gt.rotation.y = -.5; g.add(gt); g.userData.gate = gt;
     for (let i = 0; i < 2; i++) { const f = flamingo(); f.scale.setScalar(.75); f.position.set(-1.25 + i * .3, 0, .75 + i * .15); f.rotation.y = 1.2 + i; g.add(f); }
     const pb = postbox(); pb.position.set(.6, 0, 1.05); pb.scale.setScalar(1.1); g.add(pb); g.userData.pb = pb;
@@ -310,9 +341,18 @@ function cloud(s) {
 }
 
 export function init(root) {
-  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas');
+  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); if (LAYOUT2) wrap.dataset.layout = 'v2';
   const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
+  // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
+  const whereBtn = where.querySelector('.tw-where__btn'), whereList = where.querySelector('.tw-where__list');
+  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); };
+  function fillWhere(d) { whereOpen(false); whereList.innerHTML = '';
+    for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; b.dataset.id = x.id; li.append(b); whereList.append(li); } }
+  whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
+  whereList.addEventListener('click', ev => { const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) walkToExhibit(e); });
+  wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !whereList.hidden) { whereOpen(false); whereBtn.focus(); } });
+  wrap.addEventListener('pointerdown', ev => { if (!whereList.hidden && !where.contains(ev.target)) whereOpen(false); });
   const toastSay = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastSay.t); toastSay.t = setTimeout(() => toast.classList.remove('on'), 4500); };
   // Classic view: the current site, one tap away. The real site remembers the
   // choice (localStorage, plus ?view=classic in links), so return visits open
@@ -357,8 +397,8 @@ export function init(root) {
           return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
-    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0)); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
+    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', LAYOUT2 ? { ...opts, footprint: a => outlineAt(def, a) } : opts); grp.add(base); // Env a2ca6c1: turf, lip, soil band, underside, grass and plaza follow the footprint
+    grp.add((grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0))); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -397,7 +437,7 @@ export function init(root) {
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
   ISLANDS.forEach((d, i) => { if (i === 0) return;
     const g = isles[i]; g.updateMatrixWorld(true);
-    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = d.r * .86 / (g.scale.x || 1);
+    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = edgeR(d, hl.x, hl.z, .86) / (g.scale.x || 1);
     let end;
     const rc = streamReceiver(d.id);
     if (rc) {
@@ -442,6 +482,7 @@ export function init(root) {
   const owl = buildOwl(); owl.scale.setScalar(.17); scene.add(owl);
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const anim = createOwlAnim(owl, { reduce });
+  const heroLast = new THREE.Vector3(); let heroOn = false;
 
   // Project doorways: walk into a glowing ring (or tap it, or its name tag)
   // and the project opens in a panel with its links.
@@ -491,7 +532,7 @@ export function init(root) {
       // Take the side whose detour spot is clear of every other footprint and
       // inside the rim; if neither is, the nearer side as before.
       const R = g.userData.def.r * .86, spot = (sx, d) => [cx + sx * nx * (cr + d), cz + sx * nz * (cr + d)];
-      const clearAt = ([x, z]) => Math.hypot(x, z) < R && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
+      const clearAt = ([x, z]) => Math.hypot(x, z) < edgeR(g.userData.def, x, z, .86) && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
       let pick = null; for (const d of [.45, .32, .6]) { for (const sx of [1, -1]) { const q = spot(sx, d); if (clearAt(q)) { pick = q; break; } } if (pick) break; }
       if (!pick) pick = spot(1, .45);
       a = new THREE.Vector3(pick[0], 0, pick[1]); pts.push(g.localToWorld(a.clone()));
@@ -551,8 +592,9 @@ export function init(root) {
     const isle = isles.find(g => g.userData.def.id === isleId), o = buildOwl(); o.scale.setScalar(.1);
     o.traverse(m => { if (m.isMesh) m.castShadow = true; });
     const home = new THREE.Vector3(...local); isle.add(o); o.position.copy(home);
-    minis.push({ o, home, state: 0, t0: 0, seed: rnd() * 6, anim: createOwlAnim(o, { reduce }) }); o.userData.mini = true; o.userData.live = true;
+    minis.push({ o, home, homeYaw: o.rotation.y, state: 0, t0: 0, seed: rnd() * 6, anim: createOwlAnim(o, { reduce }) }); o.userData.mini = true; o.userData.live = true;
   }
+  const turnTo = (o, yaw, k) => { const d = Math.atan2(Math.sin(yaw - o.rotation.y), Math.cos(yaw - o.rotation.y)); o.rotation.y += d * Math.min(1, k); };
   function startle(m, t) { if (m.state === 0) { m.state = 1; m.t0 = t; m.anim.crouch(); } }
   const lanterns = []; scene.traverse(o => { if (o.userData && o.userData.lantern) lanterns.push(o); });
 
@@ -578,8 +620,10 @@ export function init(root) {
   const tk = { holding: false, on: false, crow: 'away', ct: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), ctrl: new THREE.Vector3(), gT: -1, gFrom: new THREE.Vector3(), gTo: new THREE.Vector3() };
   const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const perchTop = out => ws.mon.localToWorld(out.set(0, .34 + .26, -.02));
-  function crowGo(inbound) { tk.from.copy(crowM.visible ? crowM.position : ws.mon.localToWorld(tv2.set(-6, 3, -4))); if (inbound) perchTop(tk.to); else tk.to.copy(ws.mon.localToWorld(tv2.set(6, 3.5, -5)));
-    tk.ctrl.copy(tk.from).lerp(tk.to, .5); tk.ctrl.y += 1.2; tk.crow = inbound ? 'in' : 'out'; tk.ct = 0; crowM.visible = true; }
+  // A point in the camera's own view: x and y in screen space (-1..1), d units out. Used so the exits are seen, not behind you.
+  const inView = (out, x, y, d) => out.set(x, y, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position);
+  function crowGo(inbound) { tk.from.copy(crowM.visible ? crowM.position : ws.mon.localToWorld(tv2.set(-6, 3, -4))); if (inbound) perchTop(tk.to); else inView(tk.to, 1.25, .85, 9);
+    tk.ctrl.copy(tk.from).lerp(tk.to, .5); tk.ctrl.y += inbound ? 1.2 : 2.6; tk.crow = inbound ? 'in' : 'out'; tk.ct = 0; crowM.visible = true; }
   // A soft glow that travels with the ring, so it reads as something to grab.
   const ringGlow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)),
     new THREE.PointsMaterial({ map: glowTex(), color: '#ffcf6a', size: .32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -587,8 +631,9 @@ export function init(root) {
   const ringHud = wrap.querySelector('.tw-ringhud');
   function returnRing() { tk.holding = false; ws.desk.add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
   function setOn(on, t) { tk.on = on; ws.scr.material.map = on ? ws.onT : ws.offT; ws.glow.color.set(on ? '#ff3048' : '#5a8cff'); crowGo(on);
-    if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
-      tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
+    // Geese cross the top third of the screen as you see it now (they used to fly above the frame when the camera looked down).
+    if (!on) { const right = tv2.setFromMatrixColumn(camera.matrixWorld, 0).normalize(), c = inView(new THREE.Vector3(), 0, .5, 14);
+      tk.gFrom.copy(c).addScaledVector(right, -14); tk.gTo.copy(c).addScaledVector(right, 14); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
     if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); duckPanels(t, 2.8); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
@@ -601,7 +646,7 @@ export function init(root) {
       if (tk.crow === 'in') perchTop(tk.to);
       // In: a gliding approach that slows down, a flare (body up, quick big
       // flaps) and a little squash on touchdown. Out: a crouch, then a leap.
-      const dur = tk.crow === 'in' ? 2.2 : 1.6; tk.ct = Math.min(1, tk.ct + dt / dur);
+      const dur = tk.crow === 'in' ? 2.2 : 2.4; tk.ct = Math.min(1, tk.ct + dt / dur);
       const raw = tk.ct, e = tk.crow === 'in' ? 1 - Math.pow(1 - raw, 2.2) : (raw < .1 ? 0 : Math.pow((raw - .1) / .9, 1.6)), a = 1 - e;
       crowM.position.set(a * a * tk.from.x + 2 * a * e * tk.ctrl.x + e * e * tk.to.x, a * a * tk.from.y + 2 * a * e * tk.ctrl.y + e * e * tk.to.y, a * a * tk.from.z + 2 * a * e * tk.ctrl.z + e * e * tk.to.z);
       crowM.lookAt(tv2.set(tk.to.x, crowM.position.y, tk.to.z));
@@ -654,11 +699,11 @@ export function init(root) {
   addEventListener('blur', () => keys.clear());
   const mapBtn = wrap.querySelector('.tw-mapbtn');
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
-  let mode = 'walk';
-  function setMode(m) { mode = m; mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
+  let mode = 'walk'; wrap.dataset.mode = 'walk';
+  function setMode(m) { mode = m; wrap.dataset.mode = m; /* fx.js reads walk or map here (Tech Art 15:06) */ mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
   function renderCard(i) {
     const d = ISLANDS[i];
-    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on');
+    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on'); fillWhere(d);
     card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span></button><div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
@@ -677,9 +722,58 @@ export function init(root) {
   function aimFor(i) {
     const d = ISLANDS[i];
     focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
-    distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
+    distTo = (d.id === 'data' ? 21 * d.r / 3.6 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
+    if (LAYOUT2 && mode === 'map') aimChain();
   }
+  // Map view under ?layout=v2 (round 5 item 1, Art Director condition 2): frame the whole chain, not one island.
+  // Sample points: each island's rim at 16 angles (its real outline) and its name tag's anchor. For a set of yaws
+  // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
+  // the top bar, the island card and the stops bar), and take the yaw that gives the biggest chain.
+  const mapCam = new THREE.PerspectiveCamera(), mv = new THREE.Vector3();
+  function aimChain() {
+    // Sample points: each island's rim at 16 angles of its real outline, at turf height and 1.2 below (the cliff), and
+    // its name tag's anchor. (A bounding box per island group pulls in streams and clouds and frames the chain too small.)
+    const pts = [], tags = [], c = new THREE.Vector3(); let n = 0;
+    isles.forEach((g, i) => { const d = ISLANDS[i]; c.add(g.position); n++;
+      for (let a = 0; a < 6.283; a += .3927) { const r = d.r * outlineAt(d, a); for (const y of [.2, -1.2]) pts.push(new THREE.Vector3(g.position.x + Math.cos(a) * r, g.position.y + y, g.position.z + Math.sin(a) * r)); }
+      tags.push(new THREE.Vector3(g.position.x, g.position.y + (d.id === 'oak' ? 4.6 : d.id === 'data' ? 3 : 2.4), g.position.z)); });
+    c.divideScalar(n); focusTo.set(c.x, c.y + .7, c.z);
+    // Safe part of the screen, from the page itself: below the top bar and the "You're on" line, above the stops bar
+    // (and the card on tall screens), right of the card on wide ones. Name tags are centred on their point, so they
+    // keep about half a tag's width (70 px) from the sides.
+    const W = wrap.clientWidth || innerWidth, H = wrap.clientHeight || innerHeight, tall = camera.aspect < .8, r = sel => { const e = wrap.querySelector(sel); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; };
+    const wr = wrap.getBoundingClientRect(), bt = sel => Math.max(...[sel].map(r).filter(Boolean).map(b => b.bottom - wr.top), 0), top = bt('.tw-top') + 8, tagTop = Math.max(bt('.tw-where'), top) + 30, card = r('.tw-card'); // rims may pass under the "You're on" line; tags (30 px tall, anchored at their foot) stay below it
+    let bot = Math.min(...['.tw-stops'].map(r).filter(Boolean).map(b => b.top - wr.top), H) - 8, left = 12;
+    if (card && tall) bot = Math.min(bot, card.top - wr.top - 8); else if (card && card.right - wr.left < W * .45) left = card.right - wr.left + 12;
+    const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot), tx = 140 / W; // tx: 70 px in NDC
+    mapCam.fov = camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = 400; mapCam.updateProjectionMatrix();
+    const fits = (yw, dd) => { mapCam.position.set(focusTo.x + Math.sin(yw) * Math.cos(pitch) * dd, focusTo.y + Math.sin(pitch) * dd, focusTo.z + Math.cos(yw) * Math.cos(pitch) * dd);
+      mapCam.lookAt(focusTo); mapCam.updateMatrixWorld();
+      for (const q of pts) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 || mv.x > X1 || mv.y > Yt || mv.y < Yb) return false; }
+      for (const q of tags) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb) return false; } return true; };
+    // The fit is off-centre when the safe box is (card on the left): shift the look-at point after the search.
+    // For each yaw, the shortest fitting distance and how far apart the closest pair of islands sits on screen (px).
+    // End-on views fit closest but stack the islands; side-on views spread them but shrink them.
+    const cand = [], ctr = isles.map(g => g.position.clone().setY(g.position.y + .2));
+    for (let yo = -1.5; yo <= 1.51; yo += .1) { const yw = .25 + yo; let lo = 2, hi = 200; if (!fits(yw, hi)) continue;
+      for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (fits(yw, m)) hi = m; else lo = m; }
+      fits(yw, hi); const P = ctr.map(q => mv.copy(q).project(mapCam).clone()); let sep = 1e9;
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) sep = Math.min(sep, Math.hypot((P[i].x - P[j].x) * W / 2, (P[i].y - P[j].y) * H / 2));
+      // Name tags (centred on their point, standing on it) must not overlap each other (Art Director review 39).
+      const T = tags.map((q, i) => { mv.copy(q).project(mapCam); const x = (mv.x + 1) / 2 * W, y = (1 - mv.y) / 2 * H, tw = (labels[i] && labels[i].offsetWidth) || 130, th = (labels[i] && labels[i].offsetHeight) || 28; return [x - tw / 2 - 4, x + tw / 2 + 4, y - th - 4, y]; });
+      let clash = false; for (let i = 0; i < T.length && !clash; i++) for (let j = i + 1; j < T.length; j++) if (T[i][0] < T[j][1] && T[j][0] < T[i][1] && T[i][2] < T[j][3] && T[j][2] < T[i][3]) { clash = true; break; }
+      cand.push({ d: hi, yo, yw, sep, clash }); }
+    // Rule: stay inside the sky dome and clear of the fog (distance under 80), with no two name tags overlapping; among those, islands at least 44 px apart
+    // (centre to centre), take the closest view. With none that far apart, the widest spread.
+    const ok0 = cand.filter(c => c.d < 80), ok1 = ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
+    if (far.length) { for (const c of far) if (!best || c.d < best.d - .05 || (Math.abs(c.d - best.d) <= .05 && Math.abs(c.yo) < Math.abs(best.yo))) best = c; }
+    else for (const c of pool) if (!best || c.sep > best.sep) best = c;
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}`).join(" ");
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px` : 'none';
+    if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; }
+  }
+
   // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
   // crow lands): fold the island card and fade an open project panel for it,
   // then put both back as they were (Art Director review 23).
@@ -699,6 +793,7 @@ export function init(root) {
   // model has no head bone, so it turns its whole body to a new look, hops in
   // place now and then, and flicks its wings as it lands. Timed on the world
   // clock, so ?animlog&fixed reads it at 30 frames a second.
+  let oakScr = null; // the oak's alcove pictures (oakscreens.js)
   const hqc = { o: null, base: null, y0: 0, nextT: 1.5, from: 0, to: 0, t0: -9, hop: false };
   function crowIdle(t) {
     if (!hqc.o) { const d = isles[0] && isles[0].userData.dress; hqc.o = d && d.userData.hqCrow; if (!hqc.o) return; hqc.base = hqc.o.rotation.y; hqc.from = hqc.to = hqc.base; hqc.y0 = hqc.o.position.y; }
@@ -755,11 +850,21 @@ export function init(root) {
   // Props marked as cutaway and keep the camera low (under the canopy).
   let wasInOak = false;
   const oakIdx = ISLANDS.findIndex(d => d.id === 'oak');
+  // Warm light spilling from the oak doorway, so the way in is the brightest thing on the island (round 4 oak bar, Lighting check 6).
+  let oakDoorGlow = null;
+  function addDoorGlow(oak) { const o = oak.children.find(c => c.userData && c.userData.door), d = o && o.userData.door; if (!d) return null; // the hollow prop sits inside the oak group
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#ffc46a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    sp.name = 'OakDoorGlow'; sp.raycast = () => {}; sp.renderOrder = 4; sp.position.set(d.at[0], d.height * .42, d.at[1] + .02); sp.scale.set(d.width * 1.5, d.height * 1.15, 1); o.add(sp); return sp; }
   function oakInfo() { const o = isles[oakIdx] && isles[oakIdx].userData.dress.userData.oak; return o && o.userData.hollow ? o : null; }
   function insideOak() {
     if (cur !== oakIdx) return false; const o = oakInfo(); if (!o) return false;
     const p = o.worldToLocal(v.copy(owl.position)); return Math.hypot(p.x - o.userData.hollow.x, p.z - o.userData.hollow.z) < o.userData.hollow.r * .92;
   }
+  // The hollow oak's inner walls and inner statics can't be seen from another island (the trunk hides them), so they
+  // leave the camera's layer while the owl is elsewhere: about 13 phone draw calls off the workshop walk (Tech Art 14:58).
+  let interiorFor = -2;
+  function farInterior() { if (cur === interiorFor) return; const o = oakInfo(); if (!o) return; interiorFor = cur; const on = ISLANDS[cur] && ISLANDS[cur].id === 'oak';
+    o.traverse(m => { if (m.isMesh && /^HollowOak(Wall|Static)/.test(m.name)) m.layers.set(on ? 0 : 31); }); }
   function setCutaway(on) { wasInOak = on; ex.setCompact(on); const o = oakInfo(); if (!o) return; (o.userData.cutaway || []).forEach(m => { m.visible = !on; }); o.traverse(m => { if (m.name === 'OakCanopy') m.visible = !on; }); }
   function camHit(goal) {
     if (!occluders || cur < 0) return 1e9;
@@ -837,14 +942,15 @@ export function init(root) {
   let fromP = new THREE.Vector3(), toP = new THREE.Vector3(), ctrlP = new THREE.Vector3(), fly = 1, flyDur = 1;
   function go(i) {
     if (i === cur) return;
-    const prev = cur; cur = i; renderCard(i); aimFor(i); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
+    const prev = cur; cur = i; detail(i); renderCard(i); aimFor(i); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
     if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; }
     else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .04; anim.crouch(); launchT = -1; }
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
   // Show the card for whichever island the owl is standing on.
-  function setIsland(i) { if (i >= 0 && i !== cur) { cur = i; renderCard(i); aimFor(i); } }
+  const detail = i => isles.forEach((g, j) => undersideDetail(g.children[0], j === i)); // Env r5: full underside rock only on the owl's island
+  function setIsland(i) { if (i >= 0 && i !== cur) { cur = i; renderCard(i); aimFor(i); detail(i); } }
 
   // ── Walking: island tops and bridge decks are the ground; props block ──
   // Each prop blocks a circle sized from its footprint near the ground (what
@@ -931,10 +1037,12 @@ export function init(root) {
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
-      const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = ISLANDS[i].r * .9;
+      const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
       if (dx * dx + dz * dz < r * r) {
         const odx = ox - g.position.x, odz = oz - g.position.z;
         if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
+        // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
+        const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
         return { y: g.position.y + .02, isle: i };
       }
     }
@@ -972,7 +1080,7 @@ export function init(root) {
     if (keys.has('r')) { moveDir.x += -fz; moveDir.z += fx; } if (keys.has('l')) { moveDir.x -= -fz; moveDir.z -= fx; }
     if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08) target = null; }
     const moving = moveDir.lengthSq() > 0;
-    for (const m of minis) { m.o.getWorldPosition(v); if (v.distanceTo(owl.position) < 1.1) startle(m, t); }
+    for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
       // Gliding: steer with the same keys, flap with Space, sink slowly.
       vy = Math.max(vy - 5 * dt, -1.7); owl.position.y += vy * dt; flapT -= dt;
@@ -1058,6 +1166,7 @@ export function init(root) {
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
     dragNow = false; const d = down; down = null; if (!d || d.moved > 6) return;
+    if (card.classList.contains('open') && !card.dataset.ducked) { card.classList.remove('open'); const hd = card.querySelector('.tw-card__head'); if (hd) hd.setAttribute('aria-expanded', 'false'); } // a tap on the world folds the card, so rings under it can be reached (Playtester 19:01)
     const h = pick(e), xh = pickExhibit();
     // A finger-sized tap area: a tap within about 44 px (touch) or 22 px (mouse)
     // of a ring on this island picks the nearest such ring on screen, so a ring
@@ -1092,13 +1201,14 @@ export function init(root) {
   const lookTmp = new THREE.Vector3();
   function draw(dt) {
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
+    if (LAYOUT2) { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // the v2 map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if (reduce.matches) ex.update(.016, 0, owl.position, cur, true);
     // Labels follow their islands on screen.
     const w = wrap.clientWidth, h = wrap.clientHeight;
     isles.forEach((g, i) => {
       v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? 4.6 : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
-      const show = v.z < 1 && i !== cur;
+      const show = v.z < 1 && (i !== cur || (LAYOUT2 && mode === 'map')); // map under v2: every island's tag, for the chain read (AD condition 2)
       labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
       labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
@@ -1123,6 +1233,9 @@ export function init(root) {
       if (u.orb) { u.orb.rotation.y = t; u.orb.position.y = 1.85 + Math.sin(t * 2) * .05; }
       if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
     });
+    tickProps(t); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
+    farInterior();
+    turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {
       // Little owls use the hero owl's motion (anim.js): crouch, leap, flap up,
@@ -1133,23 +1246,32 @@ export function init(root) {
         else { const f = k2 - CR, a = f * 2.0 + m.seed, r = 1.6 * Math.min(1, f);
           const prev = m.o.position.clone();
           m.o.position.set(m.home.x + Math.sin(a) * r, m.home.y + Math.min(f, 1.2) * 1.4, m.home.z + Math.cos(a) * r);
-          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
           st = { onGround: false, flapping: f < 1.3 || (f % 1.7) < .55 };
           if (f > 4.5) { m.state = 2; m.t0 = t; m.from = m.o.position.clone(); } }
       } else if (m.state === 2) {
         const e = Math.min(1, k2 / 1.4), prev = m.o.position.clone(); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
-        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
         st = e >= 1 ? { onGround: true } : { onGround: false, flapping: e < .25, flare: e > .7 };
-        if (e >= 1) { m.state = 0; m.o.rotation.set(0, m.o.rotation.y, 0); }
+        if (e >= 1) { m.state = 0; m.landT = t; m.o.rotation.set(0, m.o.rotation.y, 0); }
+      } else if (m.landT !== undefined && t - m.landT > .45) {
+        // Settled: a little hop-turn back to face out from its perch, as it sat before (it used to stay facing its last glide line).
+        turnTo(m.o, m.homeYaw, dt * 4); if (Math.abs(Math.atan2(Math.sin(m.homeYaw - m.o.rotation.y), Math.cos(m.homeYaw - m.o.rotation.y))) < .01) { m.o.rotation.y = m.homeYaw; m.landT = undefined; }
       }
       m.anim.update(dt, t, st);
     }
     const catIsle = isles.find(g => g.userData.def.id === 'workshop').userData.dress.userData.ws.userData.cat;
-    if (catIsle) { const a = t * .35, walking = Math.sin(t * .2) > -.3; if (walking) { catIsle.position.set(.05 + Math.cos(a) * .6, 0, .25 + Math.sin(a) * .6); catIsle.rotation.y = -a; } }
+    if (catIsle) { // the cat's clip (Animator): walks its circle, stops to sit a while, tail always going
+      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
+      cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; // eases into and out of the walk, no jump where it starts again
+      const a = cu.a; const cs = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1; catIsle.position.set(.05 * cs + Math.cos(a) * .6, Math.abs(Math.sin(t * 9)) * .012 * cu.w, .25 * cs + Math.sin(a) * .6); catIsle.rotation.y = -a;
+      if (cu.tail && cu.tail0) { cu.tail.rotation.y = cu.tail0.y + Math.sin(t * (2 + 2.5 * cu.w)) * (.25 + .15 * (1 - cu.w)); cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w); } }
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); if (!oakScr) { const o = oakInfo(); oakScr = oakScreens(o && o.userData.screens, setScreen); } oakScr.tick(t); if (!oakDoorGlow) { const o = oakInfo(); if (o) oakDoorGlow = addDoorGlow(o); } if (oakDoorGlow) { oakDoorGlow.visible = !wasInOak; const near = Math.min(1, Math.max(.2, (camera.position.distanceTo(oakDoorGlow.getWorldPosition(tv)) - 1) / 2)); oakDoorGlow.material.opacity = near * (reduce.matches ? .8 : .72 + Math.sin(t * 1.6) * .12); } // fades up close, so the room itself reads
+    // (Animator r5: the comment above used to run on and comment out the rest of this line since merge 8942d16: tinker(), so no ring pickup, crow or geese; blobTick; flies; stream levels; lastScreen, so screens redrew every frame)
+    for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
@@ -1189,6 +1311,10 @@ export function init(root) {
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
     anim.update(dt, t, aState);
+    { // hero pose (C&P 09:45): on while the owl stands still at the data arrival spot, off as soon as it moves
+      const pw = perchWorld(0), dx = owl.position.x - pw.x, dz = owl.position.z - pw.z;
+      const still = owl.position.distanceToSquared(heroLast) < 1e-7 && !airborne && !target && fly >= 1 && cur === 0 && dx * dx + dz * dz < .16;
+      heroLast.copy(owl.position); if (still !== heroOn) { heroOn = still; heroPose(owl, still); } }
     if (skipDraw) { placeCamera(dt); if (FIXED) instrument(fT0); } else { draw(dt); instrument(fT0); }
   }
 
@@ -1211,7 +1337,7 @@ export function init(root) {
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
-        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors }); // keep Environments' painted turf lip and lawn lift
+        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors, ...(!o.material.map && !o.material.vertexColors && o.material.color ? { color: o.material.color } : {}) }); // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
       });
     }));
@@ -1232,11 +1358,11 @@ export function init(root) {
     if (STATS) { statsN++; statsMs += performance.now() - t0; const now = performance.now(); if (now - statsT > 500) { const i = renderer.info; statsEl.textContent = `fps ${(statsN * 1000 / (now - statsT)).toFixed(0)}  frame ${(statsMs / statsN).toFixed(1)} ms\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(1)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}`; statsN = 0; statsMs = 0; statsT = now; } }
     if (ANIMLOG) { const u = owl.userData, L = (window.__animlog = window.__animlog || []);
       L.push({ t: +clock.elapsedTime.toFixed(3), pos: r3(owl.position), yaw: +owl.rotation.y.toFixed(3), rigPos: r3(u.rig.position), rigRot: r3(u.rig.rotation), rigScale: r3(u.rig.scale), wingL: r3(u.wingL.rotation), wingR: r3(u.wingR.rotation), neck: r3(u.neck.rotation), lid: +u.lids[0].rotation.x.toFixed(3),
-        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state) });
+        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state), spin: turnstileAngle(), cat: (c => c ? [r3(c.position), +c.rotation.y.toFixed(3), c.userData.tail ? +c.userData.tail.rotation.y.toFixed(3) : null] : null)(isles[1] && isles[1].userData.dress.userData.ws && isles[1].userData.dress.userData.ws.userData.cat) });
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
@@ -1248,7 +1374,9 @@ export function init(root) {
   // as many as the real time that passed (at most 1 s a frame), and every step
   // is logged, so timings read in world seconds at 30 log frames a second
   // however slow the renderer is.
-  const loop = () => { if (visible && !document.hidden) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
+  // ?debug&stepped: the world stands still until a test calls __world.step(n), so frame strips show every beat however slow the screenshots are.
+  const STEPPED = /[?&]debug\b/.test(location.search) && /[?&]stepped\b/.test(location.search);
+  const loop = () => { if (visible && !document.hidden && !STEPPED) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
   if (reduce.matches) draw(); else loop();
   reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
 }
