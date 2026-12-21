@@ -13,7 +13,7 @@ import { makeBloom, burst } from './fx.js';
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
 import { dressProps, crow as cpCrow, goose as cpGoose } from './props.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase , twCloud, twShed } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -350,6 +350,8 @@ export function init(root) {
   const isles = ISLANDS.map((def, i) => {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
     const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
+      : def.id === 'about' ? (() => { const st = EXHIBITS.filter(e => e.isle === 'about').map(e => e.at).sort((a, b) => a[0] - b[0]); // résumé path: a worn path station to station, grass kept off each station
+          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]) }; })()
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def).map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward each island
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
     grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0));

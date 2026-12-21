@@ -293,7 +293,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   }
   g.userData.grassAvoid = [];
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
-  if (opts.path) { const w = wornPath(r, opts.path); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
+  for (const pth of [].concat(opts.path || [])) { const w = wornPath(r, pth); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); } // one path or a list
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
   return g;
 }
@@ -311,13 +311,18 @@ function cityLanes(r, angles) {
   g.userData.noCollide = true; return g;
 }
 
+// Worn paths linking a list of [x, z] spots in order (station to station), for islandBase opts.path.
+export function linkPaths(spots, w = .4) {
+  return spots.slice(1).map((b, i) => { const a = spots[i], dx = b[0] - a[0], dz = b[1] - a[1]; return { at: a, toward: Math.atan2(dz, dx), w, len: Math.hypot(dx, dz) }; });
+}
+
 // ── A worn turf path: bare earth with soft grassy edges and a few flat
 // stepping stones, from a door out to the island's rim. The grass field
 // keeps clear of it (userData.avoid). o: { at: [x, z], toward: angle, w }
 let wornTex = null;
 function wornPath(r, o) {
   const g = new THREE.Group(), [px, pz] = o.at || [0, 0], ang = o.toward ?? Math.PI / 2, w = o.w || .5, dx = Math.cos(ang), dz = Math.sin(ang);
-  const rimD = r * .97, sd = px * dx + pz * dz, L = Math.max(.1, -sd + Math.sqrt(Math.max(0, sd * sd - (px * px + pz * pz) + rimD * rimD)));
+  const rimD = r * .97, sd = px * dx + pz * dz, L = o.len || Math.max(.1, -sd + Math.sqrt(Math.max(0, sd * sd - (px * px + pz * pz) + rimD * rimD))); // o.len: stop short of the rim (station to station)
   if (!wornTex) wornTex = canvasTex(64, 256, (x, W, H) => {
     const gr = x.createLinearGradient(0, 0, W, 0); // trodden earth in the middle, fading into the turf at both edges
     gr.addColorStop(0, 'rgba(90,72,80,0)'); gr.addColorStop(.25, 'rgba(90,72,80,.5)'); gr.addColorStop(.5, 'rgba(124,104,104,.72)'); gr.addColorStop(.75, 'rgba(90,72,80,.5)'); gr.addColorStop(1, 'rgba(90,72,80,0)');
