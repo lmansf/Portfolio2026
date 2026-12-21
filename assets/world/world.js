@@ -114,7 +114,7 @@ function workshop() {
   tadd(mast, new THREE.CylinderGeometry(.025, .04, 1.3, 10), SM(TW.metal, { metalness: .5, roughness: .4 }), 0, .65, 0);
   tadd(mast, new THREE.SphereGeometry(.05, 12, 10), new THREE.MeshBasicMaterial({ color: TW.spirit[1], toneMapped: false }), 0, 1.32, 0);
   const rings = [];
-  for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.2, .012, 6, 24, Math.PI * .8), new THREE.MeshBasicMaterial({ color: TW.spirit[1], transparent: true, toneMapped: false })); t.position.y = 1.32; t.rotation.z = Math.PI * .1; rings.push(t); mast.add(t); t.userData.live = true; }
+  for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.2, .012, 6, 24, Math.PI * .8), new THREE.MeshBasicMaterial({ color: TW.spirit[1], transparent: true, toneMapped: false })); t.name = 'WifiRing'; t.position.y = 1.32; t.rotation.z = Math.PI * .1; rings.push(t); mast.add(t); t.userData.live = true; }
   g.add(mast);
   const c = cat(); c.position.set(.25, 0, .65); c.rotation.y = -.6; g.add(c); c.userData.live = true;
   // The tinker desk: Owl OS on a brass-framed screen, and the ring beside it.
@@ -375,7 +375,7 @@ export function init(root) {
     // lime pad on the tinker island was off palette and the brightest shape there).
     const col = new THREE.Color(g.userData.def.id === 'data' ? '#7fd6ef' : '#ffb347'), pp = g.userData.perch;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .022, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
-    ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
+    ring.name = 'LandingRing'; ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
   });
   // Islets: scenery only, no label, no ring, no beacon. The owl can still land on them.
   for (const [x, y, z, r] of ISLETS) {

@@ -71,7 +71,7 @@ function mergeStatic(g, keep) {
   return g;
 }
 const KEEP = {
-  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
+  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
@@ -267,6 +267,10 @@ export function dressProps(id, g) {
       const old = w.desk; D.position.copy(old.position); D.rotation.copy(old.rotation); ws.remove(old); ws.add(D);
       const d = D.userData;
       setScreen(d.scr, w.offT); if (w.onT) { w.onT.flipY = false; w.onT.needsUpdate = true; } w.scr = d.scr;
+      if (d.scr && d.scr.material) d.scr.material.color.setScalar(.85);   // the lamp, not the screen, is the brightest point (tinker mood)
+      // The lamp's warm pool is painted into the planks' top (desk.py lamp_pool);
+      // a stronger painted light makes it glow at dusk (Director 06:40).
+      const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7); pm.set(o.material, m); } o.material = m; } });
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
       // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
