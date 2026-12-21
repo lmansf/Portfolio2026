@@ -570,7 +570,7 @@ export function init(root) {
     if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
       tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); duckPanels(t, 2.8); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
@@ -643,7 +643,7 @@ export function init(root) {
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
-    card.querySelector('.tw-card__head').addEventListener('click', () => { const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
+    card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
     card.scrollTop = 0;
     list.querySelectorAll('button').forEach((b, j) => b.toggleAttribute('aria-current', j === i));
     list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
@@ -659,6 +659,21 @@ export function init(root) {
     focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
     distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
+  }
+  // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
+  // crow lands): fold the island card and fade an open project panel for it,
+  // then put both back as they were (Art Director review 23).
+  // Timed on the world clock (it advances at most .05 s a frame), so on a slow
+  // device the beat still gets its frames.
+  let duckUntil = -1, duckWasOpen = false;
+  function duckPanels(t, secs) {
+    if (reduce.matches) return; const pn = wrap.querySelector('.tw-ex');
+    if (duckUntil < 0) { duckWasOpen = card.classList.contains('open'); if (duckWasOpen) { card.classList.remove('open'); card.dataset.ducked = '1'; } }
+    if (pn) pn.classList.add('ducked'); duckUntil = t + secs;
+  }
+  function unduck(t) {
+    if (duckUntil < 0 || t < duckUntil) return; duckUntil = -1; const pn = wrap.querySelector('.tw-ex');
+    if (duckWasOpen && card.dataset.ducked === '1') card.classList.add('open'); delete card.dataset.ducked; if (pn) pn.classList.remove('ducked');
   }
   let snapCam = 0, camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
@@ -755,9 +770,19 @@ export function init(root) {
   function keepCamOut() {
     if (!camSolids || cur < 0) return;
     camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(camPos, camFrom); const full = camDir.length(); if (full < .3) return; camDir.normalize();
-    camRay.set(camFrom, camDir); camRay.far = full + .2; camHits.length = 0; camRay.intersectObjects(camSolids[cur], false, camHits);
-    for (const h of camHits) { let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) continue;
-      if (h.distance < full + .15) camPos.copy(camFrom).addScaledVector(camDir, Math.max(.25, h.distance - .18)); break; }
+    const firstHit = (from, dir, far) => { camRay.set(from, dir); camRay.far = far; camHits.length = 0; camRay.intersectObjects(camSolids[cur], false, camHits);
+      for (const h of camHits) { let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; } if (vis) return h.distance; } return 1e9; };
+    const hd = firstHit(camFrom, camDir, full + .2);
+    if (hd < full + .15) {
+      // Room to stay back: pull in just short of it. Too close (the owl hugging
+      // a desk or wall): rise over it instead, so the camera never ends up in
+      // the owl or the wall.
+      if (hd > .95) camPos.copy(camFrom).addScaledVector(camDir, hd - .18);
+      else { const yaw = Math.atan2(camDir.x, camDir.z); let ok = false;
+        for (const P of [1.0, 1.25, 1.45]) { v2.set(Math.sin(yaw) * Math.cos(P), Math.sin(P), Math.cos(yaw) * Math.cos(P)); const d2 = Math.max(1.2, full * .8);
+          if (firstHit(camFrom, v2, d2 + .2) > d2 + .1) { camPos.copy(camFrom).addScaledVector(v2, d2); ok = true; break; } }
+        if (!ok) camPos.copy(camFrom).addScaledVector(camDir, Math.max(.6, hd - .18)); }
+    }
     camera.position.copy(camPos);
   }
   function size() {
@@ -834,6 +859,13 @@ export function init(root) {
   // The stream receivers stand on each island's rim (added with the streams,
   // outside the dress group the scan above walks): give each its .15 post.
   isles.forEach((g, i) => { const rc = g.userData.receiver; if (rc) colliders[i].push([rc.position.x, rc.position.z, .15 * rc.scale.x]); });
+  // The tinker desk is a long board set at a slant: one circle at its middle
+  // left its ends open, so the owl walked under the top (lap check). Add a
+  // circle near each end of the middle plank, in island space.
+  isles.forEach((g, i) => { let pl = null; g.traverse(o => { if (!pl && o.isMesh && o.name === 'TinkerDeskPlank1') pl = o; }); if (!pl) return;
+    pl.geometry.computeBoundingBox(); const bb = pl.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), ax = sz.x >= sz.z ? 'x' : 'z', half = Math.max(sz.x, sz.z) / 2;
+    g.updateMatrixWorld(true); const ends = [-1, 1].map(sgn => { const q = c.clone(); q[ax] += sgn * half; return g.worldToLocal(pl.localToWorld(q)); }), mid = ends[0].clone().add(ends[1]).multiplyScalar(.5);
+    for (const e of ends) { const d = e.clone().sub(mid); d.y = 0; const L = d.length(); if (L > .3) e.copy(mid).addScaledVector(d, (L - .18) / L); colliders[i].push([e.x, e.z, .2]); } });
   // The tinker ring is a pickup the owl walks into and then carries: it never
   // blocks a tap or reads as a solid (lap check), so it takes no ray hits.
   scene.traverse(o => { if (o.isMesh && /^Ring(Static|Strip)?$/.test(o.name)) o.raycast = () => {}; });
@@ -1073,7 +1105,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
