@@ -313,6 +313,11 @@ export function dressProps(id, g) {
         // a soft amber halo round the bulb so it reads as the island's hottest point (Director 05:44)
         const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .85 }));
         H.scale.setScalar(.16); H.renderOrder = 2; d.bulb.add(H);
+        // and a second halo of constant screen size, so from the island walk and
+        // close-up the lamp is still the brightest point (round 4 tinker bar 4);
+        // up close at the desk the first halo is larger and this one hides in it.
+        const F = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .8, sizeAttenuation: false }));
+        F.scale.setScalar(.045); F.renderOrder = 2; F.name = 'TinkerLampFarHalo'; d.bulb.add(F);
       }
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
