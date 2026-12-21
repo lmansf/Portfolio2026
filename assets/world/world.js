@@ -10,6 +10,7 @@
 import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence, sign, homeTree, gate, flamingo, pond, arena, plant, forecast, duckPond, postbox, tick } from './kit.js';
 import { model } from './models.js';
 import { makeBloom, burst } from './fx.js';
+import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
 import { dressProps, crow as cpCrow, goose as cpGoose } from './props.js';
@@ -456,7 +457,7 @@ export function init(root) {
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
   // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
   const emit = (type, detail = {}) => { const ev = { type, t: +performance.now().toFixed(0), ...detail }; (window.__worldEvents = window.__worldEvents || []).push(ev); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); wrap.dispatchEvent(new CustomEvent('world:event', { detail: ev, bubbles: true })); };
-  const ex = createExhibits({ scene, isles, wrap, camera, reduce,
+  const ex = createExhibits({ scene, isles, wrap, camera, reduce, makeWisp: typeof FX.wisp === 'function' ? (sc, c) => FX.wisp(sc, c) : undefined,
     onWalkTo: (pos, e) => walkToExhibit(e),
     onOpen: e => { emit('panel-open', { id: e.id }); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {

@@ -86,6 +86,9 @@ const TINT = { data: new THREE.Color('#7fd6ef'), workshop: new THREE.Color('#ffb
 // One short beam per island, on its hero project; every other doorway glows at
 // the object (disc, ring, orb) only (Art Director r1 review 03).
 const HERO = new Set(['fraud', 'owl-park', 'owl-os', 'resume']);
+// Projects whose own object already glows (a screen, a door, the arcade, the
+// kiosk, a station) get no orb; the rest get a wisp (Art Director review 20).
+const WISP = new Set(['resume', 'contact']);
 const REACH = .62;      // how close the owl must be for the prompt
 const TAG_RANGE = 5.5;  // name tags show within this distance of the owl
 const TAG_FULL = 2.6;   // closer than this the tag shows its name; farther, just a dot
@@ -121,6 +124,9 @@ export function createExhibits(opts) {
   const hit = new THREE.InstancedMesh(new THREE.CylinderGeometry(.38, .38, 1.1, 10).translate(0, .55, 0), new THREE.MeshBasicMaterial({ visible: false }), N);
   for (const m of [disc, ring, beam, orb, hit]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; scene.add(m); }
   halo.frustumCulled = false; scene.add(halo);
+  // Wisp hook for Tech Art & QA: pass opts.makeWisp(scene, color) returning
+  // { update(pos, dt, t, near) }. Until it exists, wisp projects keep the orb.
+  if (opts.makeWisp) for (const e of list) if (WISP.has(e.id)) e.wisp = opts.makeWisp(scene, (TINT[e.isle] || SPIRIT).clone());
   // Per-island colour on every marker part.
   const haloCol = new Float32Array(N * 3), cc = new THREE.Color();
   for (const e of list) {
@@ -224,8 +230,10 @@ export function createExhibits(opts) {
       m4.compose(e.world, q.identity(), HERO.has(e.id) ? sc.set(1, 1 + e.near * .2, 1) : sc.setScalar(0)); beam.setMatrixAt(e.i, m4);
       const bob = reduce && reduce.matches ? 0 : Math.sin(t * 1.8 + e.i * 1.7) * .06;
       p.set(e.world.x, e.world.y + .62 + bob + e.near * .12, e.world.z);
-      m4.compose(p, q.identity(), sc.setScalar((1 + e.near * .5) * (compact && e.isle === 'oak' ? .5 : 1))); orb.setMatrixAt(e.i, m4);
-      haloGeo.attributes.position.setXYZ(e.i, p.x, p.y, p.z);
+      const wispy = WISP.has(e.id);
+      if (wispy && e.wisp) { e.wisp.update(p, dt, t, e.near); m4.makeScale(0, 0, 0); orb.setMatrixAt(e.i, m4); haloGeo.attributes.position.setXYZ(e.i, 0, -999, 0); }
+      else { m4.compose(p, q.identity(), sc.setScalar(wispy ? (1 + e.near * .5) * (compact && e.isle === 'oak' ? .5 : 1) : 0)); orb.setMatrixAt(e.i, m4);
+        if (wispy) haloGeo.attributes.position.setXYZ(e.i, p.x, p.y, p.z); else haloGeo.attributes.position.setXYZ(e.i, 0, -999, 0); }
     }
     for (const m of [disc, ring, beam, orb, hit]) m.instanceMatrix.needsUpdate = true;
     haloGeo.attributes.position.needsUpdate = true;
