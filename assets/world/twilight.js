@@ -59,8 +59,8 @@ export const TEX = {
       const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#9a93b4' : TW.stone[1]); g.addColorStop(1, k < .3 ? TW.stone[1] : '#6a6390'); // lit by the baked plaza light, so start from the stone ramp x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
       x.strokeStyle = 'rgba(184,178,201,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 4, py + 3); x.lineTo(px + S - 9, py + 3); x.stroke(); }
     strokes(x, w, h, ['#6a6390', '#4b4568'], 60, 40, 6, .12);
-    x.strokeStyle = 'rgba(127,214,239,.45)'; x.lineWidth = 1.2; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
-    x.fillStyle = 'rgba(127,214,239,.55)'; x.fillRect(S * 2 + 10, S + 30, S - 24, 3); x.fillRect(S + 30, S * 3 + 12, 3, S - 28); }, [6, 6])),
+    x.strokeStyle = 'rgba(127,214,239,.31)'; x.lineWidth = 1.2; // seams ~30% dimmer than the screens' cyan for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
+    x.fillStyle = 'rgba(127,214,239,.38)'; x.fillRect(S * 2 + 10, S + 30, S - 24, 3); x.fillRect(S + 30, S * 3 + 12, 3, S - 28); }, [6, 6])),
   // Earth band under the turf: dark violet soil, root threads, a few pebbles.
   soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.wood[1]); g.addColorStop(.5, '#3e3040'); g.addColorStop(1, TW.wood[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
     strokes(x, w, h, [TW.wood[1], '#4a3d5e', TW.bark[1]], 110, 26, 5, .4);
@@ -265,7 +265,8 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   // turf: a soft dome that rolls over the rim, then a short earth band
   const top = add(g, soft(lathe([[r * 1.012, -.1], [r * 1.0, -.05], [r * .97, -.01], [r * .9, .017], [r * .6, .022], [0, .02]], 56), .03, f), PM('grass')); top.userData.ground = true;
   { const p = top.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), d = Math.hypot(X, Z); if (d < r * .985) continue;
-      const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 7 + seed) * .6 + Math.sin(a * 13 + seed * 3) * .4); p.setY(i, p.getY(i) - lump * .07); } top.geometry.computeVertexNormals(); }
+      const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
+      p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals(); } // turf hangs over the earth band in lumps
   const bg = soft(lathe([[r * 1.0, -.27], [r * 1.006, -.2], [r * 1.01, -.1]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
