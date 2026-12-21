@@ -66,7 +66,7 @@ const LINKS = { 'All projects': '/projects', 'Résumé PDF': '/resume', 'GitHub'
 const COLORS = { data: '#56c2d8', workshop: '#c8f169', oak: '#ff7a59', about: '#ff8fb1' };
 
 // Island bases (grass top and rocky underside) come from islandBase() in twilight.js (Environments).
-const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e.at[1], .6]);
+const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e.at[1], id === 'about' ? 1.0 : .6]); // career: the station stands ~.5 behind its ring, keep .45 round it clear
 function scatter(g, r, n, avoid = [], id) {
   avoid = avoid.concat(clearings(id));
   for (let i = 0; i < n; i++) {
@@ -369,11 +369,12 @@ export function init(root) {
   // island's name at the top of the screen while you're on it. Decor islets get none of these.
   const beacons = [];
   isles.forEach(g => {
-    const col = new THREE.Color(COLORS[g.userData.def.id]), pp = g.userData.perch;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .035, 8, 40), new THREE.MeshBasicMaterial({ color: col }));
+    // Outline only, in the island's lead accent like the project rings: cyan on
+    // the data city, lantern amber elsewhere (Art Director review 18: the filled
+    // lime pad on the tinker island was off palette and the brightest shape there).
+    const col = new THREE.Color(g.userData.def.id === 'data' ? '#7fd6ef' : '#ffb347'), pp = g.userData.perch;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .022, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
     ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(.3, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .35 }));
-    pad.rotation.x = -Math.PI / 2; pad.position.set(pp.x, .035, pp.z); pad.userData.live = true; g.add(pad);
   });
   // Islets: scenery only, no label, no ring, no beacon. The owl can still land on them.
   for (const [x, y, z, r] of ISLETS) {
@@ -435,18 +436,22 @@ export function init(root) {
   // side the line already leans to (round 2: the owl got stuck behind the HQ).
   function aroundRoute(e) {
     const i = e.group.userData.i; if (i !== cur || e.isle === 'oak') return [];
-    const g = isles[i], a = g.worldToLocal(owl.position.clone()), b = new THREE.Vector3(e.at[0], 0, e.at[1]);
-    const ab = b.clone().sub(a); ab.y = 0; const L = ab.length(); if (L < .3) return []; ab.divideScalar(L);
-    let best = null, bt = 1e9;
-    for (const [cx, cz, cr] of colliders[i]) { if (cr < .25) continue;
-      const tc = (cx - a.x) * ab.x + (cz - a.z) * ab.z; if (tc < 0 || tc > L) continue;
-      const px = a.x + ab.x * tc, pz = a.z + ab.z * tc, dd = Math.hypot(px - cx, pz - cz);
-      if (dd < cr + .2 && tc < bt) { bt = tc; best = [cx, cz, cr, px, pz, dd]; } }
-    if (!best) return [];
-    const [cx, cz, cr, px, pz, dd] = best; let nx = px - cx, nz = pz - cz;
-    if (dd < 1e-3) { nx = -ab.z; nz = ab.x; if (nx * -cx + nz * -cz < 0) { nx = -nx; nz = -nz; } } // dead centre: pass on the plaza side
-    const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
-    const w = new THREE.Vector3(cx + nx * (cr + .45), 0, cz + nz * (cr + .45)); return [g.localToWorld(w)];
+    const g = isles[i], b = new THREE.Vector3(e.at[0], 0, e.at[1]), pts = [];
+    let a = g.worldToLocal(owl.position.clone()); a.y = 0;
+    for (let step = 0; step < 1; step++) { // one detour (more made worse paths on the career island)
+      const ab = b.clone().sub(a); const L = ab.length(); if (L < .3) break; ab.divideScalar(L);
+      let best = null, bt = 1e9;
+      for (const [cx, cz, cr] of colliders[i]) { if (cr < .14) continue;
+        const tc = (cx - a.x) * ab.x + (cz - a.z) * ab.z; if (tc < 0 || tc > L) continue;
+        const px = a.x + ab.x * tc, pz = a.z + ab.z * tc, dd = Math.hypot(px - cx, pz - cz);
+        if (dd < cr + .2 && tc < bt) { bt = tc; best = [cx, cz, cr, px, pz, dd]; } }
+      if (!best) break;
+      const [cx, cz, cr, px, pz, dd] = best; let nx = px - cx, nz = pz - cz;
+      if (dd < 1e-3) { nx = -ab.z; nz = ab.x; if (nx * -cx + nz * -cz < 0) { nx = -nx; nz = -nz; } } // dead centre: pass on the plaza side
+      const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
+      a = new THREE.Vector3(cx + nx * (cr + .45), 0, cz + nz * (cr + .45)); pts.push(g.localToWorld(a.clone()));
+    }
+    return pts;
   }
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
   // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
@@ -756,6 +761,11 @@ export function init(root) {
     g.userData.dress.children.forEach(ch => visit(ch, 0));
     return out;
   });
+  // Every project ring must be standable: a prop's footprint circle that covers
+  // a ring (the wide zoo gate on the career island, say) is shrunk to stop just
+  // short of it. The owl's own clearance is .1, so keep the ring .14 outside.
+  colliders.forEach((cs, i) => { const id = ISLANDS[i] && ISLANDS[i].id; for (const e of EXHIBITS) { if (e.isle !== id) continue;
+    for (const c of cs) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]); if (c[2] + .1 > d - .04) c[2] = Math.max(.05, d - .18); } } });
   const occS = new THREE.Vector3(), occBox = new THREE.Box3();
   occluders = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
     if (!o.isMesh || !o.visible) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
