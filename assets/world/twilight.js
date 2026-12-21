@@ -189,10 +189,18 @@ export function lanternString(a, b, sag = .35, n = 7) {
 export function fireflies(n, r, h) {
   const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set([(sr() - .5) * r * 2, .25 + sr() * h, (sr() - .5) * r * 2], i * 3);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffe9a8', size: .07, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  // soft glowing dots: radial falloff, a size cap in pixels, and a fade near the camera, so a firefly can never become a big cream disc (Director bug, reviews 23 and 26)
+  const p = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { uOp: { value: .9 }, uCol: { value: new THREE.Color('#ffe9a8') }, uSize: { value: .07 }, uScale: { value: 400 } },
+    vertexShader: `uniform float uSize, uScale; varying float vNear;
+void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); float d = -mv.z; vNear = smoothstep(.6, 1.6, d);
+  gl_PointSize = min(uSize * uScale / max(d, .001), 14.); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uOp; uniform vec3 uCol; varying float vNear;
+void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = pow(max(0., 1. - r), 2.2); if (a < .01) discard; gl_FragColor = vec4(uCol * a * uOp * vNear, 1.); }` }));
+  p.onBeforeRender = rnd => { p.material.uniforms.uScale.value = rnd.domElement.height / 2; }; // same size rule as PointsMaterial (size x half the drawing height / depth)
   p.userData.base = pos.slice(); return p;
 }
-export function tickFlies(p, t) { const a = p.geometry.attributes.position, b = p.userData.base; for (let i = 0; i < a.count; i++) a.setXYZ(i, b[i * 3] + Math.sin(t * .7 + i) * .18, b[i * 3 + 1] + Math.sin(t * 1.3 + i * 2) * .12, b[i * 3 + 2] + Math.cos(t * .6 + i) * .18); a.needsUpdate = true; p.material.opacity = .65 + Math.sin(t * 3) * .25; }
+export function tickFlies(p, t) { const a = p.geometry.attributes.position, b = p.userData.base; for (let i = 0; i < a.count; i++) a.setXYZ(i, b[i * 3] + Math.sin(t * .7 + i) * .18, b[i * 3 + 1] + Math.sin(t * 1.3 + i * 2) * .12, b[i * 3 + 2] + Math.cos(t * .6 + i) * .18); a.needsUpdate = true; const o = .65 + Math.sin(t * 3) * .25; if (p.material.uniforms) p.material.uniforms.uOp.value = o; else p.material.opacity = o; }
 
 // ── Screens: Power BI style tiles, redrawn a few times a second ──
 const MAXF = Math.max(...DAYS.map(d => d[2]));
