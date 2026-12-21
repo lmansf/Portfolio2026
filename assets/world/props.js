@@ -9,7 +9,7 @@
 // caller can keep its code-built fallback. Node names lose their dots in
 // three.js ("TinkerDesk.Screen" -> "TinkerDeskScreen").
 import * as THREE from './vendor/three.module.min.js';
-import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
 import { EXHIBITS } from './exhibits.js';
@@ -43,7 +43,7 @@ function prep(scene) {
   for (const r of scene.children) ROOTS[r.name] = r;
 }
 if (!/[?&](nomodels|noprops)\b/.test(location.search)) {
-  const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+  const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
   const files = await Promise.all(['props.glb', 'critters.glb', 'city.glb'].map(f => L.loadAsync(u(f)).catch(() => null)));
   for (const g of files) if (g) prep(g.scene);
 }
@@ -306,7 +306,7 @@ export function dressProps(id, g) {
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
       const keys = D.getObjectByName('TinkerDeskKeys');
-      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .11); keys.material = km; }   // dusk keycaps (#7a7686 painted), painted light 40% (reviews 26, 29)
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .05); keys.material = km; }   // grey dusk keycaps (#74737a painted), painted light .05 (reviews 26, 29)
       if (w.glow && w.glow.isLight) w.glow.intensity = Math.min(w.glow.intensity, .8);
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
