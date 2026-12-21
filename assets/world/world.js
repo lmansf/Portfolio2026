@@ -1170,7 +1170,7 @@ export function init(root) {
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
     anim.update(dt, t, aState);
-    if (skipDraw) placeCamera(dt); else { draw(dt); instrument(fT0); }
+    if (skipDraw) { placeCamera(dt); if (FIXED) instrument(fT0); } else { draw(dt); instrument(fT0); }
   }
 
   // Baked light (Blender, Cycles): each island's ground has the light it
@@ -1205,7 +1205,7 @@ export function init(root) {
 
   // ?stats: frame time and renderer counts on screen. ?animlog: per-frame owl
   // part and critter transforms in window.__animlog (last 600 frames).
-  const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search);
+  const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search), FIXED = ANIMLOG && /[?&]fixed\b/.test(location.search); let fixedAcc = 0;
   let statsEl = null, statsN = 0, statsT = performance.now(), statsMs = 0;
   if (STATS) { statsEl = document.createElement('pre'); statsEl.className = 'tw-stats'; wrap.append(statsEl); renderer.info.autoReset = false; } // counts every pass (bloom included) per frame
   const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
@@ -1225,7 +1225,11 @@ export function init(root) {
   // ?debug&warp: QA on slow software-rendered browsers runs the simulation in
   // real time with several small steps per drawn frame.
   const WARP = /[?&]warp\b/.test(location.search); let lastNow = performance.now();
-  const loop = () => { if (visible && !document.hidden) { if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
+  // ?animlog&fixed (Evaluator r2): the world advances in fixed 1/30 s steps,
+  // as many as the real time that passed (at most 1 s a frame), and every step
+  // is logged, so timings read in world seconds at 30 log frames a second
+  // however slow the renderer is.
+  const loop = () => { if (visible && !document.hidden) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
   if (reduce.matches) draw(); else loop();
   reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
 }
