@@ -1049,11 +1049,13 @@ export function init(root) {
     if (!o.isMesh || !o.visible || o.name === 'OakCanopy') return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
+  const catAt = { i: -1, x: 0, z: 0 }, catV = new THREE.Vector3(); // the cat's world spot, kept by its clip each frame
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
       const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
       if (dx * dx + dz * dz < r * r) {
         const odx = ox - g.position.x, odz = oz - g.position.z;
+        if ((ox !== x || oz !== z) && catAt.i === i && (x - catAt.x) ** 2 + (z - catAt.z) ** 2 < .26 ** 2 && (x - catAt.x) ** 2 + (z - catAt.z) ** 2 <= (ox - catAt.x) ** 2 + (oz - catAt.z) ** 2) return { blocked: true }; // the walking cat is solid too (QA-42)
         if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
         // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
         const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
@@ -1277,7 +1279,9 @@ export function init(root) {
     }
     const catIsle = isles.find(g => g.userData.def.id === 'workshop').userData.dress.userData.ws.userData.cat;
     if (catIsle) { // the cat's clip (Animator): walks its circle, stops to sit a while, tail always going
-      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
+      catIsle.getWorldPosition(catV); const near = (owl.position.x - catV.x) ** 2 + (owl.position.z - catV.z) ** 2 < .45 ** 2; // it stops for the owl rather than walk through it (QA-42)
+      catAt.i = isles.findIndex(g => g.userData.def.id === 'workshop'); catAt.x = catV.x; catAt.z = catV.z;
+      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3 && !near; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
       cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; // eases into and out of the walk, no jump where it starts again
       const a = cu.a; const cs = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1; catIsle.position.set(.05 * cs + Math.cos(a) * .6, Math.abs(Math.sin(t * 9)) * .012 * cu.w, .25 * cs + Math.sin(a) * .6); catIsle.rotation.y = -a;
       if (cu.tail && cu.tail0) { cu.tail.rotation.y = cu.tail0.y + Math.sin(t * (2 + 2.5 * cu.w)) * (.25 + .15 * (1 - cu.w)); cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w); } }
