@@ -18,10 +18,11 @@ const ROOTS = {};
 // Painted colour keeps reading on faces the dusk lights barely reach (the same
 // trick models.js uses for Environments' pieces). Glow materials stay unlit.
 const lit = new WeakSet();
-function paintLit(m, k = .28) {
+function paintLit(m, k = .28, pool = false) {   // pool: glow only where the paint is bright (the lamp pool), not on the bare wood
   if (lit.has(m)) return; lit.add(m);
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + ';\n#endif'); };
-  m.customProgramCacheKey = () => 'cpLit' + k;
+  const f = pool ? ' * smoothstep(.15, .45, vColor.r)' : '';
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + f + ';\n#endif'); };
+  m.customProgramCacheKey = () => 'cpLit' + k + (pool ? 'p' : '');
 }
 let HALO = null;
 function haloTex() {   // a soft round falloff, drawn once
@@ -73,14 +74,14 @@ function mergeStatic(g, keep) {
 const KEEP = {
   HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
-  Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
+  Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
 // The city kit is merged as one group (its roots never move on their own).
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
@@ -166,6 +167,26 @@ export function entryFrame() { const g = prop('EntryFrame'); if (g) g.userData =
 
 // ── Critters (wings flap with rotation.z, like the code-built ones) ──
 const winged = (name, l, r) => { const g = prop(name); if (g) g.userData.wings = [find(g, l), find(g, r)]; return g; };
+// City courier drone (critters.glb CityDrone): flies an ellipse round the
+// plaza, centre (0, .25), rx 1.2, rz .8, at y .95 with a small bob, about 14 s
+// a lap, facing along its path with a slight bank; the rotor spins.
+// tickProps(t) moves it; world.js calls it once a frame (needs.md).
+const DRONES = [];
+export function drone() {
+  const g = prop('CityDrone'); if (!g) return null;
+  g.name = 'CityDrone'; g.userData = { rotor: find(g, 'CityDroneRotor'), live: true, noCollide: true, flight: { cx: 0, cz: .25, rx: 1.2, rz: .8, y: .95, lap: 14 } };
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+export function tickProps(t) {
+  for (const d of DRONES) {
+    const f = d.userData.flight, a = t * Math.PI * 2 / f.lap;
+    d.position.set(f.cx + Math.cos(a) * f.rx, f.y + Math.sin(t * 1.7) * .04, f.cz + Math.sin(a) * f.rz);
+    const dx = -Math.sin(a) * f.rx, dz = Math.cos(a) * f.rz;   // tangent
+    d.rotation.set(0, Math.atan2(dx, dz), -.15);
+    if (d.userData.rotor) d.userData.rotor.rotation.y = t * 25;
+  }
+}
 export const crow = () => winged('Crow', 'CrowWingL', 'CrowWingR');
 export const goose = () => { const g = winged('Goose', 'GooseWingL', 'GooseWingR'); if (g) g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g; };
 export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(g, 'CatTail'), live: true }; return g; }
@@ -270,7 +291,7 @@ export function dressProps(id, g) {
       if (d.scr && d.scr.material) d.scr.material.color.setScalar(.85);   // the lamp, not the screen, is the brightest point (tinker mood)
       // The lamp's warm pool is painted into the planks' top (desk.py lamp_pool);
       // a stronger painted light makes it glow at dusk (Director 06:40).
-      const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7); pm.set(o.material, m); } o.material = m; } });
+      const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7, true); pm.set(o.material, m); } o.material = m; } });
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
       // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
@@ -286,8 +307,8 @@ export function dressProps(id, g) {
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
       const keys = D.getObjectByName('TinkerDeskKeys');
-      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .11); keys.material = km; }   // dusk keycaps (#7a7686 painted), painted light 40% (reviews 26, 29)
-      if (w.glow && w.glow.isLight) w.glow.intensity = Math.min(w.glow.intensity, .8);
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .15); keys.material = km; }   // warm stone keycaps (#8a7466 painted), painted light .15: neutral grey under the blue monitor light (check 13)
+      if (w.glow && w.glow.isLight) { w.glow.intensity = Math.min(w.glow.intensity, .4); w.glow.position.set(0, .5, .28); }   // the screen's light tints the keys less (mood check 13)
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
@@ -352,6 +373,10 @@ export function dressProps(id, g) {
       // The city's holo screens carry the same live charts world.js redraws.
       u.screens = city.userData.screens.map(sc => { const tex = twScreen(sc.kind); setScreen(sc.mesh, tex); return tex; });
       u.city = city;
+      // Round 3 data slice: a crow perched on the HQ crown's front rail and a
+      // courier drone circling the plaza under the sky bridge (Character Artist).
+      const pc = crow(); if (pc) { pc.position.set(.5, 3.17, -1.185); pc.rotation.y = 0; pc.scale.setScalar(.85); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
+      const dr = drone(); if (dr) { g.add(dr); u.drone = dr; DRONES.push(dr); tickProps(0); }
     }
   }
   if (id === 'about') {
