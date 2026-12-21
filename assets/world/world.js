@@ -349,8 +349,8 @@ export function init(root) {
   const islets = [], bridges = [];
   const isles = ISLANDS.map((def, i) => {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
-    grp.add(islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass'));
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : 650, [], def.id === 'data' ? def.r * .8 : 0));
+    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } : {}); grp.add(base); // worn path from the oak's door to the rim, no grass inside the hollow
+    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0));
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
