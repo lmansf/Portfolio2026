@@ -254,7 +254,7 @@ export function dressProps(id, g) {
       // a little bigger with a hot cream bulb. Its warm pool is baked by Tech
       // Art (a live point light here lit the shed gable, so there is none).
       const lamp = D.getObjectByName('TinkerDeskLamp');
-      if (lamp && d.bulb) { lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffd9a0'); }
+      if (lamp && d.bulb) { lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffb347'); }   // amber bulb inside a warm-lit shade (review 23)
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
