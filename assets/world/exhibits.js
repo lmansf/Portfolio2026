@@ -59,16 +59,22 @@ export const EXHIBITS = [
     text: 'A smart ring as the key for a tablet’s security update. The ring is on the desk: walk over it to pick it up.', links: [] },
   { id: 'cat-finder', isle: 'workshop', at: [1.25, -.2], title: 'Wi-Fi Cat Finder', tag: 'In progress',
     text: 'Finding the cat through walls from Wi-Fi signals.', links: [] },
-  // Career: about and résumé.
-  { id: 'resume', isle: 'about', at: [.05, .75], title: 'Résumé', tag: 'PDF',
+  // Career: one curved path from the landing spot across the front of the island,
+  // in Logan's order: esports -> zoo gate -> IT/POS -> credentials -> postbox
+  // (Art Director review 14). Characters & Props' stations stand about .5 behind
+  // each ring and Environments' worn paths link them, both reading these spots.
+  { id: 'esports', isle: 'about', at: [-1.5, .85], title: 'Excel Esports', tag: '2019 to 2022',
+    text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
+  { id: 'zootampa', isle: 'about', at: [-.6, 1.25], title: 'ZooTampa', tag: '2022 to 2024',
+    text: 'Guest Engagement Guide, then Guest Engagement Coordinator: overhauled the department’s reporting, saving about four coordinator hours a week.',
+    links: [['Résumé', '/resume']] },
+  { id: 'itpos', isle: 'about', at: [.3, 1.5], title: 'IT and POS systems', tag: '2024 to now',
+    text: 'IT Point of Sale Systems Analyst at ZooTampa: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.',
+    links: [['Résumé', '/resume']] },
+  { id: 'resume', isle: 'about', at: [1.3, 1.0], title: 'Résumé', tag: 'PDF',
     text: 'PL-300 (Power BI Data Analyst Associate), a LearnSQL SQL certificate and Fabric in a Day. Based in Tampa, FL.',
     links: [['Open the résumé', '/resume']] },
-  { id: 'zootampa', isle: 'about', at: [1.1, .4], title: 'ZooTampa', tag: '2022 to now',
-    text: 'IT Point of Sale Systems Analyst since 2024: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals. Before that, Guest Engagement Coordinator (2022 to 2024): overhauled the department’s reporting, saving about four coordinator hours a week.',
-    links: [['Résumé', '/resume']] },
-  { id: 'esports', isle: 'about', at: [-1.0, .45], title: 'Excel Esports', tag: '2019 to 2022',
-    text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
-  { id: 'contact', isle: 'about', at: [.6, 1.4], title: 'Get in touch', tag: '',
+  { id: 'contact', isle: 'about', at: [1.75, .2], title: 'Get in touch', tag: '',
     text: 'The postbox reaches Logan directly.',
     links: [['Email me', 'mailto:lmansf96@gmail.com'], ['LinkedIn', 'https://www.linkedin.com/in/lmansf96'], ['GitHub', 'https://github.com/lmansf']] },
 ];
