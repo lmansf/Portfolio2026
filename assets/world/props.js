@@ -35,7 +35,7 @@ function prep(scene) {
     const m = o.material;
     if (/^glow/.test(m.name)) {
       // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
-      if (/Arcade(Screen|Marquee)/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
+      if (/Arcade(Screen|Marquee)|LampGlow/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
       else if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
       o.castShadow = false;
     } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
@@ -270,16 +270,17 @@ export function dressProps(id, g) {
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
       const keys = D.getObjectByName('TinkerDeskKeys');
-      if (keys && keys.material) { const km = keys.material.clone(); km.color.multiplyScalar(.75); lit.delete(km); paintLit(km, .11); keys.material = km; }
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#c9f4ff').multiplyScalar(.7); lit.delete(km); paintLit(km, .11); keys.material = km; }   // backlit keys, not a light (review 26)
       if (w.glow && w.glow.isLight) w.glow.intensity = Math.min(w.glow.intensity, .8);
-      // the ring dish read large beside the keyboard
-      if (d.ringPad) d.ringPad.scale.multiplyScalar(.8);
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
-        const ring = new THREE.Group(); R.rotation.x = -Math.PI / 2; R.scale.setScalar(1.05); ring.add(R); ring.userData.live = true;
-        D.updateMatrixWorld(true); const p = d.ringPad.position.clone(); p.y += .03;
-        ring.position.copy(p); ring.rotation.set(Math.PI / 2.4, 0, 0); D.add(ring);
+        // A finger ring (review 26): about 40% of the old size, standing upright
+        // in the slot of a small velvet cushion; world.js bobs it above there.
+        const ring = new THREE.Group(); R.rotation.x = -Math.PI / 2; R.scale.setScalar(.54); ring.add(R); ring.userData.live = true;
+        const rb = new THREE.Box3().setFromObject(R), rr = (rb.max.y - rb.min.y) / 2;
+        D.updateMatrixWorld(true); const p = d.ringPad.position.clone(); p.y += .012 + rr - .006;
+        ring.position.copy(p); ring.rotation.set(0, .45, 0); D.add(ring);
         w.ring = ring; w.ringHome = ring.position.clone(); w.ringRot = ring.rotation.clone();
       }
     }
@@ -289,6 +290,21 @@ export function dressProps(id, g) {
     if (W && rings[0] && rings[0].parent) {
       const mast = rings[0].parent; mast.children.filter(c => c.isMesh && !rings.includes(c)).forEach(c => { c.visible = false; });
       mast.add(W); rings.forEach(r => r.position.set(.018, 1.28, 0));
+    }
+    // Shed door (review 26, test 3): the Environments shed's door is a flat
+    // dark slab. Lay painted planks, two braces and a brass knob over it.
+    const shed = g.getObjectByName('WorkshopShed'), win = g.getObjectByName('WorkshopWindow');
+    if (shed && !shed.userData.cpDoor) {
+      shed.userData.cpDoor = true;
+      let sz = 1; if (win && win.geometry) { win.geometry.computeBoundingBox(); sz = Math.sign((win.geometry.boundingBox.min.z + win.geometry.boundingBox.max.z) / 2) || 1; }
+      const door = new THREE.Group(); door.name = 'ShedDoorPlanks'; door.position.set(-.2, .34, sz * .418); if (sz < 0) door.rotation.y = Math.PI;
+      const wood = ['#8a6450', '#7a5644', '#8f6a54', '#765240'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 }));
+      for (let i = 0; i < 4; i++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(.068, .42, .012), wood[i]); pl.position.set(-.108 + i * .072, 0, 0); door.add(pl); }
+      const brace = new THREE.MeshStandardMaterial({ color: '#5e4032', roughness: .85 });
+      for (const y of [-.12, .12]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.28, .04, .01), brace); b.position.set(0, y, .011); door.add(b); }
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(.016, 12, 8), new THREE.MeshStandardMaterial({ color: '#d4a84e', metalness: .7, roughness: .3 })); knob.position.set(.095, 0, .02); door.add(knob);
+      door.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+      shed.add(door);
     }
     const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
   }
