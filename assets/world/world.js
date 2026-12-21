@@ -14,7 +14,7 @@ import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
 import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -75,8 +75,8 @@ function scatter(g, r, n, avoid = [], id) {
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
     const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
     if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
-    const o = k < .35 ? twTree(open ? .38 : .42 + rnd() * .22) : (k < .65 ? twBush(open ? .6 : .9) : twRock(.8)); if (open && k < .35) g.userData.edgeTree = true;
-    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; g.add(o);
+    const o = k < .35 ? (id === 'data' ? cityTree(.48 + rnd() * .1) : twTree(open ? .38 : .42 + rnd() * .22)) : (k < .65 ? twBush(open ? .6 : .9) : twRock(.8)); if (open && k < .35) g.userData.edgeTree = true;
+    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; if (id !== 'data' || k < .35) g.add(o); // data plaza: street trees only, no bushes or rocks; still built so the random streams stay the same (r3 slice)
   }
 }
 function stones(g, pts) {
@@ -339,7 +339,7 @@ export function init(root) {
   // #ffc48a at the horizon, #7a7fb8 mid, #23295a overhead.
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.0708,.0669,.1598), hor = vec3(1.677,.3442,.1111), mid = vec3(.1357,.1492,.3487), top = vec3(.0295,.033,.0938); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
+    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.1175,.1338,.2157), hor = vec3(1.677,.3442,.1111), mid = vec3(.1357,.1492,.3487), top = vec3(.0295,.033,.0938); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
 
   scene.add(new THREE.HemisphereLight('#9fb2e8', '#2a2440', 1.1));
   const fill = new THREE.DirectionalLight('#a9b8ff', .55); fill.position.set(6, 10, 14); scene.add(fill);
@@ -1051,8 +1051,12 @@ export function init(root) {
     // (Evaluator r2: phone taps on the career rings missed or opened the
     // neighbour).
     { const rr = canvas.getBoundingClientRect(), tx = e.clientX - rr.left, ty = e.clientY - rr.top, lim = e.pointerType === 'mouse' ? 22 : 44; let near = null, nd = lim;
-      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; v.copy(x.world); v.y += .45; v.project(camera); if (v.z >= 1) continue;
-        const d = Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty); if (d < nd) { nd = d; near = x; } }
+      // Measure to the ring on the ground and to its marker above it, nearest
+      // counts: a tap on a far ring's disc must not go to a nearer ring whose
+      // hit column stands in front of it (QA-36: Nowcast behind Quack Query).
+      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; let d = 1e9;
+        for (const hy of [.04, .45]) { v.copy(x.world); v.y += hy; v.project(camera); if (v.z >= 1) continue; d = Math.min(d, Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty)); }
+        if (d < nd) { nd = d; near = x; } }
       if (near && mode === 'walk') { walkToExhibit(near); return; } }
     // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
     if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }

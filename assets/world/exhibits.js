@@ -68,13 +68,13 @@ export const EXHIBITS = [
   // each ring and Environments' worn paths link them, both reading these spots.
   // Career (review 25): an arc of radius about 1.4 round the point midway between the island centre and the landing,
   // facing the landing, left to right from it: esports, ZooTampa, IT and POS, Résumé, contact. The middle ring is pulled
-  // in to .8 so its station (behind it, toward the moved home tree) stays clear of the trunk (centre (-1.36, -1.36), r .52).
+  // in to about .45 (C&P's tested spot) so its station (behind it, toward the moved home tree) stays clear of the trunk (centre (-1.36, -1.36), r .52).
   { id: 'esports', isle: 'about', at: [-.78, 1.2], title: 'Excel Esports', tag: '2019 to 2022',
     text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
   { id: 'zootampa', isle: 'about', at: [-1.22, .2], title: 'ZooTampa', tag: '2022 to 2024',
     text: 'Guest Engagement Guide, then Guest Engagement Coordinator: overhauled the department’s reporting, saving about four coordinator hours a week.',
     links: [['Résumé', '/resume']] },
-  { id: 'itpos', isle: 'about', at: [-.39, -.39], title: 'IT and POS systems', tag: '2024 to now',
+  { id: 'itpos', isle: 'about', at: [-.15, -.15], title: 'IT and POS systems', tag: '2024 to now',
     text: 'IT Point of Sale Systems Analyst at ZooTampa: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.',
     links: [['Résumé', '/resume']] },
   { id: 'resume', isle: 'about', at: [.2, -1.22], title: 'Résumé', tag: 'PDF',
