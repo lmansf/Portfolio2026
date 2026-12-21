@@ -13,7 +13,8 @@ import { makeBloom, burst } from './fx.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
+import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen } from './props.js';
+import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
 
 const ISLANDS = [
@@ -699,6 +700,7 @@ export function init(root) {
   // model has no head bone, so it turns its whole body to a new look, hops in
   // place now and then, and flicks its wings as it lands. Timed on the world
   // clock, so ?animlog&fixed reads it at 30 frames a second.
+  let oakScr = null; // the oak's alcove pictures (oakscreens.js)
   const hqc = { o: null, base: null, y0: 0, nextT: 1.5, from: 0, to: 0, t0: -9, hop: false };
   function crowIdle(t) {
     if (!hqc.o) { const d = isles[0] && isles[0].userData.dress; hqc.o = d && d.userData.hqCrow; if (!hqc.o) return; hqc.base = hqc.o.rotation.y; hqc.from = hqc.to = hqc.base; hqc.y0 = hqc.o.position.y; }
@@ -1149,7 +1151,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); if (!oakScr) { const o = oakInfo(); oakScr = oakScreens(o && o.userData.screens, setScreen); } oakScr.tick(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
