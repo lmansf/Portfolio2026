@@ -113,7 +113,7 @@ function clumpTexture() {
   // (no extra tip highlight: tips stop at the ramp's light step)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1) { // isl: island radius, to sit clumps on the turf dome; tall: clump height (lawn about .35)
+export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1, bright = 0) { // bright: lift clump lightness, e.g. the career lawn // isl: island radius, to sit clumps on the turf dome; tall: clump height (lawn about .35)
   if (!bladeTex) bladeTex = clumpTexture();
   const geo = new THREE.BufferGeometry(), P = [], U = [], N = [], I = [];
   for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, cx = Math.cos(a) * .13, cz = Math.sin(a) * .13, b = P.length / 3;
@@ -136,7 +136,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
       near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
     m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall * near, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
-    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15, .86 + sr() * .1)); }
+    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15 + bright * .08, .86 + sr() * .1 + bright * .3)); }
   m.count = k; m.receiveShadow = true; m.instanceColor.needsUpdate = true; return m;
 }
 
@@ -275,9 +275,9 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
       const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
       p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals();
     // painted lip: the turf darkens to grass shadow #173f45 as it rolls over the edge (ratio to the grass texture's #4a9a85)
-    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53];
+    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53], lift = opts.lawn === true ? [1.45, 1.16, 1.13] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
     for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getZ(i)) / r, k = Math.min(1, Math.max(0, (d - .955) / .045) + Math.max(0, -p.getY(i)) * 4);
-      for (let j = 0; j < 3; j++) c[i * 3 + j] = 1 + (lip[j] - 1) * Math.min(1, k); }
+      for (let j = 0; j < 3; j++) c[i * 3 + j] = lift[j] + (lip[j] - lift[j]) * Math.min(1, k); }
     top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
   g.add(rimTufts(r, seed));
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
@@ -303,7 +303,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
   for (const pth of [].concat(opts.path || [])) { const w = wornPath(r, pth); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); } // one path or a list
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
-  if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
+  if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
   return g;
 }
 

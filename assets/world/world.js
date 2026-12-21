@@ -357,7 +357,7 @@ export function init(root) {
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1)); // career island: a short open lawn (review 14)
+    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1 : 0)); // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
