@@ -41,7 +41,7 @@ coef = np.array(coef)
 LIFT = {"data": 3.0, "about": 1.7}  # career: baked lawn lift so it leads the other islands by 8 to 10 luminance points (review 21)
 # Key (sun) strength per island, bible sec. 7: career key at 120% of global.
 KEY = {"about": 1.2}
-POOLS = {"workshop": dict(color=(1.0, 0.70, 0.28), gain=0.8, sigma=0.55, isle_r=2.2, at=(0.05, -0.13))}  # desk bulb, island-local x, z
+POOLS = {"workshop": dict(color=(1.0, 0.36, 0.08), gain=0.64, sigma=0.55, isle_r=2.2, at=(0.05, -0.13))}  # desk bulb, island-local x, z; colour is linear #ff9a4a (review 24: orange, not lime on the teal turf), 20% under the first pool
 pool = POOLS.get(gid)
 PTS_CAP = {"about": 0.7}  # the gate lamps stay the brightest point without flooding the lawn
 if gid in PTS_CAP: coef[:, 2] = np.minimum(coef[:, 2], PTS_CAP[gid])
