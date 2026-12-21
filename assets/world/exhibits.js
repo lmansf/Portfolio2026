@@ -26,7 +26,7 @@ export const EXHIBITS = [
   { id: 'rfm', isle: 'data', at: [-.856, 1.645], title: 'Member Segmentation (RFM)', tag: '',
     text: 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.',
     links: [['Open the dashboard', 'https://member-segmentation-analysis.vercel.app'], ['GitHub', 'https://github.com/lmansf/Member-Segmentation-Analysis']] },
-  { id: 'usl', isle: 'data', at: [.95, .85], title: 'USL Attendance Forecasting', tag: '',
+  { id: 'usl', isle: 'data', at: [1.15, .95], title: 'USL Attendance Forecasting', tag: '',
     text: 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw, staging, marts).',
     links: [['GitHub', 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'], ['Project details', '/projects#usl']] },
   { id: 'nowcast', isle: 'data', at: [-.3, 1.0], title: 'Attendance Nowcast', tag: '',
@@ -39,7 +39,8 @@ export const EXHIBITS = [
     text: 'The first Owl Park: a simulated ticket-sales ecosystem where agents role-played customers, Supabase stored the orders, Microsoft Fabric modeled them medallion-style, and Power BI turned them into dashboards.',
     links: [['Architecture diagram', '/owl-park'], ['Project details', '/projects#owl-park-pipeline']] },
   // Games & software: inside the hollow oak, one per alcove (Characters & Props'
-  // OAK_META spots, moved by the oak's -.2 offset on the island); eFrog by the door.
+  // OAK_META spots, moved by the oak's -.2 offset on the island). eFrog is retired
+  // (Nov 2): no doorway, just its GitHub link in the Classic view.
   { id: 'owl-park', isle: 'oak', at: [-.562, -.344], title: 'Owl Park', tag: 'Live',
     text: 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.',
     links: [['Visit the park', 'https://exploreowlpark.com'], ['Project details', '/projects#owl-park']] },
@@ -51,9 +52,6 @@ export const EXHIBITS = [
   { id: 'lighthouse', isle: 'oak', at: [.562, -.344], title: 'Lighthouse', tag: 'v0.15',
     text: 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read.',
     links: [['lhvault.app', 'https://lhvault.app'], ['GitHub', 'https://github.com/lmansf/lighthouse']] },
-  { id: 'efrog', isle: 'oak', at: [-1.3, 1.6], title: 'eFrog', tag: 'Retired',
-    text: 'An audio-classification model that identified 19 Floridian frog species from a recording. The web app is retired; the model and code are still on GitHub.',
-    links: [['GitHub', 'https://github.com/lmansf/efrog']] },
   // Hardware & AI tinkering.
   { id: 'owl-os', isle: 'workshop', at: [-.2, .95], title: 'Owl OS', tag: 'Tinkering',
     text: 'A custom look for BlackArch Linux. Bring the ring to this computer and see what happens.', links: [] },
@@ -76,6 +74,12 @@ export const EXHIBITS = [
 ];
 
 const SPIRIT = new THREE.Color('#9fe6f7'), CORE = new THREE.Color('#e9fbff');
+// Marker light follows each island's lead accent (style bible G3/G7): spirit cyan
+// on the data city, lantern amber on the workshop, oak and career islands.
+const TINT = { data: new THREE.Color('#7fd6ef'), workshop: new THREE.Color('#ffb347'), oak: new THREE.Color('#ffb347'), about: new THREE.Color('#ffc58a') };
+// One short beam per island, on its hero project; every other doorway glows at
+// the object (disc, ring, orb) only (Art Director r1 review 03).
+const HERO = new Set(['fraud', 'owl-park', 'owl-os', 'resume']);
 const REACH = .62;      // how close the owl must be for the prompt
 const TAG_RANGE = 5.5;  // name tags show within this distance of the owl
 const TAG_FULL = 2.6;   // closer than this the tag shows its name; farther, just a dot
@@ -96,21 +100,29 @@ export function createExhibits(opts) {
   list.forEach((e, i) => { e.i = i; e.local = new THREE.Vector3(e.at[0], 0, e.at[1]); e.world = new THREE.Vector3(); e.near = 0; e.seen = false; });
 
   // ── Markers ──
-  const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.9)', 'rgba(160,235,255,.35)'), color: SPIRIT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.75)', 'rgba(255,255,255,.28)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const disc = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 32).rotateX(-Math.PI / 2), discMat, N);
-  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: SPIRIT, toneMapped: false }), N);
+  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N);
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { t: { value: 0 }, c: { value: SPIRIT.clone() } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
-    fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float a = pow(1.-vU.y, 2.)*.16; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(c, a); }' });
-  const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .2, 1.9, 20, 1, true).translate(0, 1.1, 0), beamMat, N);
-  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshBasicMaterial({ color: CORE.clone().lerp(SPIRIT, .5).multiplyScalar(.85), toneMapped: false }), N);
+    vertexShader: 'varying vec2 vU; varying vec3 vC; void main(){ vU = uv; vC = instanceColor; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
+    fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; varying vec3 vC; void main(){ float a = pow(1.-vU.y, 2.)*.11; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(vC, a); }' });
+  const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .17, .95, 20, 1, true).translate(0, .55, 0), beamMat, N);
+  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshBasicMaterial({ toneMapped: false }), N);
   const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), color: SPIRIT, size: .4, opacity: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), vertexColors: true, size: .4, opacity: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   // Invisible, generous hit shapes so a tap anywhere near the marker counts.
   const hit = new THREE.InstancedMesh(new THREE.CylinderGeometry(.38, .38, 1.1, 10).translate(0, .55, 0), new THREE.MeshBasicMaterial({ visible: false }), N);
   for (const m of [disc, ring, beam, orb, hit]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; scene.add(m); }
   halo.frustumCulled = false; scene.add(halo);
+  // Per-island colour on every marker part.
+  const haloCol = new Float32Array(N * 3), cc = new THREE.Color();
+  for (const e of list) {
+    const tc = TINT[e.isle] || SPIRIT; e.tint = tc;
+    disc.setColorAt(e.i, cc.copy(tc).multiplyScalar(.8)); ring.setColorAt(e.i, tc); beam.setColorAt(e.i, tc);
+    orb.setColorAt(e.i, cc.copy(CORE).lerp(tc, .55).multiplyScalar(HERO.has(e.id) ? .95 : .85)); cc.copy(tc).toArray(haloCol, e.i * 3);
+  }
+  haloGeo.setAttribute('color', new THREE.BufferAttribute(haloCol, 3));
   disc.renderOrder = 3; beam.renderOrder = 4; halo.renderOrder = 5;
 
   // ── Name tags (DOM, tappable) ──
@@ -198,9 +210,9 @@ export function createExhibits(opts) {
       const pulse = reduce && reduce.matches ? 1 : 1 + Math.sin(t * 2.4 + e.i) * .06;
       const s = pulse * (1 + e.near * .25);
       m4.compose(e.world, q.identity(), sc.setScalar(s)); disc.setMatrixAt(e.i, m4); ring.setMatrixAt(e.i, m4); hit.setMatrixAt(e.i, m4);
-      m4.compose(e.world, q.identity(), sc.set(1, 1 + e.near * .2, 1)); beam.setMatrixAt(e.i, m4);
+      m4.compose(e.world, q.identity(), HERO.has(e.id) ? sc.set(1, 1 + e.near * .2, 1) : sc.setScalar(0)); beam.setMatrixAt(e.i, m4);
       const bob = reduce && reduce.matches ? 0 : Math.sin(t * 1.8 + e.i * 1.7) * .06;
-      p.set(e.world.x, e.world.y + .78 + bob + e.near * .12, e.world.z);
+      p.set(e.world.x, e.world.y + .62 + bob + e.near * .12, e.world.z);
       m4.compose(p, q.identity(), sc.setScalar(1 + e.near * .5)); orb.setMatrixAt(e.i, m4);
       haloGeo.attributes.position.setXYZ(e.i, p.x, p.y, p.z);
     }
@@ -218,15 +230,22 @@ export function createExhibits(opts) {
     if (openEx) { if (!openOwl) openOwl = openAt.copy(owlPos); else if (Math.hypot(openAt.x - owlPos.x, openAt.z - owlPos.z) > 1.2) close(); }
 
     // Name tags: on the island you're on, within range, facing the camera.
-    const w = wrap.clientWidth, h = wrap.clientHeight;
-    for (const e of list) {
-      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.world.distanceTo(owlPos);
+    // Closest first; a tag that would sit on top of a closer one shrinks to a
+    // dot, so the four oak alcoves don't stack (Art Director review 05).
+    const w = wrap.clientWidth, h = wrap.clientHeight, placed = [];
+    for (const e of list) e.d = e.world.distanceTo(owlPos);
+    for (const e of [...list].sort((a, b) => a.d - b.d)) {
+      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d;
       v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera);
       const show = onIsle && v.z < 1 && d < TAG_RANGE && e !== openEx;
       const op = show ? Math.min(1, (TAG_RANGE - d) / 1.5) : 0;
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+      let far = d > TAG_FULL && e !== nearest;
+      if (op > 0 && !far && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) far = true;
+      if (op > 0 && !far) placed.push([x, y]);
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
-      e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', d > TAG_FULL && e !== nearest); e.tagEl.classList.toggle('seen', e.seen);
-      if (op > 0) e.tagEl.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
+      e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', far); e.tagEl.classList.toggle('seen', e.seen);
+      if (op > 0) e.tagEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
     }
 
     // Sparks.

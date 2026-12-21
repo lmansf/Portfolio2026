@@ -247,7 +247,7 @@ function dress(def) {
       const sc = tadd(deco, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), x, .05, z); sc.rotation.set(-Math.PI / 2, 0, rot); sc.castShadow = false;
     }
     // Lanes of light flowing through the paving, from the main tower outward.
-    const laneMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: sway, c: { value: new THREE.Color(TW.lamp[1]) } },
+    const laneMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: sway, c: { value: new THREE.Color(TW.spirit[1]) } }, // spirit cyan leads on the data island (Tech Art light.py, G3/G7)
       vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float d = fract(vU.x*5. - t*.6); float e = smoothstep(0.,.25,vU.y)*smoothstep(1.,.75,vU.y); gl_FragColor = vec4(c, e*(.15 + smoothstep(.0,.15,d)*smoothstep(.45,.15,d)*.85)); }' });
     for (const [x2, z2] of [[-1.55, -1.05], [1.85, -.55], [2.2, .85], [-2.3, .05], [-1.3, 1.35], [2.6, 2.2], [-2.8, -1.6]]) {
@@ -545,7 +545,7 @@ export function init(root) {
     if (e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; }
-    if ((k === 'e' || k === 'enter') && !e.target.closest('button,a,input') && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); }
+    if ((k === 'e' || (k === 'enter' && !e.target.closest('button,a'))) && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); } // E works even with focus on a name tag; Enter keeps its button meaning
     if (k === 'n' || k === ']') go((cur + 1) % isles.length);
     if (k === 'p' || k === '[') go((cur - 1 + isles.length) % isles.length);
     if (k === 'm') setMode(mode === 'walk' ? 'map' : 'walk');
