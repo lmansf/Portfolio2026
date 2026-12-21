@@ -23,12 +23,13 @@ export function paintLit(m, k) {
 // instead of going dark teal. The darkest pixels (linear luminance under lo..hi) move to the
 // shadow tone itself, held within 0.6x to 1.4x of its brightness, so they stay on the bible ramp. Chains any onBeforeCompile already set.
 const SHADE = [0.0177, 0.0331, 0.1070]; // #24345c in linear light
-export function coolShadow(m, lo = .015, hi = .08, amt = .9) {
-  if (m.userData.coolShadow) return m; m.userData.coolShadow = true;
+const cooled = new WeakSet();
+export function coolShadow(m, lo = .015, hi = .08, amt = .9, floor = .6) {
+  if (cooled.has(m)) return m; cooled.add(m); // a clone copies userData but not the hook, so track the material itself
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
   const sl = (SHADE[0] * .2126 + SHADE[1] * .7152 + SHADE[2] * .0722);
-  m.onBeforeCompile = (s, r) => { if (prev) prev(s, r); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ float lu = dot(outgoingLight, vec3(.2126,.7152,.0722)); vec3 cs = vec3(${SHADE.map(v => v.toFixed(4)).join(',')}) * clamp(lu / ${sl.toFixed(4)}, .6, 1.4); outgoingLight = mix(outgoingLight, cs, ${amt.toFixed(2)} * (1. - smoothstep(${lo.toFixed(3)}, ${hi.toFixed(3)}, lu))); }\n#include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => key() + 'cool' + lo + hi + amt; m.needsUpdate = true; return m;
+  m.onBeforeCompile = (s, r) => { if (prev) prev(s, r); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ float lu = dot(outgoingLight, vec3(.2126,.7152,.0722)); vec3 cs = vec3(${SHADE.map(v => v.toFixed(4)).join(',')}) * clamp(lu / ${sl.toFixed(4)}, ${floor.toFixed(2)}, 1.4); outgoingLight = mix(outgoingLight, cs, ${amt.toFixed(2)} * (1. - smoothstep(${lo.toFixed(3)}, ${hi.toFixed(3)}, lu))); }\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => key() + 'cool' + lo + hi + amt + floor; m.needsUpdate = true; return m;
 }
 if (!/[?&]nomodels\b/.test(location.search)) {
   try {

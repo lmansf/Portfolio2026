@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sky islands phone budget check (Tech Art). Run: python3 scripts/world_budget.py [--json]
+"""Sky islands phone budget check (Tech Art). Run: python3 scripts/world_budget.py [--json] [--drawcalls BASE [--layout v2]]
 
 Measures what can be measured without a browser:
   - download size of everything the 3D world loads (raw and gzip), against the
@@ -8,7 +8,11 @@ Measures what can be measured without a browser:
     compression extensions (Draco, meshopt, KTX2, WebP)
   - flipped faces in each GLB (winding that disagrees with the stored normals,
     which is what makes a surface look "inside out") and double-sided materials
-Frame rate, draw calls and triangles in view need a browser; QA measures those.
+With --drawcalls BASE (a served checkout, e.g. http://127.0.0.1:8804) it also opens the world in headless
+Chrome through scripts/world_drawcalls.mjs, the same views and waits as the Evaluator's p1.mjs, and fails
+when the in-page ?stats counter (what the score reads) is over the README caps: walking view 180 draw calls /
+120k triangles, map view 300 / 200k. --drawcalls-json FILE reads a saved world_drawcalls.mjs result instead.
+puppeteer must be installed in the current folder or in WORLD_TOOLS (default /tmp/rend).
 Exit code 1 if any hard budget is broken.
 """
 import gzip, io, json, re, struct, sys
@@ -23,6 +27,8 @@ BUDGET = {
     "texture_px_max": 1024,
     "owl_tris": (4000, 6000),                    # style bible section 9
     "small_prop_tris_max": 1500,
+    # README phone budget, views in sight (round 5 item 2: the check now fails over these)
+    "view_caps": {"walk": {"calls": 180, "tris": 120000}, "map": {"calls": 300, "tris": 200000}},
 }
 # Leaf and grass cards (by name, or a double-sided alpha-cut material) are double-sided on purpose, with normals bent outward
 # from the canopy, so their winding is expected to disagree; skip them.
@@ -115,6 +121,40 @@ def check_glb(path: Path):
     return out
 
 
+def arg(name):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv and sys.argv.index(name) + 1 < len(sys.argv) else None
+
+
+def drawcalls(problems, report):
+    """Draw calls and triangles in view (browser). Fails over the README caps on the ?stats counter."""
+    import os, subprocess
+    saved, base = arg("--drawcalls-json"), arg("--drawcalls")
+    if not saved and not base:
+        return
+    if saved:
+        res = json.loads(Path(saved).read_text())
+    else:
+        tools = os.environ.get("WORLD_TOOLS", "/tmp/rend")
+        layout = arg("--layout")
+        cmd = ["node", str(ROOT / "scripts" / "world_drawcalls.mjs"), base] + ([f"layout={layout}"] if layout else [])
+        out = subprocess.run(cmd, cwd=tools, capture_output=True, text=True, timeout=900, env={**os.environ, "WORLD_TOOLS": tools})
+        line = [l for l in out.stdout.splitlines() if l.startswith("{")]
+        if out.returncode or not line:
+            problems.append(f"draw-call check could not run: {(out.stderr or out.stdout).strip()[-300:]}")
+            return
+        res = json.loads(line[-1])
+    report["views"] = res
+    for v in res["views"]:
+        cap = BUDGET["view_caps"][v["kind"]]
+        calls = v["stats_calls"] if v["stats_calls"] is not None else v["gl_calls"]
+        tris = v["stats_tris"] if v["stats_tris"] is not None else v["gl_tris"]
+        v["over"] = [k for k, n in (("calls", calls), ("tris", tris)) if n > cap[k]]
+        if v["over"]:
+            problems.append(f"phone {v['view']}: {calls} draw calls (cap {cap['calls']}), {tris:,} triangles (cap {cap['tris']:,})")
+    for e in res.get("errors", []):
+        problems.append(f"page error during draw-call check: {e[:200]}")
+
+
 def main():
     as_json = "--json" in sys.argv
     problems, report = [], {"models": [], "files": []}
@@ -151,6 +191,7 @@ def main():
     report["first_load_gzip"] = total_gz
     if asset_gz > BUDGET["download_gzip_bytes"]:
         problems.append(f"models + textures {asset_gz/1048576:.2f} MB gzip, over the {BUDGET['download_gzip_bytes']/1048576:.1f} MB budget")
+    drawcalls(problems, report)
     report["problems"] = problems
     if as_json:
         print(json.dumps(report, indent=2))
@@ -165,6 +206,13 @@ def main():
         print(f"\nFirst load (page, bundle, models, baked light): {mb(total_gz)} gzip; models + textures {mb(asset_gz)} of {mb(BUDGET['download_gzip_bytes'])}")
         for n in report.get("notes", []):
             print("note:", n)
+        if "views" in report:
+            q = report["views"].get("query")
+            print(f"\nPhone views in sight (?stats, 390x844, as p1.mjs){' ?' + q if q else ''}:")
+            for v in report["views"]["views"]:
+                cap = BUDGET["view_caps"][v["kind"]]
+                print(f"  {'FAIL' if v['over'] else 'pass'} {v['view']}: {v['stats_calls']} calls (cap {cap['calls']}), "
+                      f"{v['stats_tris']:,} tris (cap {cap['tris']:,}); every GL draw in one frame {v['gl_calls']} / {v['gl_tris']:,}")
         print("\n" + ("\n".join("FAIL: " + p for p in problems) if problems else "PASS: no hard budget broken"))
     sys.exit(1 if problems else 0)
 
