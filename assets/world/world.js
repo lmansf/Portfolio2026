@@ -857,6 +857,11 @@ export function init(root) {
     if (cur !== oakIdx) return false; const o = oakInfo(); if (!o) return false;
     const p = o.worldToLocal(v.copy(owl.position)); return Math.hypot(p.x - o.userData.hollow.x, p.z - o.userData.hollow.z) < o.userData.hollow.r * .92;
   }
+  // The hollow oak's inner walls and inner statics can't be seen from another island (the trunk hides them), so they
+  // leave the camera's layer while the owl is elsewhere: about 13 phone draw calls off the workshop walk (Tech Art 14:58).
+  let interiorFor = -2;
+  function farInterior() { if (cur === interiorFor) return; const o = oakInfo(); if (!o) return; interiorFor = cur; const on = ISLANDS[cur] && ISLANDS[cur].id === 'oak';
+    o.traverse(m => { if (m.isMesh && /^HollowOak(Wall|Static)/.test(m.name)) m.layers.set(on ? 0 : 31); }); }
   function setCutaway(on) { wasInOak = on; ex.setCompact(on); const o = oakInfo(); if (!o) return; (o.userData.cutaway || []).forEach(m => { m.visible = !on; }); o.traverse(m => { if (m.name === 'OakCanopy') m.visible = !on; }); }
   function camHit(goal) {
     if (!occluders || cur < 0) return 1e9;
@@ -1225,6 +1230,7 @@ export function init(root) {
       if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
     });
     tickProps(t); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
+    farInterior();
     turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {
