@@ -552,8 +552,9 @@ export function init(root) {
     const isle = isles.find(g => g.userData.def.id === isleId), o = buildOwl(); o.scale.setScalar(.1);
     o.traverse(m => { if (m.isMesh) m.castShadow = true; });
     const home = new THREE.Vector3(...local); isle.add(o); o.position.copy(home);
-    minis.push({ o, home, state: 0, t0: 0, seed: rnd() * 6, anim: createOwlAnim(o, { reduce }) }); o.userData.mini = true; o.userData.live = true;
+    minis.push({ o, home, homeYaw: o.rotation.y, state: 0, t0: 0, seed: rnd() * 6, anim: createOwlAnim(o, { reduce }) }); o.userData.mini = true; o.userData.live = true;
   }
+  const turnTo = (o, yaw, k) => { const d = Math.atan2(Math.sin(yaw - o.rotation.y), Math.cos(yaw - o.rotation.y)); o.rotation.y += d * Math.min(1, k); };
   function startle(m, t) { if (m.state === 0) { m.state = 1; m.t0 = t; m.anim.crouch(); } }
   const lanterns = []; scene.traverse(o => { if (o.userData && o.userData.lantern) lanterns.push(o); });
 
@@ -1143,14 +1144,17 @@ export function init(root) {
         else { const f = k2 - CR, a = f * 2.0 + m.seed, r = 1.6 * Math.min(1, f);
           const prev = m.o.position.clone();
           m.o.position.set(m.home.x + Math.sin(a) * r, m.home.y + Math.min(f, 1.2) * 1.4, m.home.z + Math.cos(a) * r);
-          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
           st = { onGround: false, flapping: f < 1.3 || (f % 1.7) < .55 };
           if (f > 4.5) { m.state = 2; m.t0 = t; m.from = m.o.position.clone(); } }
       } else if (m.state === 2) {
         const e = Math.min(1, k2 / 1.4), prev = m.o.position.clone(); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
-        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
         st = e >= 1 ? { onGround: true } : { onGround: false, flapping: e < .25, flare: e > .7 };
-        if (e >= 1) { m.state = 0; m.o.rotation.set(0, m.o.rotation.y, 0); }
+        if (e >= 1) { m.state = 0; m.landT = t; m.o.rotation.set(0, m.o.rotation.y, 0); }
+      } else if (m.landT !== undefined && t - m.landT > .45) {
+        // Settled: a little hop-turn back to face out from its perch, as it sat before (it used to stay facing its last glide line).
+        turnTo(m.o, m.homeYaw, dt * 4); if (Math.abs(Math.atan2(Math.sin(m.homeYaw - m.o.rotation.y), Math.cos(m.homeYaw - m.o.rotation.y))) < .01) { m.o.rotation.y = m.homeYaw; m.landT = undefined; }
       }
       m.anim.update(dt, t, st);
     }
@@ -1246,7 +1250,7 @@ export function init(root) {
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;

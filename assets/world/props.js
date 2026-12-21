@@ -62,21 +62,38 @@ function mergeStatic(g, keep) {
   const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map(), drop = [];
   const kept = o => { for (let p = o; p && p !== g; p = p.parent) if (keep.test(p.name)) return true; return false; };
   g.traverse(o => {
-    if (!o.isMesh || kept(o) || o.children.length) return;
+    if (!o.isMesh || kept(o)) return;
     const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    const key = o.material.uuid + '|' + Object.keys(geo.attributes).sort().join() + '|' + !!geo.index;
+    const m = o.material;
+    if (!m.map) for (const a of Object.keys(geo.attributes)) if (!/^(position|normal|color)$/.test(a)) geo.deleteAttribute(a);   // uv is unused without a map
+    // Bucket by what the material looks like, not by its object: the loader and
+    // prep() hand out one material per mesh, which left the city at ~80 draws
+    // (round 3 Performance: phone map 382 draw calls).
+    const look = [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.roughness, m.metalness, m.vertexColors, m.toneMapped, m.side, m.transparent, m.opacity, m.flatShading,
+      m.map && m.map.uuid, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join();
+    const attrs = Object.entries(geo.attributes).map(([k, v]) => k + v.itemSize + v.array.constructor.name + v.normalized).sort().join();
+    const key = look + '|' + attrs + '|' + !!geo.index;
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [], shadow: o.castShadow }); buckets.get(key).geos.push(geo); drop.push(o);
   });
+  // A merged mesh may carry children (pivots, screens, other parts): hand any
+  // that aren't merged themselves to g, where they keep their world pose.
+  const gone = new Set(drop);
+  for (const o of drop) for (const ch of [...o.children]) if (!gone.has(ch)) g.attach(ch);
   for (const o of drop) o.parent.remove(o);
   for (const { mat, geos, shadow } of buckets.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = shadow; m.receiveShadow = true; m.name = g.name + 'Static'; g.add(m); }
   return g;
 }
+// Moving parts that hold several static meshes: merge inside the pivot so it
+// still moves as one (round 3 Performance: phone map 382 draw calls, cap 300).
+// The regex keeps the parts code finds by name.
+const SUBMERGE = [['LanternLamp', /Glass/], ['ZooGateSpinner0', /(?!)/], ['ZooGateSpinner1', /(?!)/], ['TinkerDeskMonitor', /Screen|Led/]];
 const KEEP = {
   HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
+for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { const k = r.getObjectByName(n); if (k && !k.isMesh) mergeStatic(k, protect); }
 // The city kit is merged as one group (its roots never move on their own).
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
@@ -239,6 +256,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
   // ways). It then turns to face its own ring. (Review 22 clock face; A&G
   // 05:05: the owl stopped short of esports.)
   const ids = CAREER.filter(k => ring[k]), out = {}, placedCols = [], P2 = (x, z) => new THREE.Vector2(x, z);
+  // The lawn's edge grows with the island (round 4 L1: larger islands): at least
+  // the old .86 r, and always .75 past the farthest career ring.
+  const EDGE_ = Math.max(EDGE, ...ids.map(k => ring[k].length() + .75));
   const rings = Object.values(ring), walks = [];
   for (const k of ids) walks.push([LAND, ring[k]], [EAST, ring[k]]);
   for (let i = 0; i + 1 < ids.length; i++) walks.push([ring[ids[i]], ring[ids[i + 1]]]);
@@ -261,7 +281,7 @@ export function careerStations(list = EXHIBITS, tree = null) {
       let bad = 0;
       for (const [x, z, r] of C) {
         const v = P2(x, z);
-        if (v.length() + r > EDGE + .1) bad += 3;
+        if (v.length() + r > EDGE_ + .1) bad += 3;
         if (v.distanceTo(TREE) < r + .5) bad += 3;
         for (const R of rings) if (v.distanceTo(R) < r + .2) bad += 3;
         for (const [A, B] of walks) if (dSeg(v, A, B) < r + .14) bad += 1;
