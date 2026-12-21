@@ -29,7 +29,8 @@ function prep(scene) {
     const m = o.material;
     if (/^glow/.test(m.name)) {
       // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
-      if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
+      if (/ArcadeScreen/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
+      else if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
       o.castShadow = false;
     } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
   });
@@ -66,7 +67,7 @@ function mergeStatic(g, keep) {
 const KEEP = {
   HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
-  Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen$|Stream/,
+  Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
 // The city kit is merged as one group (its roots never move on their own).
@@ -77,7 +78,7 @@ if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (con
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
-export const OAK_META = {"exhibits": [{"id": "owlpark", "at": [-0.562, -0.144], "face": -1.822, "screen": "HollowOakAlcove0Screen"}, {"id": "crow", "at": [-0.247, -0.525], "face": -2.702, "screen": "HollowOakAlcove1Screen"}, {"id": "patch", "at": [0.247, -0.525], "face": 2.702, "screen": "HollowOakAlcove2Screen"}, {"id": "lighthouse", "at": [0.562, -0.144], "face": 1.822, "screen": "HollowOakAlcove3Screen"}], "colliders": [[0.517, 0.993, 0.2], [0.704, 0.871, 0.2], [0.863, 0.714, 0.2], [0.988, 0.528, 0.2], [1.073, 0.321, 0.2], [1.115, 0.102, 0.2], [1.113, -0.122, 0.2], [1.067, -0.341, 0.2], [0.978, -0.546, 0.2], [0.85, -0.729, 0.2], [0.688, -0.884, 0.2], [0.499, -1.003, 0.2], [0.29, -1.082, 0.2], [0.069, -1.118, 0.2], [-0.155, -1.109, 0.2], [-0.372, -1.056, 0.2], [-0.574, -0.962, 0.2], [-0.754, -0.828, 0.2], [-0.903, -0.662, 0.2], [-1.017, -0.469, 0.2], [-1.09, -0.258, 0.2], [-1.119, -0.036, 0.2], [-1.104, 0.187, 0.2], [-1.045, 0.403, 0.2], [-0.944, 0.602, 0.2], [-0.806, 0.778, 0.2], [-0.635, 0.922, 0.2], [-0.4, 0.98, 0.1], [-0.4, 1.16, 0.1], [-0.4, 1.34, 0.1], [0.4, 0.98, 0.1], [0.4, 1.16, 0.1], [0.4, 1.34, 0.1], [-0.828, 1.205, 0.2], [-0.84, 1.448, 0.15], [-0.863, 1.659, 0.11], [0.839, 1.221, 0.2], [0.855, 1.475, 0.15], [0.882, 1.695, 0.11], [1.432, -0.182, 0.2], [1.603, -0.363, 0.15], [1.757, -0.505, 0.11], [-1.46, -0.083, 0.2], [-1.659, -0.224, 0.15], [-1.84, -0.334, 0.11], [0.751, -1.188, 0.2], [0.74, -1.399, 0.15], [0.746, -1.578, 0.11], [-0.847, -1.169, 0.2], [-0.877, -1.39, 0.15], [-0.916, -1.582, 0.11], [0.684, 0.331, 0.13]], "cutaway": ["HollowOakWall00", "HollowOakWall01", "HollowOakWall02", "HollowOakWall03", "HollowOakWall04", "HollowOakWall05", "HollowOakWall06", "HollowOakWall07", "HollowOakWall08", "HollowOakWall09"], "door": {"at": [0, 1.447], "width": 0.6, "height": 0.88, "face": 3.141592653589793}, "canopySeat": {"y": 2.3, "r": 1.25}, "lights": {"lantern": [0.016, 0.91, -0.881], "doorLantern": [0.014, 0.83, 1.31], "lantern2": [-0.768, 0.86, 0.298]}};
+export const OAK_META = {"exhibits": [{"id": "owlpark", "at": [-0.562, -0.144], "face": -1.822, "screen": "HollowOakAlcove0Screen"}, {"id": "crow", "at": [-0.247, -0.525], "face": -2.702, "screen": "HollowOakAlcove1Screen"}, {"id": "patch", "at": [0.247, -0.525], "face": 2.702, "screen": "HollowOakAlcove2Screen"}, {"id": "lighthouse", "at": [0.562, -0.144], "face": 1.822, "screen": "HollowOakAlcove3Screen"}], "colliders": [[0.517, 0.993, 0.2], [0.704, 0.871, 0.2], [0.863, 0.714, 0.2], [0.988, 0.528, 0.2], [1.073, 0.321, 0.2], [1.115, 0.102, 0.2], [1.113, -0.122, 0.2], [1.067, -0.341, 0.2], [0.978, -0.546, 0.2], [0.85, -0.729, 0.2], [0.688, -0.884, 0.2], [0.499, -1.003, 0.2], [0.29, -1.082, 0.2], [0.069, -1.118, 0.2], [-0.155, -1.109, 0.2], [-0.372, -1.056, 0.2], [-0.574, -0.962, 0.2], [-0.754, -0.828, 0.2], [-0.903, -0.662, 0.2], [-1.017, -0.469, 0.2], [-1.09, -0.258, 0.2], [-1.119, -0.036, 0.2], [-1.104, 0.187, 0.2], [-1.045, 0.403, 0.2], [-0.944, 0.602, 0.2], [-0.806, 0.778, 0.2], [-0.635, 0.922, 0.2], [-0.4, 0.98, 0.1], [-0.4, 1.16, 0.1], [-0.4, 1.34, 0.1], [0.4, 0.98, 0.1], [0.4, 1.16, 0.1], [0.4, 1.34, 0.1], [-0.828, 1.205, 0.2], [-0.84, 1.448, 0.15], [-0.863, 1.659, 0.11], [0.839, 1.221, 0.2], [0.855, 1.475, 0.15], [0.882, 1.695, 0.11], [1.432, -0.182, 0.2], [1.603, -0.363, 0.15], [1.757, -0.505, 0.11], [-1.46, -0.083, 0.2], [-1.659, -0.224, 0.15], [-1.84, -0.334, 0.11], [0.751, -1.188, 0.2], [0.74, -1.399, 0.15], [0.746, -1.578, 0.11], [-0.847, -1.169, 0.2], [-0.877, -1.39, 0.15], [-0.916, -1.582, 0.11], [0.63, 0.305, 0.19]], "cutaway": ["HollowOakWall00", "HollowOakWall01", "HollowOakWall02", "HollowOakWall03", "HollowOakWall04", "HollowOakWall05", "HollowOakWall06", "HollowOakWall07", "HollowOakWall08", "HollowOakWall09"], "door": {"at": [0, 1.447], "width": 0.6, "height": 0.88, "face": 3.141592653589793}, "canopySeat": {"y": 2.3, "r": 1.25}, "lights": {"lantern": [0.016, 0.91, -0.881], "doorLantern": [0.014, 0.83, 1.31], "lantern2": [-0.768, 0.86, 0.298]}};
 export function hollowOak() {
   const g = prop('HollowOak'); if (!g) return null;
   const m = OAK_META, d = m.door.at;
@@ -97,7 +98,7 @@ export function hollowOak() {
 
 // ── Data island: the cyberpunk city kit ──
 // Roots sit at their suggested spots in island-local units.
-export const CITY_META = {"colliders": [[0.5, -1.35, 0.546], [-3.05, 0.5, 0.303], [2.95, -0.35, 0.458], [-2.55, -1.75, 0.356], [-0.6, -2.75, 0.284], [-1.45, -1.25, 0.372], [1.9, -2.5, 0.282], [-1.6, -2.6, 0.314], [2.75, -1.45, 0.306], [2.05, 1.9, 0.186], [-1.982, 2.208, 0.07], [-1.118, 1.892, 0.07], [-2.1, -0.95, 0.05], [2.0, -0.95, 0.05], [-2.1, 1.75, 0.05]], "screens": [{"mesh": "CityHQScreen", "kind": "fraud"}, {"mesh": "CityTowerAScreen", "kind": "sql"}, {"mesh": "CityTowerBScreen", "kind": "forecast"}, {"mesh": "CityBlock3Screen", "kind": "kpi"}, {"mesh": "CityBlock1Screen", "kind": "flow"}, {"mesh": "CityKioskScreen", "kind": "segments"}, {"mesh": "CityBillboardScreen", "kind": "kpi"}], "streams": ["CityHQStream"]};
+export const CITY_META = {"colliders": [[0.5, -1.35, 0.546], [-3.05, 0.5, 0.303], [2.95, -0.35, 0.458], [-2.55, -1.75, 0.356], [-0.6, -2.75, 0.284], [-1.45, -1.25, 0.372], [1.9, -2.5, 0.282], [-1.6, -2.6, 0.314], [2.75, -1.45, 0.306], [2.05, 1.9, 0.186], [-1.982, 2.208, 0.07], [-1.118, 1.892, 0.07], [-2.1, -0.95, 0.05], [2.0, -0.95, 0.05], [-2.1, 1.75, 0.05]], "screens": [{"mesh": "CityHQScreen", "kind": "fraud"}, {"mesh": "CityTowerAScreen", "kind": "sql"}, {"mesh": "CityTowerBScreen", "kind": "forecast"}, {"mesh": "CityBlock3Screen", "kind": "kpi"}, {"mesh": "CityBlock1Screen", "kind": "flow"}, {"mesh": "CityKioskScreen", "kind": "segments"}, {"mesh": "CityKioskScreenBack", "kind": "segments"}, {"mesh": "CityBillboardScreen", "kind": "kpi"}], "streams": ["CityHQStream"]};
 export function cyberCity() {
   if (!ROOTS.City) return null;
   const g = ROOTS.City.clone(true);
@@ -264,6 +265,16 @@ export function dressProps(id, g) {
     const rm = c => { if (c) g.remove(c); };
     const at = (c, x, z) => Math.abs(c.position.x - x) < .01 && Math.abs(c.position.z - z) < .01;
     for (const c of [...g.children]) if (at(c, -1.25, .75) || at(c, -.95, .9) || at(c, -.35, 1.25)) g.remove(c); // flamingos and bench
+    // The owl's perch stump read as a hole on the pink ring (review 16): same
+    // spot and size, painted as a cut log with a pale ring-marked top.
+    for (const c of [...g.children]) if (c.isMesh && at(c, .35, .35) && c.geometry.type === 'CylinderGeometry') {
+      const P = new THREE.Group(); P.position.copy(c.position); P.name = 'PerchStump';
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .25, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#8a6450', roughness: .85, side: THREE.DoubleSide }));
+      const top = new THREE.Mesh(new THREE.CircleGeometry(.16, 20), new THREE.MeshStandardMaterial({ color: '#e6c79a', roughness: .8 })); top.rotation.x = -Math.PI / 2; top.position.y = .126;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.07, .085, 20), new THREE.MeshStandardMaterial({ color: '#b98d63', roughness: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .128;
+      for (const m of [side, top, ring]) { m.castShadow = m.receiveShadow = true; P.add(m); }
+      g.remove(c); g.add(P);
+    }
     rm(u.gate); rm(u.pb);
     const st = careerStations(), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (o && q) g.add(placed(o, q.x, q.z, q.ry, s)); };
