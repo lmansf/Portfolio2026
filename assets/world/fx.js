@@ -45,8 +45,12 @@ function skyPatch(scene) {
 // Tinker desk lamp (review 29): a cream core inside the amber halo C&P gave the bulb. Off with ?nolamp.
 function lampKit(scene) {
   const bulb = scene.getObjectByName('TinkerDeskLampBulb'); if (!bulb) return false;
-  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: wispTexture(), color: '#ffe2a3', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-  core.scale.setScalar(.09); core.renderOrder = 3; core.userData.live = true; bulb.add(core);
+  const cm = new THREE.SpriteMaterial({ map: wispTexture(), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, toneMapped: false });
+  cm.color.set('#ffe2a3').multiplyScalar(1.7); // over 1 on purpose: the bulb is the island's hottest point (review 29)
+  const core = new THREE.Sprite(cm);
+  core.scale.setScalar(.13); core.renderOrder = 9; core.userData.live = true;
+  // Sit the core just below the bulb, in the shade's mouth, so it reads from the desk side (the bulb hides inside the shade).
+  bulb.updateWorldMatrix(true, false); const bw = bulb.getWorldPosition(new THREE.Vector3()); bw.y -= .07; bulb.add(core); core.position.copy(bulb.worldToLocal(bw));
   // The warm pool on the desk top is not drawn here: an overlay quad spilt past the desk's edges onto
   // the shed wall. It belongs in the desk's own material or in a bake that includes the desk top.
   return true;
