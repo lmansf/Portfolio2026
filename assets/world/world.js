@@ -45,13 +45,14 @@ export const LAYOUT2 = typeof location !== 'undefined' && /[?&]layout=v2\b/.test
 export const FOOTPRINT_SPREAD = { data: 1.55, workshop: 1.6, about: 1.6, oak: 1 }; // ring (and, from C&P, station) spread from the island centre
 const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the island's one notch
   data: { r: 4.8, pos: [0, 0, 0], a2: .08, p2: -.31, a3: 0, p3: 0, a4: .06, bay: 0, pb: 0, bw: .4 },
-  workshop: { r: 3.3, pos: [11.0, .5, -3.5], a2: .23, p2: -.31, a3: .05, p3: .7, a4: 0, bay: .18, pb: 1.2, bw: .45 },
+  workshop: { r: 3.3, pos: [11.0, .5, -3.5], a2: .17, p2: -.31, a3: .05, p3: .7, a4: 0, bay: .18, pb: 1.2, bw: .45, a1: -.14, p1: -.31, tip: .3, pt: -.31, tw: .25 }, // r5: one tapered leaf tip (AD 15:05)
   oak: { r: 3.6, pos: [19.2, -.6, -9.1], a2: .18, p2: -.6, a3: .14, p3: .3, a4: 0, bay: .2, pb: -.9, bw: .4 },
-  about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .28, pb: -2.2, bw: .5 },
+  about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .4, pb: -2.2, bw: .35 }, // r5: a real concave inlet (AD 15:05)
 };
 // outlineAt: named so it can't clash with the collider footprint(obj, isle) inside the world function.
 export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
-  return 1 + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
+  let e = 0; if (f.tip) { e = a - f.pt; e = Math.atan2(Math.sin(e), Math.cos(e)); e = f.tip * Math.exp(-(e * e) / (f.tw * f.tw)); } // a1/p1: one end narrower; tip/pt/tw: a soft leaf tip
+  return 1 + (f.a1 || 0) * Math.cos(a - (f.p1 || 0)) + e + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
 const edgeR = (def, x, z, k = 1) => def.r * k * outlineAt(def, Math.atan2(z, x));
 if (LAYOUT2) {
