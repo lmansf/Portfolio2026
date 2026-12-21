@@ -579,8 +579,10 @@ export function init(root) {
   const tk = { holding: false, on: false, crow: 'away', ct: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), ctrl: new THREE.Vector3(), gT: -1, gFrom: new THREE.Vector3(), gTo: new THREE.Vector3() };
   const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const perchTop = out => ws.mon.localToWorld(out.set(0, .34 + .26, -.02));
-  function crowGo(inbound) { tk.from.copy(crowM.visible ? crowM.position : ws.mon.localToWorld(tv2.set(-6, 3, -4))); if (inbound) perchTop(tk.to); else tk.to.copy(ws.mon.localToWorld(tv2.set(6, 3.5, -5)));
-    tk.ctrl.copy(tk.from).lerp(tk.to, .5); tk.ctrl.y += 1.2; tk.crow = inbound ? 'in' : 'out'; tk.ct = 0; crowM.visible = true; }
+  // A point in the camera's own view: x and y in screen space (-1..1), d units out. Used so the exits are seen, not behind you.
+  const inView = (out, x, y, d) => out.set(x, y, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position);
+  function crowGo(inbound) { tk.from.copy(crowM.visible ? crowM.position : ws.mon.localToWorld(tv2.set(-6, 3, -4))); if (inbound) perchTop(tk.to); else inView(tk.to, 1.25, .85, 9);
+    tk.ctrl.copy(tk.from).lerp(tk.to, .5); tk.ctrl.y += inbound ? 1.2 : 2.6; tk.crow = inbound ? 'in' : 'out'; tk.ct = 0; crowM.visible = true; }
   // A soft glow that travels with the ring, so it reads as something to grab.
   const ringGlow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)),
     new THREE.PointsMaterial({ map: glowTex(), color: '#ffcf6a', size: .32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
@@ -588,8 +590,9 @@ export function init(root) {
   const ringHud = wrap.querySelector('.tw-ringhud');
   function returnRing() { tk.holding = false; ws.desk.add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
   function setOn(on, t) { tk.on = on; ws.scr.material.map = on ? ws.onT : ws.offT; ws.glow.color.set(on ? '#ff3048' : '#5a8cff'); crowGo(on);
-    if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
-      tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
+    // Geese cross the top third of the screen as you see it now (they used to fly above the frame when the camera looked down).
+    if (!on) { const right = tv2.setFromMatrixColumn(camera.matrixWorld, 0).normalize(), c = inView(new THREE.Vector3(), 0, .5, 14);
+      tk.gFrom.copy(c).addScaledVector(right, -14); tk.gTo.copy(c).addScaledVector(right, 14); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
     if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); duckPanels(t, 2.8); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
@@ -602,7 +605,7 @@ export function init(root) {
       if (tk.crow === 'in') perchTop(tk.to);
       // In: a gliding approach that slows down, a flare (body up, quick big
       // flaps) and a little squash on touchdown. Out: a crouch, then a leap.
-      const dur = tk.crow === 'in' ? 2.2 : 1.6; tk.ct = Math.min(1, tk.ct + dt / dur);
+      const dur = tk.crow === 'in' ? 2.2 : 2.4; tk.ct = Math.min(1, tk.ct + dt / dur);
       const raw = tk.ct, e = tk.crow === 'in' ? 1 - Math.pow(1 - raw, 2.2) : (raw < .1 ? 0 : Math.pow((raw - .1) / .9, 1.6)), a = 1 - e;
       crowM.position.set(a * a * tk.from.x + 2 * a * e * tk.ctrl.x + e * e * tk.to.x, a * a * tk.from.y + 2 * a * e * tk.ctrl.y + e * e * tk.to.y, a * a * tk.from.z + 2 * a * e * tk.ctrl.z + e * e * tk.to.z);
       crowM.lookAt(tv2.set(tk.to.x, crowM.position.y, tk.to.z));
@@ -1238,7 +1241,7 @@ export function init(root) {
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
@@ -1250,7 +1253,9 @@ export function init(root) {
   // as many as the real time that passed (at most 1 s a frame), and every step
   // is logged, so timings read in world seconds at 30 log frames a second
   // however slow the renderer is.
-  const loop = () => { if (visible && !document.hidden) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
+  // ?debug&stepped: the world stands still until a test calls __world.step(n), so frame strips show every beat however slow the screenshots are.
+  const STEPPED = /[?&]debug\b/.test(location.search) && /[?&]stepped\b/.test(location.search);
+  const loop = () => { if (visible && !document.hidden && !STEPPED) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
   if (reduce.matches) draw(); else loop();
   reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
 }
