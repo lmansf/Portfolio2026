@@ -354,7 +354,7 @@ export function init(root) {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
     const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
       : def.id === 'about' ? (() => { const ORDER = ['esports', 'zootampa', 'itpos', 'resume', 'credentials', 'contact'], st = EXHIBITS.filter(e => e.isle === 'about').sort((a, b) => (ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99).map(e => e.at); // résumé path in career order (review 14): esports, zoo gate, IT/POS, credentials and postbox; follows the stations wherever they're placed
-          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true }; })()
+          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
