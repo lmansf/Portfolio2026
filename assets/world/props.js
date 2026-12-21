@@ -203,7 +203,7 @@ export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(
 // falls back to the résumé ring.
 const LEGACY = { esports: { x: -1.3, z: -.1, ry: .35 }, zootampa: { x: 1.2, z: -.2, ry: -.3 }, itpos: { x: 1.9, z: .35, ry: -.6 },
   credentials: { x: -.25, z: .3, ry: .15 }, contact: { x: .8, z: 1.05, ry: -.4 } };
-const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE0 = new THREE.Vector2(-.5, -.5), LAND = new THREE.Vector2(.35, .35), EAST = new THREE.Vector2(2.0, -.6); // world.js homeTree spot; the owl lands on the perch stump; the east rim faces the data hub
+const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE0 = new THREE.Vector2(-1.36, -1.36), LAND = new THREE.Vector2(.35, .35), EAST = new THREE.Vector2(2.0, -.6); // world.js homeTree spot; the owl lands on the perch stump; the east rim faces the data hub
 // Per station: how far behind its ring (off), slide along the path (slide),
 // scale (s), and the model's own centre in local x (cx; the zoo gate's booth
 // end makes it lopsided). Tuned so neighbours keep at least .15 clear and the
@@ -239,25 +239,26 @@ export function careerStations(list = EXHIBITS, tree = null) {
     return [q.x + lx * Math.cos(ry) + lz * Math.sin(ry), q.y - lx * Math.sin(ry) + lz * Math.cos(ry), r * sc];
   });
   ids.forEach((k, i) => {
-    const p = ring[k], a = ring[ids[Math.max(0, i - 1)]], b = ring[ids[Math.min(ids.length - 1, i + 1)]], c = STN[k];
-    const t = b.clone().sub(a); if (t.lengthSq() < 1e-6) t.set(1, 0); t.normalize();
-    const nIn = P2(-t.y, t.x); if (nIn.dot(TREE.clone().sub(p)) < 0) nIn.negate();
+    const p = ring[k], c = STN[k];
+    // Review 25 / A&G 10:05: the station stands on the far side of its ring from
+    // the landing (ring between the owl's arrival and the station) and faces the
+    // landing. It may swing a little round the ring, or stand deeper, to stay
+    // .5 clear of the trunk, keep the lawn gap to its neighbours and stay inside the rim.
+    const n0 = p.clone().sub(LAND); if (n0.lengthSq() < 1e-6) n0.set(0, -1); n0.normalize();
     let best = null;
-    for (const side of [1, -1]) for (const off of [.55, .45, .65, .75, .85, .95]) for (const sl of [0, .1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6]) {
-      const n = nIn.clone().multiplyScalar(side), q = p.clone().addScaledVector(n, off).addScaledVector(t, sl);
-      // face the ring, turned a little toward the walk camera (island +z) so no
-      // station shows the camera its back
-      const f = p.clone().sub(q).normalize().add(P2(0, .35)), ry = Math.atan2(f.x, f.y), C = cols(k, q, ry, c.s);
+    for (const off of [.55, .45, .65, .75, .85, .95]) for (const sw of [0, .12, -.12, .25, -.25, .38, -.38, .5, -.5, .65, -.65]) {
+      const n = n0.clone().rotateAround(P2(0, 0), sw), q = p.clone().addScaledVector(n, off);
+      const f = LAND.clone().sub(q).normalize(), ry = Math.atan2(f.x, f.y), C = cols(k, q, ry, c.s);
       let bad = 0;
       for (const [x, z, r] of C) {
         const v = P2(x, z);
         if (v.length() + r > EDGE + .1) bad += 3;
-        if (v.distanceTo(TREE) < r + .42) bad += 3;
+        if (v.distanceTo(TREE) < r + .5) bad += 3;
         for (const R of rings) if (v.distanceTo(R) < r + .2) bad += 3;
         for (const [A, B] of walks) if (dSeg(v, A, B) < r + .14) bad += 1;
         for (const [px, pz, pr] of placedCols) if (Math.hypot(x - px, z - pz) < r + pr + GAP) bad += 1;
       }
-      const score = bad * 10 + Math.abs(off - c.off) + Math.abs(sl) * .8 + (side < 0 ? .15 : 0) + .3 * Math.max(0, q.y - p.y);   // a slight preference for standing behind the ring, seen from the camera
+      const score = bad * 10 + Math.abs(off - c.off) + Math.abs(sw) * 1.2;
       if (!best || score < best.score) best = { score, q, ry, C, bad };
     }
     placedCols.push(...best.C);
@@ -375,7 +376,8 @@ export function dressProps(id, g) {
       u.city = city;
       // Round 3 data slice: a crow perched on the HQ crown's front rail and a
       // courier drone circling the plaza under the sky bridge (Character Artist).
-      const pc = crow(); if (pc) { pc.position.set(.5, 3.17, -1.185); pc.rotation.y = 0; pc.scale.setScalar(.85); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
+      // HQ crow on the sky-bridge roof by the HQ, in frame at hero-data-hq and isle-data-close (review 34)
+      const pc = crow(); if (pc) { pc.position.set(-.05, 1.405, -1.36); pc.rotation.y = .7; pc.scale.setScalar(1.05); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
       const dr = drone(); if (dr) { g.add(dr); u.drone = dr; DRONES.push(dr); tickProps(0); }
     }
   }
