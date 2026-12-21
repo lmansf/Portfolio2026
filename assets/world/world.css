@@ -141,3 +141,16 @@ body.world{margin:0;overflow:hidden}
 @media(max-width:760px){.tw-coach{top:auto;bottom:200px;transform:translate(-50%,0)}.tw-coach.gone{transform:translate(-50%,10px)}}
 .tw-stats{position:absolute;z-index:9;left:10px;top:50%;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.7);color:#9fe6f7;font:12px/1.4 "JetBrains Mono",monospace;pointer-events:none}
 @media(max-width:760px){.tw-label{font-size:14px;padding:6px 10px}}
+
+/* Loading screen (QA-29): world.html markup, removed by entry.js after the first frames. */
+.tw-loading{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:linear-gradient(180deg,#3d3a66 0%,#6a4f7a 55%,#e0906e 100%);transition:opacity .4s ease}
+.tw-loading.done{opacity:0;pointer-events:none}
+.tw-loading__card{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 28px;border-radius:20px;background:rgba(255,250,240,.92);color:#2e2228;font:500 16px/1.3 'Schibsted Grotesk',system-ui,sans-serif;box-shadow:0 10px 40px rgba(20,10,40,.35);min-width:240px}
+.tw-loading__owl{width:56px;height:56px;animation:tw-bob 1.6s ease-in-out infinite}
+.tw-loading__txt{margin:0}
+.tw-loading__pct{color:#6a5f7a}
+.tw-loading__bar{width:200px;height:6px;border-radius:3px;background:rgba(61,58,102,.15);overflow:hidden}
+.tw-loading__bar span{display:block;height:100%;width:4%;border-radius:3px;background:#ffb347;transition:width .3s ease}
+.tw-loading__alt{font-size:14px;color:#3d3a66}
+@keyframes tw-bob{50%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.tw-loading__owl{animation:none}.tw-loading,.tw-loading__bar span{transition:none}}

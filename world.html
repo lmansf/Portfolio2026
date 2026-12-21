@@ -29,6 +29,25 @@
     <div id="stage">
         <noscript><p class="world-noscript">This page needs JavaScript. <a href="/?view=classic">Open the classic site</a>.</p></noscript>
     </div>
+    <!-- Loading screen (QA-29): shows until the islands draw their first frame;
+         the bar counts the script and the six model files as they arrive. -->
+    <div class="tw-loading" id="tw-loading" role="status" aria-live="polite">
+        <div class="tw-loading__card">
+            <svg class="tw-loading__owl" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="28" rx="15" ry="16" fill="#8a6a58"/><ellipse cx="24" cy="32" rx="9" ry="10" fill="#e9d6b8"/><circle cx="18" cy="22" r="6" fill="#fff6e2"/><circle cx="30" cy="22" r="6" fill="#fff6e2"/><circle cx="18" cy="22" r="3" fill="#2e2228"/><circle cx="30" cy="22" r="3" fill="#2e2228"/><path d="M22 27l2 3 2-3z" fill="#ffb347"/><path d="M11 14l5 4M37 14l-5 4" stroke="#8a6a58" stroke-width="3" stroke-linecap="round"/></svg>
+            <p class="tw-loading__txt">Loading the islands<span class="tw-loading__pct"></span></p>
+            <div class="tw-loading__bar"><span></span></div>
+            <a class="tw-loading__alt" href="/?view=classic">Or open the classic site</a>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var want = 7, got = {}, bar = document.querySelector('.tw-loading__bar span'), pct = document.querySelector('.tw-loading__pct');
+            function seen(n) { if (!/\/assets\/world\/(world\.min\.js|models\/[^?]+\.glb)/.test(n) || got[n]) return; got[n] = 1;
+                var k = Math.min(.95, Object.keys(got).length / want); bar.style.width = (k * 100).toFixed(0) + '%'; pct.textContent = ' · ' + Math.round(k * 100) + '%'; }
+            try { performance.getEntriesByType('resource').forEach(function (e) { seen(e.name); });
+                new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { seen(e.name); }); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
+        })();
+    </script>
     <script type="module" src="/assets/world/world.min.js"></script>
 </body>
 </html>
