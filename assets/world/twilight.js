@@ -376,8 +376,64 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
   if (kind === 'city') g.userData.grassAvoid.push([0, 0, r * .93]); // paving runs to the kerb, so no clumps on it
   if (kind === 'city' && base0) g.add(cityConduits(r, base0, seed)); // lit conduits run down the data island's rock
+  if (kind !== 'city' && typeof opts.footprint === 'function' && opts.meadow !== false) g.add(meadow(r, K, g.userData.grassAvoid, Math.round(seed * 7) + 3)); // r5 L1: dress the added ground (v2 islands only)
   if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
   return g;
+}
+
+// ── Meadow (round 5, L1 "bigger, not emptier"): when an island follows an outline
+// (?layout=v2), the added ground gets low dressing so no stretch of bare turf is wider
+// than two owl-lengths (Art Director condition 4): flower clumps, fern tufts and pebble
+// clusters on a Poisson-disk spread (every spot of turf within .4 of a piece), kept off
+// paths, rings and every clear circle. Its own seeded random stream, so the shared sr()
+// layout of every other piece stays where it was. Three instanced draws per island.
+let meadowTex = null, fernTex = null;
+function flowerCard() { return canvasTex(128, 128, (x, w, h) => {
+  const blade = (bx, hh, lean, col) => { x.strokeStyle = col; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(bx, h); x.quadraticCurveTo(bx + lean * .3, h - hh * .6, bx + lean, h - hh); x.stroke(); };
+  for (let i = 0; i < 9; i++) blade(w * (.18 + i * .08), 40 + (i % 3) * 14, (i - 4) * 5, i % 2 ? TW.grass[1] : '#3e8a72');
+  const heads = [[.3, .48], [.52, .36], [.7, .5], [.42, .62], [.62, .66]];
+  heads.forEach(([u, v], i) => { const cx = w * u, cy = h * v, pr = 7 + (i % 2) * 2, pet = [TW.lamp[0], TW.roof[0], TW.lamp[1], '#c9f4ff', TW.roof[0]][i];
+    x.fillStyle = pet; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; x.beginPath(); x.ellipse(cx + Math.cos(a) * pr * .7, cy + Math.sin(a) * pr * .7, pr * .55, pr * .38, a, 0, 6.3); x.fill(); }
+    x.fillStyle = TW.lamp[2]; x.beginPath(); x.arc(cx, cy, pr * .32, 0, 6.3); x.fill(); }); }).map; }
+function fernCard() { return canvasTex(128, 128, (x, w, h) => { // a low leafy mound (clover-like), round leaves on the grass ramp, lighter on top
+  const leaf = (cx, cy, rr, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rr, rr * .72, 0, 0, 6.3); x.fill(); };
+  for (let k = 0; k < 26; k++) { const t = k / 26, a = (k * 2.4) % 6.283, rad = 34 * Math.sqrt(1 - t), cx = w / 2 + Math.cos(a) * rad, cy = h - 18 - (1 - rad / 34) * 34 + Math.sin(a) * rad * .25;
+    leaf(cx, cy, 9 - t * 3, [ '#3e8a72', TW.grass[1], '#5aa184', TW.grass[0] ][Math.min(3, (t * 4) | 0)]); }
+  x.fillStyle = 'rgba(255,226,163,.9)'; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(w * (.4 + k * .1), h * (.52 + (k % 2) * .08), 3, 0, 6.3); x.fill(); } }).map; } // three tiny blossoms
+function rng(seed) { let a = (seed * 2654435761) >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function meadow(r, K, avoid = [], seed = 0, o = {}) {
+  const R = rng(seed + 101), g = new THREE.Group(), dmin = o.spacing || .4, cell = dmin / Math.SQRT2, N = Math.ceil(2 * r * 1.6 / cell), grid = new Int32Array(N * N).fill(-1), pts = [], act = [];
+  const edge = a => r * .93 * (K ? K(a) : 1), ok = (x, z) => { if (Math.hypot(x, z) > edge(Math.atan2(z, x))) return false;
+    for (const [ax, az, ar] of avoid) if (Math.hypot(x - ax, z - az) < ar * (o.clearK ?? .75)) return false; return true; };
+  const gi = v => Math.floor((v + 1.6 * r) / cell);
+  const put = (x, z) => { pts.push([x, z]); act.push(pts.length - 1); grid[gi(z) * N + gi(x)] = pts.length - 1; };
+  const free = (x, z) => { const i0 = gi(x), j0 = gi(z); if (i0 < 0 || j0 < 0 || i0 >= N || j0 >= N) return false;
+    for (let j = Math.max(0, j0 - 2); j <= Math.min(N - 1, j0 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(N - 1, i0 + 2); i++) { const k = grid[j * N + i]; if (k >= 0 && Math.hypot(pts[k][0] - x, pts[k][1] - z) < dmin) return false; } return true; };
+  for (let t = 0; t < 400 && !pts.length; t++) { const a = R() * 6.283, d = Math.sqrt(R()) * r * .8, x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z)) put(x, z); }
+  for (let t = 0; t < 60 && pts.length < 3; t++) { const a = R() * 6.283, d = Math.sqrt(R()) * r * .9, x = Math.cos(a) * d, z = Math.sin(a) * d; if (ok(x, z) && free(x, z)) put(x, z); } // seeds for regions a path or ring cuts off
+  while (act.length) { const ai = (R() * act.length) | 0, [px, pz] = pts[act[ai]]; let found = false;
+    for (let k = 0; k < 30; k++) { const a = R() * 6.283, d = dmin * (1 + R()), x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (ok(x, z) && free(x, z)) { put(x, z); found = true; break; } }
+    if (!found) act.splice(ai, 1); }
+  // a second sweep from a coarse grid picks up pockets the first spread didn't reach (behind rings and paths)
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = -1.6 * r + (i + .5) * cell, z = -1.6 * r + (j + .5) * cell; if (ok(x, z) && free(x, z)) put(x, z); }
+  if (!meadowTex) { meadowTex = flowerCard(); fernTex = fernCard(); }
+  const card = new THREE.BufferGeometry(), P = [], U = [], I = [];
+  for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + .4, cx = Math.cos(a) * .5, cz = Math.sin(a) * .5, b = P.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * cx, v, (u * 2 - 1) * cz); U.push(u, v); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  card.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); card.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); card.setIndex(I); card.computeVertexNormals();
+  { const nn = card.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); } // lit like the turf it stands on
+  const cardMat = map => new THREE.MeshStandardMaterial({ map, alphaTest: .5, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .18 }); // lit like the turf under it (normals up), so no dark backs
+  const peb = soft(new THREE.IcosahedronGeometry(.5, 0), .12, 5); peb.translate(0, .2, 0);
+  const pebMat = coolShadow(new THREE.MeshStandardMaterial({ map: TEX.rockDetail().map, roughness: .85, vertexColors: false, emissive: '#2c2844', emissiveIntensity: .35 }));
+  const kinds = [[], [], []]; for (const [x, z] of pts) { const u = R(); kinds[u < (o.flowers ?? .55) ? 0 : u < .87 ? 1 : 2].push([x, z]); }
+  const mk = (geo, mat, list, size, cols) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length), ob = new THREE.Object3D(), c = new THREE.Color();
+    list.forEach(([x, z], k) => { const d = Math.hypot(x, z), s = size[0] + R() * size[1]; ob.position.set(x, turfY(d, r) - .01, z); ob.rotation.set(0, R() * 6.283, 0); ob.scale.set(s, s * (.8 + R() * .4), s); ob.updateMatrix(); m.setMatrixAt(k, ob.matrix);
+      m.setColorAt(k, c.set(cols[(R() * cols.length) | 0])); });
+    m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true; m.userData.meadow = true; g.add(m); };
+  mk(card, cardMat(meadowTex), kinds[0], [.2, .07], ['#ffffff', '#f2efe6', '#e8f0ea']);
+  mk(card, cardMat(fernTex), kinds[1], [.16, .06], ['#ffffff', '#e3efe8']);
+  mk(peb, pebMat, kinds[2], [.05, .035], [TW.stone[1], TW.cliff[1]]);
+  g.userData.count = pts.length; return g;
 }
 
 // ── Rim tufts: grass cards leaning out over the turf edge, dark at the root,
