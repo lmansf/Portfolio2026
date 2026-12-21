@@ -307,7 +307,7 @@ export function dressProps(id, g) {
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
       const keys = D.getObjectByName('TinkerDeskKeys');
-      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .05); keys.material = km; }   // grey dusk keycaps (#74737a painted), painted light .05 (reviews 26, 29)
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .15); keys.material = km; }   // warm stone keycaps (#8a7466 painted), painted light .15: neutral grey under the blue monitor light (check 13)
       if (w.glow && w.glow.isLight) { w.glow.intensity = Math.min(w.glow.intensity, .4); w.glow.position.set(0, .5, .28); }   // the screen's light tints the keys less (mood check 13)
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
