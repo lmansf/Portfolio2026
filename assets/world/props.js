@@ -9,7 +9,7 @@
 // caller can keep its code-built fallback. Node names lose their dots in
 // three.js ("TinkerDesk.Screen" -> "TinkerDeskScreen").
 import * as THREE from './vendor/three.module.min.js';
-import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
 import { EXHIBITS } from './exhibits.js';
@@ -43,7 +43,7 @@ function prep(scene) {
   for (const r of scene.children) ROOTS[r.name] = r;
 }
 if (!/[?&](nomodels|noprops)\b/.test(location.search)) {
-  const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+  const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
   const files = await Promise.all(['props.glb', 'critters.glb', 'city.glb'].map(f => L.loadAsync(u(f)).catch(() => null)));
   for (const g of files) if (g) prep(g.scene);
 }
@@ -73,14 +73,14 @@ function mergeStatic(g, keep) {
 const KEEP = {
   HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
-  Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
+  Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
 // The city kit is merged as one group (its roots never move on their own).
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
@@ -166,6 +166,26 @@ export function entryFrame() { const g = prop('EntryFrame'); if (g) g.userData =
 
 // ── Critters (wings flap with rotation.z, like the code-built ones) ──
 const winged = (name, l, r) => { const g = prop(name); if (g) g.userData.wings = [find(g, l), find(g, r)]; return g; };
+// City courier drone (critters.glb CityDrone): flies an ellipse round the
+// plaza, centre (0, .25), rx 1.2, rz .8, at y .95 with a small bob, about 14 s
+// a lap, facing along its path with a slight bank; the rotor spins.
+// tickProps(t) moves it; world.js calls it once a frame (needs.md).
+const DRONES = [];
+export function drone() {
+  const g = prop('CityDrone'); if (!g) return null;
+  g.name = 'CityDrone'; g.userData = { rotor: find(g, 'CityDroneRotor'), live: true, noCollide: true, flight: { cx: 0, cz: .25, rx: 1.2, rz: .8, y: .95, lap: 14 } };
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+export function tickProps(t) {
+  for (const d of DRONES) {
+    const f = d.userData.flight, a = t * Math.PI * 2 / f.lap;
+    d.position.set(f.cx + Math.cos(a) * f.rx, f.y + Math.sin(t * 1.7) * .04, f.cz + Math.sin(a) * f.rz);
+    const dx = -Math.sin(a) * f.rx, dz = Math.cos(a) * f.rz;   // tangent
+    d.rotation.set(0, Math.atan2(dx, dz), -.15);
+    if (d.userData.rotor) d.userData.rotor.rotation.y = t * 25;
+  }
+}
 export const crow = () => winged('Crow', 'CrowWingL', 'CrowWingR');
 export const goose = () => { const g = winged('Goose', 'GooseWingL', 'GooseWingR'); if (g) g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g; };
 export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(g, 'CatTail'), live: true }; return g; }
@@ -286,8 +306,8 @@ export function dressProps(id, g) {
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
       const keys = D.getObjectByName('TinkerDeskKeys');
-      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .11); keys.material = km; }   // dusk keycaps (#7c7598 painted), painted light 40% (reviews 26, 29)
-      if (w.glow && w.glow.isLight) w.glow.intensity = Math.min(w.glow.intensity, .8);
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .05); keys.material = km; }   // grey dusk keycaps (#74737a painted), painted light .05 (reviews 26, 29)
+      if (w.glow && w.glow.isLight) { w.glow.intensity = Math.min(w.glow.intensity, .4); w.glow.position.set(0, .5, .28); }   // the screen's light tints the keys less (mood check 13)
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
@@ -352,6 +372,10 @@ export function dressProps(id, g) {
       // The city's holo screens carry the same live charts world.js redraws.
       u.screens = city.userData.screens.map(sc => { const tex = twScreen(sc.kind); setScreen(sc.mesh, tex); return tex; });
       u.city = city;
+      // Round 3 data slice: a crow perched on the HQ crown's front rail and a
+      // courier drone circling the plaza under the sky bridge (Character Artist).
+      const pc = crow(); if (pc) { pc.position.set(.461, 3.406, -1.236); pc.rotation.y = -.2; pc.scale.setScalar(.7); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
+      const dr = drone(); if (dr) { g.add(dr); u.drone = dr; DRONES.push(dr); tickProps(0); }
     }
   }
   if (id === 'about') {

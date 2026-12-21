@@ -1,7 +1,7 @@
 // Models built in Blender (models/*.glb), loaded once before the islands start.
 // Each piece is looked up by name; if a file can't load, MODELS stays empty
 // and the code-built fallbacks are used.
-import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 export const MODELS = {};
 // Painted models carry their colour (top-light gradient, violet shadows,
 // baked occlusion) in vertex colours. Let part of that colour glow on its own
@@ -20,7 +20,7 @@ export function paintLit(m, k) {
 }
 if (!/[?&]nomodels\b/.test(location.search)) {
   try {
-    const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+    const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     // trees.glb: the big oak and home tree; nature.glb: island undersides,
     // scatter trees, bushes and rocks (Environments). Loaded side by side.
     const [g, n] = await Promise.all([L.loadAsync(u('trees.glb')).catch(() => L.loadAsync(u('trees.json'))), L.loadAsync(u('nature.glb')).catch(() => null)]);

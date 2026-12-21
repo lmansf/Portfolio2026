@@ -81,7 +81,11 @@ def check_glb(path: Path):
     for mesh in js.get("meshes", []):
         mt, mf = 0, 0
         for prim in mesh["primitives"]:
-            if prim.get("mode", 4) != 4 or compressed:
+            if prim.get("mode", 4) != 4:
+                continue
+            if compressed:  # triangle count from the accessor counts (exact); faces are checked before compression
+                n = js["accessors"][prim["indices"]]["count"] if "indices" in prim else js["accessors"][prim["attributes"]["POSITION"]]["count"]
+                mt += n // 3
                 continue
             pos = accessor(js, binc, prim["attributes"]["POSITION"])
             idx = accessor(js, binc, prim["indices"]).astype(np.int64).ravel() if "indices" in prim else np.arange(len(pos))
