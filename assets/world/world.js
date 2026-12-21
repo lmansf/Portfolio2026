@@ -73,7 +73,7 @@ export const html = `
     <a class="tw-id" href="/world"><b>Logan Mansfield</b><span>IT analyst moving into data analytics</span></a>
     <nav><button class="tw-mapbtn" type="button" aria-pressed="false">Map</button><a class="tw-classic" href="/?view=classic" title="The same content as a regular page. Your choice is remembered.">Classic view</a><a href="/resume">Résumé</a><a href="https://github.com/lmansf" rel="noopener">GitHub</a></nav>
   </header>
-  <p class="tw-where" aria-hidden="true"><i></i><span></span></p>
+  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
     <button class="tw-arrow" type="button" data-step="-1" aria-label="Previous island">‹</button>
@@ -344,6 +344,15 @@ export function init(root) {
   const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); if (LAYOUT2) wrap.dataset.layout = 'v2';
   const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
+  // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
+  const whereBtn = where.querySelector('.tw-where__btn'), whereList = where.querySelector('.tw-where__list');
+  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); };
+  function fillWhere(d) { whereOpen(false); whereList.innerHTML = '';
+    for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; b.dataset.id = x.id; li.append(b); whereList.append(li); } }
+  whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
+  whereList.addEventListener('click', ev => { const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) walkToExhibit(e); });
+  wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !whereList.hidden) { whereOpen(false); whereBtn.focus(); } });
+  wrap.addEventListener('pointerdown', ev => { if (!whereList.hidden && !where.contains(ev.target)) whereOpen(false); });
   const toastSay = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastSay.t); toastSay.t = setTimeout(() => toast.classList.remove('on'), 4500); };
   // Classic view: the current site, one tap away. The real site remembers the
   // choice (localStorage, plus ?view=classic in links), so return visits open
@@ -694,7 +703,7 @@ export function init(root) {
   function setMode(m) { mode = m; wrap.dataset.mode = m; /* fx.js reads walk or map here (Tech Art 15:06) */ mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
   function renderCard(i) {
     const d = ISLANDS[i];
-    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on');
+    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on'); fillWhere(d);
     card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span></button><div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
