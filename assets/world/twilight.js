@@ -247,14 +247,18 @@ export function screen(kind, w = 256, h = 160) {
       for (let i = 0; i <= 30; i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin((i + t * 8 / (w * .03)) * .5 + 1) * h * .15 - h * .08; i ? x.lineTo(px, py) : x.moveTo(px, py); }
       for (let i = 30; i >= 0; i--) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin((i + t * 8 / (w * .03)) * .5 + 1) * h * .15 + h * .08; x.lineTo(px, py); } x.fill();
       x.strokeStyle = A; x.lineWidth = 3; x.beginPath(); const sh = t * 8 / (w * .03); /* build-09: the line scrolls left about 8 px a second, seamless */ for (let i = 0; i <= 30; i++) { const u = i + sh, px = w * .05 + i * w * .03, py = h * .55 - Math.sin(u * .5 + 1) * h * .15 + Math.sin(u * 2.3) * h * .03; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
-    else if (kind === 'segments') { title('Members by segment'); const parts = [.34, .26, .22, .18], cols = [A, B, TW.lamp[2], TW.spirit[2]]; let a0 = -Math.PI / 2 + t * .2;
+    else if (kind === 'segments') { title('Members by segment'); const parts = [.34, .26, .22, .18], cols = [A, B, TW.lamp[2], TW.spirit[2]]; let a0 = -Math.PI / 2 + t * .7; /* r5: turns about 40 degrees a second so the sign reads as live (build-09 'left sign' 1.11) */
       parts.forEach((p, i) => { x.beginPath(); x.strokeStyle = cols[i]; x.lineWidth = h * .14; x.arc(w * .3, h * .58, h * .25, a0, a0 + p * 6.28 - .05); x.stroke(); a0 += p * 6.28; });
       ['Champions', 'Loyal', 'At risk', 'New'].forEach((s, i) => { x.fillStyle = cols[i]; x.fillRect(w * .6, h * (.35 + i * .14), 10, 10); x.font = `500 ${h * .09 | 0}px "Schibsted Grotesk", sans-serif`; x.fillText(s, w * .6 + 16, h * (.35 + i * .14) + 10); }); }
     else if (kind === 'sql') { title('Quack Query'); x.font = `500 ${h * .085 | 0}px "JetBrains Mono", monospace`; const lines = ['SELECT day,', '  count(*) AS orders,', '  sum(flagged) AS fraud', 'FROM checkouts', 'GROUP BY day', 'ORDER BY day;'];
-      const shown = (t * 8 % 60) | 0; let left = shown; lines.forEach((l, i) => { const s = l.slice(0, Math.max(0, left)); left -= l.length; x.fillStyle = i ? B : A; x.fillText(s, w * .06, h * (.3 + i * .11)); }); }
+      const total = lines.reduce((a, l) => a + l.length, 0), cyc = t * 14 % (total + 28), shown = Math.min(total, cyc | 0); let left = shown, cx = w * .06, cy = h * .3; /* r5: types about 14 characters a second, then runs: a lit result row steps down the table */
+      lines.forEach((l, i) => { const s = l.slice(0, Math.max(0, left)); if (left > 0) { cy = h * (.3 + i * .11); cx = w * .06 + x.measureText(s).width; } left -= l.length; x.fillStyle = i ? B : A; x.fillText(s, w * .06, h * (.3 + i * .11)); });
+      if (shown < total) { if ((t * 3 | 0) % 2 === 0) { x.fillStyle = A; x.fillRect(cx + 2, cy - h * .075, w * .03, h * .09); } } /* blinking block cursor while typing */
+      else { const k = ((cyc - total) / 4.5) | 0; x.fillStyle = 'rgba(127,214,239,.28)'; x.fillRect(w * .04, h * (.21 + (k % 6) * .11), w * .92, h * .1); } }
     else if (kind === 'flow') { // floor screen: data flowing as light dots across a grid
       x.fillStyle = 'rgba(255,226,163,.08)'; for (let i = 0; i < 12; i++) x.fillRect(i * w / 12, 0, 1, h);
       for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) { const px = ((t * (40 + r * 9) + i * w / 5 + r * 30) % (w + 20)) - 10; x.fillStyle = r % 2 ? A : B; x.globalAlpha = .9; x.beginPath(); x.arc(px, h * (.12 + r * .16), 3.5, 0, 7); x.fill(); x.globalAlpha = .25; x.fillRect(px - 26, h * (.12 + r * .16) - 1.5, 26, 3); x.globalAlpha = 1; } }
+    if (kind === 'kpi' || kind === 'sql') { const p = (t * .45) % 1.5 - .25; /* the band is always on the screen somewhere */ const g = x.createLinearGradient(w * (p - .25), 0, w * (p + .25), h); g.addColorStop(0, 'rgba(255,226,163,0)'); g.addColorStop(.5, 'rgba(255,226,163,.16)'); g.addColorStop(1, 'rgba(255,226,163,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); } /* r5: a slow warm sheen sweeps the held KPI and the query sign (the Animator's 'gentle shimmer', 12:00 ask) */
   };
   draw(0); tex.userData.draw = t => { draw(t); tex.needsUpdate = true; }; return tex;
 }
