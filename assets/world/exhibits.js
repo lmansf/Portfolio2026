@@ -150,7 +150,11 @@ export function createExhibits(opts) {
   let nearest = null, openEx = null, lastFocus = null; const openAt = new THREE.Vector3(); let openOwl = null;
   prompt.addEventListener('click', () => { if (nearest) open(nearest); });
 
-  function open(e) {
+  // A project the owl couldn't walk all the way to (stuck behind a prop) still
+  // counts as within reach from where the owl stopped, so E reopens it there
+  // (QA-31). Cleared once the owl moves more than .3 away from that spot.
+  let sticky = null; const stickyAt = new THREE.Vector3();
+  function open(e, o = {}) { if (o.stuck) { sticky = e; stickyAt.copy(o.from); }
     openEx = e; openOwl = null; e.seen = true; lastFocus = document.activeElement;
     const isleLabel = e.group.userData.def.label;
     panel.innerHTML = `<button class="tw-ex__close" type="button" aria-label="Close">×</button><small></small><h2 id="tw-ex-title"></h2><p></p><div class="tw-ex__links"></div>`;
@@ -211,7 +215,7 @@ export function createExhibits(opts) {
     for (const e of list) {
       e.group.localToWorld(e.world.copy(e.local)); e.world.y += .03;
       const d = Math.hypot(e.world.x - owlPos.x, e.world.z - owlPos.z), dy = Math.abs(e.world.y - owlPos.y);
-      const inReach = d < REACH && dy < .6 && canPrompt;
+      const inReach = (d < REACH || (e === sticky && Math.hypot(owlPos.x - stickyAt.x, owlPos.z - stickyAt.z) < .3)) && dy < .6 && canPrompt;
       if (inReach && d < bestD) { best = e; bestD = d; }
       e.near += ((inReach ? 1 : 0) - e.near) * Math.min(1, dt * 10);
       const pulse = reduce && reduce.matches ? 1 : 1 + Math.sin(t * 2.4 + e.i) * .06;

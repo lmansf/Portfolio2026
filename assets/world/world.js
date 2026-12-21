@@ -1009,7 +1009,7 @@ export function init(root) {
     if (pendingEx && fly >= 1 && mode === 'walk' && !airborne) {
       const d = Math.hypot(pendingEx.world.x - owl.position.x, pendingEx.world.z - owl.position.z);
       if (!target && route.length) target = route.shift();
-      else if (d < .12 || !target) { const e = pendingEx; route = []; pendingEx = null; target = null; ex.open(e); } // stuck on the way: the tap still opens it
+      else if (d < .12 || !target) { const e = pendingEx; route = []; pendingEx = null; target = null; emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
     }
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
