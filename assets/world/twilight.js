@@ -234,11 +234,12 @@ export function screen(kind, w = 256, h = 160) {
   const A = TW.lamp[0], B = TW.spirit[1], bg = '#1d1424', grid = 'rgba(255,226,163,.16)';
   const title = s => { x.font = `600 ${h * .1 | 0}px "Schibsted Grotesk", sans-serif`; x.fillStyle = A; x.fillText(s, w * .05, h * .14); };
   const frame = () => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = grid; x.lineWidth = 1; for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(w * .05, h * .2 + i * h * .15); x.lineTo(w * .95, h * .2 + i * h * .15); x.stroke(); } };
+  let t0 = null; // kpi: when the count started
   const draw = t => {
     frame();
     if (kind === 'fraud') { title('Fraud flagged by day'); const n = DAYS.length, k = Math.min(n, (t * 4 % (n + 8)) | 0);
       for (let i = 0; i < n; i++) { const v = DAYS[i][2] / MAXF, bh = v * h * .62; x.fillStyle = i < k ? (i === k - 1 ? B : A) : 'rgba(255,226,163,.18)'; x.fillRect(w * .05 + i * w * .9 / n, h * .9 - bh, w * .9 / n - 2, bh); } }
-    else if (kind === 'kpi') { title('New model, first 24 hours'); x.fillStyle = A; x.font = `700 ${h * .36 | 0}px "Schibsted Grotesk", sans-serif`; const n = Math.min(110, (t * 30 % 160) | 0); x.fillText(`${n}`, w * .06, h * .66);
+    else if (kind === 'kpi') { title('New model, first 24 hours'); x.fillStyle = A; x.font = `700 ${h * .36 | 0}px "Schibsted Grotesk", sans-serif`; if (t0 === null && t > 0) t0 = t; const n = t0 === null ? 0 : Math.min(110, ((t - t0) * 30) | 0); x.fillText(`${n}`, w * .06, h * .66); /* QA-34: counts up once (3.7 s) from the first frame, then holds 110; no loop back to 0 */
       x.font = `500 ${h * .11 | 0}px "Schibsted Grotesk", sans-serif`; x.fillStyle = B; x.fillText('of 111 fraudulent orders caught', w * .06, h * .86); }
     else if (kind === 'forecast') { title('Attendance forecast'); x.fillStyle = 'rgba(127,214,239,.22)'; x.beginPath();
       for (let i = 0; i <= 30; i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 - h * .08; i ? x.lineTo(px, py) : x.moveTo(px, py); }
