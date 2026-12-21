@@ -164,7 +164,7 @@ export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(
 // falls back to the résumé ring.
 const LEGACY = { esports: { x: -1.3, z: -.1, ry: .35 }, zootampa: { x: 1.2, z: -.2, ry: -.3 }, itpos: { x: 1.9, z: .35, ry: -.6 },
   credentials: { x: -.25, z: .3, ry: .15 }, contact: { x: .8, z: 1.05, ry: -.4 } };
-const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE = new THREE.Vector2(-.5, -.5); // world.js homeTree spot
+const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE = new THREE.Vector2(-.5, -.5), LAND = new THREE.Vector2(.35, .35), EAST = new THREE.Vector2(2.0, -.6); // world.js homeTree spot; the owl lands on the perch stump; the east rim faces the data hub
 // Per station: how far behind its ring (off), slide along the path (slide),
 // scale (s), and the model's own centre in local x (cx; the zoo gate's booth
 // end makes it lopsided). Tuned so neighbours keep at least .15 clear and the
@@ -176,41 +176,53 @@ const GAP = .3;   // lawn kept between neighbouring stations (review 22: 1.5 owl
 // parts, so the open stage and the turnstile lanes stay walkable.
 const STN_COLLIDE = {
   esports: [[-.35, -.42, .14], [0, -.42, .14], [.35, -.42, .14], [-.13, -.15, .13], [.25, .2, .1]],
-  zootampa: [[-.87, .05, .2], [-.28, 0, .09], [.12, 0, .09], [.52, 0, .09]],
+  zootampa: [[-.87, .05, .2], [.52, 0, .09]],   // booth and end post; the owl walks through the turnstiles (they spin)
   itpos: [[-.2, 0, .16], [.12, 0, .16], [.4, 0, .12]], credentials: [[-.3, 0, .1], [0, 0, .1], [.3, 0, .1]], contact: [[0, .04, .12]] };
 export function careerStations(list = EXHIBITS) {
   const ring = {}; for (const e of list) if (e.isle === 'about') ring[e.id] = new THREE.Vector2(e.at[0], e.at[1]);
   if (!ring.itpos) return { ...LEGACY };   // path not laid yet: round 2 spots
   if (!ring.credentials && ring.resume) ring.credentials = ring.resume.clone();
-  const ids = CAREER.filter(k => ring[k]), out = {}, base = {};
-  ids.forEach((k, i) => {
-    const p = ring[k], a = ring[ids[Math.max(0, i - 1)]], b = ring[ids[Math.min(ids.length - 1, i + 1)]];
-    const t = b.clone().sub(a); if (t.lengthSq() < 1e-6) t.set(1, 0); t.normalize();
-    // Stations stand on the path's inner side, toward the home tree the path
-    // circles (review 22: a clock face round the tree), so they face out to
-    // the path and the camera and never hang off the rim.
-    const n = new THREE.Vector2(-t.y, t.x); if (n.dot(TREE.clone().sub(p)) < 0) n.negate();
-    base[k] = { p, t, n, q: p.clone().addScaledVector(n, STN[k].off) };
+  // Each station tries spots round its ring (either side of the path, a few
+  // depths and slides) and keeps the first-best that: stays on the lawn inside
+  // the rim and off the home tree, keeps every ring clear, leaves .3 of lawn to
+  // the stations already placed, and never stands on a straight walk the owl
+  // takes (landing spot to every ring, and ring to ring along the path both
+  // ways). It then turns to face its own ring. (Review 22 clock face; A&G
+  // 05:05: the owl stopped short of esports.)
+  const ids = CAREER.filter(k => ring[k]), out = {}, placedCols = [], P2 = (x, z) => new THREE.Vector2(x, z);
+  const rings = Object.values(ring), walks = [];
+  for (const k of ids) walks.push([LAND, ring[k]], [EAST, ring[k]]);
+  for (let i = 0; i + 1 < ids.length; i++) walks.push([ring[ids[i]], ring[ids[i + 1]]]);
+  const dSeg = (p, a, b) => { const ab = b.clone().sub(a), u = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-9))); return p.distanceTo(a.clone().addScaledVector(ab, u)); };
+  const cols = (k, q, ry, sc) => STN_COLLIDE[k].map(([x, z, r]) => {
+    const lx = (x - STN[k].cx) * sc, lz = z * sc;   // about the model's own centre
+    return [q.x + lx * Math.cos(ry) + lz * Math.sin(ry), q.y - lx * Math.sin(ry) + lz * Math.cos(ry), r * sc];
   });
-  // Neighbours too close? Each station is a segment along its own width
-  // (hw x scale, turned to face the path); keep GAP of lawn plus a little for
-  // depth between neighbouring segments, sliding the pair apart along the path.
-  const seg = k => { const { q, n } = base[k], ax = new THREE.Vector2(-n.y, n.x), h = STN[k].hw * STN[k].s; return [q.clone().addScaledVector(ax, -h), q.clone().addScaledVector(ax, h)]; };
-  const dps = (p, [a, b]) => { const ab = b.clone().sub(a), u = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq())); return p.distanceTo(a.clone().addScaledVector(ab, u)); };
-  for (let pass = 0; pass < 8; pass++) for (let i = 0; i + 1 < ids.length; i++) {
-    const A = base[ids[i]], B = base[ids[i + 1]], sa = seg(ids[i]), sb = seg(ids[i + 1]);
-    const d = Math.min(...sa.map(p => dps(p, sb)), ...sb.map(p => dps(p, sa))), need = GAP + .15;
-    if (d >= need) continue;
-    // slide each along its own width (parallel to its front), away from the
-    // other, so neither moves toward its ring
-    const push = (need - d) / 2 + .01, away = (X, Y) => { const ax = new THREE.Vector2(-X.n.y, X.n.x); return ax.dot(X.q.clone().sub(Y.q)) < 0 ? ax.negate() : ax; };
-    const da = away(A, B), db = away(B, A); A.q.addScaledVector(da, push); B.q.addScaledVector(db, push);
-  }
-  for (const k of ids) {
-    const { p, n, q } = base[k], c = STN[k], lim = EDGE - c.hw * c.s * .6; if (q.length() > lim) q.setLength(lim);
-    const ry = Math.atan2(-n.x, -n.y);   // local +x then runs along (cos ry, -sin ry)
-    out[k] = { x: q.x - c.s * c.cx * Math.cos(ry), z: q.y + c.s * c.cx * Math.sin(ry), ry, s: c.s, ring: [p.x, p.y] };
-  }
+  ids.forEach((k, i) => {
+    const p = ring[k], a = ring[ids[Math.max(0, i - 1)]], b = ring[ids[Math.min(ids.length - 1, i + 1)]], c = STN[k];
+    const t = b.clone().sub(a); if (t.lengthSq() < 1e-6) t.set(1, 0); t.normalize();
+    const nIn = P2(-t.y, t.x); if (nIn.dot(TREE.clone().sub(p)) < 0) nIn.negate();
+    let best = null;
+    for (const side of [1, -1]) for (const off of [.55, .45, .65, .75, .85, .95]) for (const sl of [0, .1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6]) {
+      const n = nIn.clone().multiplyScalar(side), q = p.clone().addScaledVector(n, off).addScaledVector(t, sl);
+      // face the ring, turned a little toward the walk camera (island +z) so no
+      // station shows the camera its back
+      const f = p.clone().sub(q).normalize().add(P2(0, .35)), ry = Math.atan2(f.x, f.y), C = cols(k, q, ry, c.s);
+      let bad = 0;
+      for (const [x, z, r] of C) {
+        const v = P2(x, z);
+        if (v.length() + r > EDGE + .1) bad += 3;
+        if (v.distanceTo(TREE) < r + .42) bad += 3;
+        for (const R of rings) if (v.distanceTo(R) < r + .2) bad += 3;
+        for (const [A, B] of walks) if (dSeg(v, A, B) < r + .14) bad += 1;
+        for (const [px, pz, pr] of placedCols) if (Math.hypot(x - px, z - pz) < r + pr + GAP) bad += 1;
+      }
+      const score = bad * 10 + Math.abs(off - c.off) + Math.abs(sl) * .8 + (side < 0 ? .15 : 0) + .3 * Math.max(0, q.y - p.y);   // a slight preference for standing behind the ring, seen from the camera
+      if (!best || score < best.score) best = { score, q, ry, C, bad };
+    }
+    placedCols.push(...best.C);
+    out[k] = { x: best.q.x - c.s * c.cx * Math.cos(best.ry), z: best.q.y + c.s * c.cx * Math.sin(best.ry), ry: best.ry, s: c.s, ring: [p.x, p.y], bad: best.bad };
+  });
   return out;
 }
 const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
@@ -242,7 +254,7 @@ export function dressProps(id, g) {
       // a little bigger with a hot cream bulb. Its warm pool is baked by Tech
       // Art (a live point light here lit the shed gable, so there is none).
       const lamp = D.getObjectByName('TinkerDeskLamp');
-      if (lamp && d.bulb) { lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffd9a0'); }
+      if (lamp && d.bulb) { lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffb347'); }   // amber bulb inside a warm-lit shade (review 23)
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
