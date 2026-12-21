@@ -329,6 +329,28 @@ export function warpXZ(geo, k, turn = 0) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), f = k(Math.atan2(z, x) - turn); p.setX(i, x * f); p.setZ(i, z * f); }
   p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
 }
+// ── Round 6 (Env twin): per-island palette tint for Lighting 2 (non-sky pixels within Delta E 12 of the bible ramps).
+// Tuned with the Evaluator's skymask.mjs + maskpal.py on the walk presets, phone and desktop. Runs on the turf's
+// onBeforeRender, so meshes that load later (glb crowns) and materials the bake swaps in are caught; each material is
+// cloned once per island and marked, so shared materials on other islands keep their colour.
+const ISLE_TINT = {
+  career: { turf: [.6, .85, 1.85], grass: [.6, 1.1, 1.25], leaf: [.8, .8, .9] }, // career lawn toward #2f7a6a / #3a7a9a, canopy toward #5a5478
+  tinker: { grass: [.82, 1.16, .97], leaf: [.8, 1.3, 1.05] }, // tinker clumps and crowns toward #2f7a6a
+};
+function tintKnob(o) { if (!o.isMesh) return null; const n = o.name || '', m = [].concat(o.material)[0] || {};
+  if (o.isInstancedMesh && m.alphaTest > .4 && m.side === THREE.DoubleSide) return 'grass';
+  if (!n && m.type === 'MeshBasicMaterial' && m.lightMap && m.vertexColors && m.map) return 'turf';
+  if (/Canopy|Crown|Bush/.test(n)) return 'leaf';
+  return null; }
+function isleTint(root, T) {
+  root.traverse(o => { const k = tintKnob(o), t = k && T[k]; if (!t) return;
+    if (k === 'grass') { if (o.userData.tinted || !o.instanceColor) return; o.userData.tinted = 1; const a = o.instanceColor.array; for (let i = 0; i < a.length; i += 3) for (let j = 0; j < 3; j++) a[i + j] *= t[j]; o.instanceColor.needsUpdate = true; return; }
+    const ms = [].concat(o.material); if (ms.every(m => m.userData.tinted)) return;
+    const out = ms.map(m => { if (m.userData.tinted) return m; const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; if (m.customProgramCacheKey) c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData, tinted: 1 };
+      const tc = new THREE.Color(...t); c.color.multiply(tc); if (c.emissive) c.emissive.multiply(tc); return c; });
+    o.material = Array.isArray(o.material) ? out : out[0]; });
+}
+
 export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
   const K = typeof opts.footprint === 'function' ? opts.footprint : outline(opts.shape); // opts.footprint: angle -> edge multiplier (A&G's footprint(def, a)); or opts.shape for outline()
@@ -345,6 +367,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
       for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
     top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
   warpXZ(top.geometry, K); // follow the outline (after the lip paint, which goes by unwarped radius)
+  { const T = ISLE_TINT[opts.lawn === true ? 'career' : opts.lawn === 'half' ? 'tinker' : '']; if (T) top.onBeforeRender = () => { if (g.parent) isleTint(g.parent, T); }; } // r6 twin: palette tint (Lighting 2)
   g.add(rimTufts(r, seed, K));
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
