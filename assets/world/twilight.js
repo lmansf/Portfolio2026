@@ -48,21 +48,23 @@ export const TEX = {
     for (let i = 0; i < 40; i++) { x.strokeStyle = sr() < .5 ? cols[2] : cols[0]; x.globalAlpha = .3; x.lineWidth = 1 + sr() * 2; const px = sr() * w; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + 6, h * .3, px - 6, h * .6, px + 3, h); x.stroke(); } x.globalAlpha = 1; })),
   // Greyscale brushwork laid over the painted rock undersides (their colour is
   // in vertex colours): broad horizontal strokes, chips and cracks.
-  rockDetail: () => once('rockDetail', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, w, h);
-    strokes(x, w, h, ['#ffffff', '#c4c4c4', '#d6d6d6'], 140, 46, 8, .35);
-    for (let i = 0; i < 40; i++) { x.strokeStyle = '#a8a8a8'; x.globalAlpha = .35; x.lineWidth = 1 + sr() * 1.5; const x0 = sr() * w, y0 = sr() * h; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (sr() - .5) * 10, y0 + 8 + sr() * 14); x.stroke(); }
+  // Brush detail over the painted rock (multiplied): horizontal strata grain,
+  // a few chisel marks and dark hairline cracks, so a big face never reads as one flat plane.
+  rockDetail: () => once('rockDetail', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#e2e2e2'; x.fillRect(0, 0, w, h);
+    strokes(x, w, h, ['#ffffff', '#a2a2a2', '#d2d2d2', '#b4b4b4'], 260, 60, 10, .75);
+    for (let i = 0; i < 26; i++) { const y = sr() * h; x.strokeStyle = sr() < .5 ? '#9c9c9c' : '#f4f4f4'; x.globalAlpha = .45; x.lineWidth = 1 + sr() * 2.5; x.beginPath(); x.moveTo(0, y); for (let k = 1; k <= 8; k++) x.lineTo(k * w / 8, y + (sr() - .5) * 6); x.stroke(); } // grain
+    for (let i = 0; i < 60; i++) { x.strokeStyle = '#8a8a8a'; x.globalAlpha = .55; x.lineWidth = .8 + sr() * 1.4; const x0 = sr() * w, y0 = sr() * h; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (sr() - .5) * 8, y0 + 6 + sr() * 12); x.lineTo(x0 + (sr() - .5) * 12, y0 + 14 + sr() * 16); x.stroke(); } // cracks
     x.globalAlpha = 1; })),
-  // Future paving for the data city: smooth lavender-slate slabs, soft bevels,
-  // thin cool seams, an occasional lit inlay. No cobbles under a future city.
-  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[1]; x.fillRect(0, 0, w, h);
-    const S = 64; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const px = c * S + 2, py = r * S + 2, k = sr();
-      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#b0a9c8' : '#9a93b4'); g.addColorStop(1, k < .3 ? '#8a83a8' : TW.stone[1]); // about 40% lighter than r2: the baked plaza light multiplies it down to stone shadow (Tech Art ask)
-      x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
-      x.strokeStyle = 'rgba(184,178,201,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 4, py + 3); x.lineTo(px + S - 9, py + 3); x.stroke(); }
-    strokes(x, w, h, ['#7c7598', '#5a5478'], 60, 40, 6, .12);
-    x.strokeStyle = 'rgba(127,214,239,.31)'; x.lineWidth = 1.2; // seams ~30% dimmer than the screens' cyan
-    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
-    x.fillStyle = 'rgba(127,214,239,.38)'; x.fillRect(S * 2 + 10, S + 30, S - 24, 3); x.fillRect(S + 30, S * 3 + 12, 3, S - 28); }, [6, 6])),
+  // Future paving for the data city: big dark slate slabs (2.5x the r2 size),
+  // hairline seams, no grout; light lanes are separate meshes (cityLanes).
+  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#3e3a54'; x.fillRect(0, 0, w, h);
+    const S = 128; for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) { const px = c * S, py = r * S, k = sr();
+      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .4 ? '#56526e' : '#504c68'); g.addColorStop(1, k < .4 ? '#46425e' : '#403c58'); // the baked plaza light and the grade bring this to about #2c2844 to #34294b
+      x.fillStyle = g; x.fillRect(px + 1, py + 1, S - 1, S - 1);
+      x.strokeStyle = 'rgba(184,178,201,.12)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px + 3, py + 2.5); x.lineTo(px + S - 4, py + 2.5); x.stroke(); }  // a faint lit bevel on each slab's top edge
+    strokes(x, w, h, ['#504c6a', '#302d44'], 50, 60, 8, .1);
+    x.strokeStyle = 'rgba(28,26,48,.8)'; x.lineWidth = 1; // hairline seams
+    for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * S + .5, 0); x.lineTo(i * S + .5, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S + .5); x.lineTo(w, i * S + .5); x.stroke(); } }, [2.4, 2.4])),
   // Earth band under the turf: dark violet soil, root threads, a few pebbles.
   soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.wood[1]); g.addColorStop(.5, '#3e3040'); g.addColorStop(1, TW.wood[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
     strokes(x, w, h, [TW.wood[1], '#4a3d5e', TW.bark[1]], 110, 26, 5, .4);
@@ -104,21 +106,21 @@ function clumpTexture() {
     x.fillStyle = g; x.beginPath(); x.moveTo(bx - wd, W); const tw = wd * .75; x.bezierCurveTo(bx - wd * .8 + lean * .25, W - h * .45, bx + lean * .75 - wd * .6, W - h * .82, bx + lean - tw, W - h + tw);
     x.quadraticCurveTo(bx + lean, W - h - tw * .6, bx + lean + tw, W - h + tw);
     x.bezierCurveTo(bx + lean * .75 + wd * .6, W - h * .82, bx + wd * .8 + lean * .25, W - h * .45, bx + wd, W); x.closePath(); x.fill(); };
-  const back = ['#2f7a6a', '#3f8a78', '#5aa58c'], front = ['#357f6e', '#4a9a85', TW.grass[0]]; // inside the grass ramp: root no darker than the turf, tip no lighter than its light step
+  const back = ['#2f7a6a', '#3a8574', '#4a9a85'], front = ['#2f7a6a', '#3f8a78', '#58a28a']; // inside the grass ramp, tips held off mint toward #2f7a6a (review 12)
   for (let i = 0; i < 5; i++) { const k = (i + .5) / 5 - .5; blade(W / 2 + k * 46 + (sr() - .5) * 6, 62 + sr() * 30, k * 54 + (sr() - .5) * 10, 8 + sr() * 2.5, back); }
   for (let i = 0; i < 4; i++) { const k = (i + .5) / 4 - .5; blade(W / 2 + k * 38 + (sr() - .5) * 6, 78 + sr() * 30 - Math.abs(k) * 30, k * 46 + (sr() - .5) * 10, 9.5 + sr() * 2.5, front); }
   // a soft light catch along the tips
   // (no extra tip highlight: tips stop at the ramp's light step)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-export function grassField(r, n, avoid = [], inner = 0) {
+export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1, bright = 0) { // bright: lift clump lightness, e.g. the career lawn // isl: island radius, to sit clumps on the turf dome; tall: clump height (lawn about .35)
   if (!bladeTex) bladeTex = clumpTexture();
   const geo = new THREE.BufferGeometry(), P = [], U = [], N = [], I = [];
   for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3, cx = Math.cos(a) * .13, cz = Math.sin(a) * .13, b = P.length / 3;
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * cx, v * .19, (u * 2 - 1) * cz); U.push(u, v); N.push(0, 1, 0); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
-  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .3, alphaToCoverage: true });
+  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .22, alphaToCoverage: true });
   mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); sh.uniforms.uT = sway; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vec4 wp = modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
 float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
@@ -129,10 +131,12 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
   for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), x = Math.cos(ang) * d, z = Math.sin(ang) * d;
-    if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
+    let near = 1; { let k = 9; for (const [ax, az, ar] of avoid) k = Math.min(k, Math.hypot(x - ax, z - az) / ar);
+      if (k < 1 || (k < 1.7 && sr() > (k - 1) / .7)) continue; // clear inside, thinning out over the next 70% so paths and pools have soft edges
+      near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
-    m4.compose(v.set(x, 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
-    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15, .86 + sr() * .1)); }
+    m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall * near, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
+    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15 + bright * .08, .86 + sr() * .1 + bright * .3)); }
   m.count = k; m.receiveShadow = true; m.instanceColor.needsUpdate = true; return m;
 }
 
@@ -140,7 +144,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
 export function twTree(s = 1) {
   const g = new THREE.Group();
   { const kind = sr() < .6 ? 'TreeA' : 'TreeB', tr = model(kind + 'Trunk'), cn = model(kind + 'Crown'); // Blender models (nature.glb)
-    if (tr && cn) { g.add(tr, cn); g.rotation.y = sr() * 6.28; g.scale.setScalar(s * (kind === 'TreeA' ? 1 : .92)); g.userData.sway = sr() * 6; return g; } }
+    if (tr && cn) { g.add(tr, cn); const lb = model(kind + 'Limbs'); if (lb) g.add(lb); g.rotation.y = sr() * 6.28; g.scale.setScalar(s * (kind === 'TreeA' ? 1 : .92)); g.userData.sway = sr() * 6; return g; } }
   const c = new THREE.CatmullRomCurve3([[0, -.03, 0], [.04, .45, .02], [-.05, .9, -.02], [.04, 1.25, 0]].map(p => new THREE.Vector3(...p)));
   const geo = new THREE.TubeGeometry(c, 12, .15, 10), p = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < p.count; i++) { const k = uv.getX(i), cp = c.getPoint(k), f = 1.3 - k * .7 + (k < .12 ? (.12 - k) * 4 : 0); p.setX(i, cp.x + (p.getX(i) - cp.x) * f); p.setZ(i, cp.z + (p.getZ(i) - cp.z) * f); }
@@ -265,29 +269,75 @@ export function goose() {
 export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
   // turf: a soft dome that rolls over the rim, then a short earth band
-  const top = add(g, soft(lathe([[r * 1.012, -.1], [r * 1.0, -.05], [r * .97, -.01], [r * .9, .017], [r * .6, .022], [0, .02]], 56), .03, f), PM('grass')); top.userData.ground = true;
+  // narrow rim (review 15): the turf rolls over in the last ~5% of the radius, not 10%
+  const top = add(g, soft(lathe([[r * 1.004, -.075], [r * .997, -.045], [r * .984, -.014], [r * .958, .011], [r * .9, .018], [r * .6, .022], [0, .02]], 72), .03, f), PM('grass', { vertexColors: true })); top.userData.ground = true;
   { const p = top.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), d = Math.hypot(X, Z); if (d < r * .985) continue;
       const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
-      p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals(); } // turf hangs over the earth band in lumps
-  const bg = soft(lathe([[r * 1.0, -.27], [r * 1.006, -.2], [r * 1.01, -.1]], 64), .03, f);
+      p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals();
+    // painted lip: the turf darkens to grass shadow #173f45 as it rolls over the edge (ratio to the grass texture's #4a9a85)
+    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53], lift = opts.lawn === true ? [1.45, 1.16, 1.13] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
+    for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getZ(i)) / r, k = Math.min(1, Math.max(0, (d - .955) / .045) + Math.max(0, -p.getY(i)) * 4);
+      for (let j = 0; j < 3; j++) c[i * 3 + j] = lift[j] + (lip[j] - lift[j]) * Math.min(1, k); }
+    top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
+  g.add(rimTufts(r, seed));
+  const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
   const band = add(g, bg, PM('soil', { emissive: '#ffffff', emissiveIntensity: .35, emissiveMap: TEX.soil().map })); band.castShadow = false; // painted soil keeps its colour in shade
-  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true; }
-  const base = model(Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA');
-  if (base) { // modelled at radius 1, top ring at 0; tucked under the earth band
+  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
+    g.add(cityLanes(r, opts.lanes || [])); }
+  const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod');
+  if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
-    const m = base.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); base.material = m;
-    base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; g.add(base);
+    const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
+    // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
+    let base = hi;
+    if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
+      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); } }
+    base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base);
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
     add(g, soft(lathe(pts, 40), .07, f * 1.6), PM('cliff'));
   }
   g.userData.grassAvoid = [];
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
-  if (opts.path) { const w = wornPath(r, opts.path); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
+  for (const pth of [].concat(opts.path || [])) { const w = wornPath(r, pth); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); } // one path or a list
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
+  if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
   return g;
+}
+
+// ── Rim tufts: grass cards leaning out over the turf edge, dark at the root,
+// so the rim reads as a ragged overhang instead of a smooth bevel (review 15).
+let tuftMat = null;
+function rimTufts(r, seed) {
+  if (!bladeTex) bladeTex = clumpTexture();
+  if (!tuftMat) tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#173f45', emissiveIntensity: .25 });
+  const n = Math.round(r * 80), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, .5, 0);
+  const m = new THREE.InstancedMesh(geo, tuftMat, n), o = new THREE.Object3D(); o.rotation.order = 'YXZ'; let k = 0;
+  for (let i = 0; i < n; i++) { const a = (i + sr() * .7) / n * 6.283, d = r * (.984 + sr() * .018), s = .11 + sr() * .1;
+    o.position.set(Math.cos(a) * d, turfY(d, r) - .012, Math.sin(a) * d);
+    o.rotation.set(.55 + sr() * .45, Math.PI / 2 - a + (sr() - .5) * .9, 0); // face out, lean out over the edge
+    o.scale.set(s * 1.4, s, s); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); }
+  m.count = k; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true; return m;
+}
+
+// ── City light lanes: thin cyan strips set into the plaza along the walk
+// paths (one radial lane per angle in `angles`, toward each bridge) and a ring
+// round the HQ. Unlit and under the bloom threshold, so they read as inlays.
+function cityLanes(r, angles) {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(TW.spirit[1]).multiplyScalar(.55), polygonOffset: true, polygonOffsetFactor: -3 });
+  const w = .035, y = .031;
+  for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
+    const arm = new THREE.Group(); arm.rotation.y = -a; g.add(arm); // arm's +x points along angle a (x = cos a, z = sin a)
+    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
+  g.userData.noCollide = true; return g;
+}
+
+// Worn paths linking a list of [x, z] spots in order (station to station), for islandBase opts.path.
+export function linkPaths(spots, w = .4) {
+  return spots.slice(1).map((b, i) => { const a = spots[i], dx = b[0] - a[0], dz = b[1] - a[1]; return { at: a, toward: Math.atan2(dz, dx), w, len: Math.hypot(dx, dz) }; });
 }
 
 // ── A worn turf path: bare earth with soft grassy edges and a few flat
@@ -296,7 +346,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
 let wornTex = null;
 function wornPath(r, o) {
   const g = new THREE.Group(), [px, pz] = o.at || [0, 0], ang = o.toward ?? Math.PI / 2, w = o.w || .5, dx = Math.cos(ang), dz = Math.sin(ang);
-  const rimD = r * .97, sd = px * dx + pz * dz, L = Math.max(.1, -sd + Math.sqrt(Math.max(0, sd * sd - (px * px + pz * pz) + rimD * rimD)));
+  const rimD = r * .97, sd = px * dx + pz * dz, L = o.len || Math.max(.1, -sd + Math.sqrt(Math.max(0, sd * sd - (px * px + pz * pz) + rimD * rimD))); // o.len: stop short of the rim (station to station)
   if (!wornTex) wornTex = canvasTex(64, 256, (x, W, H) => {
     const gr = x.createLinearGradient(0, 0, W, 0); // trodden earth in the middle, fading into the turf at both edges
     gr.addColorStop(0, 'rgba(90,72,80,0)'); gr.addColorStop(.25, 'rgba(90,72,80,.5)'); gr.addColorStop(.5, 'rgba(124,104,104,.72)'); gr.addColorStop(.75, 'rgba(90,72,80,.5)'); gr.addColorStop(1, 'rgba(90,72,80,0)');
@@ -351,7 +401,8 @@ ${kind === 'pool' ? `  vec2 c = vU*2.-1.; float r = length(c);
   col = mix(col, foam, smoothstep(.55, 1., y) * .6);                // breaking up into spray
   float lane = smoothstep(.82, 1., sin(x * 19. + n(vec2(x*3., y*2. - t*1.6))*3.)*.5 + .5);
   col = mix(col, foam, lane * .45);                                 // lighter streaks scrolling down
-  float a = side * (1. - smoothstep(.5, 1., y + (streak - .5) * .3)) * .9;` : `col = mix(col, foam, (1. - side) * .7);
+  float a = side * (1. - smoothstep(.5, 1., y + (streak - .5) * .3)) * .9;
+  a *= smoothstep(.2, .5, n(vec2(x*7., y*6. - t*2.4)) + (1. - y) * .75);  // lower down the sheet tears into ribbons and drops` : `col = mix(col, foam, (1. - smoothstep(0., .22, x + (n(vec2(y*14. - t*.8, 1.)) - .5) * .1) * smoothstep(1., .78, x - (n(vec2(y*14. - t*.8, 7.)) - .5) * .1)) * .75); // broken foam along both banks
   float a = smoothstep(0., .08, x) * smoothstep(1., .92, x) * .95;`}
   gl_FragColor = vec4(col, a);`}
 }` });
@@ -359,7 +410,7 @@ ${kind === 'pool' ? `  vec2 c = vU*2.-1.; float r = length(c);
 let mistTex;
 // Height of the turf dome at distance d from the island's centre (matches the
 // profile in islandBase), so water can sit just on top of it.
-const TURF = [[0, .02], [.6, .022], [.9, .017], [.97, -.01], [1.0, -.05], [1.012, -.1]];
+const TURF = [[0, .02], [.6, .022], [.9, .018], [.958, .011], [.984, -.014], [.997, -.045], [1.004, -.075]];
 function turfY(d, r) { const k = d / r; for (let i = 1; i < TURF.length; i++) if (k <= TURF[i][0]) { const [a, ya] = TURF[i - 1], [b, yb] = TURF[i]; return ya + (yb - ya) * (k - a) / (b - a); } return -.1; }
 function spring(r, o) {
   const g = new THREE.Group(), at = o.at || [0, 0], pr = o.r || .3, ang = o.toward ?? 0;
@@ -386,6 +437,8 @@ function spring(r, o) {
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mist = new THREE.Points(mg, new THREE.PointsMaterial({ map: mistTex, size: .55, transparent: true, opacity: .35, depthWrite: false, color: '#dff6ff' }));
   mist.position.copy(fall.position); mist.rotation.y = fall.rotation.y; g.add(mist);
+  for (const [dy, sc, op] of [[-H * .97, 1.5, .32], [-H * .9, 1.0, .26]]) { // a soft puff at the foot, so the fall fades out instead of running off frame (review 15)
+    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, color: '#dff6ff', transparent: true, opacity: op, depthWrite: false })); puff.scale.setScalar(sc); puff.position.set(0, dy, .45); mist.add(puff); }
   g.userData.noCollide = true; g.userData.water = { pool, stream, fall, mist };
   g.userData.avoid = [[px, pz, pr + .12], ...[.25, .5, .75, 1].map(k => [sx + dx * L * k, sz + dz * L * k, w * .8])];
   return g;
