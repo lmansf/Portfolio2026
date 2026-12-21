@@ -4,7 +4,8 @@
 // It keeps the same handles as the first owl (neck, head, eyes, lids, body,
 // wingL, wingR) plus rig, an inner group for idle bobbing.
 import * as THREE from './vendor/three.module.min.js';
-import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
+import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 // The sculpted owl from Blender (models/owl.glb): body, head with a carved
 // facial disc, feathered ear tufts, layered wings, a tail fan, toes and beak,
@@ -14,9 +15,9 @@ import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
 let PARTS = null;
 if (!/[?&]codeowl\b/.test(location.search)) {
   try {
-    const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+    const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
-    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
+    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
     if (!PARTS.Body || !PARTS.Head) PARTS = null;
   } catch (e) { PARTS = null; }
 }
@@ -83,28 +84,100 @@ export function buildOwl() {
 }
 
 function sculpted(owl, rig, { fluff, dark, blush, add }) {
-  const O = new THREE.Vector3();
-  const body = part('Body', rig, O); part('Tail', rig, O); part('Feet', rig, O);
+  // Owl v3 (Characters & Props, Dec 20): EyeL/EyeR are painted lenses seated in
+  // the face, the blush is painted on the head and FootL/FootR are separate.
+  // Older files (one Feet mesh, no eyes) still load: the code-built eyes and
+  // cheeks below are used for them.
+  const O = new THREE.Vector3(), v3 = !!(PARTS.EyeL && PARTS.FootL);
+  const body = part('Body', rig, O); part('Tail', rig, O);
+  if (PARTS.Feet) part('Feet', rig, O);
+  else if (PARTS.FootL && PARTS.FootR) {
+    // anim.js steps the feet by splitting one 'Feet' mesh at x = 0; hand it
+    // the two feet merged in place so its rig keeps working.
+    const geos = ['FootL', 'FootR'].map(n => { const m = PARTS[n]; m.updateMatrix(); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return g; });
+    const feet = new THREE.Mesh(mergeGeometries(geos), PARTS.FootL.material); feet.name = 'Feet'; feet.castShadow = true; rig.add(feet);
+  }
   const wing = (side, name) => { const piv = new THREE.Group(); piv.position.set(side * .62, 1.02, -.02); rig.add(piv); part(name, piv, piv.position); return piv; };
   const wingL = wing(-1, 'WingL'), wingR = wing(1, 'WingR');
   const neck = new THREE.Group(); neck.position.y = 1.34; rig.add(neck);
   const head = new THREE.Group(); head.position.y = .24; neck.add(head);
   const HO = new THREE.Vector3(0, 1.58, 0);
   for (const n of ['Head', 'TuftL', 'TuftR', 'Beak']) part(n, head, HO);
+  const hl = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6, roughness: .2 });
+  // Lids: cream with a soft painted crease along the rim and a warmer crown, so
+  // they read as rounded lids, not flat cream discs (Evaluator, round 3).
+  const lidM = mat('#ffffff', { roughness: .85, vertexColors: true });
+  const lidGeo = (() => {
+    const g = new THREE.SphereGeometry(.275, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position, col = [];
+    const cream = new THREE.Color('#ecd3ae'), crease = new THREE.Color('#a8825e'), crown = new THREE.Color('#d2ad86'), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getY(i) / .275;   // 0 at the rim, 1 at the crown
+      if (t < .1) c.copy(crease).lerp(cream, t / .1); else c.copy(cream).lerp(crown, Math.pow((t - .1) / .9, 1.6));
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+  })();
   const eyes = [], lids = [];
   for (const s of [-1, 1]) {
-    const eye = new THREE.Group(); eye.position.set(s * .25, .04, .74); head.add(eye);
-    add(eye, new THREE.SphereGeometry(.19, 32, 24), dark, 0, 0, 0, 1, 1.08, .8);
-    add(eye, new THREE.SphereGeometry(.055, 16, 12), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), -.06, .07, .13);
-    add(eye, new THREE.SphereGeometry(.024, 12, 8), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6 }), .05, -.04, .14);
+    const eye = new THREE.Group(); head.add(eye);
+    if (v3) {
+      const m = PARTS[s < 0 ? 'EyeL' : 'EyeR'];
+      eye.position.copy(m.position).sub(HO);
+      const e = m.clone(); e.position.set(0, 0, 0); e.material = m.material.clone(); e.material.roughness = .15; eye.add(e);
+      // Catchlights sit on the lens surface (light from the upper left), both
+      // inside the iris (iris edge .229 from the lens centre): the big one on the
+      // pupil's upper-left edge, the small one low right (Art Director review 17).
+      add(eye, new THREE.SphereGeometry(.05, 12, 8), hl, -.077, .1, s < 0 ? -.035 : .041, 1, 1, .45);
+      add(eye, new THREE.SphereGeometry(.025, 12, 8), hl, .07, -.06, s < 0 ? .085 : .025, 1, 1, .45);
+      // Lid: a soft cream cap that rolls down over the lens to blink.
+      const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+      add(lidPivot, lidGeo, lidM, 0, 0, .01, 1, 1.02, .62);
+      lidPivot.rotation.x = -1.5; lids.push(lidPivot);
+    } else {
+      eye.position.set(s * .25, .04, .74);
+      add(eye, new THREE.SphereGeometry(.19, 32, 24), dark, 0, 0, 0, 1, 1.08, .8);
+      add(eye, new THREE.SphereGeometry(.055, 16, 12), hl, -.06, .07, .13);
+      add(eye, new THREE.SphereGeometry(.024, 12, 8), hl, .05, -.04, .14);
+      const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+      add(lidPivot, new THREE.SphereGeometry(.205, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), fluff, 0, 0, 0, 1, 1.08, .85);
+      lidPivot.rotation.x = -1.5; lids.push(lidPivot);
+      add(head, new THREE.SphereGeometry(.09, 16, 12), blush, s * .46, -.2, .58, 1, .6, .35);
+    }
     eyes.push(eye);
-    const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
-    add(lidPivot, new THREE.SphereGeometry(.205, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), fluff, 0, 0, 0, 1, 1.08, .85);
-    lidPivot.rotation.x = -1.5; lids.push(lidPivot);
-    add(head, new THREE.SphereGeometry(.09, 16, 12), blush, s * .46, -.2, .58, 1, .6, .35);
   }
   wingL.rotation.z = -.14; wingR.rotation.z = .14;
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true });
+  return owl;
+}
+
+// ── Hero pose (round 3, Characters & Props): a friendly, readable stance for
+// the hero-owl camera on the data plaza. It only moves nodes anim.js never
+// writes (the head group under the neck, the wing meshes inside their pivots
+// and the right foot mesh inside its step pivot), so the idle anim (breathing,
+// blinks, head turns, wing ruffles, steps) keeps playing on top of it.
+// heroPose(owl) puts it on, heroPose(owl, false) restores the rest pose.
+// Call it after createOwlAnim(owl) so the split feet exist (without them it
+// still tilts the head and opens the wings).
+const HERO = { pivot: .5, head: [.03, .08, .08], wing: [-.06, 0, -.12], foot: [0, .18, 0, .12] }; // head x/y/z rad; wing x/y/z rad (L, mirrored for R); foot rot y, slide z
+export function heroPose(owl, on = true) {
+  const u = owl && owl.userData; if (!u || !u.head) return owl;
+  const wings = [u.wingL, u.wingR].map(p => p && p.children.find(c => c.isMesh)).filter(Boolean);
+  let foot = null; owl.traverse(o => { if (!foot && o.isMesh && o.name === 'FootR' && o.visible && o.parent && !o.parent.isMesh && o.parent !== u.rig) foot = o; });
+  const rest = u.heroRest || (u.heroRest = new Map());
+  const keep = o => { if (o && !rest.has(o)) rest.set(o, { r: o.rotation.clone(), p: o.position.clone() }); };
+  [u.head, ...wings, foot].forEach(keep);
+  for (const [o, s] of rest) { o.rotation.copy(s.r); o.position.copy(s.p); }   // back to rest first
+  u.heroPose = !!on;
+  if (!on) return owl;
+  // The head turns about a point low in the neck (HERO.pivot below the head origin), where it
+  // meets the body, so its lower rim rolls in place instead of lifting out of the body.
+  const [hx, hy, hz] = HERO.head, h0 = rest.get(u.head), d = HERO.pivot;
+  u.head.rotation.set(h0.r.x + hx, h0.r.y + hy, h0.r.z + hz);
+  const off = new THREE.Vector3(0, d, 0).applyEuler(new THREE.Euler(hx, hy, hz));
+  u.head.position.set(h0.p.x + off.x, h0.p.y - d + off.y, h0.p.z + off.z);
+  wings.forEach(w => { const s = w.parent === u.wingL ? 1 : -1, [wx, wy, wz] = HERO.wing, r0 = rest.get(w).r;
+    w.rotation.set(r0.x + wx, r0.y + s * wy, r0.z + s * wz); });   // tips a touch forward and out from the body
+  if (foot) { const [, fy, , fz] = HERO.foot, r0 = rest.get(foot).r; foot.rotation.y = r0.y + fy; foot.position.z = rest.get(foot).p.z + fz; }
   return owl;
 }

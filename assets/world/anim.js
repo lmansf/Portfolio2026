@@ -1,0 +1,203 @@
+// Owl animation (Animation & Gameplay team). The owl is a small rig of parts
+// (owl.js: rig, body, wings on shoulder pivots, neck/head, lids, feet), so its
+// motion is procedural: a state machine that reads how the owl is moving and
+// blends poses. It never moves the owl through the world; world.js does that.
+//
+//   idle     breathing, blinks (sometimes a double blink), head turns that
+//            snap and hold like a real owl, a curious tilt, a wing ruffle,
+//            and a glance at whatever it's been told to look at
+//   walk     a waddle: feet alternate and lift, the body rolls onto the
+//            planted foot and bobs twice per stride, wings stay tucked, the
+//            head stays level. Stride rate follows ground speed, so the
+//            planted foot keeps up with the ground (little to no sliding)
+//   takeoff  a crouch (anticipation), then a stretch and a big downstroke
+//   flight   flapping with a fast downstroke and slow recovery, body pitched
+//            into the flight, feet tucked, banking into turns
+//   glide    wings held out, a slow flutter
+//   landing  wings flare up, body pitches back, feet reach forward, then a
+//            squash on touchdown that springs back
+//   cheer    a happy little hop with wings out (ring pickup, project opened)
+//
+// Under prefers-reduced-motion the owl holds a calm standing pose.
+import * as THREE from './vendor/three.module.min.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const damp = (cur, to, rate, dt) => cur + (to - cur) * (1 - Math.exp(-rate * dt));
+const angDamp = (cur, to, rate, dt) => { let d = to - cur; d = Math.atan2(Math.sin(d), Math.cos(d)); return cur + d * (1 - Math.exp(-rate * dt)); };
+const smooth = x => x * x * (3 - 2 * x);
+
+// Split the sculpted owl's single Feet mesh into a left and a right foot, each
+// on its own pivot at the ankle, so they can step. The code-built owl already
+// has two foot meshes; those get pivots too.
+function rigFeet(rig) {
+  const feet = [];
+  const pivotFor = (mesh, side) => {
+    mesh.geometry.computeBoundingBox();
+    const bb = mesh.geometry.boundingBox, c = new THREE.Vector3(); bb.getCenter(c);
+    const piv = new THREE.Group();
+    piv.position.set(mesh.position.x + c.x, mesh.position.y + bb.max.y * mesh.scale.y, mesh.position.z + c.z);
+    rig.add(piv); piv.attach(mesh);
+    piv.userData = { side, home: piv.position.clone() };
+    feet.push(piv);
+  };
+  const named = rig.children.find(o => o.isMesh && o.name === 'Feet');
+  if (named) {
+    const g = named.geometry.index ? named.geometry.toNonIndexed() : named.geometry.clone();
+    const pos = g.attributes.position, triCount = pos.count / 3;
+    const sides = [[], []];
+    for (let t = 0; t < triCount; t++) { const x = (pos.getX(t * 3) + pos.getX(t * 3 + 1) + pos.getX(t * 3 + 2)) / 3; sides[x < 0 ? 0 : 1].push(t); }
+    if (sides[0].length && sides[1].length) {
+      sides.forEach((tris, k) => {
+        const ng = new THREE.BufferGeometry();
+        for (const name of Object.keys(g.attributes)) {
+          const a = g.attributes[name], arr = new a.array.constructor(tris.length * 3 * a.itemSize);
+          tris.forEach((t, j) => { for (let v = 0; v < 3; v++) for (let c = 0; c < a.itemSize; c++) arr[(j * 3 + v) * a.itemSize + c] = a.array[(t * 3 + v) * a.itemSize + c]; });
+          ng.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+        }
+        const m = new THREE.Mesh(ng, named.material); m.name = k ? 'FootR' : 'FootL';
+        m.position.copy(named.position); m.quaternion.copy(named.quaternion); m.scale.copy(named.scale); m.castShadow = true;
+        rig.add(m); pivotFor(m, k ? 1 : -1);
+      });
+      named.visible = false;
+    }
+  } else {
+    for (const o of [...rig.children]) if (o.isMesh && o.position.y < .12 && Math.abs(Math.abs(o.position.x) - .24) < .02) pivotFor(o, Math.sign(o.position.x));
+  }
+  return feet.sort((a, b) => a.userData.side - b.userData.side); // [left, right]
+}
+
+export function createOwlAnim(owl, { reduce } = {}) {
+  const u = owl.userData, { rig, neck, head, lids, wingL, wingR, body } = u;
+  const feet = rigFeet(rig);
+  const tail = rig.children.find(o => o.isMesh && o.name === 'Tail');
+  const scale = owl.scale.x || 1;
+  const last = new THREE.Vector3().copy(owl.position);
+  let lastYaw = owl.rotation.y;
+  const st = {
+    speed: 0, yawRate: 0, phase: 0, gait: 0, air: 0, flap: 0, flapPh: 0, glide: 0, flare: 0,
+    crouch: 0, crouchT: -1, stretch: 0, squash: 0, cheerT: -1, wasAir: false,
+    headYaw: 0, headYawTo: 0, headTilt: 0, headTiltTo: 0, nextLook: 1.5,
+    blinkT: 1.6, blink: 0, ruffleT: 7, ruffle: 0, look: null, pitch: 0, roll: 0,
+  };
+  const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
+
+  function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
+
+  // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
+  let lookT = 0;
+  function update(dt, t, s = {}) {
+    if (!dt) return;
+    if (reduce && reduce.matches) {
+      rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
+      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
+      feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
+      last.copy(owl.position); return;
+    }
+    // How fast is the owl really moving over the ground, and turning?
+    const dx = owl.position.x - last.x, dz = owl.position.z - last.z; last.copy(owl.position);
+    const sp = Math.hypot(dx, dz) / dt; st.speed = damp(st.speed, Math.min(sp, 6), 18, dt);
+    let dyaw = owl.rotation.y - lastYaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); lastYaw = owl.rotation.y;
+    st.yawRate = damp(st.yawRate, dyaw / dt, 8, dt);
+
+    const onGround = s.onGround !== false && !(s.arc >= 0);
+    const air = onGround ? 0 : 1;
+    if (st.wasAir && onGround) st.squash = 1;        // touchdown
+    if (!st.wasAir && !onGround) st.stretch = 1;     // lift-off
+    st.wasAir = !onGround;
+    st.air = damp(st.air, air, 14, dt);
+
+    // ── Ground: walk cycle ──
+    const localSpeed = st.speed / scale;              // owl units per second
+    const STRIDE = 1.2;                               // owl units per full cycle
+    const walking = onGround && st.speed > .08;
+    st.gait = damp(st.gait, walking ? 1 : 0, 12, dt);
+    const cyc = localSpeed / STRIDE;                 // cycles per second: stance speed equals ground speed
+    if (onGround) st.phase += cyc * dt * Math.PI * 2;
+    const ph = st.phase, g = st.gait * (1 - st.air);
+    // Feet: half the cycle planted and sliding back with the ground, half
+    // lifted and swinging forward.
+    feet.forEach((f, i) => {
+      // Phase 0..1: first half planted (slides back exactly as fast as the
+      // body moves forward), second half lifted and swung forward.
+      const u01 = (((ph / (Math.PI * 2)) + (i ? .5 : 0)) % 1 + 1) % 1;
+      const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
+      const h = f.userData.home;
+      const tuck = st.air;                            // feet tucked back in flight
+      f.position.set(h.x, h.y + lift * .13 * g + tuck * .12 + st.flare * .05, h.z + sw * (STRIDE / 4) * g - tuck * .18 + st.flare * .22);
+      f.rotation.x = -lift * .5 * g - tuck * 1.0 + st.flare * .7;
+    });
+    const step = Math.abs(Math.sin(ph));             // two bobs per stride
+    const waddle = Math.sin(ph) * .16 * g;            // roll onto the planted foot
+
+    // ── Air: flap, glide, flare ──
+    st.flare = damp(st.flare, s.flare ? 1 : 0, 10, dt);
+    const flapping = !onGround && (s.flapping || st.flare > .3);
+    st.flap = damp(st.flap, flapping ? 1 : 0, 9, dt);
+    st.glide = damp(st.glide, !onGround && !flapping ? 1 : 0, 6, dt);
+    st.flapPh += dt * (st.flare > .3 ? 30 : 24);
+    // Fast downstroke, slower upstroke.
+    const w = (st.flapPh % (Math.PI * 2)) / (Math.PI * 2), wave = w < .4 ? 1 - smooth(w / .4) * 2 : -1 + smooth((w - .4) / .6) * 2; // +1 up .. -1 down
+
+    // ── Takeoff anticipation and impacts ──
+    if (st.crouchT >= 0) { st.crouchT += dt; st.crouch = Math.sin(clamp(st.crouchT / .14, 0, 1) * Math.PI / 2); if (st.crouchT > .2) { st.crouchT = -1; } }
+    else st.crouch = damp(st.crouch, 0, 20, dt);
+    st.stretch = damp(st.stretch, 0, 7, dt); st.squash = damp(st.squash, 0, 9, dt);
+    let cheer = 0; if (st.cheerT >= 0) { st.cheerT += dt; cheer = Math.sin(clamp(st.cheerT / .55, 0, 1) * Math.PI); if (st.cheerT > .55) st.cheerT = -1; }
+
+    // Body: pitch into flight, back for the flare; bank into turns.
+    const forward = clamp(st.speed / 3, 0, 1);
+    st.pitch = damp(st.pitch, st.air * (.32 * forward - .45 * st.flare) + g * .06, 8, dt);
+    st.roll = damp(st.roll, st.air * clamp(-st.yawRate * .25, -.5, .5), 6, dt);
+    rig.rotation.set(st.pitch, 0, waddle + st.roll);
+    const sq = st.squash * .16 + st.crouch * .14 - st.stretch * .1;
+    rig.scale.set(1 + sq * .55, 1 - sq, 1 + sq * .55);
+    const breathe = Math.sin(t * 2.2);
+    rig.position.y = step * .11 * g + (1 - g) * (1 - st.air) * breathe * .03 - st.crouch * .08 + cheer * .55;
+    body.scale.y = .98 + breathe * .015 * (1 - g);
+    if (tail) tail.rotation.set(st.air * -.25 + st.flare * .4, 0, -waddle * 1.4);
+
+    // Wings: tucked on the ground (a small lift each step), flapping or
+    // spread in the air, out for a cheer, a quick ruffle now and then.
+    st.ruffleT -= dt; if (st.ruffleT < 0 && !walking && onGround) { st.ruffle = 1; st.ruffleT = 7 + Math.random() * 7; }
+    st.ruffle = damp(st.ruffle, 0, 5, dt);
+    const ruff = Math.sin(t * 38) * .12 * st.ruffle;
+    const ground = -.14 - step * .1 * g - st.crouch * .35 - cheer * 1.1 + ruff;
+    const flapA = -.85 - wave * .85, glideA = -1.3 + Math.sin(t * 3) * .06;
+    const airA = flapA * st.flap + glideA * (1 - st.flap);
+    const a = ground * (1 - st.air) + airA * st.air;
+    wingL.rotation.set(st.air * .15, 0, a); wingR.rotation.set(st.air * .15, 0, -a);
+
+    // Head: level against the waddle; in idle, turn and hold like an owl,
+    // with a curious tilt now and then; glance at the look target if given.
+    st.nextLook -= dt;
+    if (st.look) lookT += dt; else lookT = 0;
+    if (st.look && lookT < 2.5) {
+      owl.updateMatrixWorld(); inv.copy(owl.matrixWorld).invert(); tmp.copy(st.look).applyMatrix4(inv);
+      st.headYawTo = clamp(Math.atan2(tmp.x, tmp.z), -1.3, 1.3);
+    } else if (st.nextLook < 0) {
+      st.nextLook = 1.4 + Math.random() * 2.6;
+      st.headYawTo = walking ? 0 : (Math.random() < .35 ? 0 : (Math.random() * 2 - 1) * 1.15);
+      st.headTiltTo = !walking && Math.random() < .25 ? (Math.random() < .5 ? -.28 : .28) : 0;
+    }
+    if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
+    st.headYaw = angDamp(st.headYaw, st.headYawTo, 12, dt);   // quick snap, then hold
+    st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
+    neck.rotation.set(-st.pitch * .7, st.headYaw, -(waddle + st.roll) * .8 + st.headTilt);
+
+    // Blinks: close fast, open a little slower; sometimes twice.
+    st.blinkT -= dt;
+    if (st.blinkT < 0) { st.blink = 1; st.blinkT = Math.random() < .25 ? .22 : 2.2 + Math.random() * 2.3; } // every 2.2 to 4.5 s (Evaluator: first blink within 5 s)
+    st.blink = Math.max(0, st.blink - dt / .16);
+    poseLids(st.blink > .5 ? (1 - st.blink) * 2 : st.blink * 2);
+  }
+
+  return {
+    update,
+    // Start a takeoff: plays the crouch; world.js launches after CROUCH seconds.
+    crouch() { if (!(reduce && reduce.matches)) st.crouchT = 0; },
+    CROUCH: .12,
+    cheer() { if (!(reduce && reduce.matches)) st.cheerT = 0; },
+    lookAt(v) { st.look = v ? (st.look || new THREE.Vector3()).copy(v) : null; if (!v) st.nextLook = .6; },
+    get walking() { return st.gait > .5; },
+  };
+}
