@@ -68,13 +68,13 @@ export const EXHIBITS = [
   // each ring and Environments' worn paths link them, both reading these spots.
   // Career (review 25): an arc of radius about 1.4 round the point midway between the island centre and the landing,
   // facing the landing, left to right from it: esports, ZooTampa, IT and POS, Résumé, contact. The middle ring is pulled
-  // in to .8 so its station (behind it, toward the moved home tree) stays clear of the trunk (centre (-1.36, -1.36), r .52).
+  // in to about .45 (C&P's tested spot) so its station (behind it, toward the moved home tree) stays clear of the trunk (centre (-1.36, -1.36), r .52).
   { id: 'esports', isle: 'about', at: [-.78, 1.2], title: 'Excel Esports', tag: '2019 to 2022',
     text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
   { id: 'zootampa', isle: 'about', at: [-1.22, .2], title: 'ZooTampa', tag: '2022 to 2024',
     text: 'Guest Engagement Guide, then Guest Engagement Coordinator: overhauled the department’s reporting, saving about four coordinator hours a week.',
     links: [['Résumé', '/resume']] },
-  { id: 'itpos', isle: 'about', at: [-.39, -.39], title: 'IT and POS systems', tag: '2024 to now',
+  { id: 'itpos', isle: 'about', at: [-.15, -.15], title: 'IT and POS systems', tag: '2024 to now',
     text: 'IT Point of Sale Systems Analyst at ZooTampa: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.',
     links: [['Résumé', '/resume']] },
   { id: 'resume', isle: 'about', at: [.2, -1.22], title: 'Résumé', tag: 'PDF',
@@ -273,11 +273,15 @@ export function createExhibits(opts) {
     for (const e of list) { e.d = e.world.distanceTo(owlPos); v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera); e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
       v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
       if (e._sy - 34 < barTop && ry > barTop + 8) e._sy = Math.min(barTop + 34, ry);
-      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
+      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot;
+      v.set(e.world.x, e.world.y + .04, e.world.z).project(camera); e._gx = (v.x + 1) / 2 * w; e._gy = (1 - v.y) / 2 * h; e._gz = v.z; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
     for (const e of [...list].sort((a, b) => a._k - b._k)) {
-      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = e._sx, y = e._sy;
+      const hw0 = (e.tagEl.offsetWidth || 120) / 2 + 6, onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = Math.min(w - hw0, Math.max(hw0, e._sx)), y = e._sy; // kept whole on screen (QA-37)
       let show = onIsle && e._sz < 1 && (e._on || e === nearest) && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
       if (show && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) show = false;
+      // A tag never sits over another ring of this island: a tap there is
+      // meant for that ring (QA-36: the Fraud tag covered Nowcast's ring).
+      if (show && e !== nearest) { const tw = (e.tagEl.offsetWidth || 150) / 2 + 8; if (list.some(o => o !== e && o.group.userData.i === cur && o._gz < 1 && Math.abs(o._gx - x) < tw && o._gy > y - 42 && o._gy < y + 8)) show = false; }
       if (show) placed.push([x, y]);
       const op = show ? Math.max(.75, Math.min(1, (TAG_RANGE - d) / 1.5)) : 0, far = false;
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';

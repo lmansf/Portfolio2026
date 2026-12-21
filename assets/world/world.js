@@ -14,7 +14,7 @@ import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
 import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -75,8 +75,8 @@ function scatter(g, r, n, avoid = [], id) {
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
     const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
     if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
-    const o = k < .35 ? twTree(open ? .38 : .42 + rnd() * .22) : (k < .65 ? twBush(open ? .6 : .9) : twRock(.8)); if (open && k < .35) g.userData.edgeTree = true;
-    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; g.add(o);
+    const o = k < .35 ? (id === 'data' ? cityTree(.48 + rnd() * .1) : twTree(open ? .38 : .42 + rnd() * .22)) : (k < .65 ? twBush(open ? .6 : .9) : twRock(.8)); if (open && k < .35) g.userData.edgeTree = true;
+    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; if (id !== 'data' || k < .35) g.add(o); // data plaza: street trees only, no bushes or rocks; still built so the random streams stay the same (r3 slice)
   }
 }
 function stones(g, pts) {
@@ -339,7 +339,7 @@ export function init(root) {
   // #ffc48a at the horizon, #7a7fb8 mid, #23295a overhead.
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.0708,.0669,.1598), hor = vec3(1.677,.3442,.1111), mid = vec3(.1357,.1492,.3487), top = vec3(.0295,.033,.0938); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
+    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.1175,.1338,.2157), hor = vec3(1.677,.3442,.1111), mid = vec3(.1357,.1492,.3487), top = vec3(.0295,.033,.0938); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
 
   scene.add(new THREE.HemisphereLight('#9fb2e8', '#2a2440', 1.1));
   const fill = new THREE.DirectionalLight('#a9b8ff', .55); fill.position.set(6, 10, 14); scene.add(fill);
@@ -459,6 +459,20 @@ export function init(root) {
   // Around big buildings: if the straight walk to a project passes through a
   // collider (the data city's HQ, say), go via a point beside it first, on the
   // side the line already leans to (round 2: the owl got stuck behind the HQ).
+  // Overlapping footprint circles of one object (the tinker desk's middle and
+  // ends) are walked round as one: their enclosing circle.
+  const clusterCache = [];
+  function clusters(i) {
+    if (clusterCache[i]) return clusterCache[i];
+    const cs = colliders[i].filter(c => c[2] >= .14), used = new Set(), out = [];
+    for (let k = 0; k < cs.length; k++) { if (used.has(k)) continue; const grp = [cs[k]]; used.add(k);
+      for (let changed = true; changed;) { changed = false; for (let j = 0; j < cs.length; j++) { if (used.has(j)) continue;
+        if (grp.some(c => Math.hypot(c[0] - cs[j][0], c[1] - cs[j][1]) < c[2] + cs[j][2] - .05)) { grp.push(cs[j]); used.add(j); changed = true; } } }
+      if (grp.length === 1) { out.push(grp[0]); continue; }
+      let x = 0, z = 0; for (const c of grp) { x += c[0]; z += c[1]; } x /= grp.length; z /= grp.length; let r = 0; for (const c of grp) r = Math.max(r, Math.hypot(c[0] - x, c[1] - z) + c[2]);
+      out.push([x, z, r]); }
+    return (clusterCache[i] = out);
+  }
   function aroundRoute(e) {
     const i = e.group.userData.i; if (i !== cur || e.isle === 'oak') return [];
     const g = isles[i], b = new THREE.Vector3(e.at[0], 0, e.at[1]), pts = [];
@@ -466,7 +480,7 @@ export function init(root) {
     for (let step = 0; step < 2; step++) { // up to two detours (the career island has its own ring route)
       const ab = b.clone().sub(a); const L = ab.length(); if (L < .3) break; ab.divideScalar(L);
       let best = null, bt = 1e9;
-      for (const [cx, cz, cr] of colliders[i]) { if (cr < .14) continue;
+      for (const [cx, cz, cr] of clusters(i)) { if (cr < .14) continue;
         const tc = (cx - a.x) * ab.x + (cz - a.z) * ab.z; if (tc < 0 || tc > L) continue;
         const px = a.x + ab.x * tc, pz = a.z + ab.z * tc, dd = Math.hypot(px - cx, pz - cz);
         if (dd < cr + .2 && tc < bt) { bt = tc; best = [cx, cz, cr, px, pz, dd]; } }
@@ -474,7 +488,13 @@ export function init(root) {
       const [cx, cz, cr, px, pz, dd] = best; let nx = px - cx, nz = pz - cz;
       if (dd < 1e-3) { nx = -ab.z; nz = ab.x; if (nx * -cx + nz * -cz < 0) { nx = -nx; nz = -nz; } } // dead centre: pass on the plaza side
       const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
-      a = new THREE.Vector3(cx + nx * (cr + .45), 0, cz + nz * (cr + .45)); pts.push(g.localToWorld(a.clone()));
+      // Take the side whose detour spot is clear of every other footprint and
+      // inside the rim; if neither is, the nearer side as before.
+      const R = g.userData.def.r * .86, spot = (sx, d) => [cx + sx * nx * (cr + d), cz + sx * nz * (cr + d)];
+      const clearAt = ([x, z]) => Math.hypot(x, z) < R && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
+      let pick = null; for (const d of [.45, .32, .6]) { for (const sx of [1, -1]) { const q = spot(sx, d); if (clearAt(q)) { pick = q; break; } } if (pick) break; }
+      if (!pick) pick = spot(1, .45);
+      a = new THREE.Vector3(pick[0], 0, pick[1]); pts.push(g.localToWorld(a.clone()));
     }
     return pts;
   }
@@ -570,7 +590,7 @@ export function init(root) {
     if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
       tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); duckPanels(t, 2.8); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
@@ -643,7 +663,7 @@ export function init(root) {
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
-    card.querySelector('.tw-card__head').addEventListener('click', () => { const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
+    card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
     card.scrollTop = 0;
     list.querySelectorAll('button').forEach((b, j) => b.toggleAttribute('aria-current', j === i));
     list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
@@ -659,6 +679,21 @@ export function init(root) {
     focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
     distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
+  }
+  // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
+  // crow lands): fold the island card and fade an open project panel for it,
+  // then put both back as they were (Art Director review 23).
+  // Timed on the world clock (it advances at most .05 s a frame), so on a slow
+  // device the beat still gets its frames.
+  let duckUntil = -1, duckWasOpen = false;
+  function duckPanels(t, secs) {
+    if (reduce.matches) return; const pn = wrap.querySelector('.tw-ex');
+    if (duckUntil < 0) { duckWasOpen = card.classList.contains('open'); if (duckWasOpen) { card.classList.remove('open'); card.dataset.ducked = '1'; } }
+    if (pn) pn.classList.add('ducked'); duckUntil = t + secs;
+  }
+  function unduck(t) {
+    if (duckUntil < 0 || t < duckUntil) return; duckUntil = -1; const pn = wrap.querySelector('.tw-ex');
+    if (duckWasOpen && card.dataset.ducked === '1') card.classList.add('open'); delete card.dataset.ducked; if (pn) pn.classList.remove('ducked');
   }
   let snapCam = 0, camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
@@ -755,9 +790,19 @@ export function init(root) {
   function keepCamOut() {
     if (!camSolids || cur < 0) return;
     camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(camPos, camFrom); const full = camDir.length(); if (full < .3) return; camDir.normalize();
-    camRay.set(camFrom, camDir); camRay.far = full + .2; camHits.length = 0; camRay.intersectObjects(camSolids[cur], false, camHits);
-    for (const h of camHits) { let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) continue;
-      if (h.distance < full + .15) camPos.copy(camFrom).addScaledVector(camDir, Math.max(.25, h.distance - .18)); break; }
+    const firstHit = (from, dir, far) => { camRay.set(from, dir); camRay.far = far; camHits.length = 0; camRay.intersectObjects(camSolids[cur], false, camHits);
+      for (const h of camHits) { let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; } if (vis) return h.distance; } return 1e9; };
+    const hd = firstHit(camFrom, camDir, full + .2);
+    if (hd < full + .15) {
+      // Room to stay back: pull in just short of it. Too close (the owl hugging
+      // a desk or wall): rise over it instead, so the camera never ends up in
+      // the owl or the wall.
+      if (hd > .95) camPos.copy(camFrom).addScaledVector(camDir, hd - .18);
+      else { const yaw = Math.atan2(camDir.x, camDir.z); let ok = false;
+        for (const P of [1.0, 1.25, 1.45]) { v2.set(Math.sin(yaw) * Math.cos(P), Math.sin(P), Math.cos(yaw) * Math.cos(P)); const d2 = Math.max(1.2, full * .8);
+          if (firstHit(camFrom, v2, d2 + .2) > d2 + .1) { camPos.copy(camFrom).addScaledVector(v2, d2); ok = true; break; } }
+        if (!ok) camPos.copy(camFrom).addScaledVector(camDir, Math.max(.6, hd - .18)); }
+    }
     camera.position.copy(camPos);
   }
   function size() {
@@ -834,6 +879,19 @@ export function init(root) {
   // The stream receivers stand on each island's rim (added with the streams,
   // outside the dress group the scan above walks): give each its .15 post.
   isles.forEach((g, i) => { const rc = g.userData.receiver; if (rc) colliders[i].push([rc.position.x, rc.position.z, .15 * rc.scale.x]); });
+  // The esports stage: its floor is walkable, but the raised parts (desk,
+  // screen frame, riser) only had small circles, so the lap walked through
+  // them. Cover the raised part (above .08) with one circle.
+  isles.forEach((g, i) => { const st = g.getObjectByName('EsportsCorner'); if (!st) return; g.updateMatrixWorld(true); const v = new THREE.Vector3(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    st.traverse(o => { if (!o.isMesh || !/Static$/.test(o.name)) return; const pos = o.geometry.attributes.position; for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld); g.worldToLocal(v); if (v.y > .08 && v.y < .6) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } } });
+    if (x1 > x0) colliders[i].push([(x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 * .85]); });
+  // The tinker desk is a long board set at a slant: one circle at its middle
+  // left its ends open, so the owl walked under the top (lap check). Add a
+  // circle near each end of the middle plank, in island space.
+  isles.forEach((g, i) => { let pl = null; g.traverse(o => { if (!pl && o.isMesh && o.name === 'TinkerDeskPlank1') pl = o; }); if (!pl) return;
+    pl.geometry.computeBoundingBox(); const bb = pl.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), ax = sz.x >= sz.z ? 'x' : 'z', half = Math.max(sz.x, sz.z) / 2;
+    g.updateMatrixWorld(true); const ends = [-1, 1].map(sgn => { const q = c.clone(); q[ax] += sgn * half; return g.worldToLocal(pl.localToWorld(q)); }), mid = ends[0].clone().add(ends[1]).multiplyScalar(.5);
+    for (const e of ends) { const d = e.clone().sub(mid); d.y = 0; const L = d.length(); if (L > .3) e.copy(mid).addScaledVector(d, (L - .18) / L); colliders[i].push([e.x, e.z, .2]); } });
   // The tinker ring is a pickup the owl walks into and then carries: it never
   // blocks a tap or reads as a solid (lap check), so it takes no ray hits.
   scene.traverse(o => { if (o.isMesh && /^Ring(Static|Strip)?$/.test(o.name)) o.raycast = () => {}; });
@@ -993,8 +1051,12 @@ export function init(root) {
     // (Evaluator r2: phone taps on the career rings missed or opened the
     // neighbour).
     { const rr = canvas.getBoundingClientRect(), tx = e.clientX - rr.left, ty = e.clientY - rr.top, lim = e.pointerType === 'mouse' ? 22 : 44; let near = null, nd = lim;
-      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; v.copy(x.world); v.y += .45; v.project(camera); if (v.z >= 1) continue;
-        const d = Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty); if (d < nd) { nd = d; near = x; } }
+      // Measure to the ring on the ground and to its marker above it, nearest
+      // counts: a tap on a far ring's disc must not go to a nearer ring whose
+      // hit column stands in front of it (QA-36: Nowcast behind Quack Query).
+      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; let d = 1e9;
+        for (const hy of [.04, .45]) { v.copy(x.world); v.y += hy; v.project(camera); if (v.z >= 1) continue; d = Math.min(d, Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty)); }
+        if (d < nd) { nd = d; near = x; } }
       if (near && mode === 'walk') { walkToExhibit(near); return; } }
     // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
     if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
@@ -1073,7 +1135,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
