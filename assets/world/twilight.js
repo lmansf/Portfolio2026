@@ -372,7 +372,8 @@ ${kind === 'pool' ? `  vec2 c = vU*2.-1.; float r = length(c);
   col = mix(col, foam, smoothstep(.55, 1., y) * .6);                // breaking up into spray
   float lane = smoothstep(.82, 1., sin(x * 19. + n(vec2(x*3., y*2. - t*1.6))*3.)*.5 + .5);
   col = mix(col, foam, lane * .45);                                 // lighter streaks scrolling down
-  float a = side * (1. - smoothstep(.5, 1., y + (streak - .5) * .3)) * .9;` : `col = mix(col, foam, (1. - side) * .7);
+  float a = side * (1. - smoothstep(.5, 1., y + (streak - .5) * .3)) * .9;
+  a *= smoothstep(.2, .5, n(vec2(x*7., y*6. - t*2.4)) + (1. - y) * .75);  // lower down the sheet tears into ribbons and drops` : `col = mix(col, foam, (1. - smoothstep(0., .22, x + (n(vec2(y*14. - t*.8, 1.)) - .5) * .1) * smoothstep(1., .78, x - (n(vec2(y*14. - t*.8, 7.)) - .5) * .1)) * .75); // broken foam along both banks
   float a = smoothstep(0., .08, x) * smoothstep(1., .92, x) * .95;`}
   gl_FragColor = vec4(col, a);`}
 }` });
