@@ -126,7 +126,12 @@ export function setScreen(mesh, tex) {
   tex.flipY = false; tex.needsUpdate = true;
   mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
 }
-export function ringModel() { const g = prop('Ring'); if (g) g.userData.live = true; return g; }
+export function ringModel() {
+  const g = prop('Ring'); if (!g) return null; g.userData.live = true;
+  // A warm strip, so the glow doesn't fight the gold (Art Director, r1 review).
+  const strip = find(g, 'RingStrip'); if (strip) { strip.material = strip.material.clone(); strip.material.color.set('#ffcf7a'); }
+  return g;
+}
 
 // ── Career island, in path order ──
 export function esportsCorner() { const g = prop('EsportsCorner'); if (g) g.userData = { screens: ['EsportsCornerScreen', 'EsportsCornerMonScreen'].map(n => find(g, n)).filter(Boolean) }; return g; }
@@ -158,6 +163,9 @@ function swapLanterns(g) {
     const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false;
     o.children.filter(c => c.isMesh).forEach(c => { c.visible = false; });
     o.add(L); o.userData.cp = true;
+    // The old lantern's point light sat right under the new iron cap and washed
+    // it pale pink; move it into the glass.
+    if (o.userData.light && L.userData.lamp) o.userData.light.position.set(L.userData.lamp.position.x, L.userData.lamp.position.y - .145, 0);
     // world.js dims or lights the lantern through userData.bulb.
     if (L.userData.glass) o.userData.bulb = L.userData.glass;
   });
@@ -207,6 +215,8 @@ export function dressProps(id, g) {
         else if (c.userData.noCollide) for (const d of [...c.children]) if (!(d.material && d.material.isShaderMaterial)) c.remove(d); // keep the light lanes, drop floor screens and strings
       }
       g.add(city);
+      // An iron garden lantern doesn't belong in the future city (Art Director, r1 review).
+      for (const c of [...g.children]) if (c.userData.lantern) g.remove(c);
       // The city's holo screens carry the same live charts world.js redraws.
       u.screens = city.userData.screens.map(sc => { const tex = twScreen(sc.kind); setScreen(sc.mesh, tex); return tex; });
       u.city = city;
