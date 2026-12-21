@@ -354,7 +354,7 @@ export function init(root) {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
     const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
       : def.id === 'about' ? (() => { const ORDER = ['esports', 'zootampa', 'itpos', 'resume', 'credentials', 'contact'], st = EXHIBITS.filter(e => e.isle === 'about').sort((a, b) => (ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99).map(e => e.at); // résumé path in career order (review 14): esports, zoo gate, IT/POS, credentials and postbox; follows the stations wherever they're placed
-          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true }; })()
+          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
@@ -405,9 +405,18 @@ export function init(root) {
       g.add(rc); g.updateMatrixWorld(true); g.userData.receiver = rc;
       end = (rc.userData.port || rc).getWorldPosition(new THREE.Vector3());
     } else end = g.localToWorld(new THREE.Vector3(hl.x * rimR, .7, hl.z * rimR));
-    const mid = hubTop.clone().lerp(end, .5); mid.y += 2.2 + hubTop.distanceTo(end) * .12;
+    // Low arc (review 27, Art Director): it falls from the HQ crown over the hub
+    // and crosses the gap low and level, never above the rims' 1.2 r, so at a
+    // walk camera it arrives behind the island rather than across the frame;
+    // bend sideways until the path's footprint keeps clear of every other
+    // island (and of this one's walkable middle).
+    const side = new THREE.Vector3(end.z - hubTop.z, 0, hubTop.x - end.x).normalize();
+    const curveFor = off => { const m = hubTop.clone().lerp(end, .35).addScaledVector(side, off); m.y = end.y + .15; /* drops off the crown near the hub, then runs low and level into the receiver */ return new THREE.QuadraticBezierCurve3(hubTop, m, end); };
+    const overLand = c => { let bad = 0; for (let k = 2; k < 39; k++) { const p = c.getPoint(k / 40); ISLANDS.forEach((o, j) => { const q = isles[j].position, rr = Math.hypot(p.x - q.x, p.z - q.z);
+      if (j === i ? rr < o.r * .8 : j === 0 ? (k > 12 && rr < o.r * .95) : rr < o.r + .3) bad++; }); } return bad; };
+    let curve = curveFor(0), worst = overLand(curve); for (const off of [1, -1, 2, -2, 3, -3, 4, -4]) { if (!worst) break; const c = curveFor(off), b = overLand(c); if (b < worst) { curve = c; worst = b; } }
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
     streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
   });
   // Clouds below and among the islands.

@@ -283,9 +283,10 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
       const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
       p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals();
     // painted lip: the turf darkens to grass shadow #173f45 as it rolls over the edge (ratio to the grass texture's #4a9a85)
-    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53], lift = opts.lawn === true ? [1.45, 1.16, 1.13] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
+    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53], lift = opts.lawn === true ? [1.25, 1.18, 1.34] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
     for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getZ(i)) / r, k = Math.min(1, Math.max(0, (d - .955) / .045) + Math.max(0, -p.getY(i)) * 4);
-      for (let j = 0; j < 3; j++) c[i * 3 + j] = lift[j] + (lip[j] - lift[j]) * Math.min(1, k); }
+      let lf = lift; if (opts.cool) { const [cx, cz, cr] = opts.cool, w = Math.max(0, 1 - Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) / cr); if (w > 0) { const s = w * w * (3 - 2 * w); lf = lift.map((v, j) => v * (1 + ([-.36, -.24, .04][j]) * s)); } } // cool a warm bake pool back toward #2f7a6a
+      for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
     top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
   g.add(rimTufts(r, seed));
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
