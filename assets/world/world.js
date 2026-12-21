@@ -385,15 +385,21 @@ export function init(root) {
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
   }
   // Data streams: from the hub's tower to every other island, flowing.
+  const streamEnds = [];
   const streamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.85,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.18 + a*.8)*edge); }' });
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
   for (const d of ISLANDS.slice(1)) {
-    const end = new THREE.Vector3(...d.pos).add(new THREE.Vector3(0, d.id === 'oak' ? 1.2 : .9, 0));
+    // Land the stream at the island's rim on the hub's side (QA-33), not over
+    // its centre where its light streak crossed the hero shots.
+    const c0 = new THREE.Vector3(...d.pos), toHub = new THREE.Vector3(hubTop.x - c0.x, 0, hubTop.z - c0.z).normalize();
+    const end = c0.clone().addScaledVector(toHub, d.r * .9).add(new THREE.Vector3(0, .35, 0));
     const mid = hubTop.clone().lerp(end, .5); mid.y += 2.2 + hubTop.distanceTo(end) * .12;
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .045, 6), streamMat));
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(.09, 14, 10), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false })); cap.position.copy(end); scene.add(cap);
+    // End: a small soft cyan glow in place of the old unlit cream ball (QA-33),
+    // fading out within about 1.5 of the camera.
+    if (typeof FX.wisp === 'function') { const w = FX.wisp('data', .26); w.position.copy(end); w.userData.op = .6; w.material.opacity = .6; scene.add(w); streamEnds.push(w); }
   }
   // Clouds below and among the islands.
   const clouds = [];
@@ -1004,7 +1010,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; for (const w of streamEnds) { const dc = w.position.distanceTo(camera.position); w.material.opacity = w.userData.op * (.75 + .25 * Math.sin(t * 2 + w.position.x)) * Math.min(1, Math.max(0, (dc - .6) / .9)); } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
