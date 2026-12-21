@@ -54,9 +54,9 @@ export const TEX = {
     x.globalAlpha = 1; })),
   // Future paving for the data city: smooth lavender-slate slabs, soft bevels,
   // thin cool seams, an occasional lit inlay. No cobbles under a future city.
-  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.cliff[2]; x.fillRect(0, 0, w, h);
+  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[2]; x.fillRect(0, 0, w, h);
     const S = 64; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const px = c * S + 2, py = r * S + 2, k = sr();
-      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#625b82' : TW.cliff[1]); g.addColorStop(1, k < .3 ? TW.cliff[1] : '#4b4568'); x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
+      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#9a93b4' : TW.stone[1]); g.addColorStop(1, k < .3 ? TW.stone[1] : '#6a6390'); // lit by the baked plaza light, so start from the stone ramp x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
       x.strokeStyle = 'rgba(184,178,201,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 4, py + 3); x.lineTo(px + S - 9, py + 3); x.stroke(); }
     strokes(x, w, h, ['#6a6390', '#4b4568'], 60, 40, 6, .12);
     x.strokeStyle = 'rgba(127,214,239,.45)'; x.lineWidth = 1.2; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
