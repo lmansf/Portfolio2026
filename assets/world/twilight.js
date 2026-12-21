@@ -277,11 +277,15 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const band = add(g, bg, PM('soil', { emissive: '#ffffff', emissiveIntensity: .35, emissiveMap: TEX.soil().map })); band.castShadow = false; // painted soil keeps its colour in shade
   if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
     g.add(cityLanes(r, opts.lanes || [])); }
-  const base = model(Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA');
-  if (base) { // modelled at radius 1, top ring at 0; tucked under the earth band
+  const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod');
+  if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
-    const m = base.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); base.material = m;
-    base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; g.add(base);
+    const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
+    // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
+    let base = hi;
+    if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
+      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); } }
+    base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base);
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
     add(g, soft(lathe(pts, 40), .07, f * 1.6), PM('cliff'));
