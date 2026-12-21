@@ -101,3 +101,23 @@ export function burst(parent, at, color = '#ffe2a3', n = 28) {
     return true;
   };
 }
+
+// A small soft wisp for project spots that have no glowing object of their own (review 20):
+// additive, no hard edge, about 40% of the old orb, bobbing gently. Colour by island accent.
+// Use: const w = wisp('about'); group.add(w); w.position.set(x, y, z); each frame w.userData.tick(t).
+export const WISP_COLORS = { data: '#c9f4ff', workshop: '#ffb347', oak: '#ffb347', about: '#ffd27a' };
+let wispTex = null;
+function wispTexture() {
+  if (wispTex) return wispTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(.6, 'rgba(255,255,255,.12)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); wispTex = new THREE.CanvasTexture(c); wispTex.colorSpace = THREE.SRGBColorSpace; return wispTex;
+}
+export function wisp(isle = 'data', size = .12) // the old orb is r .07; the wisp's visible core is about 40% of it {
+  const m = new THREE.SpriteMaterial({ map: wispTexture(), color: WISP_COLORS[isle] || isle, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85, toneMapped: false });
+  const s = new THREE.Sprite(m); s.scale.setScalar(size); s.renderOrder = 4; s.userData.live = true; // live: kept out of the light bake
+  const seed = Math.random() * 6.28; let y0 = null;
+  s.userData.tick = t => { if (y0 === null) y0 = s.position.y; s.position.y = y0 + Math.sin(t * 1.6 + seed) * .03; m.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; };
+  return s;
+}
