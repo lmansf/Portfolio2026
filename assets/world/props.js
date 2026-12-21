@@ -62,21 +62,56 @@ function mergeStatic(g, keep) {
   const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map(), drop = [];
   const kept = o => { for (let p = o; p && p !== g; p = p.parent) if (keep.test(p.name)) return true; return false; };
   g.traverse(o => {
-    if (!o.isMesh || kept(o) || o.children.length) return;
+    if (!o.isMesh || kept(o)) return;
     const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    const key = o.material.uuid + '|' + Object.keys(geo.attributes).sort().join() + '|' + !!geo.index;
+    const m = o.material;
+    if (!m.map) for (const a of Object.keys(geo.attributes)) if (!/^(position|normal|color)$/.test(a)) geo.deleteAttribute(a);   // uv is unused without a map
+    // Bucket by what the material looks like, not by its object: the loader and
+    // prep() hand out one material per mesh, which left the city at ~80 draws
+    // (round 3 Performance: phone map 382 draw calls).
+    const look = [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.roughness, m.metalness, m.vertexColors, m.toneMapped, m.side, m.transparent, m.opacity, m.flatShading,
+      m.map && m.map.uuid, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join();
+    const attrs = Object.entries(geo.attributes).map(([k, v]) => k + v.itemSize + v.array.constructor.name + v.normalized).sort().join();
+    const key = look + '|' + attrs + '|' + !!geo.index;
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [], shadow: o.castShadow }); buckets.get(key).geos.push(geo); drop.push(o);
   });
+  // A merged mesh may carry children (pivots, screens, other parts): hand any
+  // that aren't merged themselves to g, where they keep their world pose.
+  const gone = new Set(drop);
+  for (const o of drop) for (const ch of [...o.children]) if (!gone.has(ch)) g.attach(ch);
   for (const o of drop) o.parent.remove(o);
   for (const { mat, geos, shadow } of buckets.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = shadow; m.receiveShadow = true; m.name = g.name + 'Static'; g.add(m); }
   return g;
 }
+// Merge the already-merged static parts of several placed props into one set
+// of meshes under g (one per look). Only meshes named ...Static that are direct
+// children of each root, so moving parts, screens and colliders stay as they are.
+function mergeAcross(g, roots, name) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map(), drop = [];
+  for (const r of roots) { if (!r) continue; for (const o of r.children) {
+    if (!o.isMesh || !/Static$/.test(o.name)) continue;
+    const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)), m = o.material;
+    const look = [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.roughness, m.metalness, m.vertexColors, m.toneMapped, m.side, m.transparent, m.opacity, m.flatShading,
+      m.map && m.map.uuid, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join();
+    const attrs = Object.entries(geo.attributes).map(([k, v]) => k + v.itemSize + v.array.constructor.name + v.normalized).sort().join();
+    const key = look + '|' + attrs + '|' + !!geo.index;
+    if (!buckets.has(key)) buckets.set(key, { mat: m, geos: [], shadow: o.castShadow }); buckets.get(key).geos.push(geo); drop.push(o);
+  } }
+  for (const o of drop) o.parent.remove(o);
+  for (const { mat, geos, shadow } of buckets.values()) { const mm = new THREE.Mesh(mergeGeometries(geos), mat); mm.castShadow = shadow; mm.receiveShadow = true; mm.name = name; mm.userData.noCollide = true; g.add(mm); }
+}
+// Moving parts that hold several static meshes: merge inside the pivot so it
+// still moves as one (round 3 Performance: phone map 382 draw calls, cap 300).
+// The regex keeps the parts code finds by name.
+const SUBMERGE = [['LanternLamp', /Glass/], ['ZooGateSpinner0', /(?!)/], ['ZooGateSpinner1', /(?!)/], ['TinkerDeskMonitor', /Screen|Led/]];
 const KEEP = {
-  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
+  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
+for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { const k = r.getObjectByName(n); if (k && !k.isMesh) mergeStatic(k, protect); }
 // The city kit is merged as one group (its roots never move on their own).
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
@@ -158,7 +193,12 @@ const ACCENT = { data: '#7fd6ef', workshop: '#ffb347', oak: '#ffb347', about: '#
 export function streamReceiver(isle = 'data') {
   const g = prop('StreamReceiver'); if (!g) return null;
   const c = new THREE.Color(ACCENT[isle] || isle);
-  for (const n of ['StreamReceiverGlow', 'StreamReceiverInner']) { const m = find(g, n); if (m) { m.material = m.material.clone(); m.material.color.copy(c).multiplyScalar(n.endsWith('Glow') ? .8 : 1); } }
+  // Glow and inner orb share one material and one draw (round 3 Performance).
+  const gl = find(g, 'StreamReceiverGlow'), inr = find(g, 'StreamReceiverInner');
+  if (gl) { gl.material = gl.material.clone(); gl.material.color.copy(c).multiplyScalar(.9); }
+  if (gl && inr) { g.updateMatrixWorld(true); const geo = inr.geometry.clone().applyMatrix4(new THREE.Matrix4().copy(gl.matrixWorld).invert().multiply(inr.matrixWorld));
+    const a = gl.geometry.clone(); for (const k of Object.keys(a.attributes)) if (!geo.attributes[k]) a.deleteAttribute(k); for (const k of Object.keys(geo.attributes)) if (!a.attributes[k]) geo.deleteAttribute(k);
+    const mg = mergeGeometries(a.index && geo.index ? [a, geo] : [a.index ? a.toNonIndexed() : a, geo.index ? geo.toNonIndexed() : geo]); if (mg) { gl.geometry = mg; inr.parent.remove(inr); } }
   const port = find(g, 'StreamReceiverPort'); g.userData = { port, orb: find(g, 'StreamReceiverGlow'), accent: c, colliders: [[0, 0, .15]] };
   return g;
 }
@@ -239,6 +279,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
   // ways). It then turns to face its own ring. (Review 22 clock face; A&G
   // 05:05: the owl stopped short of esports.)
   const ids = CAREER.filter(k => ring[k]), out = {}, placedCols = [], P2 = (x, z) => new THREE.Vector2(x, z);
+  // The lawn's edge grows with the island (round 4 L1: larger islands): at least
+  // the old .86 r, and always .75 past the farthest career ring.
+  const EDGE_ = Math.max(EDGE, ...ids.map(k => ring[k].length() + .75));
   const rings = Object.values(ring), walks = [];
   for (const k of ids) walks.push([LAND, ring[k]], [EAST, ring[k]]);
   for (let i = 0; i + 1 < ids.length; i++) walks.push([ring[ids[i]], ring[ids[i + 1]]]);
@@ -261,7 +304,7 @@ export function careerStations(list = EXHIBITS, tree = null) {
       let bad = 0;
       for (const [x, z, r] of C) {
         const v = P2(x, z);
-        if (v.length() + r > EDGE + .1) bad += 3;
+        if (v.length() + r > EDGE_ + .1) bad += 3;
         if (v.distanceTo(TREE) < r + .5) bad += 3;
         for (const R of rings) if (v.distanceTo(R) < r + .2) bad += 3;
         for (const [A, B] of walks) if (dSeg(v, A, B) < r + .14) bad += 1;
@@ -277,9 +320,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
 }
 const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
 function swapLanterns(g) {
-  const found = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
+  const found = [], made = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
   found.forEach(o => {
-    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false;
+    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false; made.push(L);
     o.children.filter(c => c.isMesh).forEach(c => { c.visible = false; });
     o.add(L); o.userData.cp = true;
     // The old lantern's point light sat right under the new iron cap and washed
@@ -288,6 +331,9 @@ function swapLanterns(g) {
     // world.js dims or lights the lantern through userData.bulb.
     if (L.userData.glass) o.userData.bulb = L.userData.glass;
   });
+  // The posts, caps and brackets of every lantern on this island in one draw per
+  // look (round 3 Performance); the swinging lamp and its glass stay separate.
+  if (made.length > 1) mergeAcross(g, made, 'LanternsStatic');
 }
 export function dressProps(id, g) {
   if (!hasProps()) return;
@@ -421,10 +467,12 @@ export function dressProps(id, g) {
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
     u.gate = Z; u.pb = M;
     // Gate globe lamps: the island's brightest point (round 4 bar 3), a soft additive halo on each.
-    if (Z) for (const n of ['ZooGateGlobeL', 'ZooGateGlobeR']) { const gl = find(Z, n); if (!gl) continue;
+    // The globes are merged into the gate's static glow (draw calls), so the halos sit at their spots in the gate's frame.
+    if (Z) for (const [n, x] of [['ZooGateGlobeL', -.5], ['ZooGateGlobeR', .5]]) {
       const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .9 }));
-      H.scale.setScalar(.34); H.name = n + 'Halo'; H.userData.noCollide = true; gl.add(H); }
+      H.scale.setScalar(.34); H.position.set(x, .925, 0); H.name = n + 'Halo'; H.userData.noCollide = true; Z.add(H); }
     u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M, spots: st };
+    mergeAcross(g, [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
   }
   swapLanterns(g);
 }
