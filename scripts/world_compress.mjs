@@ -1,6 +1,6 @@
 // Meshopt-compress a glb WITHOUT quantization (quantization moved geometry scale onto nodes and broke
 // code that reads vertex positions). Usage: node scripts/world_compress.mjs in.glb out.glb
-// Needs @gltf-transform/core, extensions, functions and meshoptimizer. Not wired in yet: see qa/pipeline-compression.md.
+// Needs @gltf-transform/core, extensions, functions and meshoptimizer. The world loads every glb through assets/world/gltf.js. See qa/export-guide.md.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { reorder } from '@gltf-transform/functions';
