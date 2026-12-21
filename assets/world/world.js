@@ -139,15 +139,16 @@ function workshop() {
   }
   g.add(shed);
   // Antenna with pulsing Wi-Fi rings, for the cat finder.
-  const mast = new THREE.Group(); mast.position.set(.95, 0, -.75);
+  const WS = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1; // v2: stations follow their spread rings (C&P 16:40)
+  const mast = new THREE.Group(); mast.position.set(.95 * WS, 0, -.75 * WS);
   tadd(mast, new THREE.CylinderGeometry(.025, .04, 1.3, 10), SM(TW.metal, { metalness: .5, roughness: .4 }), 0, .65, 0);
   tadd(mast, new THREE.SphereGeometry(.05, 12, 10), new THREE.MeshBasicMaterial({ color: TW.spirit[1], toneMapped: false }), 0, 1.32, 0);
   const rings = [];
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.2, .012, 6, 24, Math.PI * .8), new THREE.MeshBasicMaterial({ color: TW.spirit[1], transparent: true, toneMapped: false })); t.name = 'WifiRing'; t.position.y = 1.32; t.rotation.z = Math.PI * .1; rings.push(t); mast.add(t); t.userData.live = true; }
   g.add(mast);
-  const c = cat(); c.position.set(.25, 0, .65); c.rotation.y = -.6; g.add(c); c.userData.live = true;
+  const c = cat(); c.position.set(.25 * WS, 0, .65 * WS); c.rotation.y = -.6; g.add(c); c.userData.live = true;
   // The tinker desk: Owl OS on a brass-framed screen, and the ring beside it.
-  const desk = new THREE.Group(); desk.position.set(.45, 0, .2); desk.rotation.y = -.75; desk.scale.setScalar(.95); g.add(desk);
+  const desk = new THREE.Group(); desk.position.set(.45 * WS, 0, .2 * WS); desk.rotation.y = -.75; desk.scale.setScalar(.95); g.add(desk);
   const rect = (w, h) => { const r = new THREE.Shape(); r.moveTo(-w, -h); r.lineTo(w, -h); r.lineTo(w, h); r.lineTo(-w, h); r.lineTo(-w, -h); return r; };
   const top = tadd(desk, new THREE.ExtrudeGeometry(rect(.5, .25), { depth: .05, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3 }), PM('wood'), 0, .55, 0); top.rotation.x = -Math.PI / 2;
   const leg = lathe([[0, 0], [.05, 0], [.045, .06], [.03, .15], [.045, .3], [.03, .45], [.04, .52], [0, .52]], 12);
@@ -1147,6 +1148,7 @@ export function init(root) {
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
     dragNow = false; const d = down; down = null; if (!d || d.moved > 6) return;
+    if (card.classList.contains('open') && !card.dataset.ducked) { card.classList.remove('open'); const hd = card.querySelector('.tw-card__head'); if (hd) hd.setAttribute('aria-expanded', 'false'); } // a tap on the world folds the card, so rings under it can be reached (Playtester 19:01)
     const h = pick(e), xh = pickExhibit();
     // A finger-sized tap area: a tap within about 44 px (touch) or 22 px (mouse)
     // of a ring on this island picks the nearest such ring on screen, so a ring
@@ -1243,7 +1245,7 @@ export function init(root) {
     if (catIsle) { // the cat's clip (Animator): walks its circle, stops to sit a while, tail always going
       const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
       cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; // eases into and out of the walk, no jump where it starts again
-      const a = cu.a; catIsle.position.set(.05 + Math.cos(a) * .6, Math.abs(Math.sin(t * 9)) * .012 * cu.w, .25 + Math.sin(a) * .6); catIsle.rotation.y = -a;
+      const a = cu.a; const cs = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1; catIsle.position.set(.05 * cs + Math.cos(a) * .6, Math.abs(Math.sin(t * 9)) * .012 * cu.w, .25 * cs + Math.sin(a) * .6); catIsle.rotation.y = -a;
       if (cu.tail && cu.tail0) { cu.tail.rotation.y = cu.tail0.y + Math.sin(t * (2 + 2.5 * cu.w)) * (.25 + .15 * (1 - cu.w)); cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w); } }
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });

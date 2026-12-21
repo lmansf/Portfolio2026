@@ -35,7 +35,8 @@ body{background:#3d3a66;color:var(--ink);font:400 16.5px/1.55 "Schibsted Grotesk
 .tw-links a{min-height:44px;display:inline-flex;align-items:center;padding:0 15px;border-radius:12px;font-weight:600;text-decoration:none;background:#f1ede3;transition:transform .3s cubic-bezier(.2,.9,.3,1.4)}
 .tw-links a:first-child{background:var(--ink);color:#fff}
 .tw-links a:hover{transform:translateY(-2px)}
-.tw-stops{position:absolute;z-index:3;left:0;right:0;bottom:78px;display:flex;align-items:center;gap:8px;padding:0 clamp(14px,3vw,36px)}
+.tw-stops{position:absolute;z-index:3;left:0;right:0;bottom:78px;display:flex;align-items:center;gap:8px;padding:0 clamp(14px,3vw,36px);pointer-events:none}
+.tw-stops button{pointer-events:auto} /* only the buttons take taps; the strip between them passes taps to the world (Playtester 19:01) */
 .tw-stops ol{display:flex;gap:6px;list-style:none;margin:0;padding:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tw-stops ol::-webkit-scrollbar{display:none}
 .tw-stops li{flex:none}
@@ -51,7 +52,9 @@ body{background:#3d3a66;color:var(--ink);font:400 16.5px/1.55 "Schibsted Grotesk
 .tw-toast.on{opacity:1;transform:translate(-50%,0)}
 .tw-label{position:absolute;z-index:2;left:0;top:0;transform:translate(-50%,-100%);padding:6px 11px;border-radius:999px;background:rgba(255,253,248,.92);font:600 13px/1 "Schibsted Grotesk",sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px -6px rgba(16,40,60,.45);transition:opacity .3s}
 @media(max-width:760px){
-  .tw-top nav a:not(:nth-child(2)){display:none}
+  .tw-top nav{display:grid;grid-template-columns:auto auto;gap:6px} /* Map over Résumé, Classic view beside both (Playtester 19:01: Résumé one tap from landing) */
+  .tw-top nav .tw-classic{grid-column:2;grid-row:1/span 2}.tw-top nav a,.tw-top nav button{padding:0 10px;justify-content:center}.tw-id{max-width:172px}
+  .tw-top nav a:not(:nth-child(2)):not(:nth-child(3)){display:none}
   .tw-id b{font-size:17px}.tw-id span{font-size:14px}
   .tw-card{left:10px;right:10px;width:auto;bottom:128px;max-height:38svh;padding:16px 18px}
   .tw-stops{bottom:70px;padding:0 10px}
@@ -74,7 +77,7 @@ body{background:#3d3a66;color:var(--ink);font:400 16.5px/1.55 "Schibsted Grotesk
 .tw-where i{width:10px;height:10px;border-radius:50%}
 .tw-top nav a.tw-classic{background:#1d1f24;color:#fff}
 @media(max-width:1180px){.tw-where,.tw-where.on{left:clamp(14px,3vw,36px);transform:none;top:100px}}
-@media(max-width:760px){.tw-where,.tw-where.on{top:112px;font-size:14px}}
+@media(max-width:760px){.tw-where,.tw-where.on{top:124px;font-size:14px}}
 /* Page chrome for /world */
 body.world{margin:0;overflow:hidden}
 .world-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
