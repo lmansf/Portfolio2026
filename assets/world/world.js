@@ -72,7 +72,9 @@ function scatter(g, r, n, avoid = [], id) {
   for (let i = 0; i < n; i++) {
     const a = rnd() * 6.28, d = r * (.55 + rnd() * .38), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
-    const k = rnd(), o = k < .35 ? twTree(.42 + rnd() * .22) : (k < .65 ? twBush(.9) : twRock(.8));
+    const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
+    if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
+    const o = k < .35 ? twTree(open ? .38 : .42 + rnd() * .22) : (k < .65 ? twBush(open ? .6 : .9) : twRock(.8)); if (open && k < .35) g.userData.edgeTree = true;
     o.position.set(x, 0, z); o.rotation.y = rnd() * 6; g.add(o);
   }
 }
@@ -351,10 +353,10 @@ export function init(root) {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
     const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
       : def.id === 'about' ? (() => { const st = EXHIBITS.filter(e => e.isle === 'about').map(e => e.at).sort((a, b) => a[0] - b[0]); // résumé path: a worn path station to station, grass kept off each station
-          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]) }; })()
-      : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def).map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward each island
+          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true }; })()
+      : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0));
+    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : 1)); // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
