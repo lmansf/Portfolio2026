@@ -34,9 +34,9 @@ function prep(scene) {
   scene.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material;
-    if (/^glow/.test(m.name)) {
+    if (/^(x_)?glow/.test(m.name)) {   // x_: materials appended by glbappend.py
       // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
-      if (/Arcade(Screen|Marquee)|LampGlow/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
+      if (/Arcade(Screen|Marquee)|LampGlow|LODGlow/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
       else if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
       o.castShadow = false;
     } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
@@ -62,26 +62,63 @@ function mergeStatic(g, keep) {
   const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map(), drop = [];
   const kept = o => { for (let p = o; p && p !== g; p = p.parent) if (keep.test(p.name)) return true; return false; };
   g.traverse(o => {
-    if (!o.isMesh || kept(o) || o.children.length) return;
+    if (!o.isMesh || kept(o)) return;
     const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    const key = o.material.uuid + '|' + Object.keys(geo.attributes).sort().join() + '|' + !!geo.index;
+    const m = o.material;
+    if (!m.map) for (const a of Object.keys(geo.attributes)) if (!/^(position|normal|color)$/.test(a)) geo.deleteAttribute(a);   // uv is unused without a map
+    // Bucket by what the material looks like, not by its object: the loader and
+    // prep() hand out one material per mesh, which left the city at ~80 draws
+    // (round 3 Performance: phone map 382 draw calls).
+    const look = [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.roughness, m.metalness, m.vertexColors, m.toneMapped, m.side, m.transparent, m.opacity, m.flatShading,
+      m.map && m.map.uuid, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join();
+    const attrs = Object.entries(geo.attributes).map(([k, v]) => k + v.itemSize + v.array.constructor.name + v.normalized).sort().join();
+    const key = look + '|' + attrs + '|' + !!geo.index;
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [], shadow: o.castShadow }); buckets.get(key).geos.push(geo); drop.push(o);
   });
+  // A merged mesh may carry children (pivots, screens, other parts): hand any
+  // that aren't merged themselves to g, where they keep their world pose.
+  const gone = new Set(drop);
+  for (const o of drop) for (const ch of [...o.children]) if (!gone.has(ch)) g.attach(ch);
   for (const o of drop) o.parent.remove(o);
   for (const { mat, geos, shadow } of buckets.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = shadow; m.receiveShadow = true; m.name = g.name + 'Static'; g.add(m); }
   return g;
 }
+// Merge the already-merged static parts of several placed props into one set
+// of meshes under g (one per look). Only meshes named ...Static that are direct
+// children of each root, so moving parts, screens and colliders stay as they are.
+function mergeAcross(g, roots, name) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map(), drop = [];
+  for (const r of roots) { if (!r) continue; for (const o of r.children) {
+    if (!o.isMesh || !/Static$/.test(o.name)) continue;
+    const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)), m = o.material;
+    const look = [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.roughness, m.metalness, m.vertexColors, m.toneMapped, m.side, m.transparent, m.opacity, m.flatShading,
+      m.map && m.map.uuid, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join();
+    const attrs = Object.entries(geo.attributes).map(([k, v]) => k + v.itemSize + v.array.constructor.name + v.normalized).sort().join();
+    const key = look + '|' + attrs + '|' + !!geo.index;
+    if (!buckets.has(key)) buckets.set(key, { mat: m, geos: [], shadow: o.castShadow }); buckets.get(key).geos.push(geo); drop.push(o);
+  } }
+  for (const o of drop) o.parent.remove(o);
+  for (const { mat, geos, shadow } of buckets.values()) { const mm = new THREE.Mesh(mergeGeometries(geos), mat); mm.castShadow = shadow; mm.receiveShadow = true; mm.name = name; mm.userData.noCollide = true; g.add(mm); }
+}
+// Moving parts that hold several static meshes: merge inside the pivot so it
+// still moves as one (round 3 Performance: phone map 382 draw calls, cap 300).
+// The regex keeps the parts code finds by name.
+const SUBMERGE = [['LanternLamp', /Glass/], ['ZooGateSpinner0', /(?!)/], ['ZooGateSpinner1', /(?!)/], ['TinkerDeskMonitor', /Screen|Led/]];
+// Round 5: RingPad left the keep list: code only reads its position (an empty that stays), so the
+// cushion and tassel fold into the desk's static meshes (workshop walk: two fewer draws).
 const KEEP = {
-  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
+  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
-  Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
+  Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, WifiMast: /(?!)/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
+for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { const k = r.getObjectByName(n); if (k && !k.isMesh) mergeStatic(k, protect); }
 // The city kit is merged as one group (its roots never move on their own).
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
@@ -113,6 +150,27 @@ export function cyberCity() {
   g.userData = { colliders: m.colliders,
     screens: m.screens.map(s => ({ mesh: find(g, s.mesh), kind: s.kind })).filter(s => s.mesh),
     streams: m.streams.map(n => find(g, n)).filter(Boolean) };
+  // Far city (round 5, Performance): while the owl is off the data island the city shows as
+  // CityLOD (city_lod.py: two draws, about 4.9k triangles instead of 11 draws and 13.8k), so the
+  // other islands' walk views stay under the phone caps. Up close, and in the map from the data
+  // island, nothing changes. Switched where the renderer updates matrices, so world.js needs no hook.
+  if (ROOTS.CityLOD) {
+    const far = ROOTS.CityLOD.clone(true); far.name = 'CityFar'; far.visible = false;
+    far.traverse(o => { if (o.isMesh) { o.userData.noCollide = true; o.castShadow = false; o.raycast = () => {}; } });
+    const near = [...g.children]; g.add(far);
+    let owl = null, r = 0, wasFar = false; const P = new THREE.Vector3(), C = new THREE.Vector3();
+    const umw = g.updateMatrixWorld.bind(g);
+    g.updateMatrixWorld = force => {
+      if (!owl) { let s = g; while (s.parent) s = s.parent; if (s !== g) owl = s.children.find(c => c.userData && c.userData.sculpted) || null; }
+      if (!r) for (let q = g; q; q = q.parent) if (q.userData && q.userData.def) { r = q.userData.def.r || 0; break; }
+      if (owl && r) {
+        owl.getWorldPosition(P); g.getWorldPosition(C); P.y = C.y = 0;
+        const isFar = P.distanceTo(C) > r + (wasFar ? .6 : 1);   // a little hysteresis at the rim
+        if (isFar !== wasFar) { wasFar = isFar; far.visible = isFar; for (const c of near) c.visible = !isFar; }
+      }
+      return umw(force);
+    };
+  }
   return g;
 }
 
@@ -137,7 +195,7 @@ export function setScreen(mesh, tex) {
 export function ringModel() {
   const g = prop('Ring'); if (!g) return null; g.userData.live = true;
   // A warm strip, so the glow doesn't fight the gold (Art Director, r1 review).
-  const strip = find(g, 'RingStrip'); if (strip) { strip.material = strip.material.clone(); strip.material.color.set('#ffcf7a'); }
+  const strip = find(g, 'RingStrip'); if (strip) { strip.material = strip.material.clone(); strip.material.color.set('#ffe2a3'); }   // lamp ramp (#ffcf7a was 13 dE off, round 4)
   return g;
 }
 
@@ -158,7 +216,12 @@ const ACCENT = { data: '#7fd6ef', workshop: '#ffb347', oak: '#ffb347', about: '#
 export function streamReceiver(isle = 'data') {
   const g = prop('StreamReceiver'); if (!g) return null;
   const c = new THREE.Color(ACCENT[isle] || isle);
-  for (const n of ['StreamReceiverGlow', 'StreamReceiverInner']) { const m = find(g, n); if (m) { m.material = m.material.clone(); m.material.color.copy(c).multiplyScalar(n.endsWith('Glow') ? .8 : 1); } }
+  // Glow and inner orb share one material and one draw (round 3 Performance).
+  const gl = find(g, 'StreamReceiverGlow'), inr = find(g, 'StreamReceiverInner');
+  if (gl) { gl.material = gl.material.clone(); gl.material.color.copy(c).multiplyScalar(.9); }
+  if (gl && inr) { g.updateMatrixWorld(true); const geo = inr.geometry.clone().applyMatrix4(new THREE.Matrix4().copy(gl.matrixWorld).invert().multiply(inr.matrixWorld));
+    const a = gl.geometry.clone(); for (const k of Object.keys(a.attributes)) if (!geo.attributes[k]) a.deleteAttribute(k); for (const k of Object.keys(geo.attributes)) if (!a.attributes[k]) geo.deleteAttribute(k);
+    const mg = mergeGeometries(a.index && geo.index ? [a, geo] : [a.index ? a.toNonIndexed() : a, geo.index ? geo.toNonIndexed() : geo]); if (mg) { gl.geometry = mg; inr.parent.remove(inr); } }
   const port = find(g, 'StreamReceiverPort'); g.userData = { port, orb: find(g, 'StreamReceiverGlow'), accent: c, colliders: [[0, 0, .15]] };
   return g;
 }
@@ -239,6 +302,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
   // ways). It then turns to face its own ring. (Review 22 clock face; A&G
   // 05:05: the owl stopped short of esports.)
   const ids = CAREER.filter(k => ring[k]), out = {}, placedCols = [], P2 = (x, z) => new THREE.Vector2(x, z);
+  // The lawn's edge grows with the island (round 4 L1: larger islands): at least
+  // the old .86 r, and always .75 past the farthest career ring.
+  const EDGE_ = Math.max(EDGE, ...ids.map(k => ring[k].length() + .75));
   const rings = Object.values(ring), walks = [];
   for (const k of ids) walks.push([LAND, ring[k]], [EAST, ring[k]]);
   for (let i = 0; i + 1 < ids.length; i++) walks.push([ring[ids[i]], ring[ids[i + 1]]]);
@@ -261,7 +327,7 @@ export function careerStations(list = EXHIBITS, tree = null) {
       let bad = 0;
       for (const [x, z, r] of C) {
         const v = P2(x, z);
-        if (v.length() + r > EDGE + .1) bad += 3;
+        if (v.length() + r > EDGE_ + .1) bad += 3;
         if (v.distanceTo(TREE) < r + .5) bad += 3;
         for (const R of rings) if (v.distanceTo(R) < r + .2) bad += 3;
         for (const [A, B] of walks) if (dSeg(v, A, B) < r + .14) bad += 1;
@@ -277,9 +343,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
 }
 const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
 function swapLanterns(g) {
-  const found = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
+  const found = [], made = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
   found.forEach(o => {
-    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false;
+    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false; made.push(L);
     o.children.filter(c => c.isMesh).forEach(c => { c.visible = false; });
     o.add(L); o.userData.cp = true;
     // The old lantern's point light sat right under the new iron cap and washed
@@ -288,6 +354,9 @@ function swapLanterns(g) {
     // world.js dims or lights the lantern through userData.bulb.
     if (L.userData.glass) o.userData.bulb = L.userData.glass;
   });
+  // The posts, caps and brackets of every lantern on this island in one draw per
+  // look (round 3 Performance); the swinging lamp and its glass stay separate.
+  if (made.length > 1) mergeAcross(g, made, 'LanternsStatic');
 }
 export function dressProps(id, g) {
   if (!hasProps()) return;
@@ -302,6 +371,14 @@ export function dressProps(id, g) {
       // The lamp's warm pool is painted into the planks' top (desk.py lamp_pool);
       // a stronger painted light makes it glow at dusk (Director 06:40).
       const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7, true); pm.set(o.material, m); } o.material = m; } });
+      // The three planks share that material, so draw them as one mesh, kept under
+      // the name TinkerDeskPlank1 (world.js reads its ends for the desk's colliders).
+      { const pls = []; D.traverse(o => { if (o.isMesh && /^TinkerDeskPlank\d$/.test(o.name)) pls.push(o); });
+        if (pls.length > 1 && pls.every(o => o.material === pls[0].material)) { const p1 = pls.find(o => o.name === 'TinkerDeskPlank1') || pls[0], par = p1.parent; D.updateMatrixWorld(true);
+          const inv = new THREE.Matrix4().copy(p1.matrixWorld).invert();
+          const geos = pls.map(o => { const gg = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(gg.attributes)) if (!/^(position|normal|color)$/.test(k)) gg.deleteAttribute(k); return gg; });
+          const mg = mergeGeometries(geos.every(gg => !!gg.index) ? geos : geos.map(gg => gg.index ? gg.toNonIndexed() : gg));
+          if (mg) { p1.geometry = mg; for (const o of pls) if (o !== p1) o.parent.remove(o); } } }
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
       // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
@@ -313,6 +390,11 @@ export function dressProps(id, g) {
         // a soft amber halo round the bulb so it reads as the island's hottest point (Director 05:44)
         const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .85 }));
         H.scale.setScalar(.16); H.renderOrder = 2; d.bulb.add(H);
+        // and a second halo of constant screen size, so from the island walk and
+        // close-up the lamp is still the brightest point (round 4 tinker bar 4);
+        // up close at the desk the first halo is larger and this one hides in it.
+        const F = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .8, sizeAttenuation: false }));
+        F.scale.setScalar(.045); F.renderOrder = 2; F.name = 'TinkerLampFarHalo'; d.bulb.add(F);
       }
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
@@ -345,12 +427,8 @@ export function dressProps(id, g) {
       shed.userData.cpDoor = true;
       let sz = 1; if (win && win.geometry) { win.geometry.computeBoundingBox(); sz = Math.sign((win.geometry.boundingBox.min.z + win.geometry.boundingBox.max.z) / 2) || 1; }
       const door = new THREE.Group(); door.name = 'ShedDoorPlanks'; door.position.set(-.2, .34, sz * .418); if (sz < 0) door.rotation.y = Math.PI;
-      const wood = ['#8a6450', '#7a5644', '#8f6a54', '#765240'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 }));
-      for (let i = 0; i < 4; i++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(.068, .42, .012), wood[i]); pl.position.set(-.108 + i * .072, 0, 0); door.add(pl); }
-      const brace = new THREE.MeshStandardMaterial({ color: '#5e4032', roughness: .85 });
-      for (const y of [-.12, .12]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.28, .04, .01), brace); b.position.set(0, y, .011); door.add(b); }
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(.016, 12, 8), new THREE.MeshStandardMaterial({ color: '#d4a84e', metalness: .7, roughness: .3 })); knob.position.set(.095, 0, .02); door.add(knob);
-      door.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+      // Planks, braces and knob: one Blender-built, vertex-painted mesh (extras.py ShedDoor; round 5, Models check 1).
+      const dm = prop('ShedDoor'); if (dm) { dm.traverse(o => { o.castShadow = false; }); door.add(dm); }
       shed.add(door);
     }
     const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
@@ -361,6 +439,12 @@ export function dressProps(id, g) {
       // Keep Environments' canopy and the door light; the hollow replaces the
       // trunk, the painted door, the arcade cabinet, the crow stub and the sign.
       for (const c of [...o.children]) { if (c.isLight || c.name === 'OakCanopy' || c.position.y > 2 || c === o.userData.egg) continue; o.remove(c); }
+      // The code-built crow on the canopy limb (two spheres and a cone, world.js oak()) becomes the
+      // Blender crow, same spot, beak the same way (+x). Round 5: Models check 1, Lighting 4 baked share.
+      for (const c of [...o.children]) if (!c.isMesh && c.position.y > 2 && c.children.length === 3 && c.children.every(m => m.isMesh && /^(Sphere|Cone)Geometry$/.test(m.geometry.type))) {
+        const K = crow(); if (!K) break; K.position.copy(c.position); K.position.y -= .09; K.rotation.y = Math.PI / 2; K.scale.setScalar(.9); K.name = 'OakCrow'; K.userData.noCollide = true;
+        o.remove(c); o.add(K); u.oakCrow = K; break;
+      }
       o.add(H);
       const frame = H.getObjectByName('HollowOakDoorFrame'); if (frame) frame.userData.oakEgg = true;
       if (o.userData.egg) o.userData.egg.position.set(-.16, .07, 1.25);
@@ -400,26 +484,34 @@ export function dressProps(id, g) {
     for (const c of [...g.children]) if (at(c, -1.25, .75) || at(c, -.95, .9) || at(c, -.35, 1.25)) g.remove(c); // flamingos and bench
     // The owl's perch stump read as a hole on the pink ring (review 16): same
     // spot and size, painted as a cut log with a pale ring-marked top.
+    // Round 5: the stump is Blender-built (extras.py: bark ridges, growth-ringed cut top, one mesh), same size and top height (.126).
     for (const c of [...g.children]) if (c.isMesh && at(c, .35, .35) && c.geometry.type === 'CylinderGeometry') {
-      const P = new THREE.Group(); P.position.copy(c.position); P.name = 'PerchStump';
-      const side = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .25, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#8a6450', roughness: .85, side: THREE.DoubleSide }));
-      const top = new THREE.Mesh(new THREE.CircleGeometry(.16, 20), new THREE.MeshStandardMaterial({ color: '#e6c79a', roughness: .8 })); top.rotation.x = -Math.PI / 2; top.position.y = .126;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(.07, .085, 20), new THREE.MeshStandardMaterial({ color: '#b98d63', roughness: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .128;
-      for (const m of [side, top, ring]) { m.castShadow = m.receiveShadow = true; P.add(m); }
+      const P = prop('PerchStump'); if (!P) continue;
+      P.position.copy(c.position); P.name = 'PerchStump';
       g.remove(c); g.add(P);
     }
     rm(u.gate); rm(u.pb);
     // where the home tree actually stands in this build (it may move; review gate r3)
     const ht = g.children.find(c => c.getObjectByName && (c.getObjectByName('HomeTrunk') || c.userData.nest));
+    // The nest box (the Easter egg's click target: its group keeps userData.egg) and the trunk's knot hole
+    // were kit.js boxes and circles; they become the Blender NestBox and TreeHollow, same poses (round 5).
+    if (ht && ht.userData.nest) {
+      const nb = ht.userData.nest, N = prop('NestBox');
+      if (N && nb.children.length && nb.children.every(c => c.isMesh && /^(Box|Circle)Geometry$/.test(c.geometry.type))) { for (const c of [...nb.children]) nb.remove(c); nb.add(N); }
+      const hole = ht.children.find(c => c.isMesh && c.geometry.type === 'CircleGeometry'), T = hole && prop('TreeHollow');
+      if (T) { T.position.copy(hole.position); T.rotation.copy(hole.rotation); ht.remove(hole); ht.add(T); }
+    }
     const st = careerStations(EXHIBITS, ht ? new THREE.Vector2(ht.position.x, ht.position.z) : null), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
     u.gate = Z; u.pb = M;
     // Gate globe lamps: the island's brightest point (round 4 bar 3), a soft additive halo on each.
-    if (Z) for (const n of ['ZooGateGlobeL', 'ZooGateGlobeR']) { const gl = find(Z, n); if (!gl) continue;
+    // The globes are merged into the gate's static glow (draw calls), so the halos sit at their spots in the gate's frame.
+    if (Z) for (const [n, x] of [['ZooGateGlobeL', -.5], ['ZooGateGlobeR', .5]]) {
       const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .9 }));
-      H.scale.setScalar(.34); H.name = n + 'Halo'; H.userData.noCollide = true; gl.add(H); }
+      H.scale.setScalar(.34); H.position.set(x, .925, 0); H.name = n + 'Halo'; H.userData.noCollide = true; Z.add(H); }
     u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M, spots: st };
+    mergeAcross(g, [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
   }
   swapLanterns(g);
 }
