@@ -66,18 +66,21 @@ export const EXHIBITS = [
   // the arrival so nothing prompts on landing; stations stand inside, toward the tree.
   // Characters & Props' stations stand about .5 behind
   // each ring and Environments' worn paths link them, both reading these spots.
-  { id: 'esports', isle: 'about', at: [-1.52, .49], title: 'Excel Esports', tag: '2019 to 2022',
+  // Career (review 25): an arc of radius about 1.4 round the point midway between the island centre and the landing,
+  // facing the landing, left to right from it: esports, ZooTampa, IT and POS, Résumé, contact. The middle ring is pulled
+  // in to .8 so its station (behind it, toward the moved home tree) stays clear of the trunk (centre (-1.36, -1.36), r .52).
+  { id: 'esports', isle: 'about', at: [-.78, 1.2], title: 'Excel Esports', tag: '2019 to 2022',
     text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
-  { id: 'zootampa', isle: 'about', at: [-1.76, -1.16], title: 'ZooTampa', tag: '2022 to 2024',
+  { id: 'zootampa', isle: 'about', at: [-1.22, .2], title: 'ZooTampa', tag: '2022 to 2024',
     text: 'Guest Engagement Guide, then Guest Engagement Coordinator: overhauled the department’s reporting, saving about four coordinator hours a week.',
     links: [['Résumé', '/resume']] },
-  { id: 'itpos', isle: 'about', at: [-.16, -1.91], title: 'IT and POS systems', tag: '2024 to now',
+  { id: 'itpos', isle: 'about', at: [-.39, -.39], title: 'IT and POS systems', tag: '2024 to now',
     text: 'IT Point of Sale Systems Analyst at ZooTampa: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.',
     links: [['Résumé', '/resume']] },
-  { id: 'resume', isle: 'about', at: [.82, -1.1], title: 'Résumé', tag: 'PDF',
+  { id: 'resume', isle: 'about', at: [.2, -1.22], title: 'Résumé', tag: 'PDF',
     text: 'PL-300 (Power BI Data Analyst Associate), a LearnSQL SQL certificate and Fabric in a Day. Based in Tampa, FL.',
     links: [['Open the résumé', '/resume']] },
-  { id: 'contact', isle: 'about', at: [1.09, .1], title: 'Get in touch', tag: '',
+  { id: 'contact', isle: 'about', at: [1.2, -.78], title: 'Get in touch', tag: '',
     text: 'The postbox reaches Logan directly.',
     links: [['Email me', 'mailto:lmansf96@gmail.com'], ['LinkedIn', 'https://www.linkedin.com/in/lmansf96'], ['GitHub', 'https://github.com/lmansf']] },
 ];

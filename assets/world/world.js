@@ -690,6 +690,7 @@ export function init(root) {
       if (!inOak) camClip(camGoal, d, dt);
       if (snapCam > 0) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + .45); } // debug look(): settle at once, as a person waits for the view to stop before tapping
       else { camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k); }
+      keepCamOut();
       camera.position.copy(camPos); camera.lookAt(camAt); return;
     }
     camPos.copy(camera.position); camAt.copy(focus);
@@ -700,7 +701,7 @@ export function init(root) {
   // If a building or tree sits between the owl and the camera, pull the camera
   // in front of it (quickly), and ease back out once it's clear.
   const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
-  let occluders = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
+  let occluders = null, camSolids = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
   // The hollow oak: when the owl is inside, hide the wall pieces Characters &
   // Props marked as cutaway and keep the camera low (under the canopy).
   let wasInOak = false;
@@ -740,10 +741,24 @@ export function init(root) {
   function camClip(goal, d, dt) {
     if (!occluders || cur < 0 || reduce.matches) return;
     camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(goal, camFrom); const full = camDir.length(); camDir.normalize();
-    if ((camFrame++ & 1) === 0 || reduce.matches) { const h = camHit(goal); camClip.want = h < full ? Math.max(1.3, h - .25) : full; camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); }
+    if ((camFrame++ & 1) === 0 || reduce.matches) { const h = camHit(goal); camClip.want = h < full ? Math.max(.3, h - .25) : full; camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); }
     const want = Math.min(camClip.want || full, full);
     camLen = want < camLen || reduce.matches ? want : camLen + (want - camLen) * Math.min(1, dt * 2);
     if (camLen < full) goal.copy(camFrom).addScaledVector(camDir, camLen);
+  }
+  // Never leave the camera inside a wall or building: after the camera eases
+  // toward its goal, cast from the owl's head to where the camera actually is,
+  // and pull it in just short of the first visible solid (the oak's walls and
+  // shell, the city's buildings, upper floors included). camClip above only
+  // shortens the goal, which the easing could still cut through (Evaluator r2).
+  const camHits = [];
+  function keepCamOut() {
+    if (!camSolids || cur < 0) return;
+    camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(camPos, camFrom); const full = camDir.length(); if (full < .3) return; camDir.normalize();
+    camRay.set(camFrom, camDir); camRay.far = full + .2; camHits.length = 0; camRay.intersectObjects(camSolids[cur], false, camHits);
+    for (const h of camHits) { let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) continue;
+      if (h.distance < full + .15) camPos.copy(camFrom).addScaledVector(camDir, Math.max(.25, h.distance - .18)); break; }
+    camera.position.copy(camPos);
   }
   function size() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
@@ -816,6 +831,12 @@ export function init(root) {
     g.userData.dress.children.forEach(ch => visit(ch, 0));
     return out;
   });
+  // The stream receivers stand on each island's rim (added with the streams,
+  // outside the dress group the scan above walks): give each its .15 post.
+  isles.forEach((g, i) => { const rc = g.userData.receiver; if (rc) colliders[i].push([rc.position.x, rc.position.z, .15 * rc.scale.x]); });
+  // The tinker ring is a pickup the owl walks into and then carries: it never
+  // blocks a tap or reads as a solid (lap check), so it takes no ray hits.
+  scene.traverse(o => { if (o.isMesh && /^Ring(Static|Strip)?$/.test(o.name)) o.raycast = () => {}; });
   // Every project ring must be standable: a prop's footprint circle that covers
   // a ring (the wide zoo gate on the career island, say) is shrunk to stop just
   // short of it. The owl's own clearance is .1, so keep the ring .14 outside.
@@ -827,6 +848,11 @@ export function init(root) {
     o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
     // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
     occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5) return; out.push(o); }); return out; });
+  // Everything solid the camera must stay out of: the ground-standing occluders
+  // plus upper floors and shells that aren't tree crowns (the city's towers,
+  // the hollow oak's shell and walls).
+  camSolids = isles.map((g, i) => { const out = [...occluders[i]]; g.userData.dress.traverse(o => {
+    if (!o.isMesh || out.includes(o) || !/^(City|HollowOak|HQ)/.test(o.name) || /Screen|Stream|Glow|Canopy/.test(o.name)) return; out.push(o); }); return out; });
   canopies = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
     if (!o.isMesh || !o.visible || o.name === 'OakCanopy') return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
