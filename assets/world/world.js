@@ -13,7 +13,7 @@ import { makeBloom, burst } from './fx.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, crow as cpCrow, goose as cpGoose } from './props.js';
+import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed } from './twilight.js';
 
 const ISLANDS = [
@@ -385,22 +385,31 @@ export function init(root) {
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
   }
   // Data streams: from the hub's tower to every other island, flowing.
-  const streamEnds = [];
-  const streamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.85,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.18 + a*.8)*edge); }' });
+  // Each lands in a receiver (C&P's StreamReceiver: plinth, brass ring, soft
+  // glow in the island's accent) at the island's rim on the side facing the
+  // hub, about .86 r out, so it never crosses the walkable middle or the hero
+  // cameras (QA-33, review 27). The last 10% fades into the receiver, and the
+  // tube's ends follow the hub and the island as they bob (vertex shader).
+  const streams = [];
+  const streamVS = 'uniform float s0; uniform float s1; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.y += mix(s0, s1, smoothstep(0., 1., uv.x)); gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }';
+  const streamFS = 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.14 + a*.6)*edge); }';
+  const streamT = { value: 0 }, streamMat = { uniforms: { t: streamT } }; // shared clock (kept as streamMat for the render loop)
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
-  for (const d of ISLANDS.slice(1)) {
-    // Land the stream at the island's rim on the hub's side (QA-33), not over
-    // its centre where its light streak crossed the hero shots.
-    const c0 = new THREE.Vector3(...d.pos), toHub = new THREE.Vector3(hubTop.x - c0.x, 0, hubTop.z - c0.z).normalize();
-    const end = c0.clone().addScaledVector(toHub, d.r * .9).add(new THREE.Vector3(0, .35, 0));
+  ISLANDS.forEach((d, i) => { if (i === 0) return;
+    const g = isles[i]; g.updateMatrixWorld(true);
+    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = d.r * .86 / (g.scale.x || 1);
+    let end;
+    const rc = streamReceiver(d.id);
+    if (rc) {
+      rc.position.set(hl.x * rimR, 0, hl.z * rimR); rc.rotation.y = Math.atan2(-hl.x, -hl.z); // ring faces the island centre
+      g.add(rc); g.updateMatrixWorld(true); g.userData.receiver = rc;
+      end = (rc.userData.port || rc).getWorldPosition(new THREE.Vector3());
+    } else end = g.localToWorld(new THREE.Vector3(hl.x * rimR, .7, hl.z * rimR));
     const mid = hubTop.clone().lerp(end, .5); mid.y += 2.2 + hubTop.distanceTo(end) * .12;
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .045, 6), streamMat));
-    // End: a small soft cyan glow in place of the old unlit cream ball (QA-33),
-    // fading out within about 1.5 of the camera.
-    if (typeof FX.wisp === 'function') { const w = FX.wisp('data', .26); w.position.copy(end); w.userData.op = .6; w.material.opacity = .6; scene.add(w); streamEnds.push(w); }
-  }
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
+  });
   // Clouds below and among the islands.
   const clouds = [];
   for (let i = 0; i < 18; i++) {
@@ -1010,7 +1019,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; for (const w of streamEnds) { const dc = w.position.distanceTo(camera.position); w.material.opacity = w.userData.op * (.75 + .25 * Math.sin(t * 2 + w.position.x)) * Math.min(1, Math.max(0, (dc - .6) / .9)); } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
