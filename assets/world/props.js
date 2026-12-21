@@ -182,13 +182,10 @@ export function dressProps(id, g) {
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
       // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
-      // a little bigger, and a small warm light at the bulb for the pool on the desk.
+      // a little bigger with a hot cream bulb. Its warm pool is baked by Tech
+      // Art (a live point light here lit the shed gable, so there is none).
       const lamp = D.getObjectByName('TinkerDeskLamp');
-      if (lamp && d.bulb) {
-        lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffd9a0');
-        const warm = new THREE.PointLight('#ffb347', 1.3, 1.6); warm.position.copy(d.bulb.position).add(new THREE.Vector3(0, -.05, 0)); warm.castShadow = false;
-        d.bulb.parent.add(warm); w.lampLight = warm;
-      }
+      if (lamp && d.bulb) { lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffd9a0'); }
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
