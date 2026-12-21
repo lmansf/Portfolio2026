@@ -52,11 +52,20 @@ export const TEX = {
     strokes(x, w, h, ['#ffffff', '#c4c4c4', '#d6d6d6'], 140, 46, 8, .35);
     for (let i = 0; i < 40; i++) { x.strokeStyle = '#a8a8a8'; x.globalAlpha = .35; x.lineWidth = 1 + sr() * 1.5; const x0 = sr() * w, y0 = sr() * h; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (sr() - .5) * 10, y0 + 8 + sr() * 14); x.stroke(); }
     x.globalAlpha = 1; })),
+  // Future paving for the data city: smooth lavender-slate slabs, soft bevels,
+  // thin cool seams, an occasional lit inlay. No cobbles under a future city.
+  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[2]; x.fillRect(0, 0, w, h);
+    const S = 64; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const px = c * S + 2, py = r * S + 2, k = sr();
+      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#9a93b4' : TW.stone[1]); g.addColorStop(1, k < .3 ? TW.stone[1] : '#6a6390'); // lit by the baked plaza light, so start from the stone ramp x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
+      x.strokeStyle = 'rgba(184,178,201,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 4, py + 3); x.lineTo(px + S - 9, py + 3); x.stroke(); }
+    strokes(x, w, h, ['#6a6390', '#4b4568'], 60, 40, 6, .12);
+    x.strokeStyle = 'rgba(127,214,239,.45)'; x.lineWidth = 1.2; for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
+    x.fillStyle = 'rgba(127,214,239,.55)'; x.fillRect(S * 2 + 10, S + 30, S - 24, 3); x.fillRect(S + 30, S * 3 + 12, 3, S - 28); }, [6, 6])),
   // Earth band under the turf: dark violet soil, root threads, a few pebbles.
-  soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.grass[2]); g.addColorStop(.25, TW.stone[2]); g.addColorStop(1, TW.cliff[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    strokes(x, w, h, ['#4a3e5e', '#231d36', '#5a4a6a'], 90, 30, 4, .35);
-    for (let i = 0; i < 26; i++) { x.strokeStyle = '#5a4238'; x.globalAlpha = .55; x.lineWidth = 1 + sr() * 1.5; const x0 = sr() * w; x.beginPath(); x.moveTo(x0, 8); x.bezierCurveTo(x0 + 6, 24, x0 - 6, 40, x0 + (sr() - .5) * 12, 20 + sr() * 44); x.stroke(); }
-    x.globalAlpha = 1; for (let i = 0; i < 30; i++) { x.fillStyle = sr() < .5 ? '#7c7598' : '#5a5478'; x.beginPath(); x.ellipse(sr() * w, 18 + sr() * 44, 2 + sr() * 3, 1.5 + sr() * 2, 0, 0, 7); x.fill(); } }, [8, 1])),
+  soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.wood[1]); g.addColorStop(.5, '#3e3040'); g.addColorStop(1, TW.wood[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    strokes(x, w, h, [TW.wood[1], '#4a3d5e', TW.bark[1]], 110, 26, 5, .4);
+    for (let i = 0; i < 30; i++) { x.strokeStyle = sr() < .5 ? TW.wood[0] : TW.bark[0]; x.globalAlpha = .7; x.lineWidth = 1.2 + sr() * 2; const x0 = sr() * w; x.beginPath(); x.moveTo(x0, 4); x.bezierCurveTo(x0 + 6, 22, x0 - 6, 38, x0 + (sr() - .5) * 12, 24 + sr() * 40); x.stroke(); }
+    x.globalAlpha = 1; for (let i = 0; i < 36; i++) { x.fillStyle = sr() < .5 ? TW.stone[1] : TW.cliff[0]; x.beginPath(); x.ellipse(sr() * w, 14 + sr() * 48, 2 + sr() * 4, 1.5 + sr() * 2.5, 0, 0, 7); x.fill(); } }, [8, 1])),
   leaf: () => once('leaf', () => canvasTex(128, 128, (x, w, h) => { x.fillStyle = vg(x, h, TW.leaf); x.fillRect(0, 0, w, h); strokes(x, w, h, [...TW.leaf, '#8fd1b4'], 100, 12, 6); })),
 };
 
@@ -90,14 +99,14 @@ export const sway = { value: 0 };
 function clumpTexture() {
   const W = 128, c = document.createElement('canvas'); c.width = W; c.height = W; const x = c.getContext('2d');
   const blade = (bx, h, lean, wd, cols) => { const g = x.createLinearGradient(0, W, 0, W - h); g.addColorStop(0, cols[0]); g.addColorStop(.5, cols[1]); g.addColorStop(1, cols[2]);
-    x.fillStyle = g; x.beginPath(); x.moveTo(bx - wd, W); const tw = wd * .6; x.bezierCurveTo(bx - wd * .8 + lean * .25, W - h * .45, bx + lean * .75 - wd * .6, W - h * .82, bx + lean - tw, W - h + tw);
+    x.fillStyle = g; x.beginPath(); x.moveTo(bx - wd, W); const tw = wd * .75; x.bezierCurveTo(bx - wd * .8 + lean * .25, W - h * .45, bx + lean * .75 - wd * .6, W - h * .82, bx + lean - tw, W - h + tw);
     x.quadraticCurveTo(bx + lean, W - h - tw * .6, bx + lean + tw, W - h + tw);
     x.bezierCurveTo(bx + lean * .75 + wd * .6, W - h * .82, bx + wd * .8 + lean * .25, W - h * .45, bx + wd, W); x.closePath(); x.fill(); };
-  const back = [TW.grass[2], TW.grass[1], '#4a9a85'], front = [TW.grass[1], '#4a9a85', TW.grass[0]];
+  const back = ['#2f7a6a', '#3f8a78', '#5aa58c'], front = ['#357f6e', '#4a9a85', TW.grass[0]]; // inside the grass ramp: root no darker than the turf, tip no lighter than its light step
   for (let i = 0; i < 5; i++) { const k = (i + .5) / 5 - .5; blade(W / 2 + k * 46 + (sr() - .5) * 6, 62 + sr() * 30, k * 54 + (sr() - .5) * 10, 8 + sr() * 2.5, back); }
   for (let i = 0; i < 4; i++) { const k = (i + .5) / 4 - .5; blade(W / 2 + k * 38 + (sr() - .5) * 6, 78 + sr() * 30 - Math.abs(k) * 30, k * 46 + (sr() - .5) * 10, 9.5 + sr() * 2.5, front); }
   // a soft light catch along the tips
-  x.globalCompositeOperation = 'source-atop'; const hl = x.createLinearGradient(0, 0, 0, W * .45); hl.addColorStop(0, 'rgba(214,247,222,.3)'); hl.addColorStop(1, 'rgba(214,247,222,0)'); x.fillStyle = hl; x.fillRect(0, 0, W, W);
+  // (no extra tip highlight: tips stop at the ramp's light step)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 export function grassField(r, n, avoid = [], inner = 0) {
@@ -107,8 +116,8 @@ export function grassField(r, n, avoid = [], inner = 0) {
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * cx, v * .19, (u * 2 - 1) * cz); U.push(u, v); N.push(0, 1, 0); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
-  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#173f45', emissiveIntensity: .35, alphaToCoverage: true });
-  mat.onBeforeCompile = sh => { sh.uniforms.uT = sway; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .3, alphaToCoverage: true });
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); sh.uniforms.uT = sway; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vec4 wp = modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
 float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
 transformed *= fade;
@@ -121,7 +130,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
     m4.compose(v.set(x, 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
-    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .04, .35 + sr() * .2, .85 + sr() * .2)); }
+    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15, .86 + sr() * .1)); }
   m.count = k; m.receiveShadow = true; m.instanceColor.needsUpdate = true; return m;
 }
 
@@ -255,12 +264,17 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
   // turf: a soft dome that rolls over the rim, then a short earth band
   const top = add(g, soft(lathe([[r * 1.012, -.1], [r * 1.0, -.05], [r * .97, -.01], [r * .9, .017], [r * .6, .022], [0, .02]], 56), .03, f), PM('grass')); top.userData.ground = true;
-  const band = add(g, soft(lathe([[r * 1.0, -.27], [r * 1.006, -.2], [r * 1.01, -.1]], 56), .03, f), PM('soil')); band.castShadow = false;
-  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('cobbles')); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true; }
+  { const p = top.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), d = Math.hypot(X, Z); if (d < r * .985) continue;
+      const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 7 + seed) * .6 + Math.sin(a * 13 + seed * 3) * .4); p.setY(i, p.getY(i) - lump * .07); } top.geometry.computeVertexNormals(); }
+  const bg = soft(lathe([[r * 1.0, -.27], [r * 1.006, -.2], [r * 1.01, -.1]], 64), .03, f);
+  { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
+      p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
+  const band = add(g, bg, PM('soil', { emissive: '#ffffff', emissiveIntensity: .35, emissiveMap: TEX.soil().map })); band.castShadow = false; // painted soil keeps its colour in shade
+  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true; }
   const base = model(Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA');
   if (base) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
-    const m = base.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = 1.5; m.color.setScalar(.5); paintLit(m, .62); base.material = m;
+    const m = base.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = 1.5; m.color.setScalar(.5); paintLit(m, .55); base.material = m;
     base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; g.add(base);
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
@@ -300,7 +314,9 @@ ${kind === 'pool' ? `  vec2 c = vU*2.-1.; float r = length(c);
   float side = smoothstep(0., .18, x) * smoothstep(1., .82, x);
   ${kind === 'fall' ? `col = mix(col, foam, smoothstep(.12, 0., y) * .8);              // white lip where it tips over
   col = mix(col, foam, smoothstep(.55, 1., y) * .6);                // breaking up into spray
-  float a = side * (1. - smoothstep(.62, 1., y + (streak - .5) * .25)) * .9;` : `col = mix(col, foam, (1. - side) * .7);
+  float lane = smoothstep(.82, 1., sin(x * 19. + n(vec2(x*3., y*2. - t*1.6))*3.)*.5 + .5);
+  col = mix(col, foam, lane * .45);                                 // lighter streaks scrolling down
+  float a = side * (1. - smoothstep(.5, 1., y + (streak - .5) * .3)) * .9;` : `col = mix(col, foam, (1. - side) * .7);
   float a = smoothstep(0., .08, x) * smoothstep(1., .92, x) * .95;`}
   gl_FragColor = vec4(col, a);`}
 }` });
