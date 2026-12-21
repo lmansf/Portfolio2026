@@ -143,7 +143,7 @@ transformed.x += sin(uT*1.6 + wp.x*2.1 + wp.z*1.7) * .045 * bend;
 transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
-  for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), x = Math.cos(ang) * d, z = Math.sin(ang) * d;
+  for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), kf = avoid.shape ? avoid.shape(ang) : 1, x = Math.cos(ang) * d * kf, z = Math.sin(ang) * d * kf; // kf: the island's outline (islandBase puts it on the avoid list)
     let near = 1; { let k = 9; for (const [ax, az, ar] of avoid) k = Math.min(k, Math.hypot(x - ax, z - az) / ar);
       if (k < 1 || (k < 1.7 && sr() > (k - 1) / .7)) continue; // clear inside, thinning out over the next 70% so paths and pools have soft edges
       near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
@@ -299,8 +299,33 @@ export function goose() {
 // cool violet tip with baked occlusion), and, with opts.spring, a small
 // spring pool whose stream pours off the rim as a waterfall.
 // The cap mesh keeps userData.ground so the baked light maps still land on it.
+// ── Island outline (style bible sec. 14, round 4 L1): islands aren't discs.
+// outline(shape) returns k(angle), the radius multiplier at each compass angle
+// (angle as atan2(z, x) in the island's own frame), normalised so the mean is 1,
+// so r stays the island's mean radius. shape: { stretch: long/short axis (1.3 to
+// 1.7), axis: angle of the long axis, lobes: [[angle, amount, width], ...]
+// (3 to 5 soft lobes), bay: [angle, depth, width] }. Everything islandBase builds
+// (turf, lip, soil band, rim tufts, underside and its LOD, grass) follows it, and
+// islandBase puts it on g.userData.shape so scatter and colliders can use it too.
+export function outline(shape) {
+  if (!shape) return null;
+  const { lobes = [], stretch = 1, axis = 0, bay = null } = shape, ang = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const raw = t => { const c = Math.cos(t - axis), sn = Math.sin(t - axis); let k = 1 / Math.sqrt(c * c / (stretch * stretch) + sn * sn);
+    for (const [a, amp, w] of lobes) k *= 1 + amp * Math.exp(-((ang(t, a) / w) ** 2));
+    if (bay) k *= 1 - bay[1] * Math.exp(-((ang(t, bay[0]) / bay[2]) ** 2)); return k; };
+  let m = 0; for (let i = 0; i < 720; i++) m += raw(i / 720 * Math.PI * 2); m /= 720;
+  return t => raw(t) / m;
+}
+// Stretch a geometry's x and z by k(angle); turn is the mesh's own rotation.y in the island
+// frame (a mesh turned by turn sees island angle = its local angle - turn). Heights stay.
+export function warpXZ(geo, k, turn = 0) {
+  if (!k) return geo; const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), f = k(Math.atan2(z, x) - turn); p.setX(i, x * f); p.setZ(i, z * f); }
+  p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
+}
 export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
+  const K = kind === 'city' ? null : outline(opts.shape); // the data hub stays a planned circle for now (bible: may stay the most regular)
   // turf: a soft dome that rolls over the rim, then a short earth band
   // narrow rim (review 15): the turf rolls over in the last ~5% of the radius, not 10%
   const top = add(g, soft(lathe([[r * 1.004, -.075], [r * .997, -.045], [r * .984, -.014], [r * .958, .011], [r * .9, .018], [r * .6, .022], [0, .02]], 72), .03, f), PM('grass', { vertexColors: true })); top.userData.ground = true;
@@ -313,10 +338,12 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
       let lf = lift; if (opts.cool) { const [cx, cz, cr] = opts.cool, w = Math.max(0, 1 - Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) / cr); if (w > 0) { const s = w * w * (3 - 2 * w); lf = lift.map((v, j) => v * (1 + ([-.36, -.24, .04][j]) * s)); } } // cool a warm bake pool back toward #2f7a6a
       for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
     top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
-  g.add(rimTufts(r, seed));
+  warpXZ(top.geometry, K); // follow the outline (after the lip paint, which goes by unwarped radius)
+  g.add(rimTufts(r, seed, K));
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
+  warpXZ(bg, K);
   const bandTex = kind === 'city' ? 'foundation' : 'soil'; // the city stands on dressed stone with a lit seam, the others on soil
   const band = add(g, bg, PM(bandTex, { emissive: '#ffffff', emissiveIntensity: kind === 'city' ? .55 : .35, emissiveMap: TEX[bandTex]().map })); band.castShadow = false; // painted band keeps its colour in shade
   if (kind === 'city') { const pr = r * .92; // plaza out to the kerb (r3: was .8 r with a grass ring outside)
@@ -330,12 +357,13 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     let base = hi;
     if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
       if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); } }
+    if (K) for (const mm of [hi, lo]) if (mm) mm.geometry = warpXZ(mm.geometry.clone(), K, seed * 2.39); // the underside follows the outline too (bible sec. 14: no lobed top on a round cone)
     base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base); base0 = base === lo ? lo : hi;
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
     add(g, soft(lathe(pts, 40), .07, f * 1.6), PM('cliff'));
   }
-  g.userData.grassAvoid = [];
+  g.userData.grassAvoid = []; g.userData.shape = K; g.userData.grassAvoid.shape = K; // grassField reads the outline off the avoid list
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
   for (const pth of [].concat(opts.path || [])) { const w = wornPath(r, pth); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); } // one path or a list
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
@@ -348,13 +376,13 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
 // ── Rim tufts: grass cards leaning out over the turf edge, dark at the root,
 // so the rim reads as a ragged overhang instead of a smooth bevel (review 15).
 let tuftMat = null;
-function rimTufts(r, seed) {
+function rimTufts(r, seed, K = null) {
   if (!bladeTex) bladeTex = clumpTexture();
   if (!tuftMat) tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#173f45', emissiveIntensity: .25 });
   const n = Math.round(r * 80), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, .5, 0);
   const m = new THREE.InstancedMesh(geo, tuftMat, n), o = new THREE.Object3D(); o.rotation.order = 'YXZ'; let k = 0;
   for (let i = 0; i < n; i++) { const a = (i + sr() * .7) / n * 6.283, d = r * (.984 + sr() * .018), s = .11 + sr() * .1;
-    o.position.set(Math.cos(a) * d, turfY(d, r) - .012, Math.sin(a) * d);
+    const kf = K ? K(a) : 1; o.position.set(Math.cos(a) * d * kf, turfY(d, r) - .012, Math.sin(a) * d * kf);
     o.rotation.set(.55 + sr() * .45, Math.PI / 2 - a + (sr() - .5) * .9, 0); // face out, lean out over the edge
     o.scale.set(s * 1.4, s, s); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); }
   m.count = k; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true; return m;
