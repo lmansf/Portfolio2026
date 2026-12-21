@@ -113,7 +113,7 @@ function stones(g, pts) {
   const n = Math.round(curve.getLength() / .22);
   for (let i = 0; i <= n; i++) {
     const p = curve.getPoint(i / n), s = mesh(soft(new THREE.CylinderGeometry(.08 + rnd() * .03, .09, .03, 12), .08, 9), SM('#8a84a8'), p.x, .028, p.z);
-    s.rotation.y = rnd() * 3; g.add(s);
+    s.rotation.y = rnd() * 3; s.userData.ground = true; g.add(s); // baked light map like the turf they sit on
   }
 }
 
@@ -1337,7 +1337,7 @@ export function init(root) {
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
-        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors }); // keep Environments' painted turf lip and lawn lift
+        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors, ...(!o.material.map && !o.material.vertexColors && o.material.color ? { color: o.material.color } : {}) }); // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
       });
     }));
