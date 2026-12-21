@@ -38,7 +38,7 @@ coef = np.array(coef)
 # brightest spot of the point-light pass, replacing the fitted point-light term there.
 # Per-island lift after the fit (Art Director review 07: the data plaza floor reads near black
 # under the colour grade; bible sec. 4 keeps the darkest values for undersides and recesses).
-LIFT = {"data": 3.0}
+LIFT = {"data": 3.0, "about": 1.7}  # career: baked lawn lift so it leads the other islands by 8 to 10 luminance points (review 21)
 # Key (sun) strength per island, bible sec. 7: career key at 120% of global.
 KEY = {"about": 1.2}
 POOLS = {"workshop": dict(color=(1.0, 0.70, 0.28), gain=0.8, sigma=0.55, isle_r=2.2, at=(0.05, -0.13))}  # desk bulb, island-local x, z
