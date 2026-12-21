@@ -760,13 +760,16 @@ export function init(root) {
       for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (fits(yw, m)) hi = m; else lo = m; }
       fits(yw, hi); const P = ctr.map(q => mv.copy(q).project(mapCam).clone()); let sep = 1e9;
       for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) sep = Math.min(sep, Math.hypot((P[i].x - P[j].x) * W / 2, (P[i].y - P[j].y) * H / 2));
-      cand.push({ d: hi, yo, yw, sep }); }
-    // Rule: stay inside the sky dome and clear of the fog (distance under 80); among those, islands at least 44 px apart
+      // Name tags (centred on their point, standing on it) must not overlap each other (Art Director review 39).
+      const T = tags.map((q, i) => { mv.copy(q).project(mapCam); const x = (mv.x + 1) / 2 * W, y = (1 - mv.y) / 2 * H, tw = (labels[i] && labels[i].offsetWidth) || 130, th = (labels[i] && labels[i].offsetHeight) || 28; return [x - tw / 2 - 4, x + tw / 2 + 4, y - th - 4, y]; });
+      let clash = false; for (let i = 0; i < T.length && !clash; i++) for (let j = i + 1; j < T.length; j++) if (T[i][0] < T[j][1] && T[j][0] < T[i][1] && T[i][2] < T[j][3] && T[j][2] < T[i][3]) { clash = true; break; }
+      cand.push({ d: hi, yo, yw, sep, clash }); }
+    // Rule: stay inside the sky dome and clear of the fog (distance under 80), with no two name tags overlapping; among those, islands at least 44 px apart
     // (centre to centre), take the closest view. With none that far apart, the widest spread.
-    const ok = cand.filter(c => c.d < 80), pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
+    const ok0 = cand.filter(c => c.d < 80), ok1 = ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
     if (far.length) { for (const c of far) if (!best || c.d < best.d - .05 || (Math.abs(c.d - best.d) <= .05 && Math.abs(c.yo) < Math.abs(best.yo))) best = c; }
     else for (const c of pool) if (!best || c.sep > best.sep) best = c;
-    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}`).join(" ");
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}`).join(" ");
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px` : 'none';
     if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; }
   }
