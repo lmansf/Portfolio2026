@@ -93,6 +93,7 @@ const HERO = new Set(['fraud', 'owl-park', 'owl-os', 'resume']);
 // kiosk, a station) get no orb; the rest get a wisp (Art Director review 20).
 const WISP = new Set(['resume', 'contact']);
 const REACH = .62;      // how close the owl must be for the prompt
+let frameN = 0, barTop = 56, barBot = 1e4;
 const TAG_RANGE = 5.5;  // name tags show within this distance of the owl
 const TAG_FULL = 2.6;   // closer than this the tag shows its name; farther, just a dot
 
@@ -256,15 +257,26 @@ export function createExhibits(opts) {
     // that would sit on top of a closer tag stays hidden (Art Director
     // reviews 05 and 09: no stacked labels, no stray dots).
     const w = wrap.clientWidth, h = wrap.clientHeight, placed = [];
-    for (const e of list) e.d = e.world.distanceTo(owlPos);
-    for (const e of [...list].sort((a, b) => a.d - b.d)) {
-      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d;
-      v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera);
-      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
-      let show = onIsle && v.z < 1 && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
+    // Which tags: the one in reach first, then the ones nearest the middle of
+    // the screen (so turning the camera toward a far ring brings its tag up,
+    // which matters on a narrow phone screen), then the owl's distance.
+    // Keep tags out from under the page's own bars (top title and "You're on",
+    // bottom card and island buttons): a tag that would sit under the top bar
+    // drops just below it, and one under the bottom bar doesn't show. On a
+    // phone the top bar covers the far side of the island (Evaluator r2).
+    if (!(frameN++ % 20)) { const wr = wrap.getBoundingClientRect(); barTop = 56; barBot = h - 40;
+      for (const el of wrap.querySelectorAll('.tw-top, .tw-where.on')) { const r = el.getBoundingClientRect(); if (r.height && r.bottom - wr.top < h * .3) barTop = Math.max(barTop, r.bottom - wr.top + 4); }
+      for (const el of wrap.querySelectorAll('.tw-card, .tw-stops')) { const r = el.getBoundingClientRect(); if (r.height && r.top - wr.top > h * .5) barBot = Math.min(barBot, r.top - wr.top - 4); } }
+    for (const e of list) { e.d = e.world.distanceTo(owlPos); v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera); e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
+      v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
+      if (e._sy - 34 < barTop && ry > barTop + 8) e._sy = Math.min(barTop + 34, ry);
+      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
+    for (const e of [...list].sort((a, b) => a._k - b._k)) {
+      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = e._sx, y = e._sy;
+      let show = onIsle && e._sz < 1 && (e._on || e === nearest) && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
       if (show && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) show = false;
       if (show) placed.push([x, y]);
-      const op = show ? Math.min(1, (TAG_RANGE - d) / 1.5) : 0, far = false;
+      const op = show ? Math.max(.75, Math.min(1, (TAG_RANGE - d) / 1.5)) : 0, far = false;
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
       e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', far); e.tagEl.classList.toggle('seen', e.seen);
       if (op > 0) e.tagEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;

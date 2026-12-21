@@ -660,7 +660,7 @@ export function init(root) {
     distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
   }
-  let camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
+  let snapCam = 0, camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
   function placeCamera(dt = 1) {
     if (mode === 'walk') {
@@ -688,7 +688,8 @@ export function init(root) {
       const P = inOak ? .78 : Math.min(1.25, camPitch + camLift);
       camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(camYaw) * Math.cos(P) * d);
       if (!inOak) camClip(camGoal, d, dt);
-      camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k);
+      if (snapCam > 0) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + .45); } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k); }
       camera.position.copy(camPos); camera.lookAt(camAt); return;
     }
     camPos.copy(camera.position); camAt.copy(focus);
@@ -747,6 +748,11 @@ export function init(root) {
   function size() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
     renderer.setSize(w, h, false); if (fx) fx.setSize(w, h); camera.aspect = w / h;
+    // Tall phone screens: keep at least about 30 degrees across, so the far
+    // rings of an island are in view from where the owl lands (Evaluator r2:
+    // Roll Call and Owl Park Data Architecture were off the sides). Wider
+    // screens keep the 40 degree lens.
+    camera.fov = Math.min(60, Math.max(40, 2 * Math.atan(Math.tan(15 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
     if (w >= 760) camera.setViewOffset(w, h, -w * .15, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
     camera.updateProjectionMatrix(); if (reduce.matches) draw();
   }
@@ -929,6 +935,10 @@ export function init(root) {
   const doneCoach = () => coachTo(1);
   addEventListener('keydown', e => { if (WALK[e.key.toLowerCase()] || e.key === ' ') doneCoach(); });
   if (matchMedia('(min-width: 760px)').matches) card.classList.add('open');
+  // Focus moving to an off-screen name tag (or the panel closing) could scroll
+  // the clipped world box sideways, so the canvas sat 50 px off and taps
+  // landed beside their ring (Evaluator r2, phone). Keep it pinned.
+  wrap.addEventListener('scroll', () => { if (wrap.scrollLeft || wrap.scrollTop) { wrap.scrollLeft = 0; wrap.scrollTop = 0; } });
   canvas.addEventListener('pointerdown', () => { if (innerWidth < 760) card.classList.remove('open'); });
   canvas.addEventListener('pointerdown', e => { dragNow = true; down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
@@ -951,6 +961,15 @@ export function init(root) {
     lastDrag = performance.now();
     dragNow = false; const d = down; down = null; if (!d || d.moved > 6) return;
     const h = pick(e), xh = pickExhibit();
+    // A finger-sized tap area: a tap within about 44 px (touch) or 22 px (mouse)
+    // of a ring on this island picks the nearest such ring on screen, so a ring
+    // near the screen's edge, or one beside another, opens the one you meant
+    // (Evaluator r2: phone taps on the career rings missed or opened the
+    // neighbour).
+    { const rr = canvas.getBoundingClientRect(), tx = e.clientX - rr.left, ty = e.clientY - rr.top, lim = e.pointerType === 'mouse' ? 22 : 44; let near = null, nd = lim;
+      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; v.copy(x.world); v.y += .45; v.project(camera); if (v.z >= 1) continue;
+        const d = Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty); if (d < nd) { nd = d; near = x; } }
+      if (near && mode === 'walk') { walkToExhibit(near); return; } }
     // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
     if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
     if (!h) return;
@@ -1110,7 +1129,7 @@ export function init(root) {
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
