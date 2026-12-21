@@ -729,6 +729,16 @@ export function init(root) {
     yawTo = .25;
     if (LAYOUT2 && mode === 'map') aimChain();
   }
+  // v2 map budget (Build Captain build-16: 442 calls vs the 300 cap): the whole chain is in view, so every mesh smaller than
+  // .15 across in radius (under 1 px on a phone at map distance: pebbles, flowers, mini owls, LEDs) leaves the camera layer
+  // while the map is out, and comes back as the camera returns. Instanced meshes, the sky and labels are left alone.
+  let mapHid = null; const mapSp = new THREE.Sphere();
+  function mapDetail(on) {
+    if (on === !!mapHid) return;
+    if (!on) { for (const [o, m] of mapHid) if (o.layers.mask === 1 << 30) o.layers.mask = m; mapHid = null; return; } // skip any the oak-interior switch moved meanwhile
+    mapHid = []; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.visible) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < .15) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
+  }
   // Map view under ?layout=v2 (round 5 item 1, Art Director condition 2): frame the whole chain, not one island.
   // Sample points: each island's rim at 16 angles (its real outline) and its name tag's anchor. For a set of yaws
   // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
@@ -774,6 +784,7 @@ export function init(root) {
     else for (const c of pool) if (!best || c.sep > best.sep) best = c;
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}`).join(" ");
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px` : 'none';
+    { const m = /[?&]debug\b/.test(location.search) && location.search.match(/[?&]mapyaw=(-?[\d.]+)/); if (m) { const c = cand.reduce((a, c) => !a || Math.abs(c.yw - +m[1]) < Math.abs(a.yw - +m[1]) ? c : a, null); if (c) best = c; } } // debug: test one yaw
     if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; }
   }
 
@@ -1204,6 +1215,7 @@ export function init(root) {
   const lookTmp = new THREE.Vector3();
   function draw(dt) {
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
+    if (LAYOUT2) mapDetail(mode === 'map' && dist > distTo * .6); // v2 map: drop sub-pixel detail once the camera is out
     if (LAYOUT2) { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // the v2 map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if (reduce.matches) ex.update(.016, 0, owl.position, cur, true);
