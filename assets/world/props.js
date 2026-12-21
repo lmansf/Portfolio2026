@@ -164,7 +164,7 @@ export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(
 // falls back to the résumé ring.
 const LEGACY = { esports: { x: -1.3, z: -.1, ry: .35 }, zootampa: { x: 1.2, z: -.2, ry: -.3 }, itpos: { x: 1.9, z: .35, ry: -.6 },
   credentials: { x: -.25, z: .3, ry: .15 }, contact: { x: .8, z: 1.05, ry: -.4 } };
-const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE = new THREE.Vector2(-.5, -.5), LAND = new THREE.Vector2(.35, .35), EAST = new THREE.Vector2(2.0, -.6); // world.js homeTree spot; the owl lands on the perch stump; the east rim faces the data hub
+const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE0 = new THREE.Vector2(-.5, -.5), LAND = new THREE.Vector2(.35, .35), EAST = new THREE.Vector2(2.0, -.6); // world.js homeTree spot; the owl lands on the perch stump; the east rim faces the data hub
 // Per station: how far behind its ring (off), slide along the path (slide),
 // scale (s), and the model's own centre in local x (cx; the zoo gate's booth
 // end makes it lopsided). Tuned so neighbours keep at least .15 clear and the
@@ -178,7 +178,8 @@ const STN_COLLIDE = {
   esports: [[-.35, -.42, .14], [0, -.42, .14], [.35, -.42, .14], [-.13, -.15, .13], [.25, .2, .1]],
   zootampa: [[-.87, .05, .2], [.52, 0, .09]],   // booth and end post; the owl walks through the turnstiles (they spin)
   itpos: [[-.2, 0, .16], [.12, 0, .16], [.4, 0, .12]], credentials: [[-.3, 0, .1], [0, 0, .1], [.3, 0, .1]], contact: [[0, .04, .12]] };
-export function careerStations(list = EXHIBITS) {
+export function careerStations(list = EXHIBITS, tree = null) {
+  const TREE = tree || TREE0;   // the home tree's spot (Environments may move it)
   const ring = {}; for (const e of list) if (e.isle === 'about') ring[e.id] = new THREE.Vector2(e.at[0], e.at[1]);
   if (!ring.itpos) return { ...LEGACY };   // path not laid yet: round 2 spots
   if (!ring.credentials && ring.resume) ring.credentials = ring.resume.clone();
@@ -322,7 +323,9 @@ export function dressProps(id, g) {
       g.remove(c); g.add(P);
     }
     rm(u.gate); rm(u.pb);
-    const st = careerStations(), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
+    // where the home tree actually stands in this build (it may move; review gate r3)
+    const ht = g.children.find(c => c.getObjectByName && (c.getObjectByName('HomeTrunk') || c.userData.nest));
+    const st = careerStations(EXHIBITS, ht ? new THREE.Vector2(ht.position.x, ht.position.z) : null), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
     u.gate = Z; u.pb = M;
