@@ -60,22 +60,24 @@ export const EXHIBITS = [
   { id: 'cat-finder', isle: 'workshop', at: [1.25, -.2], title: 'Wi-Fi Cat Finder', tag: 'In progress',
     text: 'Finding the cat through walls from Wi-Fi signals.', links: [] },
   // Career: a clock face round the home tree as seen from the arrival camera (looking along (-.25, -.97))
-  // (Art Director review 22): esports at 8 o'clock, zoo gate 10:30, IT/POS 1:30,
-  // credentials about 4, postbox about 5 by the arrival. Rings on a circle of
-  // radius 1.42 round the tree (-.5, -.5); stations stand inside, toward the tree. Characters & Props' stations stand about .5 behind
+  // (Art Director review 22): esports at 8 o'clock, zoo gate 10:30, IT/POS about 1,
+  // credentials about 2:40, postbox about 4 by the arrival. Rings 1.42 to 1.7 from
+  // the tree (-.5, -.5), about 1.25 or more apart (C&P c113570), postbox .94 from
+  // the arrival so nothing prompts on landing; stations stand inside, toward the tree.
+  // Characters & Props' stations stand about .5 behind
   // each ring and Environments' worn paths link them, both reading these spots.
-  { id: 'esports', isle: 'about', at: [-1.6, .4], title: 'Excel Esports', tag: '2019 to 2022',
+  { id: 'esports', isle: 'about', at: [-1.52, .49], title: 'Excel Esports', tag: '2019 to 2022',
     text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
-  { id: 'zootampa', isle: 'about', at: [-1.8, -1.07], title: 'ZooTampa', tag: '2022 to 2024',
+  { id: 'zootampa', isle: 'about', at: [-1.76, -1.16], title: 'ZooTampa', tag: '2022 to 2024',
     text: 'Guest Engagement Guide, then Guest Engagement Coordinator: overhauled the department’s reporting, saving about four coordinator hours a week.',
     links: [['Résumé', '/resume']] },
-  { id: 'itpos', isle: 'about', at: [.37, -1.62], title: 'IT and POS systems', tag: '2024 to now',
+  { id: 'itpos', isle: 'about', at: [-.16, -1.91], title: 'IT and POS systems', tag: '2024 to now',
     text: 'IT Point of Sale Systems Analyst at ZooTampa: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.',
     links: [['Résumé', '/resume']] },
-  { id: 'resume', isle: 'about', at: [.7, -.95], title: 'Résumé', tag: 'PDF',
+  { id: 'resume', isle: 'about', at: [.82, -1.1], title: 'Résumé', tag: 'PDF',
     text: 'PL-300 (Power BI Data Analyst Associate), a LearnSQL SQL certificate and Fabric in a Day. Based in Tampa, FL.',
     links: [['Open the résumé', '/resume']] },
-  { id: 'contact', isle: 'about', at: [1.0, -.05], title: 'Get in touch', tag: '',
+  { id: 'contact', isle: 'about', at: [1.09, .1], title: 'Get in touch', tag: '',
     text: 'The postbox reaches Logan directly.',
     links: [['Email me', 'mailto:lmansf96@gmail.com'], ['LinkedIn', 'https://www.linkedin.com/in/lmansf96'], ['GitHub', 'https://github.com/lmansf']] },
 ];

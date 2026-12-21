@@ -439,7 +439,7 @@ export function init(root) {
     const i = e.group.userData.i; if (i !== cur || e.isle === 'oak') return [];
     const g = isles[i], b = new THREE.Vector3(e.at[0], 0, e.at[1]), pts = [];
     let a = g.worldToLocal(owl.position.clone()); a.y = 0;
-    for (let step = 0; step < 1; step++) { // one detour (more made worse paths on the career island)
+    for (let step = 0; step < 2; step++) { // up to two detours (the career island has its own ring route)
       const ab = b.clone().sub(a); const L = ab.length(); if (L < .3) break; ab.divideScalar(L);
       let best = null, bt = 1e9;
       for (const [cx, cz, cr] of colliders[i]) { if (cr < .14) continue;
@@ -452,6 +452,19 @@ export function init(root) {
       const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
       a = new THREE.Vector3(cx + nx * (cr + .45), 0, cz + nz * (cr + .45)); pts.push(g.localToWorld(a.clone()));
     }
+    return pts;
+  }
+  // Career island: the stations stand inside a ring of paths round the home
+  // tree, so walk round that ring (outside the stations) rather than straight
+  // across, in steps of about 30 degrees the short way round (review 22).
+  const CAREER_TREE = new THREE.Vector2(-.5, -.5);
+  function careerRoute(e) {
+    const i = e.group.userData.i; if (i !== cur || e.isle !== 'about') return [];
+    const g = isles[i], o = g.worldToLocal(owl.position.clone());
+    const a0 = Math.atan2(o.z - CAREER_TREE.y, o.x - CAREER_TREE.x), a1 = Math.atan2(e.at[1] - CAREER_TREE.y, e.at[0] - CAREER_TREE.x);
+    let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const n = Math.floor(Math.abs(da) / .52); const pts = [];
+    for (let k = 1; k <= n; k++) { const a = a0 + da * k / (n + 1); let R = 1.6; const x = CAREER_TREE.x + Math.cos(a) * R, z = CAREER_TREE.y + Math.sin(a) * R, rr = Math.hypot(x, z);
+      const s = rr > 1.95 ? 1.95 / rr : 1; pts.push(g.localToWorld(new THREE.Vector3(x * s, 0, z * s))); }
     return pts;
   }
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
@@ -474,7 +487,7 @@ export function init(root) {
       draw(); ex.open(e); draw(); return;
     }
     pendingEx = e;
-    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), ...aroundRoute(e), e.world.clone()]; target = route.shift(); }
+    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), ...(e.isle === 'about' ? careerRoute(e) : aroundRoute(e)), e.world.clone()]; target = route.shift(); }
   }
 
   // Life: swaying trees, little owls that take off when you come close,
@@ -997,7 +1010,7 @@ export function init(root) {
       lookTmp.set(a2 * a2 * fromP.x + 2 * a2 * e2 * ctrlP.x + e2 * e2 * toP.x, owl.position.y, a2 * a2 * fromP.z + 2 * a2 * e2 * ctrlP.z + e2 * e2 * toP.z);
       if (fly > 0 && fly < .995) owl.lookAt(lookTmp);
       aState = flyWait > 0 ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .4 || fly > .78, flare: fly > .84 };
-      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...aroundRoute(pendingEx), pendingEx.world.clone()]; target = route.shift(); }
+      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
       walk(dt, t);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45 };
