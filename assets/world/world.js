@@ -45,13 +45,14 @@ export const FOOTPRINT_SPREAD = { data: 1.55, workshop: 1.6, about: 1.6, oak: 1 
 const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the island's one notch
   data: { r: 4.8, pos: [0, 0, 0], a2: .08, p2: -.31, a3: 0, p3: 0, a4: .06, bay: 0, pb: 0, bw: .4 },
   workshop: { r: 3.3, pos: [11.0, .5, -3.5], a2: .23, p2: -.31, a3: .05, p3: .7, a4: 0, bay: .18, pb: 1.2, bw: .45 },
-  oak: { r: 3.6, pos: [19.2, -.6, -9.1], a2: .1, p2: -.6, a3: .14, p3: .3, a4: 0, bay: .2, pb: -.9, bw: .4 },
+  oak: { r: 3.6, pos: [19.2, -.6, -9.1], a2: .18, p2: -.6, a3: .14, p3: .3, a4: 0, bay: .2, pb: -.9, bw: .4 },
   about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .28, pb: -2.2, bw: .5 },
 };
-export function footprint(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
+// outlineAt: named so it can't clash with the collider footprint(obj, isle) inside the world function.
+export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
   return 1 + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
-const edgeR = (def, x, z, k = 1) => def.r * k * footprint(def, Math.atan2(z, x));
+const edgeR = (def, x, z, k = 1) => def.r * k * outlineAt(def, Math.atan2(z, x));
 if (LAYOUT2) {
   for (const d of ISLANDS) { const f = FP[d.id]; if (f) { d.r = f.r; d.pos = f.pos.slice(); } }
   for (const it of ISLETS) { it[0] *= 1.55; it[2] *= 1.55; }
@@ -60,14 +61,7 @@ if (LAYOUT2) {
   const DATA_V2 = { 'fraud': [0.27, -0.23], 'quack-query': [-1.59, -0.26], 'attendance': [1.99, 0.09], 'rfm': [-1.38, 2.51], 'usl': [2.83, 1.97], 'nowcast': [-3.30, -0.65], 'roll-call': [1.71, -1.64], 'owl-park-pipeline': [-1.11, -3.27] };
   for (const e of EXHIBITS) { if (DATA_V2[e.id]) { e.at = DATA_V2[e.id].slice(); continue; } const k = FOOTPRINT_SPREAD[e.isle] || 1; e.at = [e.at[0] * k, e.at[1] * k]; }
 }
-// Block-out warp: scale every vertex (or grass instance) of a round island piece out to the footprint, so the turf,
-// rim and underside all follow the same outline (Environments builds it natively in round 5).
-function warpToFootprint(obj, def) { if (!LAYOUT2) return; const m4 = new THREE.Matrix4(), pv = new THREE.Vector3(); obj.updateMatrixWorld(true); const rootInv = obj.matrixWorld.clone().invert();
-  obj.traverse(o => { if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); pv.setFromMatrixPosition(m4); const s = footprint(def, Math.atan2(pv.z, pv.x)); m4.elements[12] *= s; m4.elements[14] *= s; o.setMatrixAt(i, m4); } o.instanceMatrix.needsUpdate = true; return; }
-    if (!o.isMesh && !o.isPoints) return; o.geometry = o.geometry.clone(); const p = o.geometry.attributes.position, mw = rootInv.clone().multiply(o.matrixWorld); // relative to the island piece's own origin
-    const loc = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { loc.fromBufferAttribute(p, i).applyMatrix4(mw); const s = footprint(def, Math.atan2(loc.z, loc.x)); loc.x *= s; loc.z *= s; loc.applyMatrix4(mw.clone().invert()); p.setXYZ(i, loc.x, loc.y, loc.z); }
-    p.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); }); }
-const warpGrass = (def, g) => { warpToFootprint(g, def); return g; };
+// (The block-out's own radial warp is gone: Environments' islandBase takes opts.footprint since a2ca6c1.)
 
 export const html = `
 <div class="tw">
@@ -104,7 +98,7 @@ const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e
 function scatter(g, r, n, avoid = [], id) {
   avoid = avoid.concat(clearings(id));
   for (let i = 0; i < n; i++) {
-    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38) * footprint(ISLANDS.find(q => q.id === id) || {}, Math.atan2(Math.sin(a), Math.cos(a))), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38) * outlineAt(ISLANDS.find(q => q.id === id) || {}, Math.atan2(Math.sin(a), Math.cos(a))), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
     const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
     if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
@@ -391,8 +385,8 @@ export function init(root) {
           return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
-    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base); base.updateMatrixWorld(true); warpToFootprint(base, def);
-    grp.add(warpGrass(def, grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0))); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
+    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', LAYOUT2 ? { ...opts, footprint: a => outlineAt(def, a) } : opts); grp.add(base); // Env a2ca6c1: turf, lip, soil band, underside, grass and plaza follow the footprint
+    grp.add((grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0))); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -692,8 +686,8 @@ export function init(root) {
   addEventListener('blur', () => keys.clear());
   const mapBtn = wrap.querySelector('.tw-mapbtn');
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
-  let mode = 'walk';
-  function setMode(m) { mode = m; mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
+  let mode = 'walk'; wrap.dataset.mode = 'walk';
+  function setMode(m) { mode = m; wrap.dataset.mode = m; /* fx.js reads walk or map here (Tech Art 15:06) */ mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
   function renderCard(i) {
     const d = ISLANDS[i];
     where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on');
