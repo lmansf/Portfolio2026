@@ -1329,7 +1329,10 @@ export function init(root) {
     if (/[?&]nobake\b/.test(location.search)) return;
     const loader = new THREE.TextureLoader(); let n = 0;
     await Promise.all(owners.map(async ([id, g, r]) => {
-      let tex; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e) { return; }
+      // ?layout=v2: data, workshop and career maps baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp); oak keeps its map.
+      // Falls back to the plain map if the v2 file isn't there yet, so v2 never loses its bake.
+      const v2 = LAYOUT2 && /^(data|workshop|about)$/.test(id); let tex;
+      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${v2 ? '-v2' : ''}.webp`); } catch (e) { if (!v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
       const R = r * 1.03;
       g.traverse(o => {
