@@ -1,0 +1,1254 @@
+// Sky islands: the site as a small archipelago floating in the sky, a chain
+// that runs off one way as a volcano would leave it, joined in order by rope
+// bridges. The big data island is the hub: you land there, and data streams
+// run from its tower to every other island (hardware and AI, a great oak for
+// games and software, then about and résumé), so each is one hop away. Tap an
+// island, press the arrow keys, or pick it from the list; the owl flies there
+// and the camera follows. Drag to look around. Nothing scrolls.
+// Everything is modeled in code from primitives with flat shading, so there
+// are no model files to download.
+import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence, sign, homeTree, gate, flamingo, pond, arena, plant, forecast, duckPond, postbox, tick } from './kit.js';
+import { model } from './models.js';
+import { makeBloom, burst } from './fx.js';
+import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
+import { createOwlAnim } from './anim.js';
+import { createExhibits, EXHIBITS } from './exhibits.js';
+import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
+
+const ISLANDS = [
+  { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
+    lead: 'IT analyst moving into data analytics. I build the dashboards, models and pipelines that turn raw operational data into decisions. This is the hub; the streams lead to everything else.',
+    items: [['Fraud Detection Pipeline', 'Retired', 'Its new model caught 110 of 111 fraudulent orders in its first 24 hours live. The big screen in the city plays its 23 days of data.', '/projects#fraud'],
+      ['Quack Query', 'Live', 'Ask a data file questions in plain English; DuckDB runs the SQL in your browser.', '/projects#quack-query'],
+      ['Attendance Forecasting', '2026', 'Daily theme-park attendance with XGBoost from weather, calendar and flight data.', '/projects#attendance']],
+    body: 'Also on the projects page: Member Segmentation (RFM), USL Attendance, Roll Call and Attendance Nowcast.', links: ['All projects', 'Résumé PDF', 'GitHub'] },
+  { id: 'workshop', label: 'Hardware & AI', pos: [6.9, .5, -2.2], r: 2.2, kicker: 'Tinkering', title: 'Hardware tinkering & AI',
+    items: [['Owl OS', '', ''], ['Ring Unlock', '', ''], ['Wi-Fi Cat Finder', 'In progress', 'Finding the cat through walls from Wi-Fi signals.']], links: ['All projects'] },
+  { id: 'oak', label: 'Games & software', pos: [12.2, -.6, -5.8], r: 2.6, kicker: 'Builds you can play or run', title: 'Games & software',
+    items: [['Owl Park', 'Live', 'An online owl park to wander, with its own shop.', '/projects#owl-park'], ['Crow Game', '', ''], ['Patch Board', 'Live', 'Spots known security flaws (CVEs) in your software.', '/projects#patch-board'], ['Lighthouse', 'v0.15', 'A Windows desktop app.', '/projects#lighthouse']], links: ['All projects'] },
+  { id: 'about', label: 'About & résumé', pos: [-6.9, -1.1, 2.7], r: 2.4, kicker: 'Paid work, credentials, contact', title: 'About & résumé',
+    items: [['IT Point of Sale Systems Analyst', '2024 to now', 'ZooTampa. Responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.', '/resume'],
+      ['Guest Engagement Coordinator', '2022 to 2024', 'ZooTampa. Overhauled the department’s reporting, saving about four coordinator hours a week.', '/resume'],
+      ['Data Analyst', '2019 to 2022', 'Excel Esports. Built a talent-scouting system in Excel and Python.', '/resume']],
+    body: 'PL-300 (Power BI Data Analyst Associate), a LearnSQL SQL certificate and Fabric in a Day. Based in Tampa, FL.', links: ['Résumé PDF', 'Email me', 'LinkedIn'] },
+];
+// Small uninhabited islets that finish the chain, as a volcano would leave them.
+const ISLETS = [[3.9, 1.9, -3.6, .7], [-3.8, 2.2, -2.2, .6], [16.3, -2.0, -8.5, 1.0], [-10.6, -2.4, 5.2, .85], [9.6, 2.3, -1.0, .5]];
+
+export const html = `
+<div class="tw">
+  <canvas tabindex="-1" aria-hidden="true"></canvas>
+  <div class="tw-labels" aria-hidden="true"></div>
+  <header class="tw-top">
+    <a class="tw-id" href="/world"><b>Logan Mansfield</b><span>IT analyst moving into data analytics</span></a>
+    <nav><button class="tw-mapbtn" type="button" aria-pressed="false">Map</button><a class="tw-classic" href="/?view=classic" title="The same content as a regular page. Your choice is remembered.">Classic view</a><a href="/resume">Résumé</a><a href="https://github.com/lmansf" rel="noopener">GitHub</a></nav>
+  </header>
+  <p class="tw-where" aria-hidden="true"><i></i><span></span></p>
+  <article class="tw-card" aria-live="polite"></article>
+  <nav class="tw-stops" aria-label="Islands">
+    <button class="tw-arrow" type="button" data-step="-1" aria-label="Previous island">‹</button>
+    <ol></ol>
+    <button class="tw-arrow" type="button" data-step="1" aria-label="Next island">›</button>
+  </nav>
+  <p class="tw-hint">WASD or arrows to walk · Space to fly · E to open a project · M for the map</p>
+  <p class="tw-ringhud" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg><span><b>Ring</b> Bring it to the computer</span></p>
+  <p class="tw-toast" role="status"></p>
+  <div class="tw-coach" aria-hidden="true"><span class="tw-coach__hand"></span><b class="tw-coach__touch">Tap the ground to walk · tap an island to fly there</b><b class="tw-coach__keys">WASD to walk · Space to fly · click an island to fly there</b><b class="tw-coach__ex">Walk into a glowing ring to open a project</b></div>
+</div>`;
+
+function glowTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,230,170,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const BAKE_GAIN = 2.0; // light maps are stored at half brightness
+const LINKS = { 'All projects': '/projects', 'Résumé PDF': '/resume', 'GitHub': 'https://github.com/lmansf', 'Email me': 'mailto:lmansf96@gmail.com', 'LinkedIn': 'https://www.linkedin.com/in/lmansf96' };
+const COLORS = { data: '#56c2d8', workshop: '#c8f169', oak: '#ff7a59', about: '#ff8fb1' };
+
+// Island bases (grass top and rocky underside) come from islandBase() in twilight.js (Environments).
+const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e.at[1], id === 'about' ? 1.0 : .6]); // career: the station stands ~.5 behind its ring, keep .45 round it clear
+function scatter(g, r, n, avoid = [], id) {
+  avoid = avoid.concat(clearings(id));
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
+    const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
+    if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
+    const o = k < .35 ? (id === 'data' ? cityTree(.48 + rnd() * .1) : twTree(open ? .38 : .42 + rnd() * .22)) : (k < .65 ? twBush(open ? .6 : .9) : twRock(.8)); if (open && k < .35) g.userData.edgeTree = true;
+    o.position.set(x, 0, z); o.rotation.y = rnd() * 6; if (id !== 'data' || k < .35) g.add(o); // data plaza: street trees only, no bushes or rocks; still built so the random streams stay the same (r3 slice)
+  }
+}
+function stones(g, pts) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, .02, z)));
+  const n = Math.round(curve.getLength() / .22);
+  for (let i = 0; i <= n; i++) {
+    const p = curve.getPoint(i / n), s = mesh(soft(new THREE.CylinderGeometry(.08 + rnd() * .03, .09, .03, 12), .08, 9), SM('#8a84a8'), p.x, .028, p.z);
+    s.rotation.y = rnd() * 3; g.add(s);
+  }
+}
+
+// ── Island identities ──
+function cat() {
+  const g = new THREE.Group(), fur = M('#e0884a');
+  const b = mesh(new THREE.SphereGeometry(.12, 12, 10), fur, 0, .12, 0); b.scale.set(.9, 1.1, 1.2); g.add(b);
+  g.add(mesh(new THREE.SphereGeometry(.085, 12, 10), fur, 0, .27, .07));
+  for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.03, .07, 4), fur, s * .05, .35, .07); g.add(e); }
+  const tail = new THREE.CatmullRomCurve3([[0, .06, -.12], [.08, .1, -.2], [.1, .25, -.18]].map(p => new THREE.Vector3(...p)));
+  g.add(mesh(new THREE.TubeGeometry(tail, 10, .018, 5), fur));
+  return g;
+}
+function workshop() {
+  const g = new THREE.Group();
+  // A small brick shed with a shingle roof and a lit window.
+  const shed = new THREE.Group(); shed.position.set(-.6, 0, -.5); shed.rotation.y = .5;
+  const shedM = twShed(); if (shedM) shed.add(shedM); else { // Blender shed (Environments); code shed as fallback
+  tadd(shed, new THREE.BoxGeometry(1, .7, .75), PM('bricks'), 0, .35, 0);
+  for (const s of [-1, 1]) { const r = tadd(shed, new THREE.BoxGeometry(1.18, .06, .52), PM('shingles'), 0, .84, s * .19); r.rotation.x = s * .6; }
+  tadd(shed, new THREE.BoxGeometry(.28, .44, .03), PM('wood'), .22, .22, .38);
+  tadd(shed, new THREE.PlaneGeometry(.24, .18), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false }), -.24, .44, .38);
+  }
+  g.add(shed);
+  // Antenna with pulsing Wi-Fi rings, for the cat finder.
+  const mast = new THREE.Group(); mast.position.set(.95, 0, -.75);
+  tadd(mast, new THREE.CylinderGeometry(.025, .04, 1.3, 10), SM(TW.metal, { metalness: .5, roughness: .4 }), 0, .65, 0);
+  tadd(mast, new THREE.SphereGeometry(.05, 12, 10), new THREE.MeshBasicMaterial({ color: TW.spirit[1], toneMapped: false }), 0, 1.32, 0);
+  const rings = [];
+  for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(.2, .012, 6, 24, Math.PI * .8), new THREE.MeshBasicMaterial({ color: TW.spirit[1], transparent: true, toneMapped: false })); t.name = 'WifiRing'; t.position.y = 1.32; t.rotation.z = Math.PI * .1; rings.push(t); mast.add(t); t.userData.live = true; }
+  g.add(mast);
+  const c = cat(); c.position.set(.25, 0, .65); c.rotation.y = -.6; g.add(c); c.userData.live = true;
+  // The tinker desk: Owl OS on a brass-framed screen, and the ring beside it.
+  const desk = new THREE.Group(); desk.position.set(.45, 0, .2); desk.rotation.y = -.75; desk.scale.setScalar(.95); g.add(desk);
+  const rect = (w, h) => { const r = new THREE.Shape(); r.moveTo(-w, -h); r.lineTo(w, -h); r.lineTo(w, h); r.lineTo(-w, h); r.lineTo(-w, -h); return r; };
+  const top = tadd(desk, new THREE.ExtrudeGeometry(rect(.5, .25), { depth: .05, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3 }), PM('wood'), 0, .55, 0); top.rotation.x = -Math.PI / 2;
+  const leg = lathe([[0, 0], [.05, 0], [.045, .06], [.03, .15], [.045, .3], [.03, .45], [.04, .52], [0, .52]], 12);
+  for (const [x, z] of [[-.43, -.19], [.43, -.19], [-.43, .19], [.43, .19]]) tadd(desk, leg, PM('wood'), x, 0, z);
+  const mon = new THREE.Group(); mon.position.set(-.1, .6, -.07); desk.add(mon);
+  tadd(mon, new THREE.ExtrudeGeometry(rect(.28, .21), { depth: .07, bevelEnabled: true, bevelSize: .035, bevelThickness: .03, bevelSegments: 4 }), SM(TW.metal, { metalness: .6, roughness: .35 }), 0, .34, -.05);
+  tadd(mon, lathe([[0, 0], [.13, 0], [.12, .03], [.04, .06], [.035, .14], [0, .14]], 16), SM(TW.metal, { metalness: .6, roughness: .35 }));
+  const offT = osTex(false), onT = osTex(true);
+  const scr = tadd(mon, new THREE.PlaneGeometry(.5, .38), new THREE.MeshBasicMaterial({ map: offT, toneMapped: false }), 0, .34, .056); scr.castShadow = false;
+  const glow = new THREE.PointLight('#5a8cff', 1.2, 2); glow.position.set(0, .35, .4); mon.add(glow);
+  const ring = tadd(desk, new THREE.TorusGeometry(.06, .02, 12, 28), new THREE.MeshStandardMaterial({ color: '#f2b33d', metalness: .9, roughness: .2, emissive: '#7a4a10', emissiveIntensity: .4 }), .3, .66, .08); ring.rotation.x = Math.PI / 2.4; ring.userData.live = true;
+  tadd(desk, new THREE.CylinderGeometry(.075, .075, .05, 16), SM(TW.stone[2]), .3, .62, .08);
+  for (const [i, col] of [TW.grass[2], TW.roof[1], TW.stone[2]].entries()) tadd(desk, new THREE.BoxGeometry(.2, .045, .14), SM(col), .28, .62 + i * .045, -.15).rotation.y = (rnd() - .5) * .4;
+  g.userData = { rings, cat: c, ring, ringHome: ring.position.clone(), ringRot: ring.rotation.clone(), desk, mon, scr, offT, onT, glow };
+  return g;
+}
+const MODELSOAK = () => !!model('OakTrunk');
+function oak() {
+  const g = new THREE.Group();
+  const bark = M('#7a5136');
+  const trunkM = model('OakTrunk'), canopyM = model('OakCanopy');
+  if (trunkM && canopyM) { g.add(trunkM, canopyM); } // sculpted and painted in Blender
+  else {
+  g.add(mesh(new THREE.CylinderGeometry(.42, .62, 2.1, 12), bark, 0, 1.05, 0));
+  for (let i = 0; i < 6; i++) { // root flares
+    const a = i * 1.05 + .3, r = mesh(new THREE.CylinderGeometry(.08, .2, .7, 6), bark, Math.cos(a) * .55, .14, Math.sin(a) * .55);
+    r.rotation.set(Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2); g.add(r);
+  }
+  for (const [a, tilt, L] of [[.4, .8, 1.2], [2.3, .9, 1.1], [4, .75, 1.3], [5.4, .95, 1]]) { // limbs
+    const limb = mesh(new THREE.CylinderGeometry(.09, .18, L, 7), bark); limb.position.set(Math.cos(a) * .45, 2 + L * .25, Math.sin(a) * .45);
+    limb.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt); g.add(limb);
+  }
+  const canopy = [[0, 3.1, 0, 1.15], [1.05, 2.8, .2, .85], [-1, 2.85, -.1, .9], [.2, 2.75, 1, .8], [-.2, 2.8, -1, .85], [.7, 3.5, -.5, .7], [-.6, 3.55, .5, .7], [0, 3.9, 0, .6], [1.2, 2.4, -.8, .55], [-1.1, 2.35, .9, .55]];
+  for (const [x, y, z, r] of canopy) g.add(mesh(new THREE.IcosahedronGeometry(r, 3), M(rnd() < .5 ? '#5a9e4b' : '#6fb257'), x, y, z));
+  }
+  // The hollow: an arched door with warm light, and a lantern.
+  const door = new THREE.Group(); door.position.set(0, 0, MODELSOAK() ? .64 : .58);
+  door.add(mesh(new THREE.CircleGeometry(.24, 16, 0, Math.PI), M('#2a170c'), 0, .5, 0), mesh(new THREE.PlaneGeometry(.48, .5), M('#2a170c'), 0, .25, 0));
+  door.add(mesh(new THREE.PlaneGeometry(.36, .42), M('#ffcf7a', { emissive: '#ffb347', emissiveIntensity: 1 }), 0, .23, .005));
+  door.userData.oakEgg = true; g.add(door);
+  const egg = mesh(new THREE.SphereGeometry(.07, 14, 10), M('#f4efe2', { flatShading: false }), -.1, .07, .72); egg.scale.y = 1.3; egg.visible = false; egg.userData.live = true; g.add(egg); g.userData.egg = egg;
+  const light = new THREE.PointLight('#ffb347', 2.5, 2.2); light.position.set(0, .35, .9); g.add(light);
+  const lan = twLantern(true); lan.position.set(.55, 0, .75); g.add(lan);
+  // Games: an arcade cabinet, a crow on a limb, an Owl Park sign.
+  const cab = new THREE.Group(); cab.position.set(-.95, 0, .75); cab.rotation.y = .5;
+  cab.add(mesh(new THREE.BoxGeometry(.34, .7, .3), M('#3a3f8f'), 0, .35, 0));
+  const scr = mesh(new THREE.PlaneGeometry(.26, .2), M('#ff9e7a', { emissive: '#ff7a59', emissiveIntensity: .8 }), 0, .5, .151); cab.add(scr); g.userData.arcade = scr;
+  cab.add(mesh(new THREE.BoxGeometry(.3, .05, .14), M('#2a2e66'), 0, .32, .18));
+  g.add(cab);
+  const crow = new THREE.Group(); crow.position.set(1.15, 2.55, .45);
+  crow.add(mesh(new THREE.SphereGeometry(.09, 10, 8), M('#1c1f26'), 0, 0, 0), mesh(new THREE.SphereGeometry(.06, 10, 8), M('#1c1f26'), .07, .07, 0));
+  const cb = mesh(new THREE.ConeGeometry(.02, .07, 5), M('#3a3f48'), .14, .07, 0); cb.rotation.z = -Math.PI / 2; crow.add(cb);
+  g.add(crow);
+  const sg = sign('Owl Park', '#2f6b3f'); sg.position.set(1, 0, 1); sg.rotation.y = -.6; sg.scale.setScalar(.85); g.add(sg);
+  return g;
+}
+function signpost(names) {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(.035, .045, 1.1, 6), M(C.bark), 0, .55, 0));
+  names.forEach(([text, yaw], i) => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#e9cfa0'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#3a2a1c'; x.font = '600 30px "Schibsted Grotesk", sans-serif'; x.textBaseline = 'middle'; x.fillText(text, 16, 34);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const board = new THREE.Group(); board.position.y = .95 - i * .14; board.rotation.y = yaw;
+    const b = mesh(new THREE.BoxGeometry(.55, .11, .025), [M('#e9cfa0'), M('#e9cfa0'), M('#e9cfa0'), M('#e9cfa0'), new THREE.MeshStandardMaterial({ map: t }), new THREE.MeshStandardMaterial({ map: t })]);
+    b.position.x = .27; board.add(b); g.add(board);
+  });
+  return g;
+}
+function bench() {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(.5, .04, .16), M('#b07d52'), 0, .2, 0), mesh(new THREE.BoxGeometry(.5, .12, .03), M('#b07d52'), 0, .3, -.07));
+  for (const x of [-.2, .2]) g.add(mesh(new THREE.BoxGeometry(.04, .2, .14), M(C.ink), x, .1, 0));
+  return g;
+}
+
+function dress(def) {
+  const g = new THREE.Group(), id = def.id, r = def.r;
+  const perch = new THREE.Vector3(0, 0, 0);
+  if (id === 'about') {
+    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open g.userData.nest = t.userData.nest; g.userData.homeTree = t;
+    const gt = gate(); gt.scale.setScalar(.62); gt.position.set(1.05, 0, -.35); gt.rotation.y = -.5; g.add(gt); g.userData.gate = gt;
+    for (let i = 0; i < 2; i++) { const f = flamingo(); f.scale.setScalar(.75); f.position.set(-1.25 + i * .3, 0, .75 + i * .15); f.rotation.y = 1.2 + i; g.add(f); }
+    const pb = postbox(); pb.position.set(.6, 0, 1.05); pb.scale.setScalar(1.1); g.add(pb); g.userData.pb = pb;
+    const b = bench(); b.position.set(-.35, 0, 1.25); b.rotation.y = .2; g.add(b);
+    const stump = mesh(new THREE.CylinderGeometry(.16, .2, .25, 9), M(C.bark), .35, .12, .35); g.add(stump);
+    const l = twLantern(true); l.position.set(1.4, 0, .5); g.add(l);
+    perch.set(.35, .25, .35);
+    scatter(g, r, 8, [[-1.36, -1.36, 1], [1.05, -.35, .9], [-1.1, .8, .5], [.6, 1.05, .4], [-.35, 1.25, .4], [.35, .35, .4], [1.4, .5, .3]], 'about');
+    stones(g, [[-.9, 1.6], [-.2, .9], [.3, .4], [1.2, -.1], [2.1, -.6]]);
+  } else if (id === 'data') {
+    // A lantern-lit data city: stone towers and halls whose walls carry live
+    // screens (the fraud model, attendance forecast, member segments, a query),
+    // screens set into the street, and light flowing along lanes in the paving.
+    const screens = [], deco = new THREE.Group(); deco.userData.noCollide = true; g.add(deco);
+    const face = .25; // turn screens toward the usual camera
+    const tower = (x, z, r, h, kind, sw = .7) => {
+      const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = face; g.add(t);
+      tadd(t, soft(lathe([[0, 0], [r * 1.15, 0], [r * 1.1, .1], [r, .4], [r * .96, h * .5], [r * 1.02, h * .85], [r * .98, h], [r * 1.08, h + .06], [r * 1.08, h + .12], [0, h + .12]], 28), .02, 4), PM('bricks'));
+      tadd(t, lathe([[0, r * 2.4], [r * .2, r * 2.1], [r * .55, r * 1.3], [r * 1.05, r * .3], [r * 1.35, 0], [r * 1.25, -.05], [0, -.05]], 28), PM('shingles'), 0, h + .14, 0);
+      const band = tadd(t, new THREE.TorusGeometry(r * 1.1, .03, 8, 36), SM(TW.metal, { metalness: .6, roughness: .35 }), 0, h + .08, 0); band.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 5; i++) { const a = 1.4 + i * 1.05, y = .5 + (i % 3) * h * .28; const w = tadd(t, new THREE.PlaneGeometry(.1, .15), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false }), Math.sin(a) * r * 1.0, y, Math.cos(a) * r * 1.0); w.rotation.y = a; w.castShadow = false; }
+      if (kind) { const tex = twScreen(kind); screens.push(tex); const sh = sw * .62;
+        tadd(t, new THREE.BoxGeometry(sw + .08, sh + .08, .05), SM(TW.metal, { metalness: .6, roughness: .35 }), 0, h * .55, r + .02);
+        const sc = tadd(t, new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, h * .55, r + .05); sc.castShadow = false; }
+      return t;
+    };
+    const hall = (x, z, w, d, h, rot, kind) => {
+      const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = rot; g.add(t);
+      tadd(t, new THREE.BoxGeometry(w, h, d), PM('bricks'), 0, h / 2, 0);
+      for (const s of [-1, 1]) { const r = tadd(t, new THREE.BoxGeometry(w + .14, .06, d * .62), PM('shingles'), 0, h + d * .2, s * d * .24); r.rotation.x = s * .62; }
+      if (kind) { const tex = twScreen(kind); screens.push(tex); const sw = w * .78, sh = Math.min(h * .62, sw * .62);
+        tadd(t, new THREE.BoxGeometry(sw + .08, sh + .08, .05), SM(TW.metal, { metalness: .6, roughness: .35 }), 0, h * .52, d / 2 + .02);
+        const sc = tadd(t, new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, h * .52, d / 2 + .05); sc.castShadow = false; }
+      return t;
+    };
+    const hq = tower(.35, -1.3, .55, 2.4, 'fraud', .9);
+    const spire = tadd(hq, new THREE.CylinderGeometry(.015, .02, .6, 6), SM(TW.metal), 0, 2.4 + .14 + .55 * 2.4 + .25, 0);
+    tadd(hq, new THREE.SphereGeometry(.07, 14, 10), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false }), 0, 2.4 + .14 + .55 * 2.4 + .58, 0);
+    hall(-1.55, -1.05, .95, .62, 1.05, .55, 'kpi');
+    tower(1.85, -.55, .38, 1.6, 'forecast', .6);
+    hall(2.2, .85, .78, .55, .8, -1.0, 'segments');
+    tower(-2.3, .05, .34, 1.35, 'sql', .56);
+    tower(-.75, -2.45, .32, 1.9, null); tower(1.35, -2.3, .28, 1.3, null);
+    // Screens set into the street, showing data in motion.
+    for (const [x, z, w, h, rot] of [[.35, -.15, 1.3, .7, face], [-1.0, .35, .9, .45, .6]]) {
+      const tex = twScreen('flow', 256, 128); screens.push(tex);
+      const fr = tadd(deco, new THREE.BoxGeometry(w + .08, .03, h + .08), SM(TW.stone[2]), x, .03, z); fr.rotation.y = rot; fr.castShadow = false;
+      const sc = tadd(deco, new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), x, .05, z); sc.rotation.set(-Math.PI / 2, 0, rot); sc.castShadow = false;
+    }
+    // Lanes of light flowing through the paving, from the main tower outward.
+    const laneMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: sway, c: { value: new THREE.Color(TW.spirit[1]) } }, // spirit cyan leads on the data island (Tech Art light.py, G3/G7)
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float d = fract(vU.x*5. - t*.6); float e = smoothstep(0.,.25,vU.y)*smoothstep(1.,.75,vU.y); gl_FragColor = vec4(c, e*(.15 + smoothstep(.0,.15,d)*smoothstep(.45,.15,d)*.85)); }' });
+    for (const [x2, z2] of [[-1.55, -1.05], [1.85, -.55], [2.2, .85], [-2.3, .05], [-1.3, 1.35], [2.6, 2.2], [-2.8, -1.6]]) {
+      const ax = .35, az = -1.3, dx = x2 - ax, dz = z2 - az, L = Math.hypot(dx, dz);
+      const lane = new THREE.Mesh(new THREE.PlaneGeometry(L, .07), laneMat); lane.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx)); lane.position.set(ax + dx / 2, .045, az + dz / 2); deco.add(lane);
+    }
+    // Lantern strings between the towers.
+    for (const [a, b] of [[[.35, 2.2, -1.3], [-1.55, 1.25, -1.05]], [[.35, 2.0, -1.3], [1.85, 1.45, -.55]], [[1.85, 1.3, -.55], [2.2, 1.0, .85]], [[-1.55, 1.2, -1.05], [-2.3, 1.2, .05]]])
+      deco.add(lanternString(new THREE.Vector3(...a), new THREE.Vector3(...b), .3, 8));
+    const l1 = twLantern(true); l1.position.set(.95, 0, .45); g.add(l1);
+    g.userData.screens = screens;
+    perch.set(.4, 0, .75);
+    scatter(g, r, 6, [[0, 0, 2.7], [-1.3, 1.35, 1]], 'data');
+  } else if (id === 'workshop') {
+    const w = workshop(); g.add(w); g.userData.ws = w;
+    perch.set(-.45, 0, .6);
+    scatter(g, r, 6, [[-.6, -.5, .9], [.95, -.75, .4], [.45, .2, .8], [-.45, .6, .45], [.25, .65, .3]], 'workshop');
+  } else if (id === 'oak') {
+    const o = oak(); o.position.set(0, 0, -.2); g.add(o); g.userData.oak = o;
+    perch.set(0, 0, 1.95); // outside the hollow oak's door
+    scatter(g, r, 6, [[0, -.2, 1.4], [-.95, .75, .4], [1, 1, .5], [.5, 1.05, .3]], 'oak');
+  }
+  dressProps(id, g); // Characters & Props: Blender models replace the code-built pieces
+  return { g, perch };
+}
+
+function bridge(a, b) {
+  const g = new THREE.Group();
+  const pa = new THREE.Vector3(...a), pb = new THREE.Vector3(...b);
+  const mid = pa.clone().lerp(pb, .5); mid.y -= pa.distanceTo(pb) * .08;
+  const curve = new THREE.QuadraticBezierCurve3(pa, mid, pb); g.userData.curve = curve;
+  const L = curve.getLength(), n = Math.round(L / .17), up = new THREE.Vector3(0, 1, 0);
+  const plank = new THREE.BoxGeometry(.13, .03, .42), wood = M('#b98a5e'), wood2 = M('#a47750');
+  for (let i = 1; i < n; i++) {
+    const t = i / n, p = curve.getPoint(t), tan = curve.getTangent(t);
+    const m = mesh(plank, i % 3 ? wood : wood2); m.position.copy(p);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), tan, up)); m.rotateY(Math.PI / 2); m.rotateZ((rnd() - .5) * .08);
+    g.add(m);
+  }
+  const side = new THREE.Vector3().subVectors(pb, pa).cross(up).normalize().multiplyScalar(.22);
+  for (const s of [1, -1]) {
+    const off = side.clone().multiplyScalar(s);
+    const rope = new THREE.QuadraticBezierCurve3(pa.clone().add(off).setY(pa.y + .32), mid.clone().add(off).setY(mid.y + .3), pb.clone().add(off).setY(pb.y + .32));
+    g.add(mesh(new THREE.TubeGeometry(rope, 40, .015, 5), M('#d8c39a')));
+    for (let i = 0; i <= 8; i++) { const t = i / 8, p = curve.getPoint(t).add(off), r2 = rope.getPoint(t); const post = mesh(new THREE.CylinderGeometry(.01, .01, r2.y - p.y, 4), M('#d8c39a')); post.position.set(p.x, (p.y + r2.y) / 2, p.z); g.add(post); }
+  }
+  return g;
+}
+
+function cloud(s) {
+  const m = twCloud(s); if (m) return m; // Blender clouds (Environments); code puffs as fallback
+  const g = new THREE.Group();
+  const n = 4 + (rnd() * 4 | 0);
+  for (let i = 0; i < n; i++) { const r = (.4 + rnd() * .5) * s; g.add(mesh(new THREE.IcosahedronGeometry(r, 1), M('#b9b2d8', { roughness: 1, emissive: '#ffb59a', emissiveIntensity: .12, flatShading: false }), (i - n / 2) * .55 * s, (rnd() - .3) * .35 * s, (rnd() - .5) * .5 * s)); }
+  g.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+  return g;
+}
+
+export function init(root) {
+  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas');
+  const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
+  const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
+  const toastSay = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastSay.t); toastSay.t = setTimeout(() => toast.classList.remove('on'), 4500); };
+  // Classic view: the current site, one tap away. The real site remembers the
+  // choice (localStorage, plus ?view=classic in links), so return visits open
+  // straight into whichever view the visitor last used.
+  wrap.querySelector('.tw-classic').addEventListener('click', () => { try { localStorage.setItem('lm-view', 'classic'); } catch (e) {} });
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+  // Phones skip the live shadow map (style bible: baked light plus the owl's blob
+  // shadow on phones). It redrew every mesh a second time each frame, and the
+  // baked ground doesn't take live shadows anyway. Desktop keeps it for props.
+  const phone = innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
+  renderer.shadowMap.enabled = !phone; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(TW.fog, 26, 70);
+  const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+  // Gentle bloom on lanterns, screens and sparks (fx.js); null means plain rendering.
+  const fx = makeBloom(renderer, scene, camera, { phone }), bursts = [];
+
+  // Sky dome: warm near the horizon, clear blue above.
+  // Sky gradient in linear colour, solved so that after ACES tone mapping
+  // (exposure 1.2) it shows the bible's dusk colours: #4c4a80 below,
+  // #ffc48a at the horizon, #7a7fb8 mid, #23295a overhead.
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec3 vP; void main(){ float h = normalize(vP).y; vec3 low = vec3(.1175,.1338,.2157), hor = vec3(1.677,.3442,.1111), mid = vec3(.1357,.1492,.3487), top = vec3(.0295,.033,.0938); vec3 c = mix(low, hor, smoothstep(-.35,-.02,h)); c = mix(c, mid, smoothstep(-.02,.16,h)); c = mix(c, top, smoothstep(.16,.75,h)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
+
+  scene.add(new THREE.HemisphereLight('#9fb2e8', '#2a2440', 1.1));
+  const fill = new THREE.DirectionalLight('#a9b8ff', .55); fill.position.set(6, 10, 14); scene.add(fill);
+  const sun = new THREE.DirectionalLight('#ffb685', 1.6); sun.position.set(-14, 9, -10); sun.castShadow = true;
+  const sm = innerWidth < 700 ? 1024 : 2048; sun.shadow.mapSize.set(sm, sm);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 2, far: 60 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+  scene.add(sun);
+
+  // Islands.
+  const islets = [], bridges = [];
+  const isles = ISLANDS.map((def, i) => {
+    const grp = new THREE.Group(); grp.position.set(...def.pos);
+    const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
+      : def.id === 'about' ? (() => { const ORDER = ['esports', 'zootampa', 'itpos', 'resume', 'credentials', 'contact'], st = EXHIBITS.filter(e => e.isle === 'about').sort((a, b) => (ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99).map(e => e.at); // résumé path in career order (review 14): esports, zoo gate, IT/POS, credentials and postbox; follows the stations wherever they're placed
+          return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
+      : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
+      : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
+    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
+    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0)); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
+    const { g, perch } = dress(def); grp.add(g);
+    grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
+    scene.add(grp);
+    return grp;
+  });
+  const byId = Object.fromEntries(ISLANDS.map(d => [d.id, d]));
+  // Content islands are marked so they can't be mistaken for scenery: a
+  // glowing landing ring where the owl touches down, a name label, and the
+  // island's name at the top of the screen while you're on it. Decor islets get none of these.
+  const beacons = [];
+  isles.forEach(g => {
+    // Outline only, in the island's lead accent like the project rings: cyan on
+    // the data city, lantern amber elsewhere (Art Director review 18: the filled
+    // lime pad on the tinker island was off palette and the brightest shape there).
+    const col = new THREE.Color(g.userData.def.id === 'data' ? '#7fd6ef' : '#ffb347'), pp = g.userData.perch;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .022, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
+    ring.name = 'LandingRing'; ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
+  });
+  // Islets: scenery only, no label, no ring, no beacon. The owl can still land on them.
+  for (const [x, y, z, r] of ISLETS) {
+    const gi = islandBase(r, x, 'grass', r >= 1 ? { spring: { at: [-.1, .05], r: .3, toward: 2.56 } } : {}); gi.position.set(x, y, z); gi.add(grassField(r * .85, 140, gi.userData.grassAvoid));
+    const t = twTree(.45 + r * .25); t.position.set((rnd() - .5) * r * .5, 0, (rnd() - .5) * r * .5); gi.add(t);
+    if (r > .8) { const k = twRock(1); k.position.set(r * .4, 0, -r * .3); gi.add(k); }
+    gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
+  }
+  // Data streams: from the hub's tower to every other island, flowing.
+  // Each lands in a receiver (C&P's StreamReceiver: plinth, brass ring, soft
+  // glow in the island's accent) at the island's rim on the side facing the
+  // hub, about .86 r out, so it never crosses the walkable middle or the hero
+  // cameras (QA-33, review 27). The last 10% fades into the receiver, and the
+  // tube's ends follow the hub and the island as they bob (vertex shader).
+  const streams = [];
+  const streamVS = 'uniform float s0; uniform float s1; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.y += mix(s0, s1, smoothstep(0., 1., uv.x)); gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }';
+  const streamFS = 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.14 + a*.6)*edge); }';
+  const streamT = { value: 0 }, streamMat = { uniforms: { t: streamT } }; // shared clock (kept as streamMat for the render loop)
+  const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
+  ISLANDS.forEach((d, i) => { if (i === 0) return;
+    const g = isles[i]; g.updateMatrixWorld(true);
+    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = d.r * .86 / (g.scale.x || 1);
+    let end;
+    const rc = streamReceiver(d.id);
+    if (rc) {
+      rc.position.set(hl.x * rimR, 0, hl.z * rimR); rc.rotation.y = Math.atan2(-hl.x, -hl.z); // ring faces the island centre
+      g.add(rc); g.updateMatrixWorld(true); g.userData.receiver = rc;
+      end = (rc.userData.port || rc).getWorldPosition(new THREE.Vector3());
+    } else end = g.localToWorld(new THREE.Vector3(hl.x * rimR, .7, hl.z * rimR));
+    // Low arc (review 27, Art Director): it falls from the HQ crown over the hub
+    // and crosses the gap low and level, never above the rims' 1.2 r, so at a
+    // walk camera it arrives behind the island rather than across the frame;
+    // bend sideways until the path's footprint keeps clear of every other
+    // island (and of this one's walkable middle).
+    const side = new THREE.Vector3(end.z - hubTop.z, 0, hubTop.x - end.x).normalize();
+    const curveFor = off => { const m = hubTop.clone().lerp(end, .35).addScaledVector(side, off); m.y = end.y + .15; /* drops off the crown near the hub, then runs low and level into the receiver */ return new THREE.QuadraticBezierCurve3(hubTop, m, end); };
+    const overLand = c => { let bad = 0; for (let k = 2; k < 39; k++) { const p = c.getPoint(k / 40); ISLANDS.forEach((o, j) => { const q = isles[j].position, rr = Math.hypot(p.x - q.x, p.z - q.z);
+      if (j === i ? rr < o.r * .8 : j === 0 ? (k > 12 && rr < o.r * .95) : rr < o.r + .3) bad++; }); } return bad; };
+    let curve = curveFor(0), worst = overLand(curve); for (const off of [1, -1, 2, -2, 3, -3, 4, -4]) { if (!worst) break; const c = curveFor(off), b = overLand(c); if (b < worst) { curve = c; worst = b; } }
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
+  });
+  // Clouds below and among the islands.
+  const clouds = [];
+  for (let i = 0; i < 18; i++) {
+    const far = i < 6, c = cloud(far ? 1.4 + rnd() : .5 + rnd() * .6), a = rnd() * 6.28, d = far ? 20 + rnd() * 10 : 5 + rnd() * 12;
+    c.position.set(Math.cos(a) * d, far ? -1 + rnd() * 4 : -6.5 - rnd() * 5, Math.sin(a) * d); c.userData.speed = .05 + rnd() * .1; c.userData.a = a; c.userData.d = d;
+    scene.add(c); clouds.push(c);
+  }
+  // Birds circling.
+  const birds = [];
+  const birdGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.18, .06, 0), new THREE.Vector3(0, 0, .04), new THREE.Vector3(.18, .06, 0), new THREE.Vector3(0, 0, -.06)]);
+  birdGeo.setIndex([0, 1, 3, 1, 2, 3]); birdGeo.computeVertexNormals();
+  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(birdGeo, new THREE.MeshBasicMaterial({ color: '#2e3d48', side: THREE.DoubleSide })); b.userData = { r: 5 + rnd() * 9, h: 3 + rnd() * 3, s: .15 + rnd() * .2, p: rnd() * 6.28 }; scene.add(b); birds.push(b); }
+  // A waterfall off the data island's rim.
+  const dataIsle = isles[0], fallFrom = new THREE.Vector3(2.15, -.05, 2.75);
+  const fallGeo = new THREE.BoxGeometry(.05, .2, .05), fallMat = new THREE.MeshStandardMaterial({ color: '#bfefff', emissive: '#7fd6ef', emissiveIntensity: .7, transparent: true, opacity: .85 });
+  const fall = new THREE.InstancedMesh(fallGeo, fallMat, 90); fall.visible = false;
+  const fallSeeds = Array.from({ length: 90 }, () => [rnd(), (rnd() - .5) * .35, (rnd() - .5) * .25]);
+  const brook = new THREE.CatmullRomCurve3([[-1.3, .03, 1.35], [-.2, .03, 1.9], [1.1, .03, 2.15], [2.2, .03, 2.8]].map(p => new THREE.Vector3(...p)));
+
+  // The owl.
+  const owl = buildOwl(); owl.scale.setScalar(.17); scene.add(owl);
+  owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const anim = createOwlAnim(owl, { reduce });
+
+  // Project doorways: walk into a glowing ring (or tap it, or its name tag)
+  // and the project opens in a panel with its links.
+  let pendingEx = null, route = [];
+  // Projects inside the hollow oak: walk to the door, through it, then to the alcove.
+  function oakRoute(e) {
+    const o = e.isle === 'oak' && isles[ISLANDS.findIndex(d => d.id === 'oak')].userData.dress.userData.oak; if (!o || !o.userData.hollow) return [];
+    const h = o.userData.hollow, l = o.worldToLocal(e.world.clone()), op0 = o.worldToLocal(owl.position.clone());
+    const exIn = Math.hypot(l.x - h.x, l.z - h.z) < h.r, owlIn = Math.hypot(op0.x - h.x, op0.z - h.z) < h.r * .92;
+    if (!exIn && owlIn && cur === ISLANDS.findIndex(d => d.id === 'oak')) return [o.localToWorld(new THREE.Vector3(0, 0, .5)), o.localToWorld(new THREE.Vector3(0, 0, 1.75))];
+    if (!exIn) return [];
+    const op = o.worldToLocal(owl.position.clone()); if (Math.hypot(op.x - h.x, op.z - h.z) < h.r * .92) return [];
+    return [o.localToWorld(new THREE.Vector3(0, 0, 1.75)), o.localToWorld(new THREE.Vector3(0, 0, .5))];
+  }
+  // Around big buildings: if the straight walk to a project passes through a
+  // collider (the data city's HQ, say), go via a point beside it first, on the
+  // side the line already leans to (round 2: the owl got stuck behind the HQ).
+  // Overlapping footprint circles of one object (the tinker desk's middle and
+  // ends) are walked round as one: their enclosing circle.
+  const clusterCache = [];
+  function clusters(i) {
+    if (clusterCache[i]) return clusterCache[i];
+    const cs = colliders[i].filter(c => c[2] >= .14), used = new Set(), out = [];
+    for (let k = 0; k < cs.length; k++) { if (used.has(k)) continue; const grp = [cs[k]]; used.add(k);
+      for (let changed = true; changed;) { changed = false; for (let j = 0; j < cs.length; j++) { if (used.has(j)) continue;
+        if (grp.some(c => Math.hypot(c[0] - cs[j][0], c[1] - cs[j][1]) < c[2] + cs[j][2] - .05)) { grp.push(cs[j]); used.add(j); changed = true; } } }
+      if (grp.length === 1) { out.push(grp[0]); continue; }
+      let x = 0, z = 0; for (const c of grp) { x += c[0]; z += c[1]; } x /= grp.length; z /= grp.length; let r = 0; for (const c of grp) r = Math.max(r, Math.hypot(c[0] - x, c[1] - z) + c[2]);
+      out.push([x, z, r]); }
+    return (clusterCache[i] = out);
+  }
+  function aroundRoute(e) {
+    const i = e.group.userData.i; if (i !== cur || e.isle === 'oak') return [];
+    const g = isles[i], b = new THREE.Vector3(e.at[0], 0, e.at[1]), pts = [];
+    let a = g.worldToLocal(owl.position.clone()); a.y = 0;
+    for (let step = 0; step < 2; step++) { // up to two detours (the career island has its own ring route)
+      const ab = b.clone().sub(a); const L = ab.length(); if (L < .3) break; ab.divideScalar(L);
+      let best = null, bt = 1e9;
+      for (const [cx, cz, cr] of clusters(i)) { if (cr < .14) continue;
+        const tc = (cx - a.x) * ab.x + (cz - a.z) * ab.z; if (tc < 0 || tc > L) continue;
+        const px = a.x + ab.x * tc, pz = a.z + ab.z * tc, dd = Math.hypot(px - cx, pz - cz);
+        if (dd < cr + .2 && tc < bt) { bt = tc; best = [cx, cz, cr, px, pz, dd]; } }
+      if (!best) break;
+      const [cx, cz, cr, px, pz, dd] = best; let nx = px - cx, nz = pz - cz;
+      if (dd < 1e-3) { nx = -ab.z; nz = ab.x; if (nx * -cx + nz * -cz < 0) { nx = -nx; nz = -nz; } } // dead centre: pass on the plaza side
+      const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
+      // Take the side whose detour spot is clear of every other footprint and
+      // inside the rim; if neither is, the nearer side as before.
+      const R = g.userData.def.r * .86, spot = (sx, d) => [cx + sx * nx * (cr + d), cz + sx * nz * (cr + d)];
+      const clearAt = ([x, z]) => Math.hypot(x, z) < R && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
+      let pick = null; for (const d of [.45, .32, .6]) { for (const sx of [1, -1]) { const q = spot(sx, d); if (clearAt(q)) { pick = q; break; } } if (pick) break; }
+      if (!pick) pick = spot(1, .45);
+      a = new THREE.Vector3(pick[0], 0, pick[1]); pts.push(g.localToWorld(a.clone()));
+    }
+    return pts;
+  }
+  // Career island: the stations stand inside a ring of paths round the home
+  // tree, so walk round that ring (outside the stations) rather than straight
+  // across, in steps of about 30 degrees the short way round (review 22).
+  const CAREER_TREE = new THREE.Vector2(-1.36, -1.36);
+  function careerRoute(e) {
+    const i = e.group.userData.i; if (i !== cur || e.isle !== 'about') return [];
+    const g = isles[i], o = g.worldToLocal(owl.position.clone()), ht = g.userData.homeTree, T = ht ? new THREE.Vector2(ht.position.x, ht.position.z) : CAREER_TREE; // the tree's real spot (it may move, review 25)
+    const a0 = Math.atan2(o.z - T.y, o.x - T.x), a1 = Math.atan2(e.at[1] - T.y, e.at[0] - T.x);
+    let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const n = Math.floor(Math.abs(da) / .4);
+    // Try whole arcs round the tree, outer path first, and take the first one
+    // whose every step (owl to ring) clears the station footprints (owl r .12
+    // plus margin). A station that moves onto one path then just moves the walk
+    // to another, out at the rim or in by the trunk.
+    const clear = (x, z) => colliders[i].every(c => Math.hypot(x - c[0], z - c[1]) > c[2] + .14);
+    const arc = R => { const p = []; for (let k = 1; k <= n; k++) { const a = a0 + da * k / (n + 1); let x = T.x + Math.cos(a) * R, z = T.y + Math.sin(a) * R; const rr = Math.hypot(x, z); if (rr > 1.95) { x *= 1.95 / rr; z *= 1.95 / rr; } p.push([x, z]); } return p; };
+    const ok = p => { const q = [[o.x, o.z], ...p, e.at]; for (let k = 1; k < q.length; k++) { const L = Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]), m = Math.max(1, Math.ceil(L / .05));
+      for (let j = 1; j < m; j++) { const t = j / m; if (!clear(q[k - 1][0] + (q[k][0] - q[k - 1][0]) * t, q[k - 1][1] + (q[k][1] - q[k - 1][1]) * t)) return false; } } return true; };
+    let pts = null; for (const R of [1.6, 1.4, 1.8, 1.25, 1.1, .95, .8]) { const p = arc(R); if (ok(p)) { pts = p; break; } }
+    if (!pts) pts = arc(1.6).map(([x, z]) => { for (const R of [1.6, 1.4, 1.8, 1.25, 1.1, .95, .8]) { const a = Math.atan2(z - T.y, x - T.x), X = T.x + Math.cos(a) * R, Z = T.y + Math.sin(a) * R; if (clear(X, Z)) return [X, Z]; } return [x, z]; });
+    pts = pts.map(([x, z]) => g.localToWorld(new THREE.Vector3(x, 0, z)));
+    return pts;
+  }
+  // Readable events for QA and the studio (ring pickup, panel open, bursts):
+  // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
+  const emit = (type, detail = {}) => { const ev = { type, t: +performance.now().toFixed(0), ...detail }; (window.__worldEvents = window.__worldEvents || []).push(ev); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); wrap.dispatchEvent(new CustomEvent('world:event', { detail: ev, bubbles: true })); };
+  const ex = createExhibits({ scene, isles, wrap, camera, reduce, makeWisp: typeof FX.wisp === 'function' ? (sc, c) => { // adapter (Studio Director): fx.js wisp() returns a sprite; the exhibit hook wants { update }
+      const w = FX.wisp(c), seed = Math.random() * 6.28; sc.add(w);
+      return { update(p, dt, t, near) { w.position.copy(p); w.position.y += Math.sin(t * 1.6 + seed) * .03; w.material.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; w.scale.setScalar(.12 * (1 + near * .5)); } }; } : undefined,
+    onWalkTo: (pos, e) => walkToExhibit(e),
+    onOpen: e => { emit('panel-open', { id: e.id }); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
+  function walkToExhibit(e) {
+    coachTo(1); if (mode !== 'walk') setMode('walk');
+    keys.clear();
+    // Reduced motion: no walking; set the owl down at the project and open it.
+    if (reduce.matches) {
+      const i = e.group.userData.i; if (i !== cur) go(i); owl.position.copy(e.world);
+      // Look at the project from its open side: away from the nearest building.
+      let best = null, bd = 1e9; for (const c of colliders[i]) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]) - c[2]; if (d < bd) { bd = d; best = c; } }
+      if (best) camYaw = Math.atan2(e.at[0] - best[0], e.at[1] - best[1]);
+      draw(); ex.open(e); draw(); return;
+    }
+    pendingEx = e;
+    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), ...(e.isle === 'about' ? careerRoute(e) : aroundRoute(e)), e.world.clone()]; target = route.shift(); }
+  }
+
+  // Life: swaying trees, little owls that take off when you come close,
+  // lanterns you can light, the cat's rounds, an egg hidden in the oak.
+  const swayers = []; scene.traverse(o => { if (o.userData && o.userData.sway !== undefined) swayers.push(o); });
+  const minis = [];
+  for (const [isleId, local] of [['about', [-.5, 2.55, -.35]], ['oak', [-.9, 3.4, .1]], ['data', [-1.55, 1.42, -1.05]]]) {
+    const isle = isles.find(g => g.userData.def.id === isleId), o = buildOwl(); o.scale.setScalar(.1);
+    o.traverse(m => { if (m.isMesh) m.castShadow = true; });
+    const home = new THREE.Vector3(...local); isle.add(o); o.position.copy(home);
+    minis.push({ o, home, state: 0, t0: 0, seed: rnd() * 6, anim: createOwlAnim(o, { reduce }) }); o.userData.mini = true; o.userData.live = true;
+  }
+  function startle(m, t) { if (m.state === 0) { m.state = 1; m.t0 = t; m.anim.crouch(); } }
+  const lanterns = []; scene.traverse(o => { if (o.userData && o.userData.lantern) lanterns.push(o); });
+
+  let lastScreen = -1;
+  // Fireflies over each content island.
+  const flies = isles.map(g => { const f = fireflies(22, g.userData.def.r * .8, 1.6); g.add(f); return f; });
+  // Dusk grade: the older props were flat-shaded in daytime colours; smooth
+  // them and move them into the Lantern Twilight palette.
+  const DUSK = new THREE.Color(TW.fog), REMAP = { '#86c06c': TW.grass[1], '#6aa95a': TW.grass[2], '#4f9a5b': '#2f7a6a', '#7cc36e': '#4a9a85', '#3d7f5a': '#1f5a55', '#8a5a3b': TW.wood[1],
+    '#b9b2a6': TW.stone[1], '#9d958a': '#5a5478', '#e3cfa0': '#8a84a8', '#56c2d8': '#3a7a9a', '#f7f4ec': TW.stone[0], '#ff7a59': TW.lamp[1], '#e8604a': TW.roof[1], '#1d8f86': '#3a7a9a',
+    '#26303a': '#26222e', '#f2b33d': TW.lamp[1], '#c8f169': TW.spirit[1], '#7a5136': TW.wood[1], '#5a9e4b': '#2f7a6a', '#6fb257': '#4a9a85', '#d9b48a': TW.stone[1] };
+  const graded = new Set();
+  scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (!m || graded.has(m) || !m.isMeshStandardMaterial || !m.flatShading) continue;
+    graded.add(m); m.flatShading = false; const h = '#' + m.color.getHexString(); if (REMAP[h]) m.color.set(REMAP[h]); else m.color.lerp(DUSK, .22); m.needsUpdate = true; } });
+
+  // ── Tinker island: pick up the ring, bring it to the computer ──
+  // Blue by default. With the ring nearby the screen turns black and red and a
+  // crow flies in to land on it; leave with the ring and the crow goes, and
+  // geese fly across the sky, like Owl OS starting up and shutting down.
+  const wsI = ISLANDS.findIndex(d => d.id === 'workshop'), ws = isles[wsI].userData.dress.userData.ws.userData;
+  const crowM = cpCrow() || twCrow(); crowM.visible = false; scene.add(crowM);
+  const geese = new THREE.Group(); for (let i = 0; i < 7; i++) { const gz = cpGoose() || twGoose(), k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); gz.position.set(k * .55, 0, -Math.abs(k) * .5); geese.add(gz); } geese.visible = false; scene.add(geese);
+  const tk = { holding: false, on: false, crow: 'away', ct: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), ctrl: new THREE.Vector3(), gT: -1, gFrom: new THREE.Vector3(), gTo: new THREE.Vector3() };
+  const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const perchTop = out => ws.mon.localToWorld(out.set(0, .34 + .26, -.02));
+  function crowGo(inbound) { tk.from.copy(crowM.visible ? crowM.position : ws.mon.localToWorld(tv2.set(-6, 3, -4))); if (inbound) perchTop(tk.to); else tk.to.copy(ws.mon.localToWorld(tv2.set(6, 3.5, -5)));
+    tk.ctrl.copy(tk.from).lerp(tk.to, .5); tk.ctrl.y += 1.2; tk.crow = inbound ? 'in' : 'out'; tk.ct = 0; crowM.visible = true; }
+  // A soft glow that travels with the ring, so it reads as something to grab.
+  const ringGlow = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)),
+    new THREE.PointsMaterial({ map: glowTex(), color: '#ffcf6a', size: .32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  ringGlow.renderOrder = 5; ws.ring.add(ringGlow);
+  const ringHud = wrap.querySelector('.tw-ringhud');
+  function returnRing() { tk.holding = false; ws.desk.add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
+  function setOn(on, t) { tk.on = on; ws.scr.material.map = on ? ws.onT : ws.offT; ws.glow.color.set(on ? '#ff3048' : '#5a8cff'); crowGo(on);
+    if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
+      tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
+  function tinker(dt, t) {
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); duckPanels(t, 2.8); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
+    if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
+    ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
+    if (tk.holding && !tk.on && cur === wsI && d < .9) { setOn(true, t); emit('owl-os-on'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Owl OS is awake'; toastSay('The ring woke up Owl OS. Look who came to see.'); }
+    if (tk.on && (d > 1.6 || !tk.holding || cur !== wsI)) { setOn(false, t); emit('owl-os-off'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Bring it to the computer'; }
+    if (tk.holding && cur !== wsI) returnRing();
+    if (tk.crow === 'in' || tk.crow === 'out') {
+      if (tk.crow === 'in') perchTop(tk.to);
+      // In: a gliding approach that slows down, a flare (body up, quick big
+      // flaps) and a little squash on touchdown. Out: a crouch, then a leap.
+      const dur = tk.crow === 'in' ? 2.2 : 1.6; tk.ct = Math.min(1, tk.ct + dt / dur);
+      const raw = tk.ct, e = tk.crow === 'in' ? 1 - Math.pow(1 - raw, 2.2) : (raw < .1 ? 0 : Math.pow((raw - .1) / .9, 1.6)), a = 1 - e;
+      crowM.position.set(a * a * tk.from.x + 2 * a * e * tk.ctrl.x + e * e * tk.to.x, a * a * tk.from.y + 2 * a * e * tk.ctrl.y + e * e * tk.to.y, a * a * tk.from.z + 2 * a * e * tk.ctrl.z + e * e * tk.to.z);
+      crowM.lookAt(tv2.set(tk.to.x, crowM.position.y, tk.to.z));
+      const flare = tk.crow === 'in' ? Math.max(0, (raw - .72) / .28) : 0, crouch = tk.crow === 'out' && raw < .1 ? Math.sin(raw / .1 * Math.PI) : 0;
+      const glide = tk.crow === 'in' && raw > .3 && raw < .7, rate = flare > 0 ? 30 : 20, amp = glide ? .15 : (flare > 0 ? 1.2 : .9);
+      const f = crouch ? .2 : Math.sin(t * rate) * amp + (glide ? -.55 : 0) - flare * .3;
+      crowM.userData.wings[0].rotation.z = f; crowM.userData.wings[1].rotation.z = -f;
+      crowM.rotation.x = tk.crow === 'in' ? -.6 * flare + .2 * (1 - flare) * Math.min(1, raw * 3) : .35 * Math.min(1, raw * 4);
+      crowM.scale.set(1, 1 - crouch * .2, 1);
+      if (raw >= 1) { if (tk.crow === 'in') { tk.crow = 'here'; tk.landT = t; } else { tk.crow = 'away'; crowM.visible = false; crowM.scale.set(1, 1, 1); } }
+    } else if (tk.crow === 'here') {
+      // Perched: settle from the landing, then hop-turn to keep an eye on the owl, a head bob, a wing ruffle now and then.
+      perchTop(crowM.position); const since = t - (tk.landT || 0), settle = Math.max(0, 1 - since / .35);
+      crowM.scale.set(1 + settle * .12, 1 - settle * .22, 1 + settle * .12);
+      const hop = Math.max(0, Math.sin(t * 1.3)) > .97 ? Math.sin((t * 1.3 % (Math.PI * 2)) * 8) * .03 : 0; crowM.position.y += Math.max(0, hop);
+      crowM.lookAt(tv2.set(owl.position.x, crowM.position.y, owl.position.z));
+      const ruffle = (t % 6) < .3 ? Math.sin(t * 40) * .25 : 0; crowM.userData.wings[0].rotation.z = ruffle; crowM.userData.wings[1].rotation.z = -ruffle;
+      crowM.rotation.x = Math.sin(t * 2.4) * .08 + (settle * -.3);
+    }
+    if (tk.gT >= 0) { tk.gT += dt / 10; geese.position.lerpVectors(tk.gFrom, tk.gTo, tk.gT); geese.position.y += Math.sin(tk.gT * 6) * .2;
+      geese.children.forEach((gz, i) => { const f = Math.sin(t * 7 + i) * .6; gz.userData.wings[0].rotation.z = f; gz.userData.wings[1].rotation.z = -f; });
+      if (tk.gT >= 1) { tk.gT = -1; geese.visible = false; } }
+  }
+
+
+  // Labels over each island.
+  const labels = isles.map(g => { const el = document.createElement('span'); el.className = 'tw-label'; el.textContent = g.userData.def.label; labelBox.append(el); return el; });
+
+  // ── Card and list ──
+  ISLANDS.forEach((d, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button"><i style="background:${COLORS[d.id]}"></i>${d.label}</button>`;
+    li.firstChild.addEventListener('click', () => go(i));
+    list.append(li);
+  });
+  for (const b of wrap.querySelectorAll('.tw-arrow')) b.addEventListener('click', () => go((cur + +b.dataset.step + isles.length) % isles.length));
+  // Keys: WASD or arrows walk; N and P (or ] and [) jump islands; M opens the map.
+  const keys = new Set(), WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
+  addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; }
+    if ((k === 'e' || (k === 'enter' && !e.target.closest('button,a'))) && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); } // E works even with focus on a name tag; Enter keeps its button meaning
+    if (k === 'n' || k === ']') go((cur + 1) % isles.length);
+    if (k === 'p' || k === '[') go((cur - 1 + isles.length) % isles.length);
+    if (k === 'm') setMode(mode === 'walk' ? 'map' : 'walk');
+    if (k === ' ' && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); flap(); }
+  });
+  addEventListener('keyup', e => { const k = WALK[e.key.toLowerCase()]; if (k) keys.delete(k); });
+  addEventListener('blur', () => keys.clear());
+  const mapBtn = wrap.querySelector('.tw-mapbtn');
+  mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
+  let mode = 'walk';
+  function setMode(m) { mode = m; mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
+  function renderCard(i) {
+    const d = ISLANDS[i];
+    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on');
+    card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span></button><div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
+      ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
+      ${d.body ? `<p>${d.body}</p>` : ''}
+      <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
+    card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
+    card.scrollTop = 0;
+    list.querySelectorAll('button').forEach((b, j) => b.toggleAttribute('aria-current', j === i));
+    list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
+    if (window.gsap && !reduce.matches) window.gsap.fromTo(card, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .5, ease: 'power3.out' });
+  }
+
+  // ── Camera: orbit the focused island; drag to look around ──
+  let cur = -1, yawOff = 0, pitch = .42;
+  const focus = new THREE.Vector3(), focusTo = new THREE.Vector3(), camGoal = new THREE.Vector3();
+  let dist = 24, distTo = 24, yaw = .5, yawTo = .5;
+  function aimFor(i) {
+    const d = ISLANDS[i];
+    focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
+    distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
+    yawTo = .25;
+  }
+  // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
+  // crow lands): fold the island card and fade an open project panel for it,
+  // then put both back as they were (Art Director review 23).
+  // Timed on the world clock (it advances at most .05 s a frame), so on a slow
+  // device the beat still gets its frames.
+  let duckUntil = -1, duckWasOpen = false;
+  function duckPanels(t, secs) {
+    if (reduce.matches) return; const pn = wrap.querySelector('.tw-ex');
+    if (duckUntil < 0) { duckWasOpen = card.classList.contains('open'); if (duckWasOpen) { card.classList.remove('open'); card.dataset.ducked = '1'; } }
+    if (pn) pn.classList.add('ducked'); duckUntil = t + secs;
+  }
+  function unduck(t) {
+    if (duckUntil < 0 || t < duckUntil) return; duckUntil = -1; const pn = wrap.querySelector('.tw-ex');
+    if (duckWasOpen && card.dataset.ducked === '1') card.classList.add('open'); delete card.dataset.ducked; if (pn) pn.classList.remove('ducked');
+  }
+  // The crow on the HQ crown (slice bar: a head turn or hop within 8 s). Its
+  // model has no head bone, so it turns its whole body to a new look, hops in
+  // place now and then, and flicks its wings as it lands. Timed on the world
+  // clock, so ?animlog&fixed reads it at 30 frames a second.
+  const hqc = { o: null, base: null, y0: 0, nextT: 1.5, from: 0, to: 0, t0: -9, hop: false };
+  function crowIdle(t) {
+    if (!hqc.o) { const d = isles[0] && isles[0].userData.dress; hqc.o = d && d.userData.hqCrow; if (!hqc.o) return; hqc.base = hqc.o.rotation.y; hqc.from = hqc.to = hqc.base; hqc.y0 = hqc.o.position.y; }
+    const c = hqc.o;
+    if (t >= hqc.nextT) { hqc.from = c.rotation.y; hqc.to = hqc.base + (Math.random() - .5) * 1.4; hqc.t0 = t; hqc.hop = Math.random() < .45; hqc.nextT = t + 2.2 + Math.random() * 3.2; }
+    const k = Math.min(1, (t - hqc.t0) / .35), e = k * k * (3 - 2 * k);
+    c.rotation.y = hqc.from + (hqc.to - hqc.from) * e;
+    c.position.y = hqc.y0 + (hqc.hop && k < 1 ? Math.sin(k * Math.PI) * .035 : 0);
+    const w = c.userData.wings; if (w) { const f = k < 1 ? Math.sin(k * Math.PI * 2) * .5 : 0; if (w[0]) w[0].rotation.z = f; if (w[1]) w[1].rotation.z = -f; }
+  }
+  let snapCam = 0, camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
+  const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
+  function placeCamera(dt = 1) {
+    if (mode === 'walk') {
+      const inOak = insideOak(); if (inOak !== wasInOak) setCutaway(inOak);
+      if (inOak) { let dy = 0 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3)); }
+      // Ring pickup: the camera leans in on the owl for about a second (not under reduced motion).
+      const pk = reduce.matches ? 1 : Math.min(1, (clock.elapsedTime - pickupAt) / 1.3), push = pk < 1 ? 1 - .3 * Math.sin(Math.PI * pk) : 1;
+      const d = (inOak ? 3.0 : (innerWidth < 760 ? 7 : 6.2)) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      // Inside the hollow oak: a dollhouse view. The cutaway walls and the
+      // canopy are hidden, so the camera looks down into the room from above
+      // the door instead of sitting in the door frame (round 2 camera check).
+      // Something between the owl and the camera? First lift the camera to
+      // look over it; if it's still in the way, pull the camera in front of it.
+      camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(camPitch) * d, owl.position.y + .3 + Math.sin(camPitch) * d, owl.position.z + Math.cos(camYaw) * Math.cos(camPitch) * d);
+      if ((camFrame & 3) === 0 || reduce.matches) {
+        camBlocked = blockedAt(camYaw, camPitch, d);
+        // Blocked: first swing round the owl to the nearest clear side (small
+        // turns first), only lifting when no side is clear. Not while the
+        // player is steering with the keys or dragging the view.
+        if (camBlocked && !inOak && !keys.size && !dragNow) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(camYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
+      }
+      if (camSwing !== null) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow) camSwing = null; }
+      camLift += ((camBlocked ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
+      if (!inOak) fadeCanopies(dt);
+      const P = inOak ? .78 : Math.min(1.25, camPitch + camLift);
+      camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(camYaw) * Math.cos(P) * d);
+      if (!inOak) camClip(camGoal, d, dt);
+      if (snapCam > 0) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + .45); } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k); }
+      keepCamOut();
+      camera.position.copy(camPos); camera.lookAt(camAt); return;
+    }
+    camPos.copy(camera.position); camAt.copy(focus);
+    const p = pitch;
+    camGoal.set(focus.x + Math.sin(yaw + yawOff) * Math.cos(p) * dist, focus.y + Math.sin(p) * dist, focus.z + Math.cos(yaw + yawOff) * Math.cos(p) * dist);
+    camera.position.copy(camGoal); camera.lookAt(focus);
+  }
+  // If a building or tree sits between the owl and the camera, pull the camera
+  // in front of it (quickly), and ease back out once it's clear.
+  const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
+  let occluders = null, camSolids = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
+  // The hollow oak: when the owl is inside, hide the wall pieces Characters &
+  // Props marked as cutaway and keep the camera low (under the canopy).
+  let wasInOak = false;
+  const oakIdx = ISLANDS.findIndex(d => d.id === 'oak');
+  function oakInfo() { const o = isles[oakIdx] && isles[oakIdx].userData.dress.userData.oak; return o && o.userData.hollow ? o : null; }
+  function insideOak() {
+    if (cur !== oakIdx) return false; const o = oakInfo(); if (!o) return false;
+    const p = o.worldToLocal(v.copy(owl.position)); return Math.hypot(p.x - o.userData.hollow.x, p.z - o.userData.hollow.z) < o.userData.hollow.r * .92;
+  }
+  function setCutaway(on) { wasInOak = on; ex.setCompact(on); const o = oakInfo(); if (!o) return; (o.userData.cutaway || []).forEach(m => { m.visible = !on; }); o.traverse(m => { if (m.name === 'OakCanopy') m.visible = !on; }); }
+  function camHit(goal) {
+    if (!occluders || cur < 0) return 1e9;
+    camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(goal, camFrom); const full = camDir.length(); camDir.normalize();
+    camRay.set(camFrom, camDir); camRay.far = full; const hit = camRay.intersectObjects(occluders[cur], false)[0]; return hit ? hit.distance : 1e9;
+  }
+  function blockedAt(yaw, pitch, d) {
+    const g = v2.set(owl.position.x + Math.sin(yaw) * Math.cos(pitch) * d, owl.position.y + .3 + Math.sin(pitch) * d, owl.position.z + Math.cos(yaw) * Math.cos(pitch) * d);
+    return camHit(g) < g.distanceTo(camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z)) - .1;
+  }
+  // Tree crowns overhead aren't occluders (the camera shouldn't climb into
+  // them), so when one sits between the owl and the camera it fades instead.
+  const canopyFade = new Map();
+  function fadeCanopies(dt) {
+    if (!canopies || cur < 0) return;
+    if ((camFrame & 3) === 1 || reduce.matches) {
+      camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(camera.position, camFrom); const full = camDir.length(); camDir.normalize();
+      camRay.set(camFrom, camDir); camRay.far = full; const hit = new Set(camRay.intersectObjects(canopies[cur], false).map(h => h.object));
+      for (const m of canopies[cur]) canopyFade.set(m, hit.has(m) ? .28 : 1);
+    }
+    for (const [m, want] of canopyFade) {
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mt of mats) { if (mt.userData.op0 === undefined) mt.userData.op0 = mt.opacity; const o = mt.opacity + (want - mt.opacity) * Math.min(1, reduce.matches ? 1 : dt * 5);
+        mt.opacity = Math.abs(o - want) < .01 ? want : o; const tr = mt.opacity < .99; if (tr !== mt.transparent) { mt.transparent = tr; mt.depthWrite = !tr; mt.needsUpdate = true; } }
+      if (want === 1 && mats.every(mt => mt.opacity === 1)) canopyFade.delete(m);
+    }
+  }
+  function camClip(goal, d, dt) {
+    if (!occluders || cur < 0 || reduce.matches) return;
+    camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(goal, camFrom); const full = camDir.length(); camDir.normalize();
+    if ((camFrame++ & 1) === 0 || reduce.matches) { const h = camHit(goal); camClip.want = h < full ? Math.max(.3, h - .25) : full; camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); }
+    const want = Math.min(camClip.want || full, full);
+    camLen = want < camLen || reduce.matches ? want : camLen + (want - camLen) * Math.min(1, dt * 2);
+    if (camLen < full) goal.copy(camFrom).addScaledVector(camDir, camLen);
+  }
+  // Never leave the camera inside a wall or building: after the camera eases
+  // toward its goal, cast from the owl's head to where the camera actually is,
+  // and pull it in just short of the first visible solid (the oak's walls and
+  // shell, the city's buildings, upper floors included). camClip above only
+  // shortens the goal, which the easing could still cut through (Evaluator r2).
+  const camHits = [];
+  function keepCamOut() {
+    if (!camSolids || cur < 0) return;
+    camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(camPos, camFrom); const full = camDir.length(); if (full < .3) return; camDir.normalize();
+    const firstHit = (from, dir, far) => { camRay.set(from, dir); camRay.far = far; camHits.length = 0; camRay.intersectObjects(camSolids[cur], false, camHits);
+      for (const h of camHits) { let vis = true; for (let q = h.object; q; q = q.parent) if (!q.visible) { vis = false; break; } if (vis) return h.distance; } return 1e9; };
+    const hd = firstHit(camFrom, camDir, full + .2);
+    if (hd < full + .15) {
+      // Room to stay back: pull in just short of it. Too close (the owl hugging
+      // a desk or wall): rise over it instead, so the camera never ends up in
+      // the owl or the wall.
+      if (hd > .95) camPos.copy(camFrom).addScaledVector(camDir, hd - .18);
+      else { const yaw = Math.atan2(camDir.x, camDir.z); let ok = false;
+        for (const P of [1.0, 1.25, 1.45]) { v2.set(Math.sin(yaw) * Math.cos(P), Math.sin(P), Math.cos(yaw) * Math.cos(P)); const d2 = Math.max(1.2, full * .8);
+          if (firstHit(camFrom, v2, d2 + .2) > d2 + .1) { camPos.copy(camFrom).addScaledVector(v2, d2); ok = true; break; } }
+        if (!ok) camPos.copy(camFrom).addScaledVector(camDir, Math.max(.6, hd - .18)); }
+    }
+    camera.position.copy(camPos);
+  }
+  function size() {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    renderer.setSize(w, h, false); if (fx) fx.setSize(w, h); camera.aspect = w / h;
+    // Tall phone screens: keep at least about 30 degrees across, so the far
+    // rings of an island are in view from where the owl lands (Evaluator r2:
+    // Roll Call and Owl Park Data Architecture were off the sides). Wider
+    // screens keep the 40 degree lens.
+    camera.fov = Math.min(60, Math.max(40, 2 * Math.atan(Math.tan(15 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
+    if (w >= 760) camera.setViewOffset(w, h, -w * .15, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
+    camera.updateProjectionMatrix(); if (reduce.matches) draw();
+  }
+  new ResizeObserver(size).observe(wrap);
+
+  // ── Owl flight between perches ──
+  const perchWorld = i => isles[i].localToWorld(isles[i].userData.perch.clone());
+  let fromP = new THREE.Vector3(), toP = new THREE.Vector3(), ctrlP = new THREE.Vector3(), fly = 1, flyDur = 1;
+  function go(i) {
+    if (i === cur) return;
+    const prev = cur; cur = i; renderCard(i); aimFor(i); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
+    toP.copy(perchWorld(i));
+    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; }
+    else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .04; anim.crouch(); launchT = -1; }
+    if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
+  }
+  // Show the card for whichever island the owl is standing on.
+  function setIsland(i) { if (i >= 0 && i !== cur) { cur = i; renderCard(i); aimFor(i); } }
+
+  // ── Walking: island tops and bridge decks are the ground; props block ──
+  // Each prop blocks a circle sized from its footprint near the ground (what
+  // the owl would bump into), not its whole bounding box, so a tree blocks at
+  // its trunk and not its canopy. Big composite props (the tinker yard, the
+  // oak with its door and arcade) are split into their parts.
+  const fpBox = new THREE.Box3(), fpV = new THREE.Vector3(), fpInv = new THREE.Matrix4();
+  function footprint(obj, isle) {
+    fpBox.makeEmpty(); fpInv.copy(isle.matrixWorld).invert(); let any = false;
+    obj.traverse(o => {
+      if (!o.isMesh || !o.visible || o.userData.noCollide) return;
+      const pos = o.geometry.attributes.position, stepN = Math.max(1, Math.floor(pos.count / 400));
+      for (let i = 0; i < pos.count; i += stepN) {
+        fpV.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(fpInv);
+        if (fpV.y < .55) { fpBox.expandByPoint(fpV); any = true; }
+      }
+    });
+    if (!any) return null;
+    const w = fpBox.max.x - fpBox.min.x, d = fpBox.max.z - fpBox.min.z;
+    if (w * d < .006 || fpBox.max.y - fpBox.min.y < .12) return null; // flat things (stepping stones, plaques) don't block
+    return [(fpBox.min.x + fpBox.max.x) / 2, (fpBox.min.z + fpBox.max.z) / 2, Math.min(Math.max(w, d) / 2 * .8, 1.1)];
+  }
+  const colliders = isles.map(g => {
+    const out = []; g.updateMatrixWorld(true);
+    const visit = (ch, depth) => {
+      if (ch.userData.noCollide || ch.userData.live) return; // moving things (the cat, the ring) don't block
+      // Props built in Blender ship their own collider lists (the data city, the
+      // hollow oak's wall with its doorway): use those, moved into island space.
+      const src = ch.userData.colliders ? ch : ch.children.find(c => c.userData && c.userData.colliders);
+      if (src) {
+        const sc = src.getWorldScale(new THREE.Vector3()).x / g.scale.x, pt = new THREE.Vector3();
+        for (const [x, z, r] of src.userData.colliders) { g.worldToLocal(src.localToWorld(pt.set(x, 0, z))); out.push([pt.x, pt.z, r * sc]); }
+        if (src !== ch) ch.children.forEach(c => { if (c !== src) visit(c, depth + 1); });
+        return;
+      }
+      if (ch.userData.hollow) { // a room you can walk into: a ring of wall with a door gap
+        const h = ch.userData.hollow; for (let a = 0; a < 6.28; a += .35) { let da = a - h.door; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < h.gap) continue; out.push([h.x + Math.sin(a) * h.r, h.z + Math.cos(a) * h.r, .16]); } return;
+      }
+      const fp = footprint(ch, g); if (!fp) return;
+      if (fp[2] > .7 && depth < 2 && ch.children.length > 1) { ch.children.forEach(c => visit(c, depth + 1)); return; }
+      out.push(fp);
+    };
+    g.userData.dress.children.forEach(ch => visit(ch, 0));
+    return out;
+  });
+  // The stream receivers stand on each island's rim (added with the streams,
+  // outside the dress group the scan above walks): give each its .15 post.
+  isles.forEach((g, i) => { const rc = g.userData.receiver; if (rc) colliders[i].push([rc.position.x, rc.position.z, .15 * rc.scale.x]); });
+  // The esports stage: its floor is walkable, but the raised parts (desk,
+  // screen frame, riser) only had small circles, so the lap walked through
+  // them. Cover the raised part (above .08) with one circle.
+  isles.forEach((g, i) => { const st = g.getObjectByName('EsportsCorner'); if (!st) return; g.updateMatrixWorld(true); const v = new THREE.Vector3(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    st.traverse(o => { if (!o.isMesh || !/Static$/.test(o.name)) return; const pos = o.geometry.attributes.position; for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld); g.worldToLocal(v); if (v.y > .08 && v.y < .6) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } } });
+    if (x1 > x0) colliders[i].push([(x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 * .85]); });
+  // The tinker desk is a long board set at a slant: one circle at its middle
+  // left its ends open, so the owl walked under the top (lap check). Add a
+  // circle near each end of the middle plank, in island space.
+  isles.forEach((g, i) => { let pl = null; g.traverse(o => { if (!pl && o.isMesh && o.name === 'TinkerDeskPlank1') pl = o; }); if (!pl) return;
+    pl.geometry.computeBoundingBox(); const bb = pl.geometry.boundingBox, sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3()), ax = sz.x >= sz.z ? 'x' : 'z', half = Math.max(sz.x, sz.z) / 2;
+    g.updateMatrixWorld(true); const ends = [-1, 1].map(sgn => { const q = c.clone(); q[ax] += sgn * half; return g.worldToLocal(pl.localToWorld(q)); }), mid = ends[0].clone().add(ends[1]).multiplyScalar(.5);
+    for (const e of ends) { const d = e.clone().sub(mid); d.y = 0; const L = d.length(); if (L > .3) e.copy(mid).addScaledVector(d, (L - .18) / L); colliders[i].push([e.x, e.z, .2]); } });
+  // The tinker ring is a pickup the owl walks into and then carries: it never
+  // blocks a tap or reads as a solid (lap check), so it takes no ray hits.
+  scene.traverse(o => { if (o.isMesh && /^Ring(Static|Strip)?$/.test(o.name)) o.raycast = () => {}; });
+  // Every project ring must be standable: a prop's footprint circle that covers
+  // a ring (the wide zoo gate on the career island, say) is shrunk to stop just
+  // short of it. The owl's own clearance is .1, so keep the ring .14 outside.
+  colliders.forEach((cs, i) => { const id = ISLANDS[i] && ISLANDS[i].id; for (const e of EXHIBITS) { if (e.isle !== id) continue;
+    for (const c of cs) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]); if (c[2] + .1 > d - .04) c[2] = Math.max(.05, d - .18); } } });
+  const occS = new THREE.Vector3(), occBox = new THREE.Box3();
+  occluders = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
+    if (!o.isMesh || !o.visible) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
+    o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
+    // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
+    occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5) return; out.push(o); }); return out; });
+  // Everything solid the camera must stay out of: the ground-standing occluders
+  // plus upper floors and shells that aren't tree crowns (the city's towers,
+  // the hollow oak's shell and walls).
+  camSolids = isles.map((g, i) => { const out = [...occluders[i]]; g.userData.dress.traverse(o => {
+    if (!o.isMesh || out.includes(o) || !/^(City|HollowOak|HQ)/.test(o.name) || /Screen|Stream|Glow|Canopy/.test(o.name)) return; out.push(o); }); return out; });
+  canopies = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
+    if (!o.isMesh || !o.visible || o.name === 'OakCanopy') return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
+    occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
+  const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
+  function ground(x, z, ox = x, oz = z) {
+    for (let i = 0; i < isles.length; i++) {
+      const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = ISLANDS[i].r * .9;
+      if (dx * dx + dz * dz < r * r) {
+        const odx = ox - g.position.x, odz = oz - g.position.z;
+        if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
+        return { y: g.position.y + .02, isle: i };
+      }
+    }
+    for (let i = 0; i < islets.length; i++) {
+      const g = islets[i], r = ISLETS[i][3] * .85, dx = x - g.position.x, dz = z - g.position.z;
+      if (dx * dx + dz * dz < r * r) return { y: g.position.y + .02, isle: -1 };
+    }
+    for (const pts of bridgePts) {
+      let best = 1e9, by = 0;
+      for (const p of pts) { const d2 = (p.x - x) ** 2 + (p.z - z) ** 2; if (d2 < best) { best = d2; by = p.y; } }
+      if (best < .2 * .2) return { y: by + .03, isle: -1 };
+    }
+    return null;
+  }
+  const moveDir = new THREE.Vector3();
+  let vy = 0, airborne = false, flapT = 0, launchT = -1, flyWait = 0;
+  // Space: on the ground, crouch first (anticipation), then launch; in the air, flap.
+  function flap() {
+    if (fly < 1 || launchT >= 0) return;
+    if (airborne) { vy = Math.max(vy, 2.6); flapT = .35; return; }
+    if (reduce.matches) { vy = 3.4; airborne = true; flapT = .35; return; }
+    anim.crouch(); launchT = anim.CROUCH;
+  }
+  // Standing inside a prop (after a landing): ease back out to its edge.
+  function pushOut(dt) {
+    const i = cur; if (i < 0) return; const g = isles[i], dx = owl.position.x - g.position.x, dz = owl.position.z - g.position.z;
+    for (const [cx, cz, cr] of colliders[i]) { const ex2 = dx - cx, ez = dz - cz, d = Math.hypot(ex2, ez), rr = cr + .1; if (d < rr && d > 1e-4) { const k = Math.min(rr - d, dt * 2.5); owl.position.x += ex2 / d * k; owl.position.z += ez / d * k; } }
+  }
+  const WALK_SPEED = 1.4;
+  function walk(dt, t) {
+    moveDir.set(0, 0, 0);
+    if (launchT >= 0) { launchT -= dt; if (launchT < 0) { vy = 3.4; airborne = true; flapT = .35; } }
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    if (keys.has('f')) { moveDir.x += fx; moveDir.z += fz; } if (keys.has('b')) { moveDir.x -= fx; moveDir.z -= fz; }
+    if (keys.has('r')) { moveDir.x += -fz; moveDir.z += fx; } if (keys.has('l')) { moveDir.x -= -fz; moveDir.z -= fx; }
+    if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08) target = null; }
+    const moving = moveDir.lengthSq() > 0;
+    for (const m of minis) { m.o.getWorldPosition(v); if (v.distanceTo(owl.position) < 1.1) startle(m, t); }
+    if (airborne) {
+      // Gliding: steer with the same keys, flap with Space, sink slowly.
+      vy = Math.max(vy - 5 * dt, -1.7); owl.position.y += vy * dt; flapT -= dt;
+      if (moving) { moveDir.normalize(); owl.position.x += moveDir.x * 3.4 * dt; owl.position.z += moveDir.z * 3.4 * dt;
+        const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); owl.rotation.set(0, owl.rotation.y + dy * Math.min(1, dt * 8), 0);
+        let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * .9); }
+      const gr = ground(owl.position.x, owl.position.z);
+      airH = gr && !gr.blocked ? owl.position.y - gr.y : 9;
+      if (vy <= 0 && gr && !gr.blocked && owl.position.y <= gr.y + .02) { airborne = false; vy = 0; owl.position.y = gr.y; if (gr.isle >= 0) setIsland(gr.isle); }
+      if (owl.position.y < -9) { airborne = false; vy = 0; const i = Math.max(cur, 0); cur = -1; go(i); }
+      return;
+    }
+    airH = 0;
+    if (moving) {
+      moveDir.normalize(); const step = WALK_SPEED * dt;
+      const tryMove = (x, z) => { const gr = ground(x, z, owl.position.x, owl.position.z); if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
+      let gr = tryMove(owl.position.x + moveDir.x * step, owl.position.z + moveDir.z * step)
+        || (Math.abs(moveDir.x) > .3 && tryMove(owl.position.x + moveDir.x * step, owl.position.z)) || (Math.abs(moveDir.z) > .3 && tryMove(owl.position.x, owl.position.z + moveDir.z * step));
+      // Walking to a tapped spot or project: steer around whatever is in the way
+      // (keep the side that worked last, so the owl doesn't dither).
+      if (!gr && target) for (const turn of [.5, -.5, 1, -1, 1.5, -1.5].map(a => a * (walk.side || 1))) {
+        const c = Math.cos(turn), sn = Math.sin(turn), x = moveDir.x * c - moveDir.z * sn, z = moveDir.x * sn + moveDir.z * c;
+        if ((gr = tryMove(owl.position.x + x * step, owl.position.z + z * step))) { walk.side = Math.sign(turn) || 1; moveDir.set(x, 0, z); break; }
+      }
+      if (!gr) { const edge = ground(owl.position.x + moveDir.x * .3, owl.position.z + moveDir.z * .3); if (!edge && !target) { airborne = true; vy = 1.6; flapT = .25; } target = null; }
+      const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      owl.rotation.set(0, owl.rotation.y + dy * Math.min(1, dt * 12), 0);
+      if (target || keys.has('f')) { let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * (target ? 1.2 : .6)); }
+    }
+    pushOut(dt);
+    const here = ground(owl.position.x, owl.position.z);
+    if (here && !here.blocked) { owl.position.y += (here.y - owl.position.y) * Math.min(1, dt * 14); if (here.isle >= 0) setIsland(here.isle); }
+  }
+  let airH = 0;
+
+  // ── Pointer: drag to look, tap to pick ──
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let down = null, hover = -1;
+  function pick(e) {
+    const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ndc, camera); return ray.intersectObjects([...isles, ...bridges], true).find(h => !h.object.isPoints && !h.object.isLine && h.object.visible); // fireflies and hidden walls never block a tap
+  }
+  // Of the rings along the ray, take the one whose axis passes closest to it,
+  // so a ring behind another can still be clicked.
+  const axisPt = new THREE.Vector3();
+  function pickExhibit() {
+    let best = null, bd = 1e9;
+    for (const hit of ray.intersectObject(ex.hitMesh)) { const e = ex.byInstance(hit.instanceId); axisPt.copy(e.world); axisPt.y += .45; const d = ray.ray.distanceToPoint(axisPt); if (d < bd) { bd = d; best = { ...hit, distance: ray.ray.origin.distanceTo(axisPt) }; } }
+    return best;
+  }
+  function isleOf(o) { while (o && o.userData.i === undefined) o = o.parent; return o; }
+  const coach = wrap.querySelector('.tw-coach');
+  // Two hints, each until you act on it: how to move, then how to open a
+  // project. Return visitors who have opened one before skip both.
+  let coachStep = 0; let tipsDone = false; try { tipsDone = localStorage.getItem('lm-world-tips') === 'done'; } catch (err) {}
+  function coachTo(n) { if (n <= coachStep) return; coachStep = n; coach.classList.toggle('ex', n === 1); coach.classList.toggle('gone', n >= 2); if (n === 1) setTimeout(() => coachTo(2), 20000); }
+  if (tipsDone) coachTo(2);
+  const doneCoach = () => coachTo(1);
+  addEventListener('keydown', e => { if (WALK[e.key.toLowerCase()] || e.key === ' ') doneCoach(); });
+  if (matchMedia('(min-width: 760px)').matches) card.classList.add('open');
+  // Focus moving to an off-screen name tag (or the panel closing) could scroll
+  // the clipped world box sideways, so the canvas sat 50 px off and taps
+  // landed beside their ring (Evaluator r2, phone). Keep it pinned.
+  wrap.addEventListener('scroll', () => { if (wrap.scrollLeft || wrap.scrollTop) { wrap.scrollLeft = 0; wrap.scrollTop = 0; } });
+  canvas.addEventListener('pointerdown', () => { if (innerWidth < 760) card.classList.remove('open'); });
+  canvas.addEventListener('pointerdown', e => { dragNow = true; down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    if (down) {
+      const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.hypot(dx, dy));
+      if (mode === 'walk') { camYaw = down.cy - dx * .008; camPitch = Math.max(.08, Math.min(1.1, down.cp + dy * .004)); }
+      else { yawOff = down.yaw - dx * .006; pitch = Math.max(.12, Math.min(1.05, down.pitch + dy * .004)); }
+      if (reduce.matches) draw();
+      return;
+    }
+    if (e.pointerType !== 'mouse') return;
+    const rr = canvas.getBoundingClientRect();
+    for (const m of minis) { m.o.getWorldPosition(v); v.project(camera); const sx = (v.x + 1) / 2 * rr.width, sy = (1 - v.y) / 2 * rr.height; if (Math.hypot(sx - (e.clientX - rr.left), sy - (e.clientY - rr.top)) < 70) startle(m, clock.elapsedTime); }
+    const h = pick(e), g = h && isleOf(h.object); hover = g ? g.userData.i : -1;
+    const xh = pickExhibit();
+    canvas.style.cursor = xh || (hover >= 0 && hover !== cur) ? 'pointer' : 'grab';
+  });
+  let lastDrag = 0; canvas.addEventListener('pointercancel', () => { dragNow = false; });
+  canvas.addEventListener('pointerup', e => {
+    lastDrag = performance.now();
+    dragNow = false; const d = down; down = null; if (!d || d.moved > 6) return;
+    const h = pick(e), xh = pickExhibit();
+    // A finger-sized tap area: a tap within about 44 px (touch) or 22 px (mouse)
+    // of a ring on this island picks the nearest such ring on screen, so a ring
+    // near the screen's edge, or one beside another, opens the one you meant
+    // (Evaluator r2: phone taps on the career rings missed or opened the
+    // neighbour).
+    { const rr = canvas.getBoundingClientRect(), tx = e.clientX - rr.left, ty = e.clientY - rr.top, lim = e.pointerType === 'mouse' ? 22 : 44; let near = null, nd = lim;
+      // Measure to the ring on the ground and to its marker above it, nearest
+      // counts: a tap on a far ring's disc must not go to a nearer ring whose
+      // hit column stands in front of it (QA-36: Nowcast behind Quack Query).
+      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; let d = 1e9;
+        for (const hy of [.04, .45]) { v.copy(x.world); v.y += hy; v.project(camera); if (v.z >= 1) continue; d = Math.min(d, Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty)); }
+        if (d < nd) { nd = d; near = x; } }
+      if (near && mode === 'walk') { walkToExhibit(near); return; } }
+    // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
+    if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
+    if (!h) return;
+    const say = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => toast.classList.remove('on'), 4500); };
+    let o = h.object; while (o && o.parent && !(o.userData.egg === true || o.userData.lantern || o.userData.oakEgg || o.userData.mini)) o = o.parent;
+    if (o && o.userData.egg === true) { say('You found a nest box. On the real site, a hidden SQL table holds the next clue.'); return; }
+    if (o && o.userData.mini) { const m = minis.find(m => m.o === o); if (m) startle(m, clock.elapsedTime); return; }
+    if (o && o.userData.lantern) { const u = o.userData; u.on = !u.on; u.light.intensity = u.on ? 1.4 : 0; u.bulb.material = u.bulb.material.clone(); u.bulb.material.color.set(u.on ? TW.lamp[0] : '#5a4a3a'); if (reduce.matches) draw(); return; }
+    if (o && o.userData.oakEgg) { const oakG = isles.find(g => g.userData.def.id === 'oak').userData.dress.userData.oak; oakG.userData.egg.visible = true; say('An egg in the oak! On the real site, the egg hunt starts in a SQL source.'); if (reduce.matches) draw(); return; }
+    const g = isleOf(h.object);
+    // Walking: tap the ground of this island or a bridge to walk there; tap another island to fly.
+    if (mode === 'walk' && (!g || g.userData.i === cur || bridges.some(b => { let x = h.object; while (x) { if (x === b) return true; x = x.parent; } return false; }))) { target = h.point.clone(); pendingEx = null; doneCoach(); return; }
+    if (g) { doneCoach(); go(g.userData.i); }
+  });
+
+  // ── Frame ──
+  const clock = new THREE.Clock(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
+  const lookTmp = new THREE.Vector3();
+  function draw(dt) {
+    if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
+    placeCamera(dt || 1);
+    if (reduce.matches) ex.update(.016, 0, owl.position, cur, true);
+    // Labels follow their islands on screen.
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    isles.forEach((g, i) => {
+      v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? 4.6 : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
+      const show = v.z < 1 && i !== cur;
+      labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
+      labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
+    });
+    if (fx) fx.render(); else renderer.render(scene, camera);
+  }
+  function frame(dtO, skipDraw) {
+    const fT0 = performance.now(); if (STATS && !skipDraw) renderer.info.reset();
+    const dt = dtO !== undefined ? dtO : Math.min(clock.getDelta(), .05); if (dtO !== undefined) clock.elapsedTime += dtO;
+    const t = clock.elapsedTime, k = 1 - Math.pow(.02, dt);
+    focus.lerp(focusTo, k); dist += (distTo - dist) * k;
+    let dy = yawTo - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * k;
+    isles.forEach((g, i) => {
+      const lift = i === hover && i !== cur ? .25 : 0;
+      g.position.y += (g.userData.base + Math.sin(t * .6 + g.userData.phase) * .12 + lift - g.position.y) * (1 - Math.pow(.05, dt));
+      tick(g.userData.dress, t);
+      const u = g.userData.dress.userData;
+      if (u.gate) tick(u.gate, t);
+      if (u.plant) tick(u.plant, t); if (u.fc) tick(u.fc, t); if (u.dp) tick(u.dp, t); if (u.pb) tick(u.pb, t);
+      if (u.ws) u.ws.userData.rings.forEach((r, j) => { const p = ((t * .6 + j / 3) % 1); r.scale.setScalar(.5 + p * 1.6); r.material.opacity = 1 - p; });
+      if (u.screens && t - lastScreen > .1) u.screens.forEach(s => s.userData.draw(t));
+      if (u.oak) u.oak.userData.arcade.material.emissiveIntensity = .6 + Math.sin(t * 6) * .25;
+      if (u.orb) { u.orb.rotation.y = t; u.orb.position.y = 1.85 + Math.sin(t * 2) * .05; }
+      if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
+    });
+    swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
+    for (const m of minis) {
+      // Little owls use the hero owl's motion (anim.js): crouch, leap, flap up,
+      // wheel round in flap-and-glide bursts, glide home, flare, land.
+      const k2 = t - m.t0, CR = .16; let st = { onGround: true };
+      if (m.state === 1) {
+        if (k2 < CR) st = { onGround: true };
+        else { const f = k2 - CR, a = f * 2.0 + m.seed, r = 1.6 * Math.min(1, f);
+          const prev = m.o.position.clone();
+          m.o.position.set(m.home.x + Math.sin(a) * r, m.home.y + Math.min(f, 1.2) * 1.4, m.home.z + Math.cos(a) * r);
+          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+          st = { onGround: false, flapping: f < 1.3 || (f % 1.7) < .55 };
+          if (f > 4.5) { m.state = 2; m.t0 = t; m.from = m.o.position.clone(); } }
+      } else if (m.state === 2) {
+        const e = Math.min(1, k2 / 1.4), prev = m.o.position.clone(); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
+        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+        st = e >= 1 ? { onGround: true } : { onGround: false, flapping: e < .25, flare: e > .7 };
+        if (e >= 1) { m.state = 0; m.o.rotation.set(0, m.o.rotation.y, 0); }
+      }
+      m.anim.update(dt, t, st);
+    }
+    const catIsle = isles.find(g => g.userData.def.id === 'workshop').userData.dress.userData.ws.userData.cat;
+    if (catIsle) { const a = t * .35, walking = Math.sin(t * .2) > -.3; if (walking) { catIsle.position.set(.05 + Math.cos(a) * .6, 0, .25 + Math.sin(a) * .6); catIsle.rotation.y = -a; } }
+    // Waterfall drops.
+    fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
+    fall.instanceMatrix.needsUpdate = true;
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
+    clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
+    birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
+
+    // Owl: fly along an arc, else walk or glide, else (map) perch and watch the camera.
+    let aState;
+    if (fly < 1) {
+      if (flyWait > 0) flyWait -= dt; else fly = Math.min(1, fly + dt / flyDur);
+      const e = fly < .5 ? 2 * fly * fly : 1 - Math.pow(-2 * fly + 2, 2) / 2, a = 1 - e;
+      owl.position.set(a * a * fromP.x + 2 * a * e * ctrlP.x + e * e * toP.x, a * a * fromP.y + 2 * a * e * ctrlP.y + e * e * toP.y, a * a * fromP.z + 2 * a * e * ctrlP.z + e * e * toP.z);
+      const e2 = Math.min(1, e + .02), a2 = 1 - e2;
+      lookTmp.set(a2 * a2 * fromP.x + 2 * a2 * e2 * ctrlP.x + e2 * e2 * toP.x, owl.position.y, a2 * a2 * fromP.z + 2 * a2 * e2 * ctrlP.z + e2 * e2 * toP.z);
+      if (fly > 0 && fly < .995) owl.lookAt(lookTmp);
+      aState = flyWait > 0 ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .4 || fly > .78, flare: fly > .84 };
+      // Tall phone screens: on landing, turn the view so the island's projects
+      // are centred in front of the owl (QA-37; Logan couldn't find the owl or
+      // the content on his phone). Wider screens keep the flight's heading.
+      if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
+        if (Math.hypot(owl.position.x - cx, owl.position.z - cz) > .4) camSwing = Math.atan2(owl.position.x - cx, owl.position.z - cz); } }
+      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
+    } else if (mode === 'walk') {
+      walk(dt, t);
+      aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45 };
+      if (!down && performance.now() - lastDrag > 1500) camPitch += (.5 - camPitch) * Math.min(1, dt * 1.5);
+    } else {
+      toP.copy(perchWorld(cur)); owl.position.lerp(toP, 1 - Math.pow(.001, dt));
+      lookTmp.set(camera.position.x, owl.position.y, camera.position.z); owl.lookAt(lookTmp);
+      aState = { onGround: true };
+    }
+    for (let i = bursts.length - 1; i >= 0; i--) if (!bursts[i](dt)) bursts.splice(i, 1);
+    // Arrived at (or stuck on the way to) a project you tapped: open it.
+    if (pendingEx && fly >= 1 && mode === 'walk' && !airborne) {
+      const d = Math.hypot(pendingEx.world.x - owl.position.x, pendingEx.world.z - owl.position.z);
+      if (!target && route.length) target = route.shift();
+      else if (d < .12 || !target) { const e = pendingEx; route = []; pendingEx = null; target = null; emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
+    }
+    ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
+    anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
+    anim.update(dt, t, aState);
+    if (skipDraw) { placeCamera(dt); if (FIXED) instrument(fT0); } else { draw(dt); instrument(fT0); }
+  }
+
+  // Baked light (Blender, Cycles): each island's ground has the light it
+  // receives baked into a light map, with soft shadows under every prop and
+  // tree and warm pools around lanterns, windows and screens. The ground then
+  // draws with that baked light instead of computing it, which is cheaper on
+  // phones; props, the owl and anything that moves stay live.
+  const owners = [...isles.map(g => [g.userData.def.id, g, g.userData.def.r]), ...islets.map((g, i) => ['islet' + i, g, ISLETS[i][3]])];
+  const liveOf = o => { for (let p = o; p; p = p.parent) if (p.userData && p.userData.live) return true; return false; };
+  (async () => {
+    if (/[?&]nobake\b/.test(location.search)) return;
+    const loader = new THREE.TextureLoader(); let n = 0;
+    await Promise.all(owners.map(async ([id, g, r]) => {
+      let tex; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e) { return; }
+      tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
+      const R = r * 1.03;
+      g.traverse(o => {
+        if (!o.isMesh || !o.userData.ground) return;
+        o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
+        o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors }); // keep Environments' painted turf lip and lawn lift
+        o.receiveShadow = false; n++;
+      });
+    }));
+    wrap.dataset.baked = n ? 'yes' : 'no'; if (reduce.matches) draw();
+  })();
+  // A soft round shadow under the owl, since the baked ground doesn't take live shadows.
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(.2, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#120e22', transparent: true, opacity: .4, depthWrite: false }));
+  blob.renderOrder = 2; scene.add(blob);
+  const blobTick = () => { const gr = ground(owl.position.x, owl.position.z); blob.visible = !!(gr && !gr.blocked) && wrap.dataset.baked === 'yes'; if (blob.visible) { blob.position.set(owl.position.x, gr.y + .035, owl.position.z); const h = Math.max(0, owl.position.y - gr.y); blob.scale.setScalar(Math.max(.4, 1 - h * .3)); blob.material.opacity = .4 * Math.max(.2, 1 - h * .4); } };
+
+  // ?stats: frame time and renderer counts on screen. ?animlog: per-frame owl
+  // part and critter transforms in window.__animlog (last 600 frames).
+  const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search), FIXED = ANIMLOG && /[?&]fixed\b/.test(location.search); let fixedAcc = 0;
+  let statsEl = null, statsN = 0, statsT = performance.now(), statsMs = 0;
+  if (STATS) { statsEl = document.createElement('pre'); statsEl.className = 'tw-stats'; wrap.append(statsEl); renderer.info.autoReset = false; } // counts every pass (bloom included) per frame
+  const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
+  function instrument(t0) {
+    if (STATS) { statsN++; statsMs += performance.now() - t0; const now = performance.now(); if (now - statsT > 500) { const i = renderer.info; statsEl.textContent = `fps ${(statsN * 1000 / (now - statsT)).toFixed(0)}  frame ${(statsMs / statsN).toFixed(1)} ms\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(1)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}`; statsN = 0; statsMs = 0; statsT = now; } }
+    if (ANIMLOG) { const u = owl.userData, L = (window.__animlog = window.__animlog || []);
+      L.push({ t: +clock.elapsedTime.toFixed(3), pos: r3(owl.position), yaw: +owl.rotation.y.toFixed(3), rigPos: r3(u.rig.position), rigRot: r3(u.rig.rotation), rigScale: r3(u.rig.scale), wingL: r3(u.wingL.rotation), wingR: r3(u.wingR.rotation), neck: r3(u.neck.rotation), lid: +u.lids[0].rotation.x.toFixed(3),
+        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state) });
+      if (L.length > 600) L.shift(); }
+  }
+  // Test hook for the studio's QA scripts (?debug only).
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  size();
+  go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
+  let visible = true, raf = 0;
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(wrap);
+  // ?debug&warp: QA on slow software-rendered browsers runs the simulation in
+  // real time with several small steps per drawn frame.
+  const WARP = /[?&]warp\b/.test(location.search); let lastNow = performance.now();
+  // ?animlog&fixed (Evaluator r2): the world advances in fixed 1/30 s steps,
+  // as many as the real time that passed (at most 1 s a frame), and every step
+  // is logged, so timings read in world seconds at 30 log frames a second
+  // however slow the renderer is.
+  const loop = () => { if (visible && !document.hidden) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
+  if (reduce.matches) draw(); else loop();
+  reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
+}

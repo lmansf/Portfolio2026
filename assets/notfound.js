@@ -33,6 +33,7 @@ export const SITE_PAGES = [
     ['Live fraud data', '/live'],
     ['Data run status', '/status'],
     ['Data catalog', '/catalog'],
+    ['3D world', '/world'],
     ['Résumé', '/resume']
 ];
 const PAGE_PATHS = new Set(SITE_PAGES.map(([, path]) => path));

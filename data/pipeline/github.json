@@ -1,30 +1,18 @@
 {
-  "fetched_at": "2026-12-20T17:51:45Z",
+  "fetched_at": "2026-12-21T15:10:16Z",
   "user": "lmansf",
   "window_days": 30,
   "activity": [
     {
-      "day": "2026-11-20",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "events": 13,
-      "pushes": 10
-    },
-    {
-      "day": "2026-11-21",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "events": 2,
-      "pushes": 2
-    },
-    {
       "day": "2026-11-24",
       "repo": "lmansf/Welcome-to-Owl-Park",
-      "events": 33,
-      "pushes": 10
+      "events": 3,
+      "pushes": 3
     },
     {
       "day": "2026-11-25",
       "repo": "lmansf/Welcome-to-Owl-Park",
-      "events": 78,
+      "events": 76,
       "pushes": 36
     },
     {
@@ -89,15 +77,27 @@
     },
     {
       "day": "2026-12-20",
-      "repo": "lmansf/Portfolio2026",
-      "events": 8,
+      "repo": "lmansf/Attendance-Projections",
+      "events": 2,
       "pushes": 0
+    },
+    {
+      "day": "2026-12-20",
+      "repo": "lmansf/Portfolio2026",
+      "events": 37,
+      "pushes": 1
     },
     {
       "day": "2026-12-20",
       "repo": "lmansf/fraud-detection-pipeline",
       "events": 2,
       "pushes": 0
+    },
+    {
+      "day": "2026-12-21",
+      "repo": "lmansf/Portfolio2026",
+      "events": 19,
+      "pushes": 9
     }
   ],
   "repos": [
@@ -119,7 +119,7 @@
       "repo": "lmansf/Attendance-Projections",
       "language": "HTML",
       "stars": 0,
-      "pushed_on": "2026-08-26",
+      "pushed_on": "2026-12-20",
       "archived": false
     },
     {
@@ -278,9 +278,9 @@
     },
     {
       "repo": "lmansf/Portfolio2026",
-      "language": "HTML",
+      "language": "JavaScript",
       "stars": 1,
-      "pushed_on": "2026-12-20",
+      "pushed_on": "2026-12-21",
       "archived": false
     },
     {

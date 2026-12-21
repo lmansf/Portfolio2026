@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Logan Mansfield · 3D world</title>
+    <meta name="description" content="Logan Mansfield's portfolio as a small world of floating sky islands: walk an owl between his data work, hardware and AI tinkering, games and software, and his résumé.">
+    <meta name="author" content="Logan Mansfield">
+    <meta name="robots" content="noindex, follow">
+    <link rel="canonical" href="https://loganmansfield.org/">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+    <meta name="theme-color" content="#3d3a66">
+    <link rel="stylesheet" href="/assets/tokens.min.css">
+    <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/world/world.min.css">
+    <link rel="modulepreload" href="/assets/world/world.min.js">
+    <link rel="preload" href="/assets/world/models/owl.glb" as="fetch" crossorigin>
+    <script>
+        window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body class="world">
+    <a class="world-skip" href="/?view=classic">Skip to the classic site</a>
+    <h1 class="world-sr">Logan Mansfield, portfolio as a 3D world of sky islands</h1>
+    <!-- The islands, built by assets/world/world.min.js (source in assets/world/). -->
+    <div id="stage">
+        <noscript><p class="world-noscript">This page needs JavaScript. <a href="/?view=classic">Open the classic site</a>.</p></noscript>
+    </div>
+    <!-- Loading screen (QA-29): shows until the islands draw their first frame;
+         the bar counts the script and the six model files as they arrive. -->
+    <div class="tw-loading" id="tw-loading" role="status" aria-live="polite">
+        <div class="tw-loading__card">
+            <svg class="tw-loading__owl" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="27" rx="16" ry="17" fill="#a8673f"/><path d="M12 13q3 1 5 5M36 13q-3 1-5 5" stroke="#a8673f" stroke-width="4" stroke-linecap="round" fill="none"/><ellipse cx="24" cy="25" rx="13" ry="10" fill="#f6ead4"/><ellipse cx="24" cy="36" rx="8" ry="6.5" fill="#e2cdaa"/><circle cx="18" cy="24" r="5.5" fill="#2a2238"/><circle cx="30" cy="24" r="5.5" fill="#2a2238"/><circle cx="18" cy="24" r="4.3" fill="#f2a93b"/><circle cx="30" cy="24" r="4.3" fill="#f2a93b"/><circle cx="18" cy="24.4" r="2.5" fill="#1b1726"/><circle cx="30" cy="24.4" r="2.5" fill="#1b1726"/><circle cx="19.3" cy="22.6" r="1.2" fill="#fff"/><circle cx="31.3" cy="22.6" r="1.2" fill="#fff"/><path d="M22.4 29h3.2L24 31.6z" fill="#f0b066"/></svg>
+            <p class="tw-loading__txt">Loading the islands<span class="tw-loading__pct"></span></p>
+            <div class="tw-loading__bar"><span></span></div>
+            <a class="tw-loading__alt" href="/?view=classic">Or open the classic site</a>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var want = 7, got = {}, bar = document.querySelector('.tw-loading__bar span'), pct = document.querySelector('.tw-loading__pct');
+            function seen(n) { if (!/\/assets\/world\/(world\.min\.js|models\/[^?]+\.glb)/.test(n) || got[n]) return; got[n] = 1;
+                var k = Math.min(.95, Object.keys(got).length / want); bar.style.width = (k * 100).toFixed(0) + '%'; pct.textContent = ' · ' + Math.round(k * 100) + '%'; }
+            // Slow connection: after 15 s, offer the classic site more plainly.
+            setTimeout(function () { var l = document.getElementById('tw-loading'); if (l) { l.classList.add('slow'); l.querySelector('.tw-loading__alt').textContent = 'Taking a while? Open the classic site'; } }, 15000);
+            try { performance.getEntriesByType('resource').forEach(function (e) { seen(e.name); });
+                new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { seen(e.name); }); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
+        })();
+    </script>
+    <script type="module" src="/assets/world/world.min.js"></script>
+</body>
+</html>
