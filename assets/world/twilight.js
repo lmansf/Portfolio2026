@@ -277,7 +277,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const base = model(Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA');
   if (base) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
-    const m = base.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = 1.5; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); base.material = m;
+    const m = base.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); base.material = m;
     base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; g.add(base);
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
