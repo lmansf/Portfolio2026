@@ -439,6 +439,12 @@ export function dressProps(id, g) {
       // Keep Environments' canopy and the door light; the hollow replaces the
       // trunk, the painted door, the arcade cabinet, the crow stub and the sign.
       for (const c of [...o.children]) { if (c.isLight || c.name === 'OakCanopy' || c.position.y > 2 || c === o.userData.egg) continue; o.remove(c); }
+      // The code-built crow on the canopy limb (two spheres and a cone, world.js oak()) becomes the
+      // Blender crow, same spot, beak the same way (+x). Round 5: Models check 1, Lighting 4 baked share.
+      for (const c of [...o.children]) if (!c.isMesh && c.position.y > 2 && c.children.length === 3 && c.children.every(m => m.isMesh && /^(Sphere|Cone)Geometry$/.test(m.geometry.type))) {
+        const K = crow(); if (!K) break; K.position.copy(c.position); K.position.y -= .09; K.rotation.y = Math.PI / 2; K.scale.setScalar(.9); K.name = 'OakCrow'; K.userData.noCollide = true;
+        o.remove(c); o.add(K); u.oakCrow = K; break;
+      }
       o.add(H);
       const frame = H.getObjectByName('HollowOakDoorFrame'); if (frame) frame.userData.oakEgg = true;
       if (o.userData.egg) o.userData.egg.position.set(-.16, .07, 1.25);
@@ -487,6 +493,14 @@ export function dressProps(id, g) {
     rm(u.gate); rm(u.pb);
     // where the home tree actually stands in this build (it may move; review gate r3)
     const ht = g.children.find(c => c.getObjectByName && (c.getObjectByName('HomeTrunk') || c.userData.nest));
+    // The nest box (the Easter egg's click target: its group keeps userData.egg) and the trunk's knot hole
+    // were kit.js boxes and circles; they become the Blender NestBox and TreeHollow, same poses (round 5).
+    if (ht && ht.userData.nest) {
+      const nb = ht.userData.nest, N = prop('NestBox');
+      if (N && nb.children.length && nb.children.every(c => c.isMesh && /^(Box|Circle)Geometry$/.test(c.geometry.type))) { for (const c of [...nb.children]) nb.remove(c); nb.add(N); }
+      const hole = ht.children.find(c => c.isMesh && c.geometry.type === 'CircleGeometry'), T = hole && prop('TreeHollow');
+      if (T) { T.position.copy(hole.position); T.rotation.copy(hole.rotation); ht.remove(hole); ht.add(T); }
+    }
     const st = careerStations(EXHIBITS, ht ? new THREE.Vector2(ht.position.x, ht.position.z) : null), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
