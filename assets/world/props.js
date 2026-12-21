@@ -239,6 +239,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
   // ways). It then turns to face its own ring. (Review 22 clock face; A&G
   // 05:05: the owl stopped short of esports.)
   const ids = CAREER.filter(k => ring[k]), out = {}, placedCols = [], P2 = (x, z) => new THREE.Vector2(x, z);
+  // The lawn's edge grows with the island (round 4 L1: larger islands): at least
+  // the old .86 r, and always .75 past the farthest career ring.
+  const EDGE_ = Math.max(EDGE, ...ids.map(k => ring[k].length() + .75));
   const rings = Object.values(ring), walks = [];
   for (const k of ids) walks.push([LAND, ring[k]], [EAST, ring[k]]);
   for (let i = 0; i + 1 < ids.length; i++) walks.push([ring[ids[i]], ring[ids[i + 1]]]);
@@ -261,7 +264,7 @@ export function careerStations(list = EXHIBITS, tree = null) {
       let bad = 0;
       for (const [x, z, r] of C) {
         const v = P2(x, z);
-        if (v.length() + r > EDGE + .1) bad += 3;
+        if (v.length() + r > EDGE_ + .1) bad += 3;
         if (v.distanceTo(TREE) < r + .5) bad += 3;
         for (const R of rings) if (v.distanceTo(R) < r + .2) bad += 3;
         for (const [A, B] of walks) if (dSeg(v, A, B) < r + .14) bad += 1;
