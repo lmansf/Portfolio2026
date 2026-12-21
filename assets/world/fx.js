@@ -131,6 +131,7 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         if (kit.owl) { const d = (w.data || 0) / tot * (1 - rest); cur.owl = (cur.owl || 0) + (d - (cur.owl || 0)) * e; kit.owl.uRim.value.setRGB(.21, .67, .86).multiplyScalar(.55 * cur.owl); kit.owl.uFill.value.setRGB(1, .58, .27).multiplyScalar(.14 * cur.owl); }
         if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
         if (halo) { const d = /halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
+        if (phone) { if (!kit.mapBtn) kit.mapBtn = document.querySelector('.tw [aria-pressed]'); bloom.enabled = !(kit.mapBtn && kit.mapBtn.getAttribute('aria-pressed') === 'true'); } // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap. Reads the Map button's state; A&G to expose the mode instead (needs.md)
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat; u.uEdge.value = cur.edge;
       }
       composer.render();
