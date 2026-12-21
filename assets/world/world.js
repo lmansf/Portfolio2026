@@ -760,6 +760,11 @@ export function init(root) {
   // Props marked as cutaway and keep the camera low (under the canopy).
   let wasInOak = false;
   const oakIdx = ISLANDS.findIndex(d => d.id === 'oak');
+  // Warm light spilling from the oak doorway, so the way in is the brightest thing on the island (round 4 oak bar, Lighting check 6).
+  let oakDoorGlow = null;
+  function addDoorGlow(oak) { const o = oak.children.find(c => c.userData && c.userData.door), d = o && o.userData.door; if (!d) return null; // the hollow prop sits inside the oak group
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: '#ffc46a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    sp.name = 'OakDoorGlow'; sp.raycast = () => {}; sp.renderOrder = 4; sp.position.set(d.at[0], d.height * .42, d.at[1] + .02); sp.scale.set(d.width * 1.5, d.height * 1.15, 1); o.add(sp); return sp; }
   function oakInfo() { const o = isles[oakIdx] && isles[oakIdx].userData.dress.userData.oak; return o && o.userData.hollow ? o : null; }
   function insideOak() {
     if (cur !== oakIdx) return false; const o = oakInfo(); if (!o) return false;
@@ -1154,7 +1159,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); if (!oakScr) { const o = oakInfo(); oakScr = oakScreens(o && o.userData.screens, setScreen); } oakScr.tick(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); if (!oakScr) { const o = oakInfo(); oakScr = oakScreens(o && o.userData.screens, setScreen); } oakScr.tick(t); if (!oakDoorGlow) { const o = oakInfo(); if (o) oakDoorGlow = addDoorGlow(o); } if (oakDoorGlow) { oakDoorGlow.visible = !wasInOak; const near = Math.min(1, Math.max(.2, (camera.position.distanceTo(oakDoorGlow.getWorldPosition(tv)) - 1) / 2)); oakDoorGlow.material.opacity = near * (reduce.matches ? .8 : .72 + Math.sin(t * 1.6) * .12); } // fades up close, so the room itself reads for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
