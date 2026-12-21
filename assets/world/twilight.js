@@ -154,6 +154,17 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
 }
 
 // ── Tree: curved, flared trunk with a puffy painted canopy ──
+// The data island's street tree (round 3 slice): a clipped tree in an octagonal
+// dressed-stone planter with a lit band round its lip (nature.glb CityPlanter,
+// CityTreeCrown, CityPlanterGlow). Falls back to an ordinary tree without the models.
+export function cityTree(s = .5) {
+  const pl = model('CityPlanter'), cn = model('CityTreeCrown'), gl = model('CityPlanterGlow');
+  if (!pl || !cn) return twTree(s);
+  const g = new THREE.Group(); g.add(pl, cn);
+  if (gl) { gl.material = gl.material.clone(); gl.material.toneMapped = false; gl.material.side = THREE.DoubleSide; gl.material.emissiveIntensity = 1; gl.castShadow = false; g.add(gl); } // emissive by material, so it renders as the lane cyan
+  g.rotation.y = sr() * 6.28; g.scale.setScalar(s); g.userData.sway = sr() * 6; sr(); // twTree draws three numbers (kind, turn, sway); draw the same count so every later island's random layout stays put
+  g.userData.colliders = [[0, 0, .56]]; return g; // planter footprint in model units (the collider pass scales it)
+}
 export function twTree(s = 1) {
   const g = new THREE.Group();
   { const kind = sr() < .6 ? 'TreeA' : 'TreeB', tr = model(kind + 'Trunk'), cn = model(kind + 'Crown'); // Blender models (nature.glb)
@@ -352,15 +363,18 @@ function rimTufts(r, seed) {
 // paths (one radial lane per angle in `angles`, toward each bridge) and a ring
 // round the HQ. Unlit and under the bloom threshold, so they read as inlays.
 const LANE = '#4fb8dc'; // lanes, kerb inlay, conduits
+// Self-lit by material, not by name (review 33, rubric rule 19): a black standard material whose emissive is the lane colour,
+// not tone-mapped, so it renders the same as a plain colour but reads as a lit, emissive surface to the glow checks.
+const glowMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: '#000000', emissive: c, emissiveIntensity: 1, roughness: 1, metalness: 0, toneMapped: false, ...o });
 function cityLanes(r, angles) {
   // r3: LANE is picked so it lands on spirit cyan #7fd6ef on screen (the output pass washes #7fd6ef itself out to #aedbe3, saturation .23); under the bloom threshold (.85)
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: LANE, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  const g = new THREE.Group(), m = glowMat(LANE, { polygonOffset: true, polygonOffsetFactor: -3 });
   const w = .045, y = .031;
   for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
     const arm = new THREE.Group(); arm.rotation.y = -a; g.add(arm); // arm's +x points along angle a (x = cos a, z = sin a)
-    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.name = 'CityLaneGlow'; s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk // names end in Glow: on the unlit allow-list (qa/tools/cams.mjs), meant to be self-lit
+    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.name = 'CityFloorLine'; s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
   const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.name = 'CityFloorRing'; ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
-  { const dim = new THREE.MeshBasicMaterial({ color: TW.spirit[2], toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }); // a second, deeper-blue ring further out, broken where the lanes cross
+  { const dim = glowMat(TW.spirit[2], { polygonOffset: true, polygonOffsetFactor: -3 }); // a second, deeper-blue ring further out, broken where the lanes cross
     const r2 = r * .62, gap = .5 / r2; const cuts = angles.map(a => ((-a % 6.283) + 6.283) % 6.283).sort((p, q) => p - q);
     const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
     for (const [a0, a1] of spans) { const s2 = new THREE.Mesh(new THREE.RingGeometry(r2 - .014, r2 + .014, 48, 1, a0, a1 - a0), dim); s2.name = 'CityFloorRingOuter'; s2.rotation.x = -Math.PI / 2; s2.position.y = y; g.add(s2); } }
@@ -370,13 +384,13 @@ function cityLanes(r, angles) {
 // ── City kerb: a low dressed-stone kerb round the plaza with a cyan inlay
 // on top, broken where each walk leaves for a bridge (angles as cityLanes).
 function cityKerb(R, angles) {
-  const g = new THREE.Group(), stone = SM('#6a6488', { roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }), inlay = new THREE.MeshBasicMaterial({ color: LANE, toneMapped: false });
+  const g = new THREE.Group(), stone = SM('#6a6488', { roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }), inlay = glowMat(LANE);
   const prof = [[R + .035, 0], [R + .035, .058], [R + .022, .07], [R - .018, .07], [R - .03, .058], [R - .03, .018]], v2 = (latheArea(prof) < 0 ? [...prof].reverse() : prof).map(([x, y]) => new THREE.Vector2(x, y));
   const gap = .62 / R, cuts = angles.map(a => ((Math.PI / 2 - a) % 6.283 + 6.283) % 6.283).sort((p, q) => p - q); // lathe phi puts a point at (sin phi, cos phi); a walk at angle a points at (cos a, sin a)
   const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
   for (const [a0, a1] of spans) { const L = a1 - a0, seg = Math.max(6, Math.round(L * 24));
     const k = new THREE.Mesh(new THREE.LatheGeometry(v2, seg, a0, L), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
-    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbGlow'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
+    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbInlay'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
   g.userData.noCollide = true; return g;
 }
 
@@ -384,7 +398,7 @@ function cityKerb(R, angles) {
 // foundation band toward the tip, following the rock's surface (ray cast
 // against the modelled underside), each ending in a small node.
 function cityConduits(r, rock, seed) {
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: LANE, toneMapped: false, transparent: true, opacity: .85 }), node = new THREE.MeshBasicMaterial({ color: TW.spirit[1], toneMapped: false });
+  const g = new THREE.Group(), m = glowMat(LANE, { transparent: true, opacity: .85 }), node = glowMat(TW.spirit[1]);
   const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(); rock.updateWorldMatrix(true, false); // in the island group's own frame (it isn't placed yet)
   const box = new THREE.Box3().setFromObject(rock), yTop = -.3, yBot = box.min.y * .55 + yTop * .45;
   const n = 7; for (let i = 0; i < n; i++) { let a = (i / n + .03 * Math.sin(i * 7 + seed)) * 6.283; const pts = [];
@@ -392,8 +406,8 @@ function cityConduits(r, rock, seed) {
       o.set(Math.cos(a) * r * 3, y, Math.sin(a) * r * 3); dir.set(-Math.cos(a), 0, -Math.sin(a)); rc.set(o, dir);
       const hit = rc.intersectObject(rock, false)[0]; if (!hit) break; pts.push(hit.point.clone().addScaledVector(dir, -.012)); }
     if (pts.length < 4) continue;
-    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 4, .011, 5), m); tube.name = 'CityConduitGlow'; g.add(tube);
-    const end = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), node); end.position.copy(pts[pts.length - 1]); end.name = 'CityConduitGlowNode'; g.add(end); }
+    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 4, .011, 5), m); tube.name = 'CityConduit'; g.add(tube);
+    const end = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), node); end.position.copy(pts[pts.length - 1]); end.name = 'CityConduitNode'; g.add(end); }
   g.userData.noCollide = true; return g;
 }
 
