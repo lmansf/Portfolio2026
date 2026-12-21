@@ -404,13 +404,8 @@ export function dressProps(id, g) {
       shed.userData.cpDoor = true;
       let sz = 1; if (win && win.geometry) { win.geometry.computeBoundingBox(); sz = Math.sign((win.geometry.boundingBox.min.z + win.geometry.boundingBox.max.z) / 2) || 1; }
       const door = new THREE.Group(); door.name = 'ShedDoorPlanks'; door.position.set(-.2, .34, sz * .418); if (sz < 0) door.rotation.y = Math.PI;
-      // Planks, braces and knob as one vertex-coloured mesh: one draw, not seven (workshop walk draw calls).
-      const parts = [], part = (geo, col, x, y, z) => { geo = geo.toNonIndexed(); geo.translate(x, y, z); const c = new THREE.Color(col), n = geo.attributes.position.count, a = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); parts.push(geo); };
-      ['#8a6450', '#7a5644', '#8f6a54', '#765240'].forEach((c, i) => part(new THREE.BoxGeometry(.068, .42, .012), c, -.108 + i * .072, 0, 0));
-      for (const y of [-.12, .12]) part(new THREE.BoxGeometry(.28, .04, .01), '#5e4032', 0, y, .011);
-      part(new THREE.SphereGeometry(.016, 12, 8), '#d4a84e', .095, 0, .02);
-      const dm = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 })); dm.name = 'ShedDoorPlanksMesh'; dm.castShadow = false; dm.receiveShadow = true; door.add(dm);
+      // Planks, braces and knob: one Blender-built, vertex-painted mesh (extras.py ShedDoor; round 5, Models check 1).
+      const dm = prop('ShedDoor'); if (dm) { dm.traverse(o => { o.castShadow = false; }); door.add(dm); }
       shed.add(door);
     }
     const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
@@ -460,12 +455,10 @@ export function dressProps(id, g) {
     for (const c of [...g.children]) if (at(c, -1.25, .75) || at(c, -.95, .9) || at(c, -.35, 1.25)) g.remove(c); // flamingos and bench
     // The owl's perch stump read as a hole on the pink ring (review 16): same
     // spot and size, painted as a cut log with a pale ring-marked top.
+    // Round 5: the stump is Blender-built (extras.py: bark ridges, growth-ringed cut top, one mesh), same size and top height (.126).
     for (const c of [...g.children]) if (c.isMesh && at(c, .35, .35) && c.geometry.type === 'CylinderGeometry') {
-      const P = new THREE.Group(); P.position.copy(c.position); P.name = 'PerchStump';
-      const side = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .25, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#8a6450', roughness: .85, side: THREE.DoubleSide }));
-      const top = new THREE.Mesh(new THREE.CircleGeometry(.16, 20), new THREE.MeshStandardMaterial({ color: '#e6c79a', roughness: .8 })); top.rotation.x = -Math.PI / 2; top.position.y = .126;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(.07, .085, 20), new THREE.MeshStandardMaterial({ color: '#b98d63', roughness: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .128;
-      for (const m of [side, top, ring]) { m.castShadow = m.receiveShadow = true; P.add(m); }
+      const P = prop('PerchStump'); if (!P) continue;
+      P.position.copy(c.position); P.name = 'PerchStump';
       g.remove(c); g.add(P);
     }
     rm(u.gate); rm(u.pb);

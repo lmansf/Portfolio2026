@@ -107,7 +107,10 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
   // Lids: cream with a soft painted crease along the rim and a warmer crown, so
   // they read as rounded lids, not flat cream discs (Evaluator, round 3).
   const lidM = mat('#ffffff', { roughness: .85, vertexColors: true });
-  const lidGeo = (() => {
+  // Round 5: lids and catchlights come from owl.glb (OwlEyeLid / OwlGlint / OwlGlintSmall, Blender
+  // extras.py, same shapes and paint) when the file has them; the code-built ones stay as the fallback.
+  const fromGlb = n => PARTS[n] && PARTS[n].geometry;
+  const lidGeo = fromGlb('OwlEyeLid') || (() => {
     const g = new THREE.SphereGeometry(.275, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position, col = [];
     const cream = new THREE.Color('#ecd3ae'), crease = new THREE.Color('#a8825e'), crown = new THREE.Color('#d2ad86'), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
@@ -127,8 +130,8 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
       // Catchlights sit on the lens surface (light from the upper left), both
       // inside the iris (iris edge .229 from the lens centre): the big one on the
       // pupil's upper-left edge, the small one low right (Art Director review 17).
-      add(eye, new THREE.SphereGeometry(.05, 12, 8), hl, -.077, .1, s < 0 ? -.035 : .041, 1, 1, .45);
-      add(eye, new THREE.SphereGeometry(.025, 12, 8), hl, .07, -.06, s < 0 ? .085 : .025, 1, 1, .45);
+      add(eye, fromGlb('OwlGlint') || new THREE.SphereGeometry(.05, 12, 8), hl, -.077, .1, s < 0 ? -.035 : .041, 1, 1, .45);
+      add(eye, fromGlb('OwlGlintSmall') || new THREE.SphereGeometry(.025, 12, 8), hl, .07, -.06, s < 0 ? .085 : .025, 1, 1, .45);
       // Lid: a soft cream cap that rolls down over the lens to blink.
       const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
       add(lidPivot, lidGeo, lidM, 0, 0, .01, 1, 1.02, .62);
