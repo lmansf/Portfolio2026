@@ -276,7 +276,7 @@ export function createExhibits(opts) {
       e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot;
       v.set(e.world.x, e.world.y + .04, e.world.z).project(camera); e._gx = (v.x + 1) / 2 * w; e._gy = (1 - v.y) / 2 * h; e._gz = v.z; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
     for (const e of [...list].sort((a, b) => a._k - b._k)) {
-      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = e._sx, y = e._sy;
+      const hw0 = (e.tagEl.offsetWidth || 120) / 2 + 6, onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = Math.min(w - hw0, Math.max(hw0, e._sx)), y = e._sy; // kept whole on screen (QA-37)
       let show = onIsle && e._sz < 1 && (e._on || e === nearest) && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
       if (show && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) show = false;
       // A tag never sits over another ring of this island: a tap there is

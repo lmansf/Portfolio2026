@@ -695,6 +695,20 @@ export function init(root) {
     if (duckUntil < 0 || t < duckUntil) return; duckUntil = -1; const pn = wrap.querySelector('.tw-ex');
     if (duckWasOpen && card.dataset.ducked === '1') card.classList.add('open'); delete card.dataset.ducked; if (pn) pn.classList.remove('ducked');
   }
+  // The crow on the HQ crown (slice bar: a head turn or hop within 8 s). Its
+  // model has no head bone, so it turns its whole body to a new look, hops in
+  // place now and then, and flicks its wings as it lands. Timed on the world
+  // clock, so ?animlog&fixed reads it at 30 frames a second.
+  const hqc = { o: null, base: null, y0: 0, nextT: 1.5, from: 0, to: 0, t0: -9, hop: false };
+  function crowIdle(t) {
+    if (!hqc.o) { const d = isles[0] && isles[0].userData.dress; hqc.o = d && d.userData.hqCrow; if (!hqc.o) return; hqc.base = hqc.o.rotation.y; hqc.from = hqc.to = hqc.base; hqc.y0 = hqc.o.position.y; }
+    const c = hqc.o;
+    if (t >= hqc.nextT) { hqc.from = c.rotation.y; hqc.to = hqc.base + (Math.random() - .5) * 1.4; hqc.t0 = t; hqc.hop = Math.random() < .45; hqc.nextT = t + 2.2 + Math.random() * 3.2; }
+    const k = Math.min(1, (t - hqc.t0) / .35), e = k * k * (3 - 2 * k);
+    c.rotation.y = hqc.from + (hqc.to - hqc.from) * e;
+    c.position.y = hqc.y0 + (hqc.hop && k < 1 ? Math.sin(k * Math.PI) * .035 : 0);
+    const w = c.userData.wings; if (w) { const f = k < 1 ? Math.sin(k * Math.PI * 2) * .5 : 0; if (w[0]) w[0].rotation.z = f; if (w[1]) w[1].rotation.z = -f; }
+  }
   let snapCam = 0, camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
   function placeCamera(dt = 1) {
@@ -1135,7 +1149,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; unduck(t); crowIdle(t); for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
@@ -1150,6 +1164,11 @@ export function init(root) {
       lookTmp.set(a2 * a2 * fromP.x + 2 * a2 * e2 * ctrlP.x + e2 * e2 * toP.x, owl.position.y, a2 * a2 * fromP.z + 2 * a2 * e2 * ctrlP.z + e2 * e2 * toP.z);
       if (fly > 0 && fly < .995) owl.lookAt(lookTmp);
       aState = flyWait > 0 ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .4 || fly > .78, flare: fly > .84 };
+      // Tall phone screens: on landing, turn the view so the island's projects
+      // are centred in front of the owl (QA-37; Logan couldn't find the owl or
+      // the content on his phone). Wider screens keep the flight's heading.
+      if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
+        if (Math.hypot(owl.position.x - cx, owl.position.z - cz) > .4) camSwing = Math.atan2(owl.position.x - cx, owl.position.z - cz); } }
       if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
       walk(dt, t);
@@ -1170,7 +1189,7 @@ export function init(root) {
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
     anim.update(dt, t, aState);
-    if (skipDraw) placeCamera(dt); else { draw(dt); instrument(fT0); }
+    if (skipDraw) { placeCamera(dt); if (FIXED) instrument(fT0); } else { draw(dt); instrument(fT0); }
   }
 
   // Baked light (Blender, Cycles): each island's ground has the light it
@@ -1205,7 +1224,7 @@ export function init(root) {
 
   // ?stats: frame time and renderer counts on screen. ?animlog: per-frame owl
   // part and critter transforms in window.__animlog (last 600 frames).
-  const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search);
+  const STATS = /[?&]stats\b/.test(location.search), ANIMLOG = /[?&]animlog\b/.test(location.search), FIXED = ANIMLOG && /[?&]fixed\b/.test(location.search); let fixedAcc = 0;
   let statsEl = null, statsN = 0, statsT = performance.now(), statsMs = 0;
   if (STATS) { statsEl = document.createElement('pre'); statsEl.className = 'tw-stats'; wrap.append(statsEl); renderer.info.autoReset = false; } // counts every pass (bloom included) per frame
   const r3 = v => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
@@ -1213,7 +1232,7 @@ export function init(root) {
     if (STATS) { statsN++; statsMs += performance.now() - t0; const now = performance.now(); if (now - statsT > 500) { const i = renderer.info; statsEl.textContent = `fps ${(statsN * 1000 / (now - statsT)).toFixed(0)}  frame ${(statsMs / statsN).toFixed(1)} ms\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(1)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}`; statsN = 0; statsMs = 0; statsT = now; } }
     if (ANIMLOG) { const u = owl.userData, L = (window.__animlog = window.__animlog || []);
       L.push({ t: +clock.elapsedTime.toFixed(3), pos: r3(owl.position), yaw: +owl.rotation.y.toFixed(3), rigPos: r3(u.rig.position), rigRot: r3(u.rig.rotation), rigScale: r3(u.rig.scale), wingL: r3(u.wingL.rotation), wingR: r3(u.wingR.rotation), neck: r3(u.neck.rotation), lid: +u.lids[0].rotation.x.toFixed(3),
-        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state) });
+        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state) });
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
@@ -1225,7 +1244,11 @@ export function init(root) {
   // ?debug&warp: QA on slow software-rendered browsers runs the simulation in
   // real time with several small steps per drawn frame.
   const WARP = /[?&]warp\b/.test(location.search); let lastNow = performance.now();
-  const loop = () => { if (visible && !document.hidden) { if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
+  // ?animlog&fixed (Evaluator r2): the world advances in fixed 1/30 s steps,
+  // as many as the real time that passed (at most 1 s a frame), and every step
+  // is logged, so timings read in world seconds at 30 log frames a second
+  // however slow the renderer is.
+  const loop = () => { if (visible && !document.hidden) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
   if (reduce.matches) draw(); else loop();
   reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
 }

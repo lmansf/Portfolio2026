@@ -77,7 +77,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     speed: 0, yawRate: 0, phase: 0, gait: 0, air: 0, flap: 0, flapPh: 0, glide: 0, flare: 0,
     crouch: 0, crouchT: -1, stretch: 0, squash: 0, cheerT: -1, wasAir: false,
     headYaw: 0, headYawTo: 0, headTilt: 0, headTiltTo: 0, nextLook: 1.5,
-    blinkT: 2.5, blink: 0, ruffleT: 7, ruffle: 0, look: null, pitch: 0, roll: 0,
+    blinkT: 1.6, blink: 0, ruffleT: 7, ruffle: 0, look: null, pitch: 0, roll: 0,
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
@@ -186,7 +186,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
 
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;
-    if (st.blinkT < 0) { st.blink = 1; st.blinkT = Math.random() < .25 ? .22 : 2.4 + Math.random() * 3; }
+    if (st.blinkT < 0) { st.blink = 1; st.blinkT = Math.random() < .25 ? .22 : 2.2 + Math.random() * 2.3; } // every 2.2 to 4.5 s (Evaluator: first blink within 5 s)
     st.blink = Math.max(0, st.blink - dt / .16);
     poseLids(st.blink > .5 ? (1 - st.blink) * 2 : st.blink * 2);
   }

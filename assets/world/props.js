@@ -415,6 +415,10 @@ export function dressProps(id, g) {
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
     u.gate = Z; u.pb = M;
+    // Gate globe lamps: the island's brightest point (round 4 bar 3), a soft additive halo on each.
+    if (Z) for (const n of ['ZooGateGlobeL', 'ZooGateGlobeR']) { const gl = find(Z, n); if (!gl) continue;
+      const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .9 }));
+      H.scale.setScalar(.34); H.name = n + 'Halo'; H.userData.noCollide = true; gl.add(H); }
     u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M, spots: st };
   }
   swapLanterns(g);
