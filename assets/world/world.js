@@ -76,7 +76,7 @@ export const html = `
     <a class="tw-id" href="/world"><b>Logan Mansfield</b><span>IT analyst moving into data analytics</span></a>
     <nav><button class="tw-mapbtn" type="button" aria-pressed="false">Map</button><a class="tw-classic" href="/?view=classic" title="The same content as a regular page. Your choice is remembered.">Classic view</a><a href="/resume">Résumé</a><a href="https://github.com/lmansf" rel="noopener">GitHub</a></nav>
   </header>
-  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
+  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span><b class="tw-where__more">List</b></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
     <button class="tw-arrow" type="button" data-step="-1" aria-label="Previous island">‹</button>
@@ -349,7 +349,7 @@ export function init(root) {
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
   const whereBtn = where.querySelector('.tw-where__btn'), whereList = where.querySelector('.tw-where__list');
-  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); };
+  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); whereBtn.querySelector('.tw-where__more').textContent = o ? 'Hide' : 'List'; };
   function fillWhere(d) { whereOpen(false); whereList.innerHTML = '';
     for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; b.dataset.id = x.id; li.append(b); whereList.append(li); } }
   whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
