@@ -138,3 +138,34 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true });
   return owl;
 }
+
+// ── Hero pose (round 3, Characters & Props): a friendly, readable stance for
+// the hero-owl camera on the data plaza. It only moves nodes anim.js never
+// writes (the head group under the neck, the wing meshes inside their pivots
+// and the right foot mesh inside its step pivot), so the idle anim (breathing,
+// blinks, head turns, wing ruffles, steps) keeps playing on top of it.
+// heroPose(owl) puts it on, heroPose(owl, false) restores the rest pose.
+// Call it after createOwlAnim(owl) so the split feet exist (without them it
+// still tilts the head and opens the wings).
+const HERO = { pivot: .5, head: [.03, .08, .08], wing: [-.06, 0, -.12], foot: [0, .18, 0, .12] }; // head x/y/z rad; wing x/y/z rad (L, mirrored for R); foot rot y, slide z
+export function heroPose(owl, on = true) {
+  const u = owl && owl.userData; if (!u || !u.head) return owl;
+  const wings = [u.wingL, u.wingR].map(p => p && p.children.find(c => c.isMesh)).filter(Boolean);
+  let foot = null; owl.traverse(o => { if (!foot && o.isMesh && o.name === 'FootR' && o.visible && o.parent && !o.parent.isMesh && o.parent !== u.rig) foot = o; });
+  const rest = u.heroRest || (u.heroRest = new Map());
+  const keep = o => { if (o && !rest.has(o)) rest.set(o, { r: o.rotation.clone(), p: o.position.clone() }); };
+  [u.head, ...wings, foot].forEach(keep);
+  for (const [o, s] of rest) { o.rotation.copy(s.r); o.position.copy(s.p); }   // back to rest first
+  u.heroPose = !!on;
+  if (!on) return owl;
+  // The head turns about a point low in the neck (HERO.pivot below the head origin), where it
+  // meets the body, so its lower rim rolls in place instead of lifting out of the body.
+  const [hx, hy, hz] = HERO.head, h0 = rest.get(u.head), d = HERO.pivot;
+  u.head.rotation.set(h0.r.x + hx, h0.r.y + hy, h0.r.z + hz);
+  const off = new THREE.Vector3(0, d, 0).applyEuler(new THREE.Euler(hx, hy, hz));
+  u.head.position.set(h0.p.x + off.x, h0.p.y - d + off.y, h0.p.z + off.z);
+  wings.forEach(w => { const s = w.parent === u.wingL ? 1 : -1, [wx, wy, wz] = HERO.wing, r0 = rest.get(w).r;
+    w.rotation.set(r0.x + wx, r0.y + s * wy, r0.z + s * wz); });   // tips a touch forward and out from the body
+  if (foot) { const [, fy, , fz] = HERO.foot, r0 = rest.get(foot).r; foot.rotation.y = r0.y + fy; foot.position.z = rest.get(foot).p.z + fz; }
+  return owl;
+}
