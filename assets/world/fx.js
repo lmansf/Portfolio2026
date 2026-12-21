@@ -73,16 +73,30 @@ const tune = location.search.match(/[?&]bloom=([\d.]+),([\d.]+),([\d.]+)/);
 if (tune) Object.assign(BLOOM, { strength: +tune[1], radius: +tune[2], threshold: +tune[3] });
 
 // Spirit halo (slice bar: "pale #c9f4ff cores need a #7fd6ef halo"): a thin #7fd6ef rim around
-// pale cyan cores (the HQ strip, lane cores), drawn in screen space, data island only.
+// pale cyan cores on the HQ tower only (its screen rectangle), drawn in screen space, data island only.
 // Twelve taps on two rings; off when no data mood is in view. ?nohalo turns it off.
-const HaloShader = { uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 }, uR: { value: new THREE.Vector2(.004, .006) } },
+const HaloShader = { uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 }, uR: { value: new THREE.Vector2(.004, .006) }, uRect: { value: new THREE.Vector4(0, 0, 0, 0) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform float uAmt; uniform vec2 uR; varying vec2 vUv;\n' +
-    'float pale(vec3 c){ return step(.55, c.g) * step(.65, c.b) * step(c.r, .85 * c.b) * step(.35, c.r); }\n' +
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float uAmt; uniform vec2 uR; uniform vec4 uRect; varying vec2 vUv;\n' +
+    'float pale(vec3 c){ float m = max(c.g, c.b); return step(.6, m) * step(.55 * m, c.g) * step(c.r, .7 * m); }\n' + // bright cyan before tone mapping = pale core after it
+
     'void main(){ vec4 c = texture2D(tDiffuse, vUv); float h = 0.;\n' +
+    ' if (any(lessThan(vUv, uRect.xy)) || any(greaterThan(vUv, uRect.zw))) { gl_FragColor = c; return; }\n' +
     ' for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472 + .52; vec2 d = vec2(cos(a), sin(a));\n' +
     '  h = max(h, pale(texture2D(tDiffuse, vUv + d * uR).rgb)); h = max(h, .7 * pale(texture2D(tDiffuse, vUv + d * uR * 2.).rgb)); }\n' +
-    ' h *= 1. - pale(c.rgb); gl_FragColor = vec4(mix(c.rgb, vec3(.212, .672, .863), h * uAmt * .9), c.a); }' };
+    ' h *= 1. - pale(c.rgb); gl_FragColor = vec4(mix(c.rgb, vec3(0., .58, 1.42), step(.5, h) * smoothstep(.0, .3, uAmt)), c.a); }' }; // (0, .58, 1.42) before ACES at exposure 1.2 renders #88d6ef, the closest to #7fd6ef
+
+// Screen rectangle (UV) of the HQ tower, so the halo stays on the hero and off lanes, owl and plaza.
+const _hv = new THREE.Vector3();
+function hqRect(scene, camera, kit, out) {
+  if (!kit.hq) { const hq = scene.getObjectByName('CityHQ'); kit.hq = null;
+    if (hq) { hq.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(hq), inv = hq.matrixWorld.clone().invert(); kit.hq = { o: hq, pts: [] };
+      for (let i = 0; i < 8; i++) kit.hq.pts.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(inv)); } }
+  if (!kit.hq) { out.set(0, 0, 0, 0); return; }
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0; kit.hq.o.updateWorldMatrix(true, false);
+  for (const p of kit.hq.pts) { _hv.copy(p).applyMatrix4(kit.hq.o.matrixWorld).project(camera); if (_hv.z > 1) continue; const u = _hv.x * .5 + .5, v = _hv.y * .5 + .5; x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); }
+  const pad = (x1 - x0) * .7 + .01; out.set(x0 - pad, y0 - .01, x1 + pad, y1 + .01); // the node holds the strip; the tower body (and its bands) is about twice as wide
+}
 
 export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   // Off with ?nobloom (QA before/after) or without float render targets.
@@ -116,7 +130,7 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         if ((kit.owl === undefined || kit.owl === null) && (kit.n = (kit.n || 0) + 1) % 30 === 1) kit.owl = owlKit(scene);
         if (kit.owl) { const d = (w.data || 0) / tot * (1 - rest); cur.owl = (cur.owl || 0) + (d - (cur.owl || 0)) * e; kit.owl.uRim.value.setRGB(.21, .67, .86).multiplyScalar(.55 * cur.owl); kit.owl.uFill.value.setRGB(1, .58, .27).multiplyScalar(.14 * cur.owl); }
         if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
-        if (halo) { const d = /halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(.0035 * innerHeight / Math.max(1, innerWidth), .0035); }
+        if (halo) { const d = /halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat;
       }
       composer.render();
