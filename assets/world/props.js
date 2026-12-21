@@ -137,7 +137,7 @@ export function setScreen(mesh, tex) {
 export function ringModel() {
   const g = prop('Ring'); if (!g) return null; g.userData.live = true;
   // A warm strip, so the glow doesn't fight the gold (Art Director, r1 review).
-  const strip = find(g, 'RingStrip'); if (strip) { strip.material = strip.material.clone(); strip.material.color.set('#ffcf7a'); }
+  const strip = find(g, 'RingStrip'); if (strip) { strip.material = strip.material.clone(); strip.material.color.set('#ffe2a3'); }   // lamp ramp (#ffcf7a was 13 dE off, round 4)
   return g;
 }
 
