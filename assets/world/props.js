@@ -348,6 +348,14 @@ export function dressProps(id, g) {
       // The lamp's warm pool is painted into the planks' top (desk.py lamp_pool);
       // a stronger painted light makes it glow at dusk (Director 06:40).
       const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7, true); pm.set(o.material, m); } o.material = m; } });
+      // The three planks share that material, so draw them as one mesh, kept under
+      // the name TinkerDeskPlank1 (world.js reads its ends for the desk's colliders).
+      { const pls = []; D.traverse(o => { if (o.isMesh && /^TinkerDeskPlank\d$/.test(o.name)) pls.push(o); });
+        if (pls.length > 1 && pls.every(o => o.material === pls[0].material)) { const p1 = pls.find(o => o.name === 'TinkerDeskPlank1') || pls[0], par = p1.parent; D.updateMatrixWorld(true);
+          const inv = new THREE.Matrix4().copy(p1.matrixWorld).invert();
+          const geos = pls.map(o => { const gg = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(gg.attributes)) if (!/^(position|normal|color)$/.test(k)) gg.deleteAttribute(k); return gg; });
+          const mg = mergeGeometries(geos.every(gg => !!gg.index) ? geos : geos.map(gg => gg.index ? gg.toNonIndexed() : gg));
+          if (mg) { p1.geometry = mg; for (const o of pls) if (o !== p1) o.parent.remove(o); } } }
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
       // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
@@ -396,12 +404,13 @@ export function dressProps(id, g) {
       shed.userData.cpDoor = true;
       let sz = 1; if (win && win.geometry) { win.geometry.computeBoundingBox(); sz = Math.sign((win.geometry.boundingBox.min.z + win.geometry.boundingBox.max.z) / 2) || 1; }
       const door = new THREE.Group(); door.name = 'ShedDoorPlanks'; door.position.set(-.2, .34, sz * .418); if (sz < 0) door.rotation.y = Math.PI;
-      const wood = ['#8a6450', '#7a5644', '#8f6a54', '#765240'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 }));
-      for (let i = 0; i < 4; i++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(.068, .42, .012), wood[i]); pl.position.set(-.108 + i * .072, 0, 0); door.add(pl); }
-      const brace = new THREE.MeshStandardMaterial({ color: '#5e4032', roughness: .85 });
-      for (const y of [-.12, .12]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.28, .04, .01), brace); b.position.set(0, y, .011); door.add(b); }
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(.016, 12, 8), new THREE.MeshStandardMaterial({ color: '#d4a84e', metalness: .7, roughness: .3 })); knob.position.set(.095, 0, .02); door.add(knob);
-      door.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+      // Planks, braces and knob as one vertex-coloured mesh: one draw, not seven (workshop walk draw calls).
+      const parts = [], part = (geo, col, x, y, z) => { geo = geo.toNonIndexed(); geo.translate(x, y, z); const c = new THREE.Color(col), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); parts.push(geo); };
+      ['#8a6450', '#7a5644', '#8f6a54', '#765240'].forEach((c, i) => part(new THREE.BoxGeometry(.068, .42, .012), c, -.108 + i * .072, 0, 0));
+      for (const y of [-.12, .12]) part(new THREE.BoxGeometry(.28, .04, .01), '#5e4032', 0, y, .011);
+      part(new THREE.SphereGeometry(.016, 12, 8), '#d4a84e', .095, 0, .02);
+      const dm = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 })); dm.name = 'ShedDoorPlanksMesh'; dm.castShadow = false; dm.receiveShadow = true; door.add(dm);
       shed.add(door);
     }
     const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
