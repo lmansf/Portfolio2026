@@ -34,11 +34,11 @@ export const TEX = {
   cliff: () => once('cliff', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = vg(x, h, TW.cliff); x.fillRect(0, 0, w, h);
     for (let i = 0; i < 9; i++) { x.fillStyle = i % 2 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.07)'; x.fillRect(0, i * 28 + sr() * 10, w, 6 + sr() * 8); }
     strokes(x, w, h, TW.cliff, 120, 40, 7); }, [5, 1])),
-  bricks: () => once('bricks', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[2]; x.fillRect(0, 0, w, h);
+  bricks: () => once('bricks', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[1]; x.fillRect(0, 0, w, h);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 6; c++) { const bx = c * 52 + (r % 2 ? 26 : 0) - 26 + 3, by = r * 32 + 3, bw = 46 + sr() * 4;
       const g = x.createLinearGradient(0, by, 0, by + 26); g.addColorStop(0, TW.stone[0]); g.addColorStop(1, sr() < .25 ? TW.stone[2] : TW.stone[1]); x.fillStyle = g; x.beginPath(); x.roundRect(bx, by, bw, 26, 7); x.fill(); }
     strokes(x, w, h, [TW.stone[0], TW.stone[2]], 60, 30, 4); }, [3, 2])),
-  cobbles: () => once('cobbles', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[2]; x.fillRect(0, 0, w, h);
+  cobbles: () => once('cobbles', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[1]; x.fillRect(0, 0, w, h);
     for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) { const cx = c * 25.6 + (r % 2 ? 12.8 : 0) + (sr() - .5) * 4, cy = r * 25.6 + 12 + (sr() - .5) * 4, rr = 10 + sr() * 2; const g = x.createRadialGradient(cx - 3, cy - 4, 1, cx, cy, rr); g.addColorStop(0, '#9a93b4'); g.addColorStop(1, '#6a6488'); x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy, rr, rr * .82, sr() * 3, 0, 7); x.fill(); }
     strokes(x, w, h, ['#3d3858', '#9a93b4'], 40, 20, 3, .15); }, [9, 9])),
   shingles: () => once('shingles', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.roof[2]; x.fillRect(0, 0, w, h);
@@ -54,12 +54,14 @@ export const TEX = {
     x.globalAlpha = 1; })),
   // Future paving for the data city: smooth lavender-slate slabs, soft bevels,
   // thin cool seams, an occasional lit inlay. No cobbles under a future city.
-  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[2]; x.fillRect(0, 0, w, h);
+  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[1]; x.fillRect(0, 0, w, h);
     const S = 64; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const px = c * S + 2, py = r * S + 2, k = sr();
-      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#9a93b4' : TW.stone[1]); g.addColorStop(1, k < .3 ? TW.stone[1] : '#6a6390'); // lit by the baked plaza light, so start from the stone ramp x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
+      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#b0a9c8' : '#9a93b4'); g.addColorStop(1, k < .3 ? '#8a83a8' : TW.stone[1]); // about 40% lighter than r2: the baked plaza light multiplies it down to stone shadow (Tech Art ask)
+      x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
       x.strokeStyle = 'rgba(184,178,201,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 4, py + 3); x.lineTo(px + S - 9, py + 3); x.stroke(); }
-    strokes(x, w, h, ['#6a6390', '#4b4568'], 60, 40, 6, .12);
-    x.strokeStyle = 'rgba(127,214,239,.31)'; x.lineWidth = 1.2; // seams ~30% dimmer than the screens' cyan for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
+    strokes(x, w, h, ['#7c7598', '#5a5478'], 60, 40, 6, .12);
+    x.strokeStyle = 'rgba(127,214,239,.31)'; x.lineWidth = 1.2; // seams ~30% dimmer than the screens' cyan
+    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
     x.fillStyle = 'rgba(127,214,239,.38)'; x.fillRect(S * 2 + 10, S + 30, S - 24, 3); x.fillRect(S + 30, S * 3 + 12, 3, S - 28); }, [6, 6])),
   // Earth band under the turf: dark violet soil, root threads, a few pebbles.
   soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.wood[1]); g.addColorStop(.5, '#3e3040'); g.addColorStop(1, TW.wood[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -283,6 +285,38 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   }
   g.userData.grassAvoid = [];
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
+  if (opts.path) { const w = wornPath(r, opts.path); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
+  if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
+  return g;
+}
+
+// ── A worn turf path: bare earth with soft grassy edges and a few flat
+// stepping stones, from a door out to the island's rim. The grass field
+// keeps clear of it (userData.avoid). o: { at: [x, z], toward: angle, w }
+let wornTex = null;
+function wornPath(r, o) {
+  const g = new THREE.Group(), [px, pz] = o.at || [0, 0], ang = o.toward ?? Math.PI / 2, w = o.w || .5, dx = Math.cos(ang), dz = Math.sin(ang);
+  const rimD = r * .97, sd = px * dx + pz * dz, L = Math.max(.1, -sd + Math.sqrt(Math.max(0, sd * sd - (px * px + pz * pz) + rimD * rimD)));
+  if (!wornTex) wornTex = canvasTex(64, 256, (x, W, H) => {
+    const gr = x.createLinearGradient(0, 0, W, 0); // trodden earth in the middle, fading into the turf at both edges
+    gr.addColorStop(0, 'rgba(90,72,80,0)'); gr.addColorStop(.25, 'rgba(90,72,80,.5)'); gr.addColorStop(.5, 'rgba(124,104,104,.72)'); gr.addColorStop(.75, 'rgba(90,72,80,.5)'); gr.addColorStop(1, 'rgba(90,72,80,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 70; i++) { x.fillStyle = sr() < .5 ? 'rgba(184,178,201,.35)' : 'rgba(46,34,40,.3)'; x.beginPath(); x.ellipse(W * (.25 + sr() * .5), sr() * H, 1 + sr() * 2.2, .8 + sr() * 1.5, sr() * 3, 0, 6.3); x.fill(); } // pebbles and dents
+    for (let i = 0; i < 60; i++) { const e = sr() < .5 ? .1 + sr() * .22 : .9 - sr() * .22; x.fillStyle = `rgba(74,154,133,${.45 + sr() * .4})`; x.fillRect(W * e, sr() * H, 1.5, 3 + sr() * 5); } // grass creeping in at the edges
+  }).map;
+  // a ribbon that wanders a little, fades in at the door and stays a touch inside the rim
+  const N = 14, pg = new THREE.PlaneGeometry(w, L, 1, N); pg.rotateX(-Math.PI / 2); pg.translate(0, 0, L / 2);
+  const pp = pg.attributes.position, pu = pg.attributes.uv, col = new Float32Array(pp.count * 4);
+  for (let i = 0; i < pp.count; i++) { const z = pp.getZ(i), t = z / L, wob = Math.sin(t * 5.2 + .8) * .07 + Math.sin(t * 11) * .02, wid = 1 + Math.sin(t * 7.3) * .12;
+    pp.setX(i, pp.getX(i) * wid + wob); pp.setY(i, turfY(Math.hypot(px + dx * z, pz + dz * z), r) + .008); pu.setY(i, z * 1.6);
+    col.set([1, 1, 1, Math.min(1, t / .12) * Math.min(1, (1 - t) / .1)], i * 4); }
+  pg.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const m = new THREE.MeshStandardMaterial({ map: wornTex, vertexColors: true, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+  const strip = new THREE.Mesh(pg, m); strip.position.set(px, 0, pz); strip.rotation.y = Math.PI / 2 - ang; strip.renderOrder = 1; strip.receiveShadow = true; g.add(strip);
+  for (let k = 0; k < 4; k++) { const t = (k + .7) / 4.6 * L, s = twRock(.42 + sr() * .1), lx = Math.sin(t / L * 5.2 + .8) * .07; // flat stepping stones, set into the turf
+    s.scale.y *= .22; s.position.set(px + dx * t - dz * lx, turfY(Math.hypot(px + dx * t, pz + dz * t), r) - .01, pz + dz * t + dx * lx); g.add(s); }
+  g.userData.noCollide = true;
+  g.userData.avoid = Array.from({ length: Math.ceil(L / .18) + 1 }, (_, k) => [px + dx * k * .18, pz + dz * k * .18, w * .55]);
   return g;
 }
 
