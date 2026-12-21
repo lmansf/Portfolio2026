@@ -4,7 +4,7 @@
 // Shared by the islands sample; every helper stays light enough for phones.
 import * as THREE from './vendor/three.module.min.js';
 import { DAYS } from './kit.js';
-import { model, paintLit } from './models.js';
+import { model, paintLit, coolShadow } from './models.js';
 
 export const TW = {
   grass: ['#6fb39a', '#2f7a6a', '#173f45'], stone: ['#b8b2c9', '#7c7598', '#3d3858'], roof: ['#e0884e', '#b4532e', '#5e2a24'],
@@ -140,7 +140,7 @@ float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
 transformed *= fade;
 float bend = uv.y * uv.y;
 transformed.x += sin(uT*1.6 + wp.x*2.1 + wp.z*1.7) * .045 * bend;
-transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
+transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); }; coolShadow(mat); /* r5: grass shadow side leans to #24345c (Evaluator 14:40 ruling) */
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
   for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), kf = avoid.shape ? avoid.shape(ang) : 1, x = Math.cos(ang) * d * kf, z = Math.sin(ang) * d * kf; // kf: the island's outline (islandBase puts it on the avoid list)
@@ -381,7 +381,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
 let tuftMat = null;
 function rimTufts(r, seed, K = null) {
   if (!bladeTex) bladeTex = clumpTexture();
-  if (!tuftMat) tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#24345c', emissiveIntensity: .25 });
+  if (!tuftMat) tuftMat = coolShadow(new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#24345c', emissiveIntensity: .25 }));
   const n = Math.round(r * 80), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, .5, 0);
   const m = new THREE.InstancedMesh(geo, tuftMat, n), o = new THREE.Object3D(); o.rotation.order = 'YXZ'; let k = 0;
   for (let i = 0; i < n; i++) { const a = (i + sr() * .7) / n * 6.283, d = r * (.984 + sr() * .018), s = .11 + sr() * .1;
@@ -575,8 +575,10 @@ export function twShed() {
     for (let i = 0; i < p.count; i++) { const k = (p.getY(i) - bb.min.y) / Math.max(1e-4, bb.max.y - bb.min.y); t.copy(lo).lerp(hi, k); t.toArray(c, i * 3); }
     geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); win.geometry = geo;
     win.material = new THREE.MeshBasicMaterial({ vertexColors: true }); win.castShadow = false; g.add(win);
-    const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, z = bb.max.z + .006, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, frame = SM(TW.wood[2], { roughness: .9 });
-    const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, .012), frame); m.position.set(x, y, z); m.castShadow = false; g.add(m); };
+    const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, z = bb.max.z + .006, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, frame = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+    // r5: the mullions are painted, not flat: dark wood #2e2228 at the top, catching the window's lamp light (#5a4238) low down where the glow is brightest
+    const bar = (bw, bh, x, y) => { const bg = new THREE.BoxGeometry(bw, bh, .012), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3), c0 = new THREE.Color(TW.wood[1]), c1 = new THREE.Color(TW.wood[2]), cc = new THREE.Color();
+      for (let i = 0; i < bp.count; i++) { cc.copy(c0).lerp(c1, THREE.MathUtils.clamp((y + bp.getY(i) - bb.min.y) / h, 0, 1)); cc.toArray(bc, i * 3); } bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); const m = new THREE.Mesh(bg, frame); m.position.set(x, y, z); m.castShadow = false; g.add(m); };
     bar(.016, h, cx, cy); bar(w, .016, cx, cy + h * .08); // cross mullion, the cross bar a touch above centre
   }
   return g;
