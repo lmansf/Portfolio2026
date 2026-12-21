@@ -84,6 +84,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
+  let lookT = 0;
   function update(dt, t, s = {}) {
     if (!dt) return;
     if (reduce && reduce.matches) {
@@ -110,13 +111,16 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const STRIDE = 1.2;                               // owl units per full cycle
     const walking = onGround && st.speed > .08;
     st.gait = damp(st.gait, walking ? 1 : 0, 12, dt);
-    const cyc = Math.min(localSpeed / STRIDE, 4.4);   // cycles per second
+    const cyc = localSpeed / STRIDE;                 // cycles per second: stance speed equals ground speed
     if (onGround) st.phase += cyc * dt * Math.PI * 2;
     const ph = st.phase, g = st.gait * (1 - st.air);
     // Feet: half the cycle planted and sliding back with the ground, half
     // lifted and swinging forward.
     feet.forEach((f, i) => {
-      const p = ph + (i ? Math.PI : 0), sw = Math.sin(p), lift = Math.max(0, Math.cos(p));
+      // Phase 0..1: first half planted (slides back exactly as fast as the
+      // body moves forward), second half lifted and swung forward.
+      const u01 = (((ph / (Math.PI * 2)) + (i ? .5 : 0)) % 1 + 1) % 1;
+      const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
       const h = f.userData.home;
       const tuck = st.air;                            // feet tucked back in flight
       f.position.set(h.x, h.y + lift * .13 * g + tuck * .12 + st.flare * .05, h.z + sw * (STRIDE / 4) * g - tuck * .18 + st.flare * .22);
@@ -166,7 +170,8 @@ export function createOwlAnim(owl, { reduce } = {}) {
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
     st.nextLook -= dt;
-    if (st.look) {
+    if (st.look) lookT += dt; else lookT = 0;
+    if (st.look && lookT < 2.5) {
       owl.updateMatrixWorld(); inv.copy(owl.matrixWorld).invert(); tmp.copy(st.look).applyMatrix4(inv);
       st.headYawTo = clamp(Math.atan2(tmp.x, tmp.z), -1.3, 1.3);
     } else if (st.nextLook < 0) {

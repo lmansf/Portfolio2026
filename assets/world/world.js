@@ -265,7 +265,7 @@ function dress(def) {
     scatter(g, r, 6, [[-.6, -.5, .9], [.95, -.75, .4], [.45, .2, .8], [-.45, .6, .45], [.25, .65, .3]], 'workshop');
   } else if (id === 'oak') {
     const o = oak(); o.position.set(0, 0, -.2); g.add(o); g.userData.oak = o;
-    perch.set(.5, 0, 1.05);
+    perch.set(0, 0, 1.95); // outside the hollow oak's door
     scatter(g, r, 6, [[0, -.2, 1.4], [-.95, .75, .4], [1, 1, .5], [.5, 1.05, .3]], 'oak');
   }
   dressProps(id, g); // Characters & Props: Blender models replace the code-built pieces
@@ -409,7 +409,17 @@ export function init(root) {
 
   // Project doorways: walk into a glowing ring (or tap it, or its name tag)
   // and the project opens in a panel with its links.
-  let pendingEx = null;
+  let pendingEx = null, route = [];
+  // Projects inside the hollow oak: walk to the door, through it, then to the alcove.
+  function oakRoute(e) {
+    const o = e.isle === 'oak' && isles[ISLANDS.findIndex(d => d.id === 'oak')].userData.dress.userData.oak; if (!o || !o.userData.hollow) return [];
+    const h = o.userData.hollow, l = o.worldToLocal(e.world.clone()), op0 = o.worldToLocal(owl.position.clone());
+    const exIn = Math.hypot(l.x - h.x, l.z - h.z) < h.r, owlIn = Math.hypot(op0.x - h.x, op0.z - h.z) < h.r * .92;
+    if (!exIn && owlIn && cur === ISLANDS.findIndex(d => d.id === 'oak')) return [o.localToWorld(new THREE.Vector3(0, 0, .5)), o.localToWorld(new THREE.Vector3(0, 0, 1.75))];
+    if (!exIn) return [];
+    const op = o.worldToLocal(owl.position.clone()); if (Math.hypot(op.x - h.x, op.z - h.z) < h.r * .92) return [];
+    return [o.localToWorld(new THREE.Vector3(0, 0, 1.75)), o.localToWorld(new THREE.Vector3(0, 0, .5))];
+  }
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
   // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
   const emit = (type, detail = {}) => { const ev = { type, t: +performance.now().toFixed(0), ...detail }; (window.__worldEvents = window.__worldEvents || []).push(ev); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); wrap.dispatchEvent(new CustomEvent('world:event', { detail: ev, bubbles: true })); };
@@ -428,7 +438,7 @@ export function init(root) {
       draw(); ex.open(e); draw(); return;
     }
     pendingEx = e;
-    if (e.group.userData.i !== cur) go(e.group.userData.i); else target = e.world.clone();
+    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), e.world.clone()]; target = route.shift(); }
   }
 
   // Life: swaying trees, little owls that take off when you come close,
@@ -531,7 +541,7 @@ export function init(root) {
   addEventListener('keydown', e => {
     if (e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; }
+    if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; }
     if ((k === 'e' || k === 'enter') && !e.target.closest('button,a,input') && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); }
     if (k === 'n' || k === ']') go((cur + 1) % isles.length);
     if (k === 'p' || k === '[') go((cur - 1 + isles.length) % isles.length);
@@ -572,15 +582,17 @@ export function init(root) {
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
   function placeCamera(dt = 1) {
     if (mode === 'walk') {
-      const d = (innerWidth < 760 ? 7 : 6.2) * camZoom, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      const inOak = insideOak(); if (inOak !== wasInOak) setCutaway(inOak);
+      if (inOak) { let dy = 0 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3)); }
+      const d = (inOak ? 2.4 : (innerWidth < 760 ? 7 : 6.2)) * camZoom, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
       // Something between the owl and the camera? First lift the camera to
       // look over it; if it's still in the way, pull the camera in front of it.
       camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(camPitch) * d, owl.position.y + .3 + Math.sin(camPitch) * d, owl.position.z + Math.cos(camYaw) * Math.cos(camPitch) * d);
       if ((camFrame & 3) === 0 || reduce.matches) camBlocked = camHit(camGoal) < camGoal.distanceTo(camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z)) - .1;
       camLift += ((camBlocked ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
-      const P = Math.min(1.25, camPitch + camLift);
+      const P = inOak ? .28 : Math.min(1.25, camPitch + camLift);
       camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(camYaw) * Math.cos(P) * d);
-      camClip(camGoal, d, dt);
+      if (!inOak) camClip(camGoal, d, dt);
       camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k);
       camera.position.copy(camPos); camera.lookAt(camAt); return;
     }
@@ -593,6 +605,16 @@ export function init(root) {
   // in front of it (quickly), and ease back out once it's clear.
   const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
   let occluders = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false;
+  // The hollow oak: when the owl is inside, hide the wall pieces Characters &
+  // Props marked as cutaway and keep the camera low (under the canopy).
+  let wasInOak = false;
+  const oakIdx = ISLANDS.findIndex(d => d.id === 'oak');
+  function oakInfo() { const o = isles[oakIdx] && isles[oakIdx].userData.dress.userData.oak; return o && o.userData.hollow ? o : null; }
+  function insideOak() {
+    if (cur !== oakIdx) return false; const o = oakInfo(); if (!o) return false;
+    const p = o.worldToLocal(v.copy(owl.position)); return Math.hypot(p.x - o.userData.hollow.x, p.z - o.userData.hollow.z) < o.userData.hollow.r * .92;
+  }
+  function setCutaway(on) { wasInOak = on; const o = oakInfo(); if (!o) return; (o.userData.cutaway || []).forEach(m => { m.visible = !on; }); o.traverse(m => { if (m.name === 'OakCanopy') m.visible = !on; }); }
   function camHit(goal) {
     if (!occluders || cur < 0) return 1e9;
     camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(goal, camFrom); const full = camDir.length(); camDir.normalize();
@@ -653,6 +675,15 @@ export function init(root) {
     const out = []; g.updateMatrixWorld(true);
     const visit = (ch, depth) => {
       if (ch.userData.noCollide || ch.userData.live) return; // moving things (the cat, the ring) don't block
+      // Props built in Blender ship their own collider lists (the data city, the
+      // hollow oak's wall with its doorway): use those, moved into island space.
+      const src = ch.userData.colliders ? ch : ch.children.find(c => c.userData && c.userData.colliders);
+      if (src) {
+        const sc = src.getWorldScale(new THREE.Vector3()).x / g.scale.x, pt = new THREE.Vector3();
+        for (const [x, z, r] of src.userData.colliders) { g.worldToLocal(src.localToWorld(pt.set(x, 0, z))); out.push([pt.x, pt.z, r * sc]); }
+        if (src !== ch) ch.children.forEach(c => { if (c !== src) visit(c, depth + 1); });
+        return;
+      }
       if (ch.userData.hollow) { // a room you can walk into: a ring of wall with a door gap
         const h = ch.userData.hollow; for (let a = 0; a < 6.28; a += .35) { let da = a - h.door; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < h.gap) continue; out.push([h.x + Math.sin(a) * h.r, h.z + Math.cos(a) * h.r, .16]); } return;
       }
@@ -872,7 +903,7 @@ export function init(root) {
       lookTmp.set(a2 * a2 * fromP.x + 2 * a2 * e2 * ctrlP.x + e2 * e2 * toP.x, owl.position.y, a2 * a2 * fromP.z + 2 * a2 * e2 * ctrlP.z + e2 * e2 * toP.z);
       if (fly > 0 && fly < .995) owl.lookAt(lookTmp);
       aState = flyWait > 0 ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .4 || fly > .78, flare: fly > .84 };
-      if (fly >= 1 && pendingEx) target = pendingEx.world.clone();
+      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
       walk(dt, t);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45 };
@@ -886,7 +917,8 @@ export function init(root) {
     // Arrived at (or stuck on the way to) a project you tapped: open it.
     if (pendingEx && fly >= 1 && mode === 'walk' && !airborne) {
       const d = Math.hypot(pendingEx.world.x - owl.position.x, pendingEx.world.z - owl.position.z);
-      if (d < .12 || !target) { const e = pendingEx; pendingEx = null; target = null; if (d < 1.4) ex.open(e); }
+      if (!target && route.length) target = route.shift();
+      else if (d < .12 || !target) { const e = pendingEx; route = []; pendingEx = null; target = null; ex.open(e); } // stuck on the way: the tap still opens it
     }
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);

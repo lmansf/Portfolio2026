@@ -11,44 +11,47 @@
 import * as THREE from './vendor/three.module.min.js';
 
 export const EXHIBITS = [
-  // Data work (hub): the featured three, then the rest of the data projects.
-  { id: 'fraud', isle: 'data', at: [.6, -.3], title: 'Fraud Detection Pipeline', tag: 'Retired',
+  // Data work (hub): the featured three at Characters & Props' CITY_META spots in
+  // front of their towers, Member Segmentation at the kiosk ('more'), the rest
+  // along the plaza's open south side (agreed on needs.md, QA-24).
+  { id: 'fraud', isle: 'data', at: [.35, -.3], title: 'Fraud Detection Pipeline', tag: 'Retired',
     text: 'Ran Oct 14 to Nov 23, 2026, now retired. Its real-time model scored every simulated webstore checkout as it landed in Supabase and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. The big screen on the tower plays its data.',
     links: [['Final numbers', '/live'], ['Project details', '/projects#fraud'], ['GitHub', 'https://github.com/lmansf/fraud-detection-pipeline']] },
-  { id: 'quack-query', isle: 'data', at: [-2.3, .75], title: 'Quack Query', tag: 'Live',
+  { id: 'quack-query', isle: 'data', at: [-1.215, .085], title: 'Quack Query', tag: 'Live',
     text: 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.',
     links: [['Open the app', 'https://quack-query.vercel.app'], ['GitHub', 'https://github.com/lmansf/Quack-Query']] },
-  { id: 'attendance', isle: 'data', at: [2.1, .2], title: 'Attendance Forecasting', tag: '2026',
+  { id: 'attendance', isle: 'data', at: [1.372, .151], title: 'Attendance Forecasting', tag: '2026',
     text: 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.',
     links: [['GitHub', 'https://github.com/lmansf/Attendance-Projections'], ['Project details', '/projects#attendance']] },
-  { id: 'rfm', isle: 'data', at: [1.45, 1.35], title: 'Member Segmentation (RFM)', tag: '',
+  { id: 'rfm', isle: 'data', at: [-.856, 1.645], title: 'Member Segmentation (RFM)', tag: '',
     text: 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.',
     links: [['Open the dashboard', 'https://member-segmentation-analysis.vercel.app'], ['GitHub', 'https://github.com/lmansf/Member-Segmentation-Analysis']] },
-  { id: 'usl', isle: 'data', at: [-1.1, -.35], title: 'USL Attendance Forecasting', tag: '',
+  { id: 'usl', isle: 'data', at: [.5, .9], title: 'USL Attendance Forecasting', tag: '',
     text: 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw, staging, marts).',
     links: [['GitHub', 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'], ['Project details', '/projects#usl']] },
-  { id: 'nowcast', isle: 'data', at: [-.55, -1.75], title: 'Attendance Nowcast', tag: '',
+  { id: 'nowcast', isle: 'data', at: [-.3, 1.0], title: 'Attendance Nowcast', tag: '',
     text: 'A Kalman-filter nowcast of daily theme-park attendance: predict from yesterday’s state, then correct with today’s partial signals, weighting each by its uncertainty.',
     links: [['GitHub', 'https://github.com/lmansf/Attendance-Nowcast'], ['Project details', '/projects#nowcast']] },
-  { id: 'roll-call', isle: 'data', at: [1.55, -1.6], title: 'Roll Call', tag: '',
+  { id: 'roll-call', isle: 'data', at: [1.5, 1.4], title: 'Roll Call', tag: '',
     text: 'A daily manatee-count pipeline for Blue Spring State Park, built around its data-quality layer: freshness, volume, distribution, and cross-source checks that quarantine suspect observations.',
     links: [['GitHub', 'https://github.com/lmansf/Manatee-Role-Call'], ['Project details', '/projects#roll-call']] },
-  { id: 'owl-park-pipeline', isle: 'data', at: [-2.6, -.75], title: 'Owl Park Data Architecture', tag: 'Archived',
+  { id: 'owl-park-pipeline', isle: 'data', at: [.3, 2.0], title: 'Owl Park Data Architecture', tag: 'Archived',
     text: 'The first Owl Park: a simulated ticket-sales ecosystem where agents role-played customers, Supabase stored the orders, Microsoft Fabric modeled them medallion-style, and Power BI turned them into dashboards.',
     links: [['Architecture diagram', '/owl-park'], ['Project details', '/projects#owl-park-pipeline']] },
-  // Games & software, around the great oak.
-  { id: 'owl-park', isle: 'oak', at: [1.35, 1.25], title: 'Owl Park', tag: 'Live',
+  // Games & software: inside the hollow oak, one per alcove (Characters & Props'
+  // OAK_META spots, moved by the oak's -.2 offset on the island); eFrog by the door.
+  { id: 'owl-park', isle: 'oak', at: [-.562, -.344], title: 'Owl Park', tag: 'Live',
     text: 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.',
     links: [['Visit the park', 'https://exploreowlpark.com'], ['Project details', '/projects#owl-park']] },
-  { id: 'patch-board', isle: 'oak', at: [-.25, 1.55], title: 'Patch Board', tag: 'Live',
+  { id: 'patch-board', isle: 'oak', at: [.247, -.725], title: 'Patch Board', tag: 'Live',
     text: 'Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.',
     links: [['Open the app', 'https://software-cve-detection.vercel.app'], ['Project details', '/projects#patch-board']] },
-  { id: 'crow-game', isle: 'oak', at: [-.95, 1.15], title: 'Crow Game', tag: 'In progress',
+  { id: 'crow-game', isle: 'oak', at: [-.247, -.725], title: 'Crow Game', tag: 'In progress',
     text: 'An endless runner in the making: an Everglades crow lost in Miami’s sewers, chased by a cat.', links: [] },
-  { id: 'lighthouse', isle: 'oak', at: [.55, 1.85], title: 'Lighthouse', tag: 'v0.15',
+  { id: 'lighthouse', isle: 'oak', at: [.562, -.344], title: 'Lighthouse', tag: 'v0.15',
     text: 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read.',
     links: [['lhvault.app', 'https://lhvault.app'], ['GitHub', 'https://github.com/lmansf/lighthouse']] },
-  { id: 'efrog', isle: 'oak', at: [-1.55, .35], title: 'eFrog', tag: 'Retired',
+  { id: 'efrog', isle: 'oak', at: [-1.3, 1.6], title: 'eFrog', tag: 'Retired',
     text: 'An audio-classification model that identified 19 Floridian frog species from a recording. The web app is retired; the model and code are still on GitHub.',
     links: [['GitHub', 'https://github.com/lmansf/efrog']] },
   // Hardware & AI tinkering.
@@ -59,15 +62,15 @@ export const EXHIBITS = [
   { id: 'cat-finder', isle: 'workshop', at: [1.25, -.2], title: 'Wi-Fi Cat Finder', tag: 'In progress',
     text: 'Finding the cat through walls from Wi-Fi signals.', links: [] },
   // Career: about and résumé.
-  { id: 'resume', isle: 'about', at: [-.2, .55], title: 'Résumé', tag: 'PDF',
+  { id: 'resume', isle: 'about', at: [.05, .75], title: 'Résumé', tag: 'PDF',
     text: 'PL-300 (Power BI Data Analyst Associate), a LearnSQL SQL certificate and Fabric in a Day. Based in Tampa, FL.',
     links: [['Open the résumé', '/resume']] },
-  { id: 'zootampa', isle: 'about', at: [1.2, .42], title: 'ZooTampa', tag: '2022 to now',
+  { id: 'zootampa', isle: 'about', at: [1.1, .4], title: 'ZooTampa', tag: '2022 to now',
     text: 'IT Point of Sale Systems Analyst since 2024: responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals. Before that, Guest Engagement Coordinator (2022 to 2024): overhauled the department’s reporting, saving about four coordinator hours a week.',
     links: [['Résumé', '/resume']] },
-  { id: 'esports', isle: 'about', at: [-1.35, .3], title: 'Excel Esports', tag: '2019 to 2022',
+  { id: 'esports', isle: 'about', at: [-1.0, .45], title: 'Excel Esports', tag: '2019 to 2022',
     text: 'Data Analyst. Built a talent-scouting system in Excel and Python.', links: [['Résumé', '/resume']] },
-  { id: 'contact', isle: 'about', at: [.95, 1.35], title: 'Get in touch', tag: '',
+  { id: 'contact', isle: 'about', at: [.6, 1.4], title: 'Get in touch', tag: '',
     text: 'The postbox reaches Logan directly.',
     links: [['Email me', 'mailto:lmansf96@gmail.com'], ['LinkedIn', 'https://www.linkedin.com/in/lmansf96'], ['GitHub', 'https://github.com/lmansf']] },
 ];
@@ -125,11 +128,11 @@ export function createExhibits(opts) {
   wrap.append(prompt);
   const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'false'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
   wrap.append(panel);
-  let nearest = null, openEx = null, lastFocus = null;
+  let nearest = null, openEx = null, lastFocus = null; const openAt = new THREE.Vector3(); let openOwl = null;
   prompt.addEventListener('click', () => { if (nearest) open(nearest); });
 
   function open(e) {
-    openEx = e; e.seen = true; lastFocus = document.activeElement;
+    openEx = e; openOwl = null; e.seen = true; lastFocus = document.activeElement;
     const isleLabel = e.group.userData.def.label;
     panel.innerHTML = `<button class="tw-ex__close" type="button" aria-label="Close">×</button><small></small><h2 id="tw-ex-title"></h2><p></p><div class="tw-ex__links"></div>`;
     panel.querySelector('small').textContent = e.tag ? `${isleLabel} · ${e.tag}` : isleLabel;
@@ -150,11 +153,16 @@ export function createExhibits(opts) {
     opts.onOpen && opts.onOpen(e);
   }
   function close() {
-    if (!openEx) return; openEx = null; panel.classList.remove('on'); wrap.classList.remove('ex-open');
+    if (!openEx) return; openEx = null; openOwl = null; panel.classList.remove('on'); wrap.classList.remove('ex-open');
     setTimeout(() => { if (!openEx) panel.hidden = true; }, reduce && reduce.matches ? 0 : 220);
     if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   }
-  addEventListener('keydown', ev => { if (ev.key === 'Escape' && openEx) { ev.preventDefault(); close(); } });
+  addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && openEx) { ev.preventDefault(); close(); }
+    // Keep Tab inside the open panel.
+    if (ev.key === 'Tab' && openEx) { const f = [...panel.querySelectorAll('a,button')]; if (!f.length) return; const i = f.indexOf(document.activeElement);
+      if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); } else if (!ev.shiftKey && (i === f.length - 1 || i < 0)) { ev.preventDefault(); f[0].focus(); } }
+  });
 
   // ── A little burst of light when something opens or is picked up ──
   const SPARKS = 28, sparkGeo = new THREE.BufferGeometry(), sparkPos = new Float32Array(SPARKS * 3), sparkVel = new Float32Array(SPARKS * 3);
@@ -206,7 +214,8 @@ export function createExhibits(opts) {
       if (best) { prompt.querySelector('b').textContent = best.title; prompt.classList.add('on'); }
       else prompt.classList.remove('on');
     }
-    if (openEx && (!best || best !== openEx) && Math.hypot(openEx.world.x - owlPos.x, openEx.world.z - owlPos.z) > 1.6) close();
+    // Walking away closes it: more than 1.2 from where the owl stood when it opened.
+    if (openEx) { if (!openOwl) openOwl = openAt.copy(owlPos); else if (Math.hypot(openAt.x - owlPos.x, openAt.z - owlPos.z) > 1.2) close(); }
 
     // Name tags: on the island you're on, within range, facing the camera.
     const w = wrap.clientWidth, h = wrap.clientHeight;
