@@ -118,13 +118,13 @@ export function createExhibits(opts) {
   // ── Markers ──
   const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.75)', 'rgba(255,255,255,.28)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const disc = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 32).rotateX(-Math.PI / 2), discMat, N); disc.name = 'ExhibitRingDisc';
-  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N); ring.name = 'ExhibitRing';
+  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N); ring.name = 'ExhibitRing';
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { t: { value: 0 }, c: { value: SPIRIT.clone() } },
     vertexShader: 'varying vec2 vU; varying vec3 vC; void main(){ vU = uv; vC = instanceColor; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
     fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; varying vec3 vC; void main(){ float a = pow(1.-vU.y, 2.)*.11; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(vC, a); }' });
   const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .17, .95, 20, 1, true).translate(0, .55, 0), beamMat, N); beam.name = 'ExhibitBeamGlow';
-  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 20, 14), new THREE.MeshBasicMaterial({ toneMapped: false }), N); orb.name = 'ExhibitOrbGlow';
+  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N); orb.name = 'ExhibitOrbGlow'; // segments cut (C&P 19:25, workshop walk tris)
   const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
   const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), vertexColors: true, size: .4, opacity: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   // Invisible, generous hit shapes so a tap anywhere near the marker counts.

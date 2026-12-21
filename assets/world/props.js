@@ -34,9 +34,9 @@ function prep(scene) {
   scene.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material;
-    if (/^glow/.test(m.name)) {
+    if (/^(x_)?glow/.test(m.name)) {   // x_: materials appended by glbappend.py
       // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
-      if (/Arcade(Screen|Marquee)|LampGlow/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
+      if (/Arcade(Screen|Marquee)|LampGlow|LODGlow/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
       else if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
       o.castShadow = false;
     } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
@@ -105,8 +105,10 @@ function mergeAcross(g, roots, name) {
 // still moves as one (round 3 Performance: phone map 382 draw calls, cap 300).
 // The regex keeps the parts code finds by name.
 const SUBMERGE = [['LanternLamp', /Glass/], ['ZooGateSpinner0', /(?!)/], ['ZooGateSpinner1', /(?!)/], ['TinkerDeskMonitor', /Screen|Led/]];
+// Round 5: RingPad left the keep list: code only reads its position (an empty that stays), so the
+// cushion and tassel fold into the desk's static meshes (workshop walk: two fewer draws).
 const KEEP = {
-  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow/,
+  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, WifiMast: /(?!)/, City: /Screen(Back)?$|Stream/,
 };
@@ -116,7 +118,7 @@ for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { con
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
@@ -148,6 +150,27 @@ export function cyberCity() {
   g.userData = { colliders: m.colliders,
     screens: m.screens.map(s => ({ mesh: find(g, s.mesh), kind: s.kind })).filter(s => s.mesh),
     streams: m.streams.map(n => find(g, n)).filter(Boolean) };
+  // Far city (round 5, Performance): while the owl is off the data island the city shows as
+  // CityLOD (city_lod.py: two draws, about 4.9k triangles instead of 11 draws and 13.8k), so the
+  // other islands' walk views stay under the phone caps. Up close, and in the map from the data
+  // island, nothing changes. Switched where the renderer updates matrices, so world.js needs no hook.
+  if (ROOTS.CityLOD) {
+    const far = ROOTS.CityLOD.clone(true); far.name = 'CityFar'; far.visible = false;
+    far.traverse(o => { if (o.isMesh) { o.userData.noCollide = true; o.castShadow = false; o.raycast = () => {}; } });
+    const near = [...g.children]; g.add(far);
+    let owl = null, r = 0, wasFar = false; const P = new THREE.Vector3(), C = new THREE.Vector3();
+    const umw = g.updateMatrixWorld.bind(g);
+    g.updateMatrixWorld = force => {
+      if (!owl) { let s = g; while (s.parent) s = s.parent; if (s !== g) owl = s.children.find(c => c.userData && c.userData.sculpted) || null; }
+      if (!r) for (let q = g; q; q = q.parent) if (q.userData && q.userData.def) { r = q.userData.def.r || 0; break; }
+      if (owl && r) {
+        owl.getWorldPosition(P); g.getWorldPosition(C); P.y = C.y = 0;
+        const isFar = P.distanceTo(C) > r + (wasFar ? .6 : 1);   // a little hysteresis at the rim
+        if (isFar !== wasFar) { wasFar = isFar; far.visible = isFar; for (const c of near) c.visible = !isFar; }
+      }
+      return umw(force);
+    };
+  }
   return g;
 }
 
@@ -404,13 +427,8 @@ export function dressProps(id, g) {
       shed.userData.cpDoor = true;
       let sz = 1; if (win && win.geometry) { win.geometry.computeBoundingBox(); sz = Math.sign((win.geometry.boundingBox.min.z + win.geometry.boundingBox.max.z) / 2) || 1; }
       const door = new THREE.Group(); door.name = 'ShedDoorPlanks'; door.position.set(-.2, .34, sz * .418); if (sz < 0) door.rotation.y = Math.PI;
-      // Planks, braces and knob as one vertex-coloured mesh: one draw, not seven (workshop walk draw calls).
-      const parts = [], part = (geo, col, x, y, z) => { geo = geo.toNonIndexed(); geo.translate(x, y, z); const c = new THREE.Color(col), n = geo.attributes.position.count, a = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); parts.push(geo); };
-      ['#8a6450', '#7a5644', '#8f6a54', '#765240'].forEach((c, i) => part(new THREE.BoxGeometry(.068, .42, .012), c, -.108 + i * .072, 0, 0));
-      for (const y of [-.12, .12]) part(new THREE.BoxGeometry(.28, .04, .01), '#5e4032', 0, y, .011);
-      part(new THREE.SphereGeometry(.016, 12, 8), '#d4a84e', .095, 0, .02);
-      const dm = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 })); dm.name = 'ShedDoorPlanksMesh'; dm.castShadow = false; dm.receiveShadow = true; door.add(dm);
+      // Planks, braces and knob: one Blender-built, vertex-painted mesh (extras.py ShedDoor; round 5, Models check 1).
+      const dm = prop('ShedDoor'); if (dm) { dm.traverse(o => { o.castShadow = false; }); door.add(dm); }
       shed.add(door);
     }
     const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
@@ -421,6 +439,12 @@ export function dressProps(id, g) {
       // Keep Environments' canopy and the door light; the hollow replaces the
       // trunk, the painted door, the arcade cabinet, the crow stub and the sign.
       for (const c of [...o.children]) { if (c.isLight || c.name === 'OakCanopy' || c.position.y > 2 || c === o.userData.egg) continue; o.remove(c); }
+      // The code-built crow on the canopy limb (two spheres and a cone, world.js oak()) becomes the
+      // Blender crow, same spot, beak the same way (+x). Round 5: Models check 1, Lighting 4 baked share.
+      for (const c of [...o.children]) if (!c.isMesh && c.position.y > 2 && c.children.length === 3 && c.children.every(m => m.isMesh && /^(Sphere|Cone)Geometry$/.test(m.geometry.type))) {
+        const K = crow(); if (!K) break; K.position.copy(c.position); K.position.y -= .09; K.rotation.y = Math.PI / 2; K.scale.setScalar(.9); K.name = 'OakCrow'; K.userData.noCollide = true;
+        o.remove(c); o.add(K); u.oakCrow = K; break;
+      }
       o.add(H);
       const frame = H.getObjectByName('HollowOakDoorFrame'); if (frame) frame.userData.oakEgg = true;
       if (o.userData.egg) o.userData.egg.position.set(-.16, .07, 1.25);
@@ -460,17 +484,23 @@ export function dressProps(id, g) {
     for (const c of [...g.children]) if (at(c, -1.25, .75) || at(c, -.95, .9) || at(c, -.35, 1.25)) g.remove(c); // flamingos and bench
     // The owl's perch stump read as a hole on the pink ring (review 16): same
     // spot and size, painted as a cut log with a pale ring-marked top.
+    // Round 5: the stump is Blender-built (extras.py: bark ridges, growth-ringed cut top, one mesh), same size and top height (.126).
     for (const c of [...g.children]) if (c.isMesh && at(c, .35, .35) && c.geometry.type === 'CylinderGeometry') {
-      const P = new THREE.Group(); P.position.copy(c.position); P.name = 'PerchStump';
-      const side = new THREE.Mesh(new THREE.CylinderGeometry(.16, .2, .25, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#8a6450', roughness: .85, side: THREE.DoubleSide }));
-      const top = new THREE.Mesh(new THREE.CircleGeometry(.16, 20), new THREE.MeshStandardMaterial({ color: '#e6c79a', roughness: .8 })); top.rotation.x = -Math.PI / 2; top.position.y = .126;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(.07, .085, 20), new THREE.MeshStandardMaterial({ color: '#b98d63', roughness: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .128;
-      for (const m of [side, top, ring]) { m.castShadow = m.receiveShadow = true; P.add(m); }
+      const P = prop('PerchStump'); if (!P) continue;
+      P.position.copy(c.position); P.name = 'PerchStump';
       g.remove(c); g.add(P);
     }
     rm(u.gate); rm(u.pb);
     // where the home tree actually stands in this build (it may move; review gate r3)
     const ht = g.children.find(c => c.getObjectByName && (c.getObjectByName('HomeTrunk') || c.userData.nest));
+    // The nest box (the Easter egg's click target: its group keeps userData.egg) and the trunk's knot hole
+    // were kit.js boxes and circles; they become the Blender NestBox and TreeHollow, same poses (round 5).
+    if (ht && ht.userData.nest) {
+      const nb = ht.userData.nest, N = prop('NestBox');
+      if (N && nb.children.length && nb.children.every(c => c.isMesh && /^(Box|Circle)Geometry$/.test(c.geometry.type))) { for (const c of [...nb.children]) nb.remove(c); nb.add(N); }
+      const hole = ht.children.find(c => c.isMesh && c.geometry.type === 'CircleGeometry'), T = hole && prop('TreeHollow');
+      if (T) { T.position.copy(hole.position); T.rotation.copy(hole.rotation); ht.remove(hole); ht.add(T); }
+    }
     const st = careerStations(EXHIBITS, ht ? new THREE.Vector2(ht.position.x, ht.position.z) : null), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
