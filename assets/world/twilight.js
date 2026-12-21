@@ -339,7 +339,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
       const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
       p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals();
     // painted lip: the turf darkens to the cooled grass shadow #24345c as it rolls over the edge (ratio to the grass texture's #4a9a85; Evaluator 14:40 ruling)
-    const c = new Float32Array(p.count * 3), lip = [.49, .34, .69], lift = opts.lawn === true ? [1.38, 1.46, 1.3] : [1, 1, 1]; /* r5: greener and lighter, so the baked mid-shade lands on #2f7a6a instead of #29595b (light.py, sky masked) */ // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
+    const c = new Float32Array(p.count * 3), lip = [.49, .34, .69], lift = opts.lawn === true ? [1.25, 1.18, 1.34] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
     for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getZ(i)) / r, k = Math.min(1, Math.max(0, (d - .955) / .045) + Math.max(0, -p.getY(i)) * 4);
       let lf = lift; if (opts.cool) { const [cx, cz, cr] = opts.cool, w = Math.max(0, 1 - Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) / cr); if (w > 0) { const s = w * w * (3 - 2 * w); lf = lift.map((v, j) => v * (1 + ([-.36, -.24, .04][j]) * s)); } } // cool a warm bake pool back toward #2f7a6a
       for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
@@ -360,14 +360,14 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   if (K && opts.native !== false && kind !== 'city') { // r5 L1: the rock is built along the outline (no warped round model); the data hub keeps its modelled base under the city's conduits
     const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, 1), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0), mat);
     for (const mm of [h, l]) { mm.castShadow = mm.receiveShadow = false; mm.name = 'IslandUnderside'; }
-    const base = new THREE.LOD(); base.addLevel(h, 0); base.addLevel(l, r * 6); g.userData.underLod = base; g.userData.underFar = r * 6; g.add(base); base0 = h;
+    const base = underLOD(h, l, r, g); g.add(base); base0 = h;
   } else if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
     const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
     // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
     let base = hi;
     if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
-      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); g.userData.underLod = base; g.userData.underFar = r * 6; } }
+      if (r < 1.2) base = lo; else { base = underLOD(hi, lo, r, g); } }
     if (K) for (const mm of [hi, lo]) if (mm) mm.geometry = warpXZ(mm.geometry.clone(), K, seed * 2.39); // the underside follows the outline too (bible sec. 14: no lobed top on a round cone)
     base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base); base0 = base === lo ? lo : hi;
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
@@ -476,6 +476,16 @@ let nativeMat = null;
 function nativeRockMat() { if (nativeMat) return nativeMat; const d = TEX.rockDetail(); nativeMat = new THREE.MeshStandardMaterial({ map: d.map, bumpMap: d.bump, bumpScale: .25, vertexColors: true, roughness: .9, metalness: 0 });
   nativeMat.map.wrapS = nativeMat.map.wrapT = THREE.RepeatWrapping; paintLit(nativeMat, .55); return nativeMat; }
 
+// Underside LOD (QA-40, Tech Art 20:00): neighbour islands use the light rock from 3 r out, which takes about 15k
+// triangles off a walk view. But the judged underside shot looks up from 3.26 r below the rim, so whenever the camera
+// is below an island's top the full rock shows, whatever the distance (G6). undersideDetail() can still force either.
+const _lp = new THREE.Vector3();
+function underLOD(hi, lo, r, g) {
+  const base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 3); base.autoUpdate = true;
+  base.update = function (cam) { this.getWorldPosition(_lp); const far = this.levels[1].distance, below = cam.position.y < _lp.y + .25 && far > 0;
+    const full = below || cam.position.distanceTo(_lp) < far; this.levels[0].object.visible = full; this.levels[1].object.visible = !full; this._currentLevel = full ? 0 : 1; };
+  g.userData.underLod = base; g.userData.underFar = r * 3; return base;
+}
 // Underside detail per island (C&P 16:25 ask, workshop walk triangles): the full 10.3k rock only on the island
 // the owl is on (or when nothing says otherwise); other islands show the 3k LOD of the same shape. A distance switch
 // can't do it without dropping detail from the underside shot (camera 3.3 r away), so world.js calls this on landing.
