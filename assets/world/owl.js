@@ -115,7 +115,7 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
       // Catchlights sit on the lens surface (light from the upper left), both
       // inside the iris (iris edge .229 from the lens centre): the big one on the
       // pupil's upper-left edge, the small one low right (Art Director review 17).
-      add(eye, new THREE.SphereGeometry(.05, 12, 8), hl, -.085, .11, s < 0 ? -.051 : .035, 1, 1, .45);
+      add(eye, new THREE.SphereGeometry(.05, 12, 8), hl, -.077, .1, s < 0 ? -.035 : .041, 1, 1, .45);
       add(eye, new THREE.SphereGeometry(.025, 12, 8), hl, .07, -.06, s < 0 ? .085 : .025, 1, 1, .45);
       // Lid: a soft cream cap that rolls down over the lens to blink.
       const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);

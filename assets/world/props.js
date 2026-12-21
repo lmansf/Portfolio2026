@@ -29,7 +29,7 @@ function prep(scene) {
     const m = o.material;
     if (/^glow/.test(m.name)) {
       // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
-      if (/ArcadeScreen/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
+      if (/Arcade(Screen|Marquee)/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
       else if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
       o.castShadow = false;
     } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
