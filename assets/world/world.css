@@ -113,7 +113,7 @@ body.world{margin:0;overflow:hidden}
   .tw-ex{left:10px;right:10px;width:auto;top:auto;bottom:10px;max-height:62svh;border-radius:22px 22px 18px 18px;transform-origin:50% 100%}
   .tw.ex-open .tw-card,.tw.ex-open .tw-stops{visibility:hidden}
   .tw-prompt{bottom:136px;font-size:16.5px}
-  .tw-extag{font-size:12.5px;min-height:30px}
+  .tw-extag{font-size:14px;min-height:34px}
 }
 /* Ring pickup: an icon on screen while the owl carries it */
 .tw-ringhud{position:absolute;z-index:4;right:clamp(14px,3vw,36px);top:84px;margin:0;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:16px;background:rgba(23,34,43,.88);color:#fff;font:500 14px/1.25 "Schibsted Grotesk",sans-serif;opacity:0;transform:translateY(-8px) scale(.9);pointer-events:none;transition:opacity .3s,transform .4s cubic-bezier(.2,.9,.3,1.6)}
@@ -140,3 +140,4 @@ body.world{margin:0;overflow:hidden}
 .tw.ex-open .tw-card{opacity:0;pointer-events:none}
 @media(max-width:760px){.tw-coach{top:auto;bottom:200px;transform:translate(-50%,0)}.tw-coach.gone{transform:translate(-50%,10px)}}
 .tw-stats{position:absolute;z-index:9;left:10px;top:50%;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.7);color:#9fe6f7;font:12px/1.4 "JetBrains Mono",monospace;pointer-events:none}
+@media(max-width:760px){.tw-label{font-size:14px;padding:6px 10px}}
