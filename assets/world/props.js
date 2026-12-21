@@ -164,7 +164,19 @@ export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(
 // falls back to the résumé ring.
 const LEGACY = { esports: { x: -1.3, z: -.1, ry: .35 }, zootampa: { x: 1.2, z: -.2, ry: -.3 }, itpos: { x: 1.9, z: .35, ry: -.6 },
   credentials: { x: -.25, z: .3, ry: .15 }, contact: { x: .8, z: 1.05, ry: -.4 } };
-const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], OFF = .5, EDGE = 2.4 * .86;
+const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86;
+// Per station: how far behind its ring (off), slide along the path (slide),
+// scale (s), and the model's own centre in local x (cx; the zoo gate's booth
+// end makes it lopsided). Tuned so neighbours keep at least .15 clear and the
+// IT desk stands beside the zoo gate, not in front of it (Director 04:50 UTC).
+const STN = { esports: { off: .6, slide: -.22, s: .65, cx: 0 }, zootampa: { off: .65, slide: -.08, s: .55, cx: -.255 },
+  itpos: { off: .55, slide: .24, s: .72, cx: .09 }, credentials: { off: .5, slide: .14, s: .8, cx: 0 }, contact: { off: .45, slide: 0, s: 1, cx: 0 } };
+// What blocks the owl, in each model's local units (x, z, r): only the solid
+// parts, so the open stage and the turnstile lanes stay walkable.
+const STN_COLLIDE = {
+  esports: [[-.35, -.42, .14], [0, -.42, .14], [.35, -.42, .14], [-.13, -.15, .13], [.25, .2, .1]],
+  zootampa: [[-.87, .05, .2], [-.28, 0, .09], [.12, 0, .09], [.52, 0, .09]],
+  itpos: [[-.2, 0, .16], [.12, 0, .16], [.4, 0, .12]], credentials: [[-.3, 0, .1], [0, 0, .1], [.3, 0, .1]], contact: [[0, .04, .12]] };
 export function careerStations(list = EXHIBITS) {
   const ring = {}; for (const e of list) if (e.isle === 'about') ring[e.id] = new THREE.Vector2(e.at[0], e.at[1]);
   if (!ring.itpos) return { ...LEGACY };   // path not laid yet: round 2 spots
@@ -174,8 +186,9 @@ export function careerStations(list = EXHIBITS) {
     const p = ring[k], a = ring[ids[Math.max(0, i - 1)]], b = ring[ids[Math.min(ids.length - 1, i + 1)]];
     const t = b.clone().sub(a); if (t.lengthSq() < 1e-6) t.set(1, 0); t.normalize();
     let n = new THREE.Vector2(-t.y, t.x); if (n.y > 0) n.negate();   // away from the camera side
-    const q = p.clone().addScaledVector(n, OFF); if (q.length() > EDGE) q.setLength(EDGE);
-    out[k] = { x: q.x, z: q.y, ry: Math.atan2(-n.x, -n.y), ring: [p.x, p.y] };
+    const c = STN[k], q = p.clone().addScaledVector(n, c.off).addScaledVector(t, c.slide); if (q.length() > EDGE) q.setLength(EDGE);
+    const ry = Math.atan2(-n.x, -n.y);   // local +x then runs along (cos ry, -sin ry)
+    out[k] = { x: q.x - c.s * c.cx * Math.cos(ry), z: q.y + c.s * c.cx * Math.sin(ry), ry, s: c.s, ring: [p.x, p.y] };
   });
   return out;
 }
@@ -277,7 +290,7 @@ export function dressProps(id, g) {
     }
     rm(u.gate); rm(u.pb);
     const st = careerStations(), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
-    const put = (o, k, s) => { const q = st[k]; if (o && q) g.add(placed(o, q.x, q.z, q.ry, s)); };
+    const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
     u.gate = Z; u.pb = M;
     u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M, spots: st };
