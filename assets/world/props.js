@@ -18,10 +18,11 @@ const ROOTS = {};
 // Painted colour keeps reading on faces the dusk lights barely reach (the same
 // trick models.js uses for Environments' pieces). Glow materials stay unlit.
 const lit = new WeakSet();
-function paintLit(m, k = .28) {
+function paintLit(m, k = .28, pool = false) {   // pool: glow only where the paint is bright (the lamp pool), not on the bare wood
   if (lit.has(m)) return; lit.add(m);
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + ';\n#endif'); };
-  m.customProgramCacheKey = () => 'cpLit' + k;
+  const f = pool ? ' * smoothstep(.15, .45, vColor.r)' : '';
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + f + ';\n#endif'); };
+  m.customProgramCacheKey = () => 'cpLit' + k + (pool ? 'p' : '');
 }
 let HALO = null;
 function haloTex() {   // a soft round falloff, drawn once
@@ -290,7 +291,7 @@ export function dressProps(id, g) {
       if (d.scr && d.scr.material) d.scr.material.color.setScalar(.85);   // the lamp, not the screen, is the brightest point (tinker mood)
       // The lamp's warm pool is painted into the planks' top (desk.py lamp_pool);
       // a stronger painted light makes it glow at dusk (Director 06:40).
-      const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7); pm.set(o.material, m); } o.material = m; } });
+      const pm = new Map(); D.traverse(o => { if (o.isMesh && /Plank/.test(o.name)) { let m = pm.get(o.material); if (!m) { m = o.material.clone(); lit.delete(m); paintLit(m, .7, true); pm.set(o.material, m); } o.material = m; } });
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
       // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
