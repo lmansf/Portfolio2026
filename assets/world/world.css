@@ -160,3 +160,5 @@ body.world{margin:0;overflow:hidden}
 
 /* Ring pickup beat: the open project panel steps aside for about 3 s (review 23) */
 .tw-ex.ducked{opacity:.0!important;pointer-events:none;transform:translateY(12px) scale(.98)}
+/* layout v2 map: the whole chain is in view, so only island tags show (project tags are too small to tap there; walk mode keeps them) */
+.tw[data-layout=v2][data-mode=map] .tw-extags{visibility:hidden}

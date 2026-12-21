@@ -12,8 +12,9 @@ import { model } from './models.js';
 import { makeBloom, burst } from './fx.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim, turnstiles, turnstileAngle } from './anim.js';
+import { heroPose } from './owl.js'; // hero pose at the data arrival spot (C&P 09:45)
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META } from './props.js';
+import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META } from './props.js';
 import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
 
@@ -338,7 +339,7 @@ function cloud(s) {
 }
 
 export function init(root) {
-  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas');
+  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); if (LAYOUT2) wrap.dataset.layout = 'v2';
   const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   const toastSay = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastSay.t); toastSay.t = setTimeout(() => toast.classList.remove('on'), 4500); };
@@ -470,6 +471,7 @@ export function init(root) {
   const owl = buildOwl(); owl.scale.setScalar(.17); scene.add(owl);
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
   const anim = createOwlAnim(owl, { reduce });
+  const heroLast = new THREE.Vector3(); let heroOn = false;
 
   // Project doorways: walk into a glowing ring (or tap it, or its name tag)
   // and the project opens in a panel with its links.
@@ -711,7 +713,53 @@ export function init(root) {
     focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
     distTo = (d.id === 'data' ? 21 * d.r / 3.6 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
+    if (LAYOUT2 && mode === 'map') aimChain();
   }
+  // Map view under ?layout=v2 (round 5 item 1, Art Director condition 2): frame the whole chain, not one island.
+  // Sample points: each island's rim at 16 angles (its real outline) and its name tag's anchor. For a set of yaws
+  // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
+  // the top bar, the island card and the stops bar), and take the yaw that gives the biggest chain.
+  const mapCam = new THREE.PerspectiveCamera(), mv = new THREE.Vector3();
+  function aimChain() {
+    // Sample points: each island's rim at 16 angles of its real outline, at turf height and 1.2 below (the cliff), and
+    // its name tag's anchor. (A bounding box per island group pulls in streams and clouds and frames the chain too small.)
+    const pts = [], tags = [], c = new THREE.Vector3(); let n = 0;
+    isles.forEach((g, i) => { const d = ISLANDS[i]; c.add(g.position); n++;
+      for (let a = 0; a < 6.283; a += .3927) { const r = d.r * outlineAt(d, a); for (const y of [.2, -1.2]) pts.push(new THREE.Vector3(g.position.x + Math.cos(a) * r, g.position.y + y, g.position.z + Math.sin(a) * r)); }
+      tags.push(new THREE.Vector3(g.position.x, g.position.y + (d.id === 'oak' ? 4.6 : d.id === 'data' ? 3 : 2.4), g.position.z)); });
+    c.divideScalar(n); focusTo.set(c.x, c.y + .7, c.z);
+    // Safe part of the screen, from the page itself: below the top bar and the "You're on" line, above the stops bar
+    // (and the card on tall screens), right of the card on wide ones. Name tags are centred on their point, so they
+    // keep about half a tag's width (70 px) from the sides.
+    const W = wrap.clientWidth || innerWidth, H = wrap.clientHeight || innerHeight, tall = camera.aspect < .8, r = sel => { const e = wrap.querySelector(sel); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; };
+    const wr = wrap.getBoundingClientRect(), bt = sel => Math.max(...[sel].map(r).filter(Boolean).map(b => b.bottom - wr.top), 0), top = bt('.tw-top') + 8, tagTop = Math.max(bt('.tw-where'), top) + 30, card = r('.tw-card'); // rims may pass under the "You're on" line; tags (30 px tall, anchored at their foot) stay below it
+    let bot = Math.min(...['.tw-stops'].map(r).filter(Boolean).map(b => b.top - wr.top), H) - 8, left = 12;
+    if (card && tall) bot = Math.min(bot, card.top - wr.top - 8); else if (card && card.right - wr.left < W * .45) left = card.right - wr.left + 12;
+    const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot), tx = 140 / W; // tx: 70 px in NDC
+    mapCam.fov = camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = 400; mapCam.updateProjectionMatrix();
+    const fits = (yw, dd) => { mapCam.position.set(focusTo.x + Math.sin(yw) * Math.cos(pitch) * dd, focusTo.y + Math.sin(pitch) * dd, focusTo.z + Math.cos(yw) * Math.cos(pitch) * dd);
+      mapCam.lookAt(focusTo); mapCam.updateMatrixWorld();
+      for (const q of pts) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 || mv.x > X1 || mv.y > Yt || mv.y < Yb) return false; }
+      for (const q of tags) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb) return false; } return true; };
+    // The fit is off-centre when the safe box is (card on the left): shift the look-at point after the search.
+    // For each yaw, the shortest fitting distance and how far apart the closest pair of islands sits on screen (px).
+    // End-on views fit closest but stack the islands; side-on views spread them but shrink them.
+    const cand = [], ctr = isles.map(g => g.position.clone().setY(g.position.y + .2));
+    for (let yo = -1.5; yo <= 1.51; yo += .1) { const yw = .25 + yo; let lo = 2, hi = 200; if (!fits(yw, hi)) continue;
+      for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (fits(yw, m)) hi = m; else lo = m; }
+      fits(yw, hi); const P = ctr.map(q => mv.copy(q).project(mapCam).clone()); let sep = 1e9;
+      for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) sep = Math.min(sep, Math.hypot((P[i].x - P[j].x) * W / 2, (P[i].y - P[j].y) * H / 2));
+      cand.push({ d: hi, yo, yw, sep }); }
+    // Rule: stay inside the sky dome and clear of the fog (distance under 80); among those, islands at least 44 px apart
+    // (centre to centre), take the closest view. With none that far apart, the widest spread.
+    const ok = cand.filter(c => c.d < 80), pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
+    if (far.length) { for (const c of far) if (!best || c.d < best.d - .05 || (Math.abs(c.d - best.d) <= .05 && Math.abs(c.yo) < Math.abs(best.yo))) best = c; }
+    else for (const c of pool) if (!best || c.sep > best.sep) best = c;
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}`).join(" ");
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px` : 'none';
+    if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; }
+  }
+
   // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
   // crow lands): fold the island card and fade an open project panel for it,
   // then put both back as they were (Art Director review 23).
@@ -1132,13 +1180,14 @@ export function init(root) {
   const lookTmp = new THREE.Vector3();
   function draw(dt) {
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
+    if (LAYOUT2) { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // the v2 map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if (reduce.matches) ex.update(.016, 0, owl.position, cur, true);
     // Labels follow their islands on screen.
     const w = wrap.clientWidth, h = wrap.clientHeight;
     isles.forEach((g, i) => {
       v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? 4.6 : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
-      const show = v.z < 1 && i !== cur;
+      const show = v.z < 1 && (i !== cur || (LAYOUT2 && mode === 'map')); // map under v2: every island's tag, for the chain read (AD condition 2)
       labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
       labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
@@ -1163,6 +1212,7 @@ export function init(root) {
       if (u.orb) { u.orb.rotation.y = t; u.orb.position.y = 1.85 + Math.sin(t * 2) * .05; }
       if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
     });
+    tickProps(t); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
     turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {
@@ -1239,6 +1289,10 @@ export function init(root) {
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
     anim.update(dt, t, aState);
+    { // hero pose (C&P 09:45): on while the owl stands still at the data arrival spot, off as soon as it moves
+      const pw = perchWorld(0), dx = owl.position.x - pw.x, dz = owl.position.z - pw.z;
+      const still = owl.position.distanceToSquared(heroLast) < 1e-7 && !airborne && !target && fly >= 1 && cur === 0 && dx * dx + dz * dz < .16;
+      heroLast.copy(owl.position); if (still !== heroOn) { heroOn = still; heroPose(owl, still); } }
     if (skipDraw) { placeCamera(dt); if (FIXED) instrument(fT0); } else { draw(dt); instrument(fT0); }
   }
 
