@@ -131,10 +131,11 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
   for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), x = Math.cos(ang) * d, z = Math.sin(ang) * d;
-    { let k = 9; for (const [ax, az, ar] of avoid) k = Math.min(k, Math.hypot(x - ax, z - az) / ar);
-      if (k < 1 || (k < 1.7 && sr() > (k - 1) / .7)) continue; } // clear inside, thinning out over the next 70% so paths and pools have soft edges
+    let near = 1; { let k = 9; for (const [ax, az, ar] of avoid) k = Math.min(k, Math.hypot(x - ax, z - az) / ar);
+      if (k < 1 || (k < 1.7 && sr() > (k - 1) / .7)) continue; // clear inside, thinning out over the next 70% so paths and pools have soft edges
+      near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
-    m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
+    m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall * near, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
     m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15, .86 + sr() * .1)); }
   m.count = k; m.receiveShadow = true; m.instanceColor.needsUpdate = true; return m;
 }
