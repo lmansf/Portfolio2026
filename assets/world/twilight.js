@@ -357,7 +357,11 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     const plaza = add(g, pg, PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
     g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [], K)); }
   const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod'); let base0 = null;
-  if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
+  if (K && opts.native !== false && kind !== 'city') { // r5 L1: the rock is built along the outline (no warped round model); the data hub keeps its modelled base under the city's conduits
+    const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, 1), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0), mat);
+    for (const mm of [h, l]) { mm.castShadow = mm.receiveShadow = false; mm.name = 'IslandUnderside'; }
+    const base = new THREE.LOD(); base.addLevel(h, 0); base.addLevel(l, r * 6); g.userData.underLod = base; g.userData.underFar = r * 6; g.add(base); base0 = h;
+  } else if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
     const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
     // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
@@ -435,6 +439,42 @@ export function meadow(r, K, avoid = [], seed = 0, o = {}) {
   mk(peb, pebMat, kinds[2], [.05, .035], [TW.stone[1], TW.cliff[1]]);
   g.userData.count = pts.length; return g;
 }
+
+// ── Native underside per outline (round 5, Art Director condition 3: no stretched strata). Built along the
+// outline itself, not a round model scaled into it: every ring of the cliff is sampled at even arc length round
+// the edge, the strata ledges and lumps are keyed to arc length in world units, and the rock grain's u runs by
+// arc length too, so a long lobe gets more rock, not bigger rock. Painted strata (vertex colour): a lit ledge lip
+// on the cliff ramp #7c7598, the face #5a5478, the undercut #2c2844, darker with depth. hi and a light LOD.
+function vnoise(x, y, seed) { const h = (i, j) => { const t = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return t - Math.floor(t); };
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }
+export function nativeUnderside(r, K, seed = 0, detail = 1) {
+  const M = 2048; let per = 0; const S = [0]; // arc length of the top edge, sampled finely, to place vertices at even spacing
+  const edge = a => r * (K ? K(a) : 1); let px = edge(0), pz = 0;
+  for (let i = 1; i <= M; i++) { const a = i / M * 6.2832, e = edge(a), x = Math.cos(a) * e, z = Math.sin(a) * e; per += Math.hypot(x - px, z - pz); S.push(per); px = x; pz = z; }
+  const N = Math.max(48, Math.round(per / (detail >= 1 ? .11 : .3))), A = []; // angles at even arc length
+  for (let k = 0, i = 0; k < N; k++) { const want = k / N * per; while (i < M && S[i + 1] < want) i++; const f = (want - S[i]) / Math.max(1e-6, S[i + 1] - S[i]); A.push((i + f) / M * 6.2832); }
+  const d = r * 1.25, prof = [[1.0, -.2], [.995, -.42], [.975, -.62], [.94, -.86], [.88, -1.1], [.8, -1.32], [.7, -1.25 - d * .2], [.58, -1.25 - d * .38], [.45, -1.25 - d * .55], [.32, -1.25 - d * .72], [.18, -1.25 - d * .88]];
+  const rings = []; { const sub = detail >= 1 ? 2 : 1; for (let k = 0; k < prof.length - 1; k++) for (let t = 0; t < sub; t++) { const w = t / sub; rings.push([prof[k][0] + (prof[k + 1][0] - prof[k][0]) * w, prof[k][1] + (prof[k + 1][1] - prof[k][1]) * w]); } rings.push(prof[prof.length - 1]); }
+  const band = .22, P = [], C = [], U = [], I = [], cl = [new THREE.Color(TW.cliff[0]), new THREE.Color(TW.cliff[1]), new THREE.Color(TW.cliff[2])], c = new THREE.Color();
+  rings.forEach(([f, y], j) => { const depth = (-.2 - y) / (d + 1.05), b = ((-y - .2) / band) % 1; // b: 0 at a ledge top, 1 at its undercut
+    const ledge = Math.max(0, 1 - b / .25) * .035 - Math.max(0, (b - .75) / .25) * .03; // a lip that juts and an undercut below it
+    for (let k = 0; k < N; k++) { const a = A[k], s = k / N * per, e = edge(a) * f;
+      const lump = (vnoise(s * f / .55, y / .35, seed) - .5) * .16 * Math.min(1, f * 1.3) + (vnoise(s * f / .18, y / .12, seed + 3) - .5) * .05; // keyed to world arc length
+      const wj = Math.min(1, j / 2), rr = Math.max(.02, e * (1 + lump * wj) + ledge * wj); /* the top ring sits on the outline, under the soil band */ P.push(Math.cos(a) * rr, y + (vnoise(s / .4, j, seed + 7) - .5) * .03 * (j ? 1 : 0), Math.sin(a) * rr);
+      const lit = b < .22 ? 0 : b < .78 ? 1 : 2; c.copy(cl[lit]).lerp(cl[2], Math.min(1, depth * .9)).multiplyScalar(.9 + vnoise(s / .3, y / .2, seed + 11) * .2); C.push(c.r, c.g, c.b);
+      U.push(s * f / 1.2, -y / 1.2); } });
+  const tip = P.length / 3; P.push(0, -1.25 - d * 1.0, 0); C.push(cl[2].r, cl[2].g, cl[2].b); U.push(0, (1.25 + d) / 1.2);
+  for (let j = 0; j < rings.length - 1; j++) for (let k = 0; k < N; k++) { const a0 = j * N + k, a1 = j * N + (k + 1) % N, b0 = a0 + N, b1 = a1 + N; I.push(a0, a1, b0, a1, b1, b0); }
+  for (let k = 0; k < N; k++) { const a0 = (rings.length - 1) * N + k, a1 = (rings.length - 1) * N + (k + 1) % N; I.push(a0, a1, tip); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setIndex(I);
+  geo.computeVertexNormals(); { // faces outward: if the first face points in, flip the winding
+    const n = geo.attributes.normal; if (n.getX(0) * P[0] + n.getZ(0) * P[2] < 0) { for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } geo.setIndex(I); geo.computeVertexNormals(); } }
+  geo.computeBoundingSphere(); geo.userData.native = { perimeter: +per.toFixed(3), segments: N, rings: rings.length }; return geo;
+}
+let nativeMat = null;
+function nativeRockMat() { if (nativeMat) return nativeMat; const d = TEX.rockDetail(); nativeMat = new THREE.MeshStandardMaterial({ map: d.map, bumpMap: d.bump, bumpScale: .25, vertexColors: true, roughness: .9, metalness: 0 });
+  nativeMat.map.wrapS = nativeMat.map.wrapT = THREE.RepeatWrapping; paintLit(nativeMat, .55); return nativeMat; }
 
 // Underside detail per island (C&P 16:25 ask, workshop walk triangles): the full 10.3k rock only on the island
 // the owl is on (or when nothing says otherwise); other islands show the 3k LOD of the same shape. A distance switch
