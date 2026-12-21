@@ -5,6 +5,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { DAYS } from './kit.js';
 import { model, paintLit, coolShadow } from './models.js';
+import { LOOK } from './look.js';
 
 export const TW = {
   grass: ['#6fb39a', '#2f7a6a', '#173f45'], stone: ['#b8b2c9', '#7c7598', '#3d3858'], roof: ['#e0884e', '#b4532e', '#5e2a24'],
@@ -126,6 +127,7 @@ function clumpTexture() {
   // (no extra tip highlight: tips stop at the ramp's light step)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+const _hsl = {};
 export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1, bright = 0) { // bright: lift clump lightness, e.g. the career lawn // isl: island radius, to sit clumps on the turf dome; tall: clump height (lawn about .35)
   if (!bladeTex) bladeTex = clumpTexture();
   const geo = new THREE.BufferGeometry(), P = [], U = [], N = [], I = [];
@@ -133,7 +135,7 @@ export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1, brigh
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * cx, v * .19, (u * 2 - 1) * cz); U.push(u, v); N.push(0, 1, 0); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
-  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .22, alphaToCoverage: true });
+  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: LOOK.grass.glowSwatch, emissiveIntensity: LOOK.grass.glow, alphaToCoverage: true }); // r6: was .22; through look.js
   mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); sh.uniforms.uT = sway; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vec4 wp = modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
 float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
@@ -149,7 +151,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); }; coolShadow
       near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
     m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall * near, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
-    m.setColorAt(k++, col.setHSL(.47 + bright * .015 + (sr() - .5) * .03, .25 + sr() * .15 - bright * .04, .86 + sr() * .1 + bright * .18)); }
+    col.setHSL(.47 + bright * .015 + (sr() - .5) * .03, .25 + sr() * .15 - bright * .04, .86 + sr() * .1 + bright * .18); col.getHSL(_hsl); m.setColorAt(k++, col.setHSL(_hsl.h, Math.min(1, _hsl.s + LOOK.grass.sat), _hsl.l)); } // r6: saturation through look.js
   m.count = k; m.receiveShadow = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; return m; // no instanceColor when none were placed (the data plaza clears its whole field)
 }
 
