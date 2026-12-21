@@ -76,7 +76,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   const st = {
     speed: 0, yawRate: 0, phase: 0, gait: 0, air: 0, flap: 0, flapPh: 0, glide: 0, flare: 0,
     crouch: 0, crouchT: -1, stretch: 0, squash: 0, cheerT: -1, wasAir: false,
-    headYaw: 0, headYawTo: 0, headTilt: 0, headTiltTo: 0, nextLook: 1.5,
+    headYaw: 0, headYawTo: 0, headTilt: 0, headTiltTo: 0, nextLook: 1.5, looks: 0,
     blinkT: 1.6, blink: 0, ruffleT: 7, ruffle: 0, look: null, pitch: 0, roll: 0,
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
@@ -121,10 +121,11 @@ export function createOwlAnim(owl, { reduce } = {}) {
       // body moves forward), second half lifted and swung forward.
       const u01 = (((ph / (Math.PI * 2)) + (i ? .5 : 0)) % 1 + 1) % 1;
       const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
-      const h = f.userData.home;
+      const h = f.userData.home, P = f.userData.plant || (f.userData.plant = { on: false, w: new THREE.Vector3(), end: new THREE.Vector3(), endK: 0 });
       const tuck = st.air;                            // feet tucked back in flight
       f.position.set(h.x, h.y + lift * .13 * g + tuck * .12 + st.flare * .05, h.z + sw * (STRIDE / 4) * g - tuck * .18 + st.flare * .22);
       f.rotation.x = -lift * .5 * g - tuck * 1.0 + st.flare * .7;
+      P.stance = u01 < .5 && onGround && (walking || st.gait > .05); // from the first step on, so starts don't slide either
     });
     const step = Math.abs(Math.sin(ph));             // two bobs per stride
     const waddle = Math.sin(ph) * .16 * g;            // roll onto the planted foot
@@ -154,6 +155,24 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const breathe = Math.sin(t * 2.2);
     rig.position.y = step * .11 * g + (1 - g) * (1 - st.air) * breathe * .03 - st.crouch * .08 + cheer * .55;
     body.scale.y = .98 + breathe * .015 * (1 - g);
+    // Planted foot lock (world check Animation 2, drift 0.01 or less): through the stance half the ankle
+    // holds the world spot where it touched down, whatever the body's roll, bob, squash or speed lag do.
+    // Height follows the ground under the owl, so the island's slow bob doesn't count as drift. The swing
+    // half then eases from where the foot was let go back into the normal stride. Runs after the body pose
+    // is set, so the lock uses this frame's rig transform.
+    rig.updateWorldMatrix(true, false); inv.copy(rig.matrixWorld).invert();
+    feet.forEach(f => {
+      const h = f.userData.home, P = f.userData.plant;
+      if (P.stance) {
+        if (!P.on) { P.w.copy(f.position).applyMatrix4(rig.matrixWorld); P.y0 = P.w.y - owl.position.y; P.on = true; }
+        P.w.y = owl.position.y + P.y0; tmp.copy(P.w).applyMatrix4(inv);
+        if (tmp.distanceTo(h) > STRIDE * .55) P.on = false;           // a sharp turn or a stop: let go, step again
+        else { f.position.copy(tmp); P.end.copy(tmp); P.endK = 1; }
+      } else {
+        P.on = false;
+        if (P.endK > 0) { P.endK = Math.max(0, P.endK - dt / Math.max(.08, .5 / Math.max(cyc, .5))); const k = smooth(P.endK); f.position.x += (P.end.x - f.position.x) * k; f.position.z += (P.end.z - f.position.z) * k; }
+      }
+    });
     if (tail) tail.rotation.set(st.air * -.25 + st.flare * .4, 0, -waddle * 1.4);
 
     // Wings: tucked on the ground (a small lift each step), flapping or
@@ -175,8 +194,10 @@ export function createOwlAnim(owl, { reduce } = {}) {
       owl.updateMatrixWorld(); inv.copy(owl.matrixWorld).invert(); tmp.copy(st.look).applyMatrix4(inv);
       st.headYawTo = clamp(Math.atan2(tmp.x, tmp.z), -1.3, 1.3);
     } else if (st.nextLook < 0) {
-      st.nextLook = 1.4 + Math.random() * 2.6;
-      st.headYawTo = walking ? 0 : (Math.random() < .35 ? 0 : (Math.random() * 2 - 1) * 1.15);
+      // Turn and hold: every 1.4 to 4 s, alternating sides, each turn at least .4 rad (so a turn always reads),
+      // with a look back to centre now and then. The side alternates by count, not by chance.
+      st.nextLook = 1.4 + Math.random() * 2.6; st.looks++;
+      st.headYawTo = walking ? 0 : (st.looks % 3 === 0 ? 0 : (st.looks % 2 ? 1 : -1) * (.4 + Math.random() * .75));
       st.headTiltTo = !walking && Math.random() < .25 ? (Math.random() < .5 ? -.28 : .28) : 0;
     }
     if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
@@ -197,7 +218,28 @@ export function createOwlAnim(owl, { reduce } = {}) {
     crouch() { if (!(reduce && reduce.matches)) st.crouchT = 0; },
     CROUCH: .12,
     cheer() { if (!(reduce && reduce.matches)) st.cheerT = 0; },
-    lookAt(v) { st.look = v ? (st.look || new THREE.Vector3()).copy(v) : null; if (!v) st.nextLook = .6; },
+    // world.js calls this every frame (null when no exhibit is near). Only the change from a target to none
+    // schedules the next idle look; resetting it every frame held the head still (r3: no head turn in 40 s).
+    lookAt(v) { const had = !!st.look; st.look = v ? (st.look || new THREE.Vector3()).copy(v) : null; if (!v && had) st.nextLook = Math.min(st.nextLook, .6); },
     get walking() { return st.gait > .5; },
   };
 }
+
+// Turnstiles (career island zoo gate; world check Animation 8): a third of a turn every few seconds
+// with an eased start and stop (smoothstep, so speed is zero at both ends), then a pause, like a
+// guest pushing through. Overrides the constant spin in kit.js tick(); world.js calls it each frame
+// after the islands' props tick. Spinners are found by userData.spinners (props load late, so the
+// list is refreshed every 2 s).
+let spinList = [], spinScan = -9;
+const SPIN = { period: 3.2, turn: 1.1, step: Math.PI * 2 / 3 };
+export function turnstiles(roots, t) {
+  if (t - spinScan > 2 || t < spinScan) {
+    spinScan = t; spinList = [];
+    for (const r of roots) r.traverse(o => { const s = o.userData && o.userData.spinners; if (s) for (const a of s) if (!spinList.includes(a)) spinList.push(a); });
+  }
+  spinList.forEach((s, i) => {
+    const tt = t + i * .55, n = Math.floor(tt / SPIN.period), k = tt - n * SPIN.period;
+    s.rotation.y = (n + (k < SPIN.turn ? smooth(k / SPIN.turn) : 1)) * SPIN.step;
+  });
+}
+export const turnstileAngle = () => spinList.length ? +spinList[0].rotation.y.toFixed(4) : null;
