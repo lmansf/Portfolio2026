@@ -363,7 +363,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
     let base = hi;
     if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
-      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); } }
+      if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); g.userData.underLod = base; g.userData.underFar = r * 6; } }
     if (K) for (const mm of [hi, lo]) if (mm) mm.geometry = warpXZ(mm.geometry.clone(), K, seed * 2.39); // the underside follows the outline too (bible sec. 14: no lobed top on a round cone)
     base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base); base0 = base === lo ? lo : hi;
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
@@ -435,6 +435,11 @@ export function meadow(r, K, avoid = [], seed = 0, o = {}) {
   mk(peb, pebMat, kinds[2], [.05, .035], [TW.stone[1], TW.cliff[1]]);
   g.userData.count = pts.length; return g;
 }
+
+// Underside detail per island (C&P 16:25 ask, workshop walk triangles): the full 10.3k rock only on the island
+// the owl is on (or when nothing says otherwise); other islands show the 3k LOD of the same shape. A distance switch
+// can't do it without dropping detail from the underside shot (camera 3.3 r away), so world.js calls this on landing.
+export function undersideDetail(base, full) { const l = base && base.userData.underLod; if (!l) return; l.levels[1].distance = full ? base.userData.underFar : 0; }
 
 // ── Rim tufts: grass cards leaning out over the turf edge, dark at the root,
 // so the rim reads as a ragged overhang instead of a smooth bevel (review 15).
