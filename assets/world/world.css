@@ -52,11 +52,12 @@ body{background:#3d3a66;color:var(--ink);font:400 16.5px/1.55 "Schibsted Grotesk
 .tw-label{position:absolute;z-index:2;left:0;top:0;transform:translate(-50%,-100%);padding:6px 11px;border-radius:999px;background:rgba(255,253,248,.92);font:600 13px/1 "Schibsted Grotesk",sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px -6px rgba(16,40,60,.45);transition:opacity .3s}
 @media(max-width:760px){
   .tw-top nav a:not(:nth-child(2)){display:none}
-  .tw-id b{font-size:17px}.tw-id span{font-size:13px}
+  .tw-id b{font-size:17px}.tw-id span{font-size:14px}
   .tw-card{left:10px;right:10px;width:auto;bottom:128px;max-height:38svh;padding:16px 18px}
   .tw-stops{bottom:70px;padding:0 10px}
   .tw-hint{display:none}
-  .tw-label{font-size:12px;padding:5px 9px}
+  .tw-label{font-size:14px;padding:5px 9px}
+  .tw-card small,.tw-ex small{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){.tw *{transition:none!important}}
 
@@ -73,7 +74,7 @@ body{background:#3d3a66;color:var(--ink);font:400 16.5px/1.55 "Schibsted Grotesk
 .tw-where i{width:10px;height:10px;border-radius:50%}
 .tw-top nav a.tw-classic{background:#1d1f24;color:#fff}
 @media(max-width:1180px){.tw-where,.tw-where.on{left:clamp(14px,3vw,36px);transform:none;top:100px}}
-@media(max-width:760px){.tw-where,.tw-where.on{top:112px;font-size:13px}}
+@media(max-width:760px){.tw-where,.tw-where.on{top:112px;font-size:14px}}
 /* Page chrome for /world */
 body.world{margin:0;overflow:hidden}
 .world-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -154,3 +155,5 @@ body.world{margin:0;overflow:hidden}
 .tw-loading__alt{font-size:14px;color:#3d3a66}
 @keyframes tw-bob{50%{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.tw-loading__owl{animation:none}.tw-loading,.tw-loading__bar span{transition:none}}
+@media(max-width:760px){.tw-ex small,.tw-card small{font-size:14px}}
+.tw-loading.slow .tw-loading__alt{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:22px;background:#3d3a66;color:#fff;text-decoration:none;font-weight:600}

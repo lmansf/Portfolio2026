@@ -44,6 +44,8 @@
             var want = 7, got = {}, bar = document.querySelector('.tw-loading__bar span'), pct = document.querySelector('.tw-loading__pct');
             function seen(n) { if (!/\/assets\/world\/(world\.min\.js|models\/[^?]+\.glb)/.test(n) || got[n]) return; got[n] = 1;
                 var k = Math.min(.95, Object.keys(got).length / want); bar.style.width = (k * 100).toFixed(0) + '%'; pct.textContent = ' · ' + Math.round(k * 100) + '%'; }
+            // Slow connection: after 15 s, offer the classic site more plainly.
+            setTimeout(function () { var l = document.getElementById('tw-loading'); if (l) { l.classList.add('slow'); l.querySelector('.tw-loading__alt').textContent = 'Taking a while? Open the classic site'; } }, 15000);
             try { performance.getEntriesByType('resource').forEach(function (e) { seen(e.name); });
                 new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { seen(e.name); }); }).observe({ type: 'resource', buffered: true }); } catch (e) {}
         })();
