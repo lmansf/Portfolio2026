@@ -2321,3 +2321,119 @@ html.text-mode .hdash__grid { display: none; }
     .hdash__switch { display: none; }
     .hdash__bar, .hdash__fill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ──────────────────── Projects by category ────────────────────
+ * /projects leads with "Data work" (the featured ledger, then a
+ * "More data builds" subsection), then "Range": two smaller tiles side by
+ * side from 960px (hardware tinkering and AI; games and software) holding
+ * compact cards. Each card opens with a small drawing, a .project__visual
+ * figure holding an inline SVG drawn with the classes below (aria-hidden:
+ * the card text says it all). */
+.subsection { margin-top: 2.25rem; }
+.subsection__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+.subsection__title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(1.15rem, 2.4vw, 1.4rem);
+    letter-spacing: -0.01em;
+    color: var(--ink-1);
+}
+
+.range {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: 1fr;
+}
+@media (min-width: 960px) {
+    .range { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.range__tile {
+    padding: clamp(0.9rem, 2.5vw, 1.15rem);
+    background: var(--surface-2);
+    border: var(--bw) solid var(--hairline);
+    border-radius: var(--r-xl);
+}
+.range__head { display: grid; gap: 0.2rem; margin-bottom: 0.9rem; }
+.range__title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.2rem;
+    color: var(--ink-1);
+}
+.range__hint {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-3);
+}
+.project-grid--compact { gap: 0.85rem; }
+@media (min-width: 960px) { .project-grid--compact { grid-template-columns: 1fr; } }
+.project--compact { box-shadow: var(--shadow-sm); }
+.project--compact .project__body { gap: 0.5rem; padding: 0.95rem 1rem; }
+.project--compact .project__title { font-size: 1.1rem; }
+.project--compact .project__desc { font-size: 0.94rem; }
+
+/* The drawing frame */
+.project__visual {
+    margin: 0;
+    aspect-ratio: 3 / 1;
+    overflow: hidden;
+    background: var(--surface-2);
+    border: var(--bw) solid var(--rule-soft);
+    border-radius: var(--r-md);
+}
+.project--compact .project__visual { aspect-ratio: 4 / 1; background: var(--bg); }
+.project__visual svg { display: block; width: 100%; height: 100%; }
+.project--featured .project__visual { grid-area: vis; align-self: start; }
+.project--featured .project__body {
+    grid-template-areas:
+        "num head"
+        "num title"
+        "num vis"
+        "num desc"
+        "num tags"
+        "num links";
+}
+@media (min-width: 880px) {
+    .project--featured .project__body {
+        grid-template-areas:
+            "num head  vis"
+            "num title vis"
+            "num desc  tags"
+            "num desc  links";
+    }
+    .project--featured .project__tags { align-self: start; }
+}
+/* List view, text-only cards and a card a visitor's own query added keep no drawing. */
+.projects-list .page-projects .project__visual,
+.project:not([id]) .project__visual { display: none; }
+@media print { .project__visual { display: none; } }
+
+/* Drawing strokes and fills, from the theme tokens so Day and Night both work */
+.v-l, .v-a, .v-t { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.v-l { stroke: var(--hairline-strong); }
+.v-a { stroke: var(--accent-ink); }
+.v-t { stroke: var(--tan); }
+.v-dash { stroke-dasharray: 4 4; }
+.v-b { fill: var(--surface-1); stroke: var(--hairline-strong); stroke-width: 1.5; }
+.v-ab { fill: var(--accent-soft); stroke: var(--accent-ink); stroke-width: 1.5; }
+.v-tb { fill: color-mix(in srgb, var(--tan) 22%, var(--surface-1)); stroke: var(--tan); stroke-width: 1.5; }
+.v-dangerb { fill: color-mix(in srgb, var(--danger) 18%, var(--surface-1)); stroke: var(--danger); stroke-width: 1.5; }
+.v-d { fill: var(--ink-3); }
+.v-ad { fill: var(--accent-ink); }
+.v-td { fill: var(--tan); }
+.v-x { font-family: var(--font-mono); font-size: 9px; font-weight: 600; fill: var(--ink-2); }
+.v-band { fill: var(--accent-soft); opacity: 0.7; }
+.v-screen { fill: var(--umber); stroke: var(--hairline); }
+.v-eye { fill: var(--on-umber); }
+.v-track { fill: color-mix(in srgb, var(--on-umber) 25%, var(--umber)); }
+.v-fillbar { fill: var(--accent-on-dark); }
+.v-ring { fill: none; stroke: var(--tan); stroke-width: 6; }
+.v-crow { fill: var(--ink-1); }
+.v-hl, .v-beam { fill: color-mix(in srgb, var(--tan) 28%, transparent); }

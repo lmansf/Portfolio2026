@@ -67,6 +67,7 @@
                 "eyebrow": "The small line above the title: kind of project.",
                 "year": "Year shown on the card.",
                 "featured": "True for the three featured projects shown on Home too.",
+                "category": "Which part of /projects the card sits in: data (the main section), hardware (hardware tinkering and AI) or software (games and software).",
                 "status": "active, or archived for retired cards.",
                 "summary": "The card's synopsis.",
                 "tags": "The card's tags, in order.",
@@ -75,10 +76,12 @@
             },
             "tests": [
                 {"type": "row_count", "min": 3},
-                {"type": "not_null", "columns": ["slug", "title", "eyebrow", "year", "summary"]},
+                {"type": "not_null", "columns": ["slug", "title", "eyebrow", "year", "category", "summary"]},
                 {"type": "unique", "columns": ["slug"]},
                 {"type": "unique", "columns": ["title"]},
                 {"type": "accepted_values", "column": "status", "values": ["active", "archived"]},
+                {"type": "accepted_values", "column": "category", "values": ["data", "hardware", "software"]},
+                {"type": "expression", "name": "featured projects are data projects", "sql": "(SELECT count(*) FROM projects WHERE featured AND category <> 'data') = 0", "scalar": true},
                 {"type": "expression", "name": "exactly three featured projects", "sql": "(SELECT count(*) FROM projects WHERE featured) = 3", "scalar": true}
             ]
         },
@@ -457,7 +460,7 @@
         "credentials": {"page": "Home", "label": "the credentials", "tables": ["credentials"]},
         "toolkit": {"page": "Home", "label": "the toolkit", "tables": ["skills"]},
         "projects-featured": {"page": "Projects", "label": "the featured projects", "tables": ["projects"]},
-        "projects-more": {"page": "Projects", "label": "the more builds", "tables": ["projects"]},
+        "projects-more": {"page": "Projects", "label": "the more data builds", "tables": ["projects"]},
         "live-totals": {"page": "Live data", "label": "the last 30 days totals", "tables": ["fraud_totals"]},
         "live-daily": {"page": "Live data", "label": "the fraud per day chart", "tables": ["fraud_daily"]},
         "live-scores": {"page": "Live data", "label": "the score distribution chart", "tables": ["fraud_score_bins"]},

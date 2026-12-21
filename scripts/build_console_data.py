@@ -146,6 +146,7 @@ def projects(doc):
             "eyebrow": art.find(cls="project__eyebrow").clean_text(),
             "year": int(art.find(cls="project__date").clean_text()),
             "featured": "project--featured" in art.classes,
+            "category": art.attrs.get("data-category"),
             "status": "archived" if "project--archived" in art.classes else "active",
             "summary": art.find(cls="project__desc").clean_text(),
             "tags": [li.clean_text() for li in art.find(cls="project__tags").find_all("li")],
@@ -270,7 +271,7 @@ def table_sql(name, comment, columns, rows):
 SCHEMAS = {
     "projects": ("One row per project card on /projects.", [
         ("slug", "VARCHAR"), ("title", "VARCHAR"), ("badge", "VARCHAR"), ("eyebrow", "VARCHAR"),
-        ("year", "INTEGER"), ("featured", "BOOLEAN"), ("status", "VARCHAR"), ("summary", "VARCHAR"),
+        ("year", "INTEGER"), ("featured", "BOOLEAN"), ("category", "VARCHAR"), ("status", "VARCHAR"), ("summary", "VARCHAR"),
         ("tags", "VARCHAR[]"), ("links", "STRUCT(label VARCHAR, url VARCHAR)[]"), ("sort_order", "INTEGER")]),
     "experience": ("One row per role, newest first on the page.", [
         ("role", "VARCHAR"), ("note", "VARCHAR"), ("org", "VARCHAR"), ("location", "VARCHAR"),

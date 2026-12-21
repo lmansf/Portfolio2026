@@ -15,14 +15,22 @@ page and one archived project page:
   the A.A. under them) and a toolkit grouped into analysis & reporting / data
   stack / forecasting & ML / platforms run at ZooTampa, a "Tools over time" chart (see "Tools over time" below), a short
   about, and the fastest ways to connect.
-- **Projects** (`projects.html`, `/projects`) — featured, in the résumé's order: the Fraud
+- **Projects** (`projects.html`, `/projects`) — in two sections. "Data work"
+  leads, with the featured ledger in the résumé's order: the Fraud
   Detection Pipeline (retired: it ran Oct 14 to Nov 23, 2026, scheduled and
   retrained weekly by an Airflow DAG), Quack Query, and Attendance Forecasting;
-  then Patch Board (live at software-cve-detection.vercel.app), Member
-  Segmentation (RFM, with its dashboard at member-segmentation-analysis.vercel.app),
-  Owl Park, Lighthouse, USL Attendance Forecasting, Roll
-  Call, Attendance Nowcast, and two retired cards:
-  eFrog (code only, no live link) and the archived Owl Park data architecture.
+  then a "More data builds" subsection: Member Segmentation (RFM, with its
+  dashboard at member-segmentation-analysis.vercel.app), USL Attendance
+  Forecasting, Roll Call, Attendance Nowcast, and two retired cards: eFrog
+  (code only, no live link) and the archived Owl Park data architecture.
+  "Range" follows: two smaller tiles side by side from 960px, "Hardware
+  tinkering & AI" (Owl OS, Ring Unlock, the in-progress Wi-Fi Cat Finder)
+  and "Games & software" (Owl Park, Crow Game, Patch Board at
+  software-cve-detection.vercel.app, Lighthouse), as compact cards. Each
+  card's `data-category` (data, hardware or software) becomes the
+  `projects` table's `category` column, and each card opens with a small
+  inline SVG drawing (`.project__visual`, styled by the `.v-*` classes at
+  the end of `pages.css`, hidden in the list view).
   Featured synopses are kept to about two short lines; the detail lives in
   the diagrams. The clickable pipeline diagrams for the Fraud Detection
   Pipeline (`#fraud-flow`) and Owl Park (`#owl-park-flow`) sit in a "How the
@@ -326,7 +334,7 @@ a reload, puts back the default query and the page as published.
 | Page | Pieces with a caption |
 |---|---|
 | Home | the "now" strip, featured projects, experience, credentials, toolkit |
-| Projects | featured, more builds |
+| Projects | featured, more data builds |
 | `/live` | the 30-day totals, fraud per day, the score distribution, catch rate by pattern, and the new model vs the rules (the head-to-head table, catch rate by pattern for each, other cutoffs) |
 
 How it works:
