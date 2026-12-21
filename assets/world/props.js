@@ -69,7 +69,11 @@ const KEEP = {
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
 // The city kit is merged as one group (its roots never move on their own).
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+// Project spots on the Data island are exhibits.js's (Animation & Gameplay own
+// them, QA-24); two towers sit a little back so every ring has room around it.
+const MOVE = { CityTowerA: [-1.8, -.95], CityTowerB: [2.05, -.75] };
+if (ROOTS.CityHQ) {
+  for (const [n, [x, z]] of Object.entries(MOVE)) if (ROOTS[n]) ROOTS[n].position.set(x, 0, z); const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
@@ -82,9 +86,9 @@ export function hollowOak() {
     colliders: m.colliders,
     cutaway: m.cutaway.map(n => find(g, n)).filter(Boolean),
     screens: m.exhibits.map(e => ({ mesh: find(g, e.screen), kind: e.id })).filter(s => s.mesh),
-    // For world.js's wall ring: centre, radius, door angle (atan2(z, x)) and
+    // For world.js's wall ring: centre, radius, door angle (atan2(x, z), as world.js lays the ring) and
     // half-width of the opening in radians.
-    hollow: { x: 0, z: 0, r: 1.1, door: Math.atan2(d[1], d[0]), gap: (m.door.width / 2) / Math.hypot(d[0], d[1]) + .05 },
+    hollow: { x: 0, z: 0, r: 1.1, door: Math.atan2(d[0], d[1]), gap: (m.door.width / 2) / Math.hypot(d[0], d[1]) + .05 },
     door: m.door, canopySeat: m.canopySeat,
     lanterns: ['HollowOakLanternGlow', 'HollowOakDoorLanternGlow'].map(n => find(g, n)).filter(Boolean),
   };
@@ -93,12 +97,12 @@ export function hollowOak() {
 
 // ── Data island: the cyberpunk city kit ──
 // Roots sit at their suggested spots in island-local units.
-export const CITY_META = {"exhibits": [{"id": "fraud", "at": [0.35, -0.3], "face": 3.142}, {"id": "quack", "at": [-1.215, 0.085], "face": -2.442}, {"id": "attendance", "at": [1.372, 0.151], "face": 2.422}, {"id": "more", "at": [-0.856, 1.645], "face": -2.792}], "colliders": [[0.35, -1.3, 0.68], [-1.75, -0.55, 0.5], [1.9, -0.45, 0.5], [-2.55, -1.9, 0.384], [-1.0, -2.6, 0.31], [1.45, -2.55, 0.397], [2.8, -1.7, 0.298], [-2.95, 0.25, 0.341], [3.05, -0.35, 0.31], [-1.0, 1.25, 0.2], [2.182, 0.676, 0.07], [2.718, 1.424, 0.07]], "screens": [{"mesh": "CityHQScreen", "kind": "fraud"}, {"mesh": "CityTowerAScreen", "kind": "sql"}, {"mesh": "CityTowerBScreen", "kind": "forecast"}, {"mesh": "CityBlock3Screen", "kind": "kpi"}, {"mesh": "CityBlock1Screen", "kind": "flow"}, {"mesh": "CityKioskScreen", "kind": "segments"}, {"mesh": "CityBillboardScreen", "kind": "kpi"}], "streams": ["CityHQStream"]};
+export const CITY_META = {"colliders": [[0.35, -1.3, 0.68], [-1.8, -0.95, 0.5], [2.05, -0.75, 0.5], [-2.55, -1.9, 0.384], [-1.0, -2.6, 0.31], [1.45, -2.55, 0.397], [2.8, -1.7, 0.298], [-2.95, 0.25, 0.341], [3.05, -0.35, 0.31], [-1.0, 1.25, 0.2], [2.182, 0.676, 0.07], [2.718, 1.424, 0.07]], "screens": [{"mesh": "CityHQScreen", "kind": "fraud"}, {"mesh": "CityTowerAScreen", "kind": "sql"}, {"mesh": "CityTowerBScreen", "kind": "forecast"}, {"mesh": "CityBlock3Screen", "kind": "kpi"}, {"mesh": "CityBlock1Screen", "kind": "flow"}, {"mesh": "CityKioskScreen", "kind": "segments"}, {"mesh": "CityBillboardScreen", "kind": "kpi"}], "streams": ["CityHQStream"]};
 export function cyberCity() {
   if (!ROOTS.City) return null;
   const g = ROOTS.City.clone(true);
   const m = CITY_META;
-  g.userData = { exhibits: m.exhibits, colliders: m.colliders,
+  g.userData = { colliders: m.colliders,
     screens: m.screens.map(s => ({ mesh: find(g, s.mesh), kind: s.kind })).filter(s => s.mesh),
     streams: m.streams.map(n => find(g, n)).filter(Boolean) };
   return g;
@@ -113,8 +117,21 @@ export function tinkerDesk() {
   return g;
 }
 // Put a canvas texture (e.g. twilight.js osTex) on the monitor screen.
-export function setScreen(mesh, tex) { if (!mesh) return; mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); }
-export function ringModel() { const g = prop('Ring'); if (g) g.userData.live = true; return g; }
+// glTF screens carry glTF UVs (v runs top to bottom), so a canvas texture on
+// them must not be flipped the way three.js flips canvases by default; flipped,
+// the charts and text read upside down/mirrored (QA-23). Each screen owns its
+// texture, so this changes nothing elsewhere.
+export function setScreen(mesh, tex) {
+  if (!mesh) return;
+  tex.flipY = false; tex.needsUpdate = true;
+  mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+}
+export function ringModel() {
+  const g = prop('Ring'); if (!g) return null; g.userData.live = true;
+  // A warm strip, so the glow doesn't fight the gold (Art Director, r1 review).
+  const strip = find(g, 'RingStrip'); if (strip) { strip.material = strip.material.clone(); strip.material.color.set('#ffcf7a'); }
+  return g;
+}
 
 // ── Career island, in path order ──
 export function esportsCorner() { const g = prop('EsportsCorner'); if (g) g.userData = { screens: ['EsportsCornerScreen', 'EsportsCornerMonScreen'].map(n => find(g, n)).filter(Boolean) }; return g; }
@@ -146,6 +163,9 @@ function swapLanterns(g) {
     const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false;
     o.children.filter(c => c.isMesh).forEach(c => { c.visible = false; });
     o.add(L); o.userData.cp = true;
+    // The old lantern's point light sat right under the new iron cap and washed
+    // it pale pink; move it into the glass.
+    if (o.userData.light && L.userData.lamp) o.userData.light.position.set(L.userData.lamp.position.x, L.userData.lamp.position.y - .145, 0);
     // world.js dims or lights the lantern through userData.bulb.
     if (L.userData.glass) o.userData.bulb = L.userData.glass;
   });
@@ -158,9 +178,17 @@ export function dressProps(id, g) {
     if (D) {
       const old = w.desk; D.position.copy(old.position); D.rotation.copy(old.rotation); ws.remove(old); ws.add(D);
       const d = D.userData;
-      setScreen(d.scr, w.offT); w.scr = d.scr;
+      setScreen(d.scr, w.offT); if (w.onT) { w.onT.flipY = false; w.onT.needsUpdate = true; } w.scr = d.scr;
       if (w.glow) { d.mon.add(w.glow); w.glow.position.set(0, .34, .4); }
       w.desk = D; w.mon = d.mon;
+      // The desk lamp is the tinker island's brightest point (bible sec. 4/7):
+      // a little bigger, and a small warm light at the bulb for the pool on the desk.
+      const lamp = D.getObjectByName('TinkerDeskLamp');
+      if (lamp && d.bulb) {
+        lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffd9a0');
+        const warm = new THREE.PointLight('#ffb347', 1.3, 1.6); warm.position.copy(d.bulb.position).add(new THREE.Vector3(0, -.05, 0)); warm.castShadow = false;
+        d.bulb.parent.add(warm); w.lampLight = warm;
+      }
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
@@ -195,6 +223,8 @@ export function dressProps(id, g) {
         else if (c.userData.noCollide) for (const d of [...c.children]) if (!(d.material && d.material.isShaderMaterial)) c.remove(d); // keep the light lanes, drop floor screens and strings
       }
       g.add(city);
+      // An iron garden lantern doesn't belong in the future city (Art Director, r1 review).
+      for (const c of [...g.children]) if (c.userData.lantern) g.remove(c);
       // The city's holo screens carry the same live charts world.js redraws.
       u.screens = city.userData.screens.map(sc => { const tex = twScreen(sc.kind); setScreen(sc.mesh, tex); return tex; });
       u.city = city;
