@@ -430,6 +430,24 @@ export function init(root) {
     const op = o.worldToLocal(owl.position.clone()); if (Math.hypot(op.x - h.x, op.z - h.z) < h.r * .92) return [];
     return [o.localToWorld(new THREE.Vector3(0, 0, 1.75)), o.localToWorld(new THREE.Vector3(0, 0, .5))];
   }
+  // Around big buildings: if the straight walk to a project passes through a
+  // collider (the data city's HQ, say), go via a point beside it first, on the
+  // side the line already leans to (round 2: the owl got stuck behind the HQ).
+  function aroundRoute(e) {
+    const i = e.group.userData.i; if (i !== cur || e.isle === 'oak') return [];
+    const g = isles[i], a = g.worldToLocal(owl.position.clone()), b = new THREE.Vector3(e.at[0], 0, e.at[1]);
+    const ab = b.clone().sub(a); ab.y = 0; const L = ab.length(); if (L < .3) return []; ab.divideScalar(L);
+    let best = null, bt = 1e9;
+    for (const [cx, cz, cr] of colliders[i]) { if (cr < .25) continue;
+      const tc = (cx - a.x) * ab.x + (cz - a.z) * ab.z; if (tc < 0 || tc > L) continue;
+      const px = a.x + ab.x * tc, pz = a.z + ab.z * tc, dd = Math.hypot(px - cx, pz - cz);
+      if (dd < cr + .2 && tc < bt) { bt = tc; best = [cx, cz, cr, px, pz, dd]; } }
+    if (!best) return [];
+    const [cx, cz, cr, px, pz, dd] = best; let nx = px - cx, nz = pz - cz;
+    if (dd < 1e-3) { nx = -ab.z; nz = ab.x; if (nx * -cx + nz * -cz < 0) { nx = -nx; nz = -nz; } } // dead centre: pass on the plaza side
+    const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
+    const w = new THREE.Vector3(cx + nx * (cr + .45), 0, cz + nz * (cr + .45)); return [g.localToWorld(w)];
+  }
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
   // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
   const emit = (type, detail = {}) => { const ev = { type, t: +performance.now().toFixed(0), ...detail }; (window.__worldEvents = window.__worldEvents || []).push(ev); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); wrap.dispatchEvent(new CustomEvent('world:event', { detail: ev, bubbles: true })); };
@@ -448,7 +466,7 @@ export function init(root) {
       draw(); ex.open(e); draw(); return;
     }
     pendingEx = e;
-    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), e.world.clone()]; target = route.shift(); }
+    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), ...aroundRoute(e), e.world.clone()]; target = route.shift(); }
   }
 
   // Life: swaying trees, little owls that take off when you come close,
@@ -459,9 +477,9 @@ export function init(root) {
     const isle = isles.find(g => g.userData.def.id === isleId), o = buildOwl(); o.scale.setScalar(.1);
     o.traverse(m => { if (m.isMesh) m.castShadow = true; });
     const home = new THREE.Vector3(...local); isle.add(o); o.position.copy(home);
-    minis.push({ o, home, state: 0, t0: 0, seed: rnd() * 6 }); o.userData.mini = true; o.userData.live = true;
+    minis.push({ o, home, state: 0, t0: 0, seed: rnd() * 6, anim: createOwlAnim(o, { reduce }) }); o.userData.mini = true; o.userData.live = true;
   }
-  function startle(m, t) { if (m.state === 0) { m.state = 1; m.t0 = t; } }
+  function startle(m, t) { if (m.state === 0) { m.state = 1; m.t0 = t; m.anim.crouch(); } }
   const lanterns = []; scene.traverse(o => { if (o.userData && o.userData.lantern) lanterns.push(o); });
 
   let lastScreen = -1;
@@ -498,7 +516,7 @@ export function init(root) {
     if (!on) { camera.getWorldDirection(tv); tv.y = 0; tv.normalize(); const right = tv2.crossVectors(tv, up).normalize(), c = camera.position.clone().addScaledVector(tv, 16); c.y += 2.5;
       tk.gFrom.copy(c).addScaledVector(right, -16); tk.gTo.copy(c).addScaledVector(right, 16); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; scene.attach(ws.ring); emit('ring-pickup'); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
@@ -588,19 +606,32 @@ export function init(root) {
     distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
   }
-  let camYaw = .25, camPitch = .5, target = null, camZoom = 1;
+  let camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
   function placeCamera(dt = 1) {
     if (mode === 'walk') {
       const inOak = insideOak(); if (inOak !== wasInOak) setCutaway(inOak);
       if (inOak) { let dy = 0 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3)); }
-      const d = (inOak ? 2.4 : (innerWidth < 760 ? 7 : 6.2)) * camZoom, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      // Ring pickup: the camera leans in on the owl for about a second (not under reduced motion).
+      const pk = reduce.matches ? 1 : Math.min(1, (clock.elapsedTime - pickupAt) / 1.3), push = pk < 1 ? 1 - .3 * Math.sin(Math.PI * pk) : 1;
+      const d = (inOak ? 3.0 : (innerWidth < 760 ? 7 : 6.2)) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      // Inside the hollow oak: a dollhouse view. The cutaway walls and the
+      // canopy are hidden, so the camera looks down into the room from above
+      // the door instead of sitting in the door frame (round 2 camera check).
       // Something between the owl and the camera? First lift the camera to
       // look over it; if it's still in the way, pull the camera in front of it.
       camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(camPitch) * d, owl.position.y + .3 + Math.sin(camPitch) * d, owl.position.z + Math.cos(camYaw) * Math.cos(camPitch) * d);
-      if ((camFrame & 3) === 0 || reduce.matches) camBlocked = camHit(camGoal) < camGoal.distanceTo(camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z)) - .1;
+      if ((camFrame & 3) === 0 || reduce.matches) {
+        camBlocked = blockedAt(camYaw, camPitch, d);
+        // Blocked: first swing round the owl to the nearest clear side (small
+        // turns first), only lifting when no side is clear. Not while the
+        // player is steering with the keys or dragging the view.
+        if (camBlocked && !inOak && !keys.size && !dragNow) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(camYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
+      }
+      if (camSwing !== null) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow) camSwing = null; }
       camLift += ((camBlocked ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
-      const P = inOak ? .28 : Math.min(1.25, camPitch + camLift);
+      if (!inOak) fadeCanopies(dt);
+      const P = inOak ? .78 : Math.min(1.25, camPitch + camLift);
       camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(camYaw) * Math.cos(P) * d);
       if (!inOak) camClip(camGoal, d, dt);
       camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k);
@@ -614,7 +645,7 @@ export function init(root) {
   // If a building or tree sits between the owl and the camera, pull the camera
   // in front of it (quickly), and ease back out once it's clear.
   const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
-  let occluders = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false;
+  let occluders = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
   // The hollow oak: when the owl is inside, hide the wall pieces Characters &
   // Props marked as cutaway and keep the camera low (under the canopy).
   let wasInOak = false;
@@ -624,11 +655,32 @@ export function init(root) {
     if (cur !== oakIdx) return false; const o = oakInfo(); if (!o) return false;
     const p = o.worldToLocal(v.copy(owl.position)); return Math.hypot(p.x - o.userData.hollow.x, p.z - o.userData.hollow.z) < o.userData.hollow.r * .92;
   }
-  function setCutaway(on) { wasInOak = on; const o = oakInfo(); if (!o) return; (o.userData.cutaway || []).forEach(m => { m.visible = !on; }); o.traverse(m => { if (m.name === 'OakCanopy') m.visible = !on; }); }
+  function setCutaway(on) { wasInOak = on; ex.setCompact(on); const o = oakInfo(); if (!o) return; (o.userData.cutaway || []).forEach(m => { m.visible = !on; }); o.traverse(m => { if (m.name === 'OakCanopy') m.visible = !on; }); }
   function camHit(goal) {
     if (!occluders || cur < 0) return 1e9;
     camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(goal, camFrom); const full = camDir.length(); camDir.normalize();
     camRay.set(camFrom, camDir); camRay.far = full; const hit = camRay.intersectObjects(occluders[cur], false)[0]; return hit ? hit.distance : 1e9;
+  }
+  function blockedAt(yaw, pitch, d) {
+    const g = v2.set(owl.position.x + Math.sin(yaw) * Math.cos(pitch) * d, owl.position.y + .3 + Math.sin(pitch) * d, owl.position.z + Math.cos(yaw) * Math.cos(pitch) * d);
+    return camHit(g) < g.distanceTo(camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z)) - .1;
+  }
+  // Tree crowns overhead aren't occluders (the camera shouldn't climb into
+  // them), so when one sits between the owl and the camera it fades instead.
+  const canopyFade = new Map();
+  function fadeCanopies(dt) {
+    if (!canopies || cur < 0) return;
+    if ((camFrame & 3) === 1 || reduce.matches) {
+      camFrom.set(owl.position.x, owl.position.y + .45, owl.position.z); camDir.subVectors(camera.position, camFrom); const full = camDir.length(); camDir.normalize();
+      camRay.set(camFrom, camDir); camRay.far = full; const hit = new Set(camRay.intersectObjects(canopies[cur], false).map(h => h.object));
+      for (const m of canopies[cur]) canopyFade.set(m, hit.has(m) ? .28 : 1);
+    }
+    for (const [m, want] of canopyFade) {
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mt of mats) { if (mt.userData.op0 === undefined) mt.userData.op0 = mt.opacity; const o = mt.opacity + (want - mt.opacity) * Math.min(1, reduce.matches ? 1 : dt * 5);
+        mt.opacity = Math.abs(o - want) < .01 ? want : o; const tr = mt.opacity < .99; if (tr !== mt.transparent) { mt.transparent = tr; mt.depthWrite = !tr; mt.needsUpdate = true; } }
+      if (want === 1 && mats.every(mt => mt.opacity === 1)) canopyFade.delete(m);
+    }
   }
   function camClip(goal, d, dt) {
     if (!occluders || cur < 0 || reduce.matches) return;
@@ -710,6 +762,9 @@ export function init(root) {
     o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
     // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
     occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5) return; out.push(o); }); return out; });
+  canopies = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
+    if (!o.isMesh || !o.visible || o.name === 'OakCanopy') return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
+    occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
@@ -816,7 +871,7 @@ export function init(root) {
   addEventListener('keydown', e => { if (WALK[e.key.toLowerCase()] || e.key === ' ') doneCoach(); });
   if (matchMedia('(min-width: 760px)').matches) card.classList.add('open');
   canvas.addEventListener('pointerdown', () => { if (innerWidth < 760) card.classList.remove('open'); });
-  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { dragNow = true; down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (down) {
       const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.hypot(dx, dy));
@@ -832,10 +887,10 @@ export function init(root) {
     const xh = pickExhibit();
     canvas.style.cursor = xh || (hover >= 0 && hover !== cur) ? 'pointer' : 'grab';
   });
-  let lastDrag = 0;
+  let lastDrag = 0; canvas.addEventListener('pointercancel', () => { dragNow = false; });
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
-    const d = down; down = null; if (!d || d.moved > 6) return;
+    dragNow = false; const d = down; down = null; if (!d || d.moved > 6) return;
     const h = pick(e), xh = pickExhibit();
     // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
     if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
@@ -890,17 +945,24 @@ export function init(root) {
     });
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {
-      const k2 = t - m.t0;
-      if (m.state === 1) { // fly up and wheel around, then come back
-        const a = k2 * 2.2 + m.seed; m.o.position.set(m.home.x + Math.sin(a) * 1.6 * Math.min(1, k2), m.home.y + Math.min(k2, 1.2) * 1.4, m.home.z + Math.cos(a) * 1.6 * Math.min(1, k2));
-        m.o.lookAt(m.o.parent.localToWorld(new THREE.Vector3(m.home.x + Math.sin(a + .2) * 1.6, m.o.position.y, m.home.z + Math.cos(a + .2) * 1.6)));
-        const f = Math.sin(t * 24) * 1.1, w = m.o.userData; w.wingL.rotation.z = -.3 - f; w.wingR.rotation.z = .3 + f;
-        if (k2 > 4.5) { m.state = 2; m.t0 = t; m.from = m.o.position.clone(); }
+      // Little owls use the hero owl's motion (anim.js): crouch, leap, flap up,
+      // wheel round in flap-and-glide bursts, glide home, flare, land.
+      const k2 = t - m.t0, CR = .16; let st = { onGround: true };
+      if (m.state === 1) {
+        if (k2 < CR) st = { onGround: true };
+        else { const f = k2 - CR, a = f * 2.0 + m.seed, r = 1.6 * Math.min(1, f);
+          const prev = m.o.position.clone();
+          m.o.position.set(m.home.x + Math.sin(a) * r, m.home.y + Math.min(f, 1.2) * 1.4, m.home.z + Math.cos(a) * r);
+          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+          st = { onGround: false, flapping: f < 1.3 || (f % 1.7) < .55 };
+          if (f > 4.5) { m.state = 2; m.t0 = t; m.from = m.o.position.clone(); } }
       } else if (m.state === 2) {
-        const e = Math.min(1, k2 / 1.2); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
-        const f = Math.sin(t * 24) * (1 - e); m.o.userData.wingL.rotation.z = -.14 - f; m.o.userData.wingR.rotation.z = .14 + f;
-        if (e >= 1) { m.state = 0; m.o.rotation.set(0, 0, 0); }
-      } else { m.o.userData.neck.rotation.y = Math.sin(t * .5 + m.seed) * .7; }
+        const e = Math.min(1, k2 / 1.4), prev = m.o.position.clone(); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
+        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) m.o.rotation.y = Math.atan2(dx, dz);
+        st = e >= 1 ? { onGround: true } : { onGround: false, flapping: e < .25, flare: e > .7 };
+        if (e >= 1) { m.state = 0; m.o.rotation.set(0, m.o.rotation.y, 0); }
+      }
+      m.anim.update(dt, t, st);
     }
     const catIsle = isles.find(g => g.userData.def.id === 'workshop').userData.dress.userData.ws.userData.cat;
     if (catIsle) { const a = t * .35, walking = Math.sin(t * .2) > -.3; if (walking) { catIsle.position.set(.05 + Math.cos(a) * .6, 0, .25 + Math.sin(a) * .6); catIsle.rotation.y = -a; } }
@@ -922,7 +984,7 @@ export function init(root) {
       lookTmp.set(a2 * a2 * fromP.x + 2 * a2 * e2 * ctrlP.x + e2 * e2 * toP.x, owl.position.y, a2 * a2 * fromP.z + 2 * a2 * e2 * ctrlP.z + e2 * e2 * toP.z);
       if (fly > 0 && fly < .995) owl.lookAt(lookTmp);
       aState = flyWait > 0 ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .4 || fly > .78, flare: fly > .84 };
-      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), pendingEx.world.clone()]; target = route.shift(); }
+      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...aroundRoute(pendingEx), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
       walk(dt, t);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45 };
@@ -989,7 +1051,7 @@ export function init(root) {
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;

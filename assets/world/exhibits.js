@@ -140,6 +140,7 @@ export function createExhibits(opts) {
   wrap.append(prompt);
   const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'false'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
   wrap.append(panel);
+  let compact = false; // inside the hollow oak the camera is close: smaller orbs and halos
   let nearest = null, openEx = null, lastFocus = null; const openAt = new THREE.Vector3(); let openOwl = null;
   prompt.addEventListener('click', () => { if (nearest) open(nearest); });
 
@@ -213,7 +214,7 @@ export function createExhibits(opts) {
       m4.compose(e.world, q.identity(), HERO.has(e.id) ? sc.set(1, 1 + e.near * .2, 1) : sc.setScalar(0)); beam.setMatrixAt(e.i, m4);
       const bob = reduce && reduce.matches ? 0 : Math.sin(t * 1.8 + e.i * 1.7) * .06;
       p.set(e.world.x, e.world.y + .62 + bob + e.near * .12, e.world.z);
-      m4.compose(p, q.identity(), sc.setScalar(1 + e.near * .5)); orb.setMatrixAt(e.i, m4);
+      m4.compose(p, q.identity(), sc.setScalar((1 + e.near * .5) * (compact && e.isle === 'oak' ? .5 : 1))); orb.setMatrixAt(e.i, m4);
       haloGeo.attributes.position.setXYZ(e.i, p.x, p.y, p.z);
     }
     for (const m of [disc, ring, beam, orb, hit]) m.instanceMatrix.needsUpdate = true;
@@ -260,6 +261,7 @@ export function createExhibits(opts) {
 
   return {
     list, update, open, close, burst,
+    setCompact(on) { if (on === compact) return; compact = on; halo.material.size = on ? .2 : .4; },
     get nearest() { return nearest; }, get openEx() { return openEx; },
     hitMesh: hit,
     byInstance: i => list[i],
