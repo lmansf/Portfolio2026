@@ -12,6 +12,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
+import { EXHIBITS } from './exhibits.js';
 
 const ROOTS = {};
 // Painted colour keeps reading on faces the dusk lights barely reach (the same
@@ -155,6 +156,28 @@ export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(
 // island's dress group. It keeps every handle world.js and anim.js read
 // (userData.ws fields, oak.userData.arcade/egg, gate spinners, pb.flag,
 // screens), so nothing else has to change; with no models it does nothing.
+// Career stations from the doorway list. Each id's ring is on the path; the
+// station sits OFF behind it, on the path's far side from the walk camera
+// (island +z), turned to face the path. The path counts as laid once an
+// 'itpos' ring exists; until then the round 2 spots below hold. 'credentials'
+// falls back to the résumé ring.
+const LEGACY = { esports: { x: -1.3, z: -.1, ry: .35 }, zootampa: { x: 1.2, z: -.2, ry: -.3 }, itpos: { x: 1.9, z: .35, ry: -.6 },
+  credentials: { x: -.25, z: .3, ry: .15 }, contact: { x: .8, z: 1.05, ry: -.4 } };
+const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], OFF = .5, EDGE = 2.4 * .86;
+export function careerStations(list = EXHIBITS) {
+  const ring = {}; for (const e of list) if (e.isle === 'about') ring[e.id] = new THREE.Vector2(e.at[0], e.at[1]);
+  if (!ring.itpos) return { ...LEGACY };   // path not laid yet: round 2 spots
+  if (!ring.credentials && ring.resume) ring.credentials = ring.resume.clone();
+  const ids = CAREER.filter(k => ring[k]), out = {};
+  ids.forEach((k, i) => {
+    const p = ring[k], a = ring[ids[Math.max(0, i - 1)]], b = ring[ids[Math.min(ids.length - 1, i + 1)]];
+    const t = b.clone().sub(a); if (t.lengthSq() < 1e-6) t.set(1, 0); t.normalize();
+    let n = new THREE.Vector2(-t.y, t.x); if (n.y > 0) n.negate();   // away from the camera side
+    const q = p.clone().addScaledVector(n, OFF); if (q.length() > EDGE) q.setLength(EDGE);
+    out[k] = { x: q.x, z: q.y, ry: Math.atan2(-n.x, -n.y), ring: [p.x, p.y] };
+  });
+  return out;
+}
 const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
 function swapLanterns(g) {
   const found = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
@@ -234,21 +257,19 @@ export function dressProps(id, g) {
     }
   }
   if (id === 'about') {
-    // Career island, in path order: esports -> zoo admissions -> IT/POS -> credentials -> contact.
+    // Career island (review 14): one curved path, esports -> zoo gate ->
+    // IT/POS corner -> credentials board -> post box. The Level Designer owns
+    // the path (EXHIBITS in exhibits.js); each station stands just behind its
+    // ring, on the far side of the path from the walk camera, and faces the path.
     const rm = c => { if (c) g.remove(c); };
-    const E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
-    // Three stations left to right, each just behind its doorway ring from
-    // exhibits.js (layout.md): esports, then ZooTampa (zoo gate with the IT/POS
-    // corner beside it), then the credentials board by the résumé ring and the
-    // post box by the contact ring.
-    if (Z) { rm(u.gate); g.add(placed(Z, 1.2, -.2, -.3, .75)); u.gate = Z; }
     const at = (c, x, z) => Math.abs(c.position.x - x) < .01 && Math.abs(c.position.z - z) < .01;
     for (const c of [...g.children]) if (at(c, -1.25, .75) || at(c, -.95, .9) || at(c, -.35, 1.25)) g.remove(c); // flamingos and bench
-    if (E) g.add(placed(E, -1.3, -.1, .35, .7));
-    if (P) g.add(placed(P, 1.9, .35, -1.1, .75));
-    if (B) g.add(placed(B, .05, .25, 0, .8));
-    if (M) { rm(u.pb); g.add(placed(M, .8, 1.05, -.4, 1)); u.pb = M; }
-    u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M };
+    rm(u.gate); rm(u.pb);
+    const st = careerStations(), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
+    const put = (o, k, s) => { const q = st[k]; if (o && q) g.add(placed(o, q.x, q.z, q.ry, s)); };
+    put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
+    u.gate = Z; u.pb = M;
+    u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M, spots: st };
   }
   swapLanterns(g);
 }
