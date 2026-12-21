@@ -158,19 +158,20 @@ export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(
 // (userData.ws fields, oak.userData.arcade/egg, gate spinners, pb.flag,
 // screens), so nothing else has to change; with no models it does nothing.
 // Career stations from the doorway list. Each id's ring is on the path; the
-// station sits OFF behind it, on the path's far side from the walk camera
-// (island +z), turned to face the path. The path counts as laid once an
+// station sits behind it on the path's inner side (toward the home tree),
+// turned to face the path. The path counts as laid once an
 // 'itpos' ring exists; until then the round 2 spots below hold. 'credentials'
 // falls back to the résumé ring.
 const LEGACY = { esports: { x: -1.3, z: -.1, ry: .35 }, zootampa: { x: 1.2, z: -.2, ry: -.3 }, itpos: { x: 1.9, z: .35, ry: -.6 },
   credentials: { x: -.25, z: .3, ry: .15 }, contact: { x: .8, z: 1.05, ry: -.4 } };
-const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86;
+const CAREER = ['esports', 'zootampa', 'itpos', 'credentials', 'contact'], EDGE = 2.4 * .86, TREE = new THREE.Vector2(-.5, -.5); // world.js homeTree spot
 // Per station: how far behind its ring (off), slide along the path (slide),
 // scale (s), and the model's own centre in local x (cx; the zoo gate's booth
 // end makes it lopsided). Tuned so neighbours keep at least .15 clear and the
 // IT desk stands beside the zoo gate, not in front of it (Director 04:50 UTC).
-const STN = { esports: { off: .6, slide: -.22, s: .65, cx: 0 }, zootampa: { off: .65, slide: -.08, s: .55, cx: -.255 },
-  itpos: { off: .55, slide: .24, s: .72, cx: .09 }, credentials: { off: .5, slide: .14, s: .8, cx: 0 }, contact: { off: .45, slide: 0, s: 1, cx: 0 } };
+const STN = { esports: { off: .6, s: .65, cx: 0, hw: .57 }, zootampa: { off: .65, s: .55, cx: -.255, hw: .86 },
+  itpos: { off: .55, s: .72, cx: .09, hw: .42 }, credentials: { off: .5, s: .8, cx: 0, hw: .42 }, contact: { off: .45, s: 1, cx: 0, hw: .12 } };
+const GAP = .3;   // lawn kept between neighbouring stations (review 22: 1.5 owl-widths or more)
 // What blocks the owl, in each model's local units (x, z, r): only the solid
 // parts, so the open stage and the turnstile lanes stay walkable.
 const STN_COLLIDE = {
@@ -181,15 +182,35 @@ export function careerStations(list = EXHIBITS) {
   const ring = {}; for (const e of list) if (e.isle === 'about') ring[e.id] = new THREE.Vector2(e.at[0], e.at[1]);
   if (!ring.itpos) return { ...LEGACY };   // path not laid yet: round 2 spots
   if (!ring.credentials && ring.resume) ring.credentials = ring.resume.clone();
-  const ids = CAREER.filter(k => ring[k]), out = {};
+  const ids = CAREER.filter(k => ring[k]), out = {}, base = {};
   ids.forEach((k, i) => {
     const p = ring[k], a = ring[ids[Math.max(0, i - 1)]], b = ring[ids[Math.min(ids.length - 1, i + 1)]];
     const t = b.clone().sub(a); if (t.lengthSq() < 1e-6) t.set(1, 0); t.normalize();
-    let n = new THREE.Vector2(-t.y, t.x); if (n.y > 0) n.negate();   // away from the camera side
-    const c = STN[k], q = p.clone().addScaledVector(n, c.off).addScaledVector(t, c.slide); if (q.length() > EDGE) q.setLength(EDGE);
+    // Stations stand on the path's inner side, toward the home tree the path
+    // circles (review 22: a clock face round the tree), so they face out to
+    // the path and the camera and never hang off the rim.
+    const n = new THREE.Vector2(-t.y, t.x); if (n.dot(TREE.clone().sub(p)) < 0) n.negate();
+    base[k] = { p, t, n, q: p.clone().addScaledVector(n, STN[k].off) };
+  });
+  // Neighbours too close? Each station is a segment along its own width
+  // (hw x scale, turned to face the path); keep GAP of lawn plus a little for
+  // depth between neighbouring segments, sliding the pair apart along the path.
+  const seg = k => { const { q, n } = base[k], ax = new THREE.Vector2(-n.y, n.x), h = STN[k].hw * STN[k].s; return [q.clone().addScaledVector(ax, -h), q.clone().addScaledVector(ax, h)]; };
+  const dps = (p, [a, b]) => { const ab = b.clone().sub(a), u = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq())); return p.distanceTo(a.clone().addScaledVector(ab, u)); };
+  for (let pass = 0; pass < 8; pass++) for (let i = 0; i + 1 < ids.length; i++) {
+    const A = base[ids[i]], B = base[ids[i + 1]], sa = seg(ids[i]), sb = seg(ids[i + 1]);
+    const d = Math.min(...sa.map(p => dps(p, sb)), ...sb.map(p => dps(p, sa))), need = GAP + .15;
+    if (d >= need) continue;
+    // slide each along its own width (parallel to its front), away from the
+    // other, so neither moves toward its ring
+    const push = (need - d) / 2 + .01, away = (X, Y) => { const ax = new THREE.Vector2(-X.n.y, X.n.x); return ax.dot(X.q.clone().sub(Y.q)) < 0 ? ax.negate() : ax; };
+    const da = away(A, B), db = away(B, A); A.q.addScaledVector(da, push); B.q.addScaledVector(db, push);
+  }
+  for (const k of ids) {
+    const { p, n, q } = base[k], c = STN[k], lim = EDGE - c.hw * c.s * .6; if (q.length() > lim) q.setLength(lim);
     const ry = Math.atan2(-n.x, -n.y);   // local +x then runs along (cos ry, -sin ry)
     out[k] = { x: q.x - c.s * c.cx * Math.cos(ry), z: q.y + c.s * c.cx * Math.sin(ry), ry, s: c.s, ring: [p.x, p.y] };
-  });
+  }
   return out;
 }
 const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
