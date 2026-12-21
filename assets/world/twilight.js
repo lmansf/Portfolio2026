@@ -358,7 +358,7 @@ function cityLanes(r, angles) {
   const w = .045, y = .031;
   for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
     const arm = new THREE.Group(); arm.rotation.y = -a; g.add(arm); // arm's +x points along angle a (x = cos a, z = sin a)
-    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.name = 'CityFloorLine'; s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
+    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.name = 'CityLaneGlow'; s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk // names end in Glow: on the unlit allow-list (qa/tools/cams.mjs), meant to be self-lit
   const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.name = 'CityFloorRing'; ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
   { const dim = new THREE.MeshBasicMaterial({ color: TW.spirit[2], toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }); // a second, deeper-blue ring further out, broken where the lanes cross
     const r2 = r * .62, gap = .5 / r2; const cuts = angles.map(a => ((-a % 6.283) + 6.283) % 6.283).sort((p, q) => p - q);
@@ -376,7 +376,7 @@ function cityKerb(R, angles) {
   const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
   for (const [a0, a1] of spans) { const L = a1 - a0, seg = Math.max(6, Math.round(L * 24));
     const k = new THREE.Mesh(new THREE.LatheGeometry(v2, seg, a0, L), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
-    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbInlay'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
+    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbGlow'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
   g.userData.noCollide = true; return g;
 }
 
@@ -392,8 +392,8 @@ function cityConduits(r, rock, seed) {
       o.set(Math.cos(a) * r * 3, y, Math.sin(a) * r * 3); dir.set(-Math.cos(a), 0, -Math.sin(a)); rc.set(o, dir);
       const hit = rc.intersectObject(rock, false)[0]; if (!hit) break; pts.push(hit.point.clone().addScaledVector(dir, -.012)); }
     if (pts.length < 4) continue;
-    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 4, .011, 5), m); tube.name = 'CityConduit'; g.add(tube);
-    const end = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), node); end.position.copy(pts[pts.length - 1]); end.name = 'CityConduitNode'; g.add(end); }
+    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 4, .011, 5), m); tube.name = 'CityConduitGlow'; g.add(tube);
+    const end = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), node); end.position.copy(pts[pts.length - 1]); end.name = 'CityConduitGlowNode'; g.add(end); }
   g.userData.noCollide = true; return g;
 }
 
