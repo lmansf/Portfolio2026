@@ -113,11 +113,11 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
       eye.position.copy(m.position).sub(HO);
       const e = m.clone(); e.position.set(0, 0, 0); e.material = m.material.clone(); e.material.roughness = .15; eye.add(e);
       // Catchlights sit on the lens surface (light from the upper left).
-      add(eye, new THREE.SphereGeometry(.055, 12, 8), hl, -.06, .07, s < 0 ? .025 : .052, 1, 1, .45);
-      add(eye, new THREE.SphereGeometry(.024, 12, 8), hl, .05, -.04, s < 0 ? .079 : .059, 1, 1, .45);
+      add(eye, new THREE.SphereGeometry(.075, 12, 8), hl, -.08, .1, s < 0 ? -.036 : .045, 1, 1, .45);
+      add(eye, new THREE.SphereGeometry(.034, 12, 8), hl, .075, -.055, s < 0 ? .089 : .024, 1, 1, .45);
       // Lid: a soft cream cap that rolls down over the lens to blink.
       const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
-      add(lidPivot, new THREE.SphereGeometry(.18, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM, 0, 0, .01, 1, 1.02, .62);
+      add(lidPivot, new THREE.SphereGeometry(.275, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM, 0, 0, .01, 1, 1.02, .62);
       lidPivot.rotation.x = -1.5; lids.push(lidPivot);
     } else {
       eye.position.set(s * .25, .04, .74);
