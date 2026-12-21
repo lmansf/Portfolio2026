@@ -14,28 +14,28 @@ export const EXHIBITS = [
   // Data work (hub): the featured three at Characters & Props' CITY_META spots in
   // front of their towers, Member Segmentation at the kiosk ('more'), the rest
   // along the plaza's open south side (agreed on needs.md, QA-24).
-  { id: 'fraud', isle: 'data', at: [.35, -.3], title: 'Fraud Detection Pipeline', tag: 'Retired',
+  { id: 'fraud', isle: 'data', at: [.35, -.25], title: 'Fraud Detection Pipeline', tag: 'Retired',
     text: 'Ran Oct 14 to Nov 23, 2026, now retired. Its real-time model scored every simulated webstore checkout as it landed in Supabase and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. The big screen on the tower plays its data.',
     links: [['Final numbers', '/live'], ['Project details', '/projects#fraud'], ['GitHub', 'https://github.com/lmansf/fraud-detection-pipeline']] },
-  { id: 'quack-query', isle: 'data', at: [-1.215, .085], title: 'Quack Query', tag: 'Live',
+  { id: 'quack-query', isle: 'data', at: [-1.2, -.2], title: 'Quack Query', tag: 'Live',
     text: 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.',
     links: [['Open the app', 'https://quack-query.vercel.app'], ['GitHub', 'https://github.com/lmansf/Quack-Query']] },
-  { id: 'attendance', isle: 'data', at: [1.372, .151], title: 'Attendance Forecasting', tag: '2026',
+  { id: 'attendance', isle: 'data', at: [1.45, -.05], title: 'Attendance Forecasting', tag: '2026',
     text: 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.',
     links: [['GitHub', 'https://github.com/lmansf/Attendance-Projections'], ['Project details', '/projects#attendance']] },
-  { id: 'rfm', isle: 'data', at: [-.856, 1.645], title: 'Member Segmentation (RFM)', tag: '',
+  { id: 'rfm', isle: 'data', at: [-.95, 1.7], title: 'Member Segmentation (RFM)', tag: '',
     text: 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.',
     links: [['Open the dashboard', 'https://member-segmentation-analysis.vercel.app'], ['GitHub', 'https://github.com/lmansf/Member-Segmentation-Analysis']] },
-  { id: 'usl', isle: 'data', at: [1.15, .95], title: 'USL Attendance Forecasting', tag: '',
+  { id: 'usl', isle: 'data', at: [1.95, 1.4], title: 'USL Attendance Forecasting', tag: '',
     text: 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw, staging, marts).',
     links: [['GitHub', 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'], ['Project details', '/projects#usl']] },
-  { id: 'nowcast', isle: 'data', at: [-.3, 1.0], title: 'Attendance Nowcast', tag: '',
+  { id: 'nowcast', isle: 'data', at: [-2.3, -.45], title: 'Attendance Nowcast', tag: '',
     text: 'A Kalman-filter nowcast of daily theme-park attendance: predict from yesterday’s state, then correct with today’s partial signals, weighting each by its uncertainty.',
     links: [['GitHub', 'https://github.com/lmansf/Attendance-Nowcast'], ['Project details', '/projects#nowcast']] },
-  { id: 'roll-call', isle: 'data', at: [1.5, 1.4], title: 'Roll Call', tag: '',
+  { id: 'roll-call', isle: 'data', at: [1.35, -1.75], title: 'Roll Call', tag: '',
     text: 'A daily manatee-count pipeline for Blue Spring State Park, built around its data-quality layer: freshness, volume, distribution, and cross-source checks that quarantine suspect observations.',
     links: [['GitHub', 'https://github.com/lmansf/Manatee-Role-Call'], ['Project details', '/projects#roll-call']] },
-  { id: 'owl-park-pipeline', isle: 'data', at: [.3, 2.0], title: 'Owl Park Data Architecture', tag: 'Archived',
+  { id: 'owl-park-pipeline', isle: 'data', at: [-1.0, -2.05], title: 'Owl Park Data Architecture', tag: 'Archived',
     text: 'The first Owl Park: a simulated ticket-sales ecosystem where agents role-played customers, Supabase stored the orders, Microsoft Fabric modeled them medallion-style, and Power BI turned them into dashboards.',
     links: [['Architecture diagram', '/owl-park'], ['Project details', '/projects#owl-park-pipeline']] },
   // Games & software: inside the hollow oak, one per alcove (Characters & Props'
@@ -230,19 +230,19 @@ export function createExhibits(opts) {
     if (openEx) { if (!openOwl) openOwl = openAt.copy(owlPos); else if (Math.hypot(openAt.x - owlPos.x, openAt.z - owlPos.z) > 1.2) close(); }
 
     // Name tags: on the island you're on, within range, facing the camera.
-    // Closest first; a tag that would sit on top of a closer one shrinks to a
-    // dot, so the four oak alcoves don't stack (Art Director review 05).
+    // Closest first; only the three nearest tags on this island show, and one
+    // that would sit on top of a closer tag stays hidden (Art Director
+    // reviews 05 and 09: no stacked labels, no stray dots).
     const w = wrap.clientWidth, h = wrap.clientHeight, placed = [];
     for (const e of list) e.d = e.world.distanceTo(owlPos);
     for (const e of [...list].sort((a, b) => a.d - b.d)) {
       const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d;
       v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera);
-      const show = onIsle && v.z < 1 && d < TAG_RANGE && e !== openEx;
-      const op = show ? Math.min(1, (TAG_RANGE - d) / 1.5) : 0;
       const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
-      let far = d > TAG_FULL && e !== nearest;
-      if (op > 0 && !far && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) far = true;
-      if (op > 0 && !far) placed.push([x, y]);
+      let show = onIsle && v.z < 1 && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
+      if (show && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) show = false;
+      if (show) placed.push([x, y]);
+      const op = show ? Math.min(1, (TAG_RANGE - d) / 1.5) : 0, far = false;
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
       e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', far); e.tagEl.classList.toggle('seen', e.seen);
       if (op > 0) e.tagEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
