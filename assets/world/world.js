@@ -459,6 +459,20 @@ export function init(root) {
   // Around big buildings: if the straight walk to a project passes through a
   // collider (the data city's HQ, say), go via a point beside it first, on the
   // side the line already leans to (round 2: the owl got stuck behind the HQ).
+  // Overlapping footprint circles of one object (the tinker desk's middle and
+  // ends) are walked round as one: their enclosing circle.
+  const clusterCache = [];
+  function clusters(i) {
+    if (clusterCache[i]) return clusterCache[i];
+    const cs = colliders[i].filter(c => c[2] >= .14), used = new Set(), out = [];
+    for (let k = 0; k < cs.length; k++) { if (used.has(k)) continue; const grp = [cs[k]]; used.add(k);
+      for (let changed = true; changed;) { changed = false; for (let j = 0; j < cs.length; j++) { if (used.has(j)) continue;
+        if (grp.some(c => Math.hypot(c[0] - cs[j][0], c[1] - cs[j][1]) < c[2] + cs[j][2] - .05)) { grp.push(cs[j]); used.add(j); changed = true; } } }
+      if (grp.length === 1) { out.push(grp[0]); continue; }
+      let x = 0, z = 0; for (const c of grp) { x += c[0]; z += c[1]; } x /= grp.length; z /= grp.length; let r = 0; for (const c of grp) r = Math.max(r, Math.hypot(c[0] - x, c[1] - z) + c[2]);
+      out.push([x, z, r]); }
+    return (clusterCache[i] = out);
+  }
   function aroundRoute(e) {
     const i = e.group.userData.i; if (i !== cur || e.isle === 'oak') return [];
     const g = isles[i], b = new THREE.Vector3(e.at[0], 0, e.at[1]), pts = [];
@@ -466,7 +480,7 @@ export function init(root) {
     for (let step = 0; step < 2; step++) { // up to two detours (the career island has its own ring route)
       const ab = b.clone().sub(a); const L = ab.length(); if (L < .3) break; ab.divideScalar(L);
       let best = null, bt = 1e9;
-      for (const [cx, cz, cr] of colliders[i]) { if (cr < .14) continue;
+      for (const [cx, cz, cr] of clusters(i)) { if (cr < .14) continue;
         const tc = (cx - a.x) * ab.x + (cz - a.z) * ab.z; if (tc < 0 || tc > L) continue;
         const px = a.x + ab.x * tc, pz = a.z + ab.z * tc, dd = Math.hypot(px - cx, pz - cz);
         if (dd < cr + .2 && tc < bt) { bt = tc; best = [cx, cz, cr, px, pz, dd]; } }
@@ -474,7 +488,13 @@ export function init(root) {
       const [cx, cz, cr, px, pz, dd] = best; let nx = px - cx, nz = pz - cz;
       if (dd < 1e-3) { nx = -ab.z; nz = ab.x; if (nx * -cx + nz * -cz < 0) { nx = -nx; nz = -nz; } } // dead centre: pass on the plaza side
       const nl = Math.hypot(nx, nz); nx /= nl; nz /= nl;
-      a = new THREE.Vector3(cx + nx * (cr + .45), 0, cz + nz * (cr + .45)); pts.push(g.localToWorld(a.clone()));
+      // Take the side whose detour spot is clear of every other footprint and
+      // inside the rim; if neither is, the nearer side as before.
+      const R = g.userData.def.r * .86, spot = (sx, d) => [cx + sx * nx * (cr + d), cz + sx * nz * (cr + d)];
+      const clearAt = ([x, z]) => Math.hypot(x, z) < R && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
+      let pick = null; for (const d of [.45, .32, .6]) { for (const sx of [1, -1]) { const q = spot(sx, d); if (clearAt(q)) { pick = q; break; } } if (pick) break; }
+      if (!pick) pick = spot(1, .45);
+      a = new THREE.Vector3(pick[0], 0, pick[1]); pts.push(g.localToWorld(a.clone()));
     }
     return pts;
   }
@@ -859,6 +879,12 @@ export function init(root) {
   // The stream receivers stand on each island's rim (added with the streams,
   // outside the dress group the scan above walks): give each its .15 post.
   isles.forEach((g, i) => { const rc = g.userData.receiver; if (rc) colliders[i].push([rc.position.x, rc.position.z, .15 * rc.scale.x]); });
+  // The esports stage: its floor is walkable, but the raised parts (desk,
+  // screen frame, riser) only had small circles, so the lap walked through
+  // them. Cover the raised part (above .08) with one circle.
+  isles.forEach((g, i) => { const st = g.getObjectByName('EsportsCorner'); if (!st) return; g.updateMatrixWorld(true); const v = new THREE.Vector3(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    st.traverse(o => { if (!o.isMesh || !/Static$/.test(o.name)) return; const pos = o.geometry.attributes.position; for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld); g.worldToLocal(v); if (v.y > .08 && v.y < .6) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } } });
+    if (x1 > x0) colliders[i].push([(x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 * .85]); });
   // The tinker desk is a long board set at a slant: one circle at its middle
   // left its ends open, so the owl walked under the top (lap check). Add a
   // circle near each end of the middle plank, in island space.
