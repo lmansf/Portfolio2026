@@ -136,7 +136,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
       near = Math.min(1, .35 + Math.max(0, k - 1) / 1.6); } // and shorter there, so rings and the owl stay in view
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
     m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall * near, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
-    m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15 + bright * .08, .86 + sr() * .1 + bright * .3)); }
+    m.setColorAt(k++, col.setHSL(.47 + bright * .015 + (sr() - .5) * .03, .25 + sr() * .15 - bright * .04, .86 + sr() * .1 + bright * .18)); }
   m.count = k; m.receiveShadow = true; m.instanceColor.needsUpdate = true; return m;
 }
 

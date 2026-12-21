@@ -13,7 +13,7 @@ import { makeBloom, burst } from './fx.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, crow as cpCrow, goose as cpGoose } from './props.js';
+import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver } from './props.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed } from './twilight.js';
 
 const ISLANDS = [
@@ -199,7 +199,7 @@ function dress(def) {
   const g = new THREE.Group(), id = def.id, r = def.r;
   const perch = new THREE.Vector3(0, 0, 0);
   if (id === 'about') {
-    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-.5, 0, -.5); g.add(t); g.userData.nest = t.userData.nest; g.userData.homeTree = t;
+    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open g.userData.nest = t.userData.nest; g.userData.homeTree = t;
     const gt = gate(); gt.scale.setScalar(.62); gt.position.set(1.05, 0, -.35); gt.rotation.y = -.5; g.add(gt); g.userData.gate = gt;
     for (let i = 0; i < 2; i++) { const f = flamingo(); f.scale.setScalar(.75); f.position.set(-1.25 + i * .3, 0, .75 + i * .15); f.rotation.y = 1.2 + i; g.add(f); }
     const pb = postbox(); pb.position.set(.6, 0, 1.05); pb.scale.setScalar(1.1); g.add(pb); g.userData.pb = pb;
@@ -207,7 +207,7 @@ function dress(def) {
     const stump = mesh(new THREE.CylinderGeometry(.16, .2, .25, 9), M(C.bark), .35, .12, .35); g.add(stump);
     const l = twLantern(true); l.position.set(1.4, 0, .5); g.add(l);
     perch.set(.35, .25, .35);
-    scatter(g, r, 8, [[-.5, -.5, 1], [1.05, -.35, .9], [-1.1, .8, .5], [.6, 1.05, .4], [-.35, 1.25, .4], [.35, .35, .4], [1.4, .5, .3]], 'about');
+    scatter(g, r, 8, [[-1.36, -1.36, 1], [1.05, -.35, .9], [-1.1, .8, .5], [.6, 1.05, .4], [-.35, 1.25, .4], [.35, .35, .4], [1.4, .5, .3]], 'about');
     stones(g, [[-.9, 1.6], [-.2, .9], [.3, .4], [1.2, -.1], [2.1, -.6]]);
   } else if (id === 'data') {
     // A lantern-lit data city: stone towers and halls whose walls carry live
@@ -358,7 +358,7 @@ export function init(root) {
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1 : 0)); // career island: a short open lawn (review 14)
+    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0)); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -385,22 +385,31 @@ export function init(root) {
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
   }
   // Data streams: from the hub's tower to every other island, flowing.
-  const streamEnds = [];
-  const streamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.85,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.18 + a*.8)*edge); }' });
+  // Each lands in a receiver (C&P's StreamReceiver: plinth, brass ring, soft
+  // glow in the island's accent) at the island's rim on the side facing the
+  // hub, about .86 r out, so it never crosses the walkable middle or the hero
+  // cameras (QA-33, review 27). The last 10% fades into the receiver, and the
+  // tube's ends follow the hub and the island as they bob (vertex shader).
+  const streams = [];
+  const streamVS = 'uniform float s0; uniform float s1; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.y += mix(s0, s1, smoothstep(0., 1., uv.x)); gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }';
+  const streamFS = 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.14 + a*.6)*edge); }';
+  const streamT = { value: 0 }, streamMat = { uniforms: { t: streamT } }; // shared clock (kept as streamMat for the render loop)
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
-  for (const d of ISLANDS.slice(1)) {
-    // Land the stream at the island's rim on the hub's side (QA-33), not over
-    // its centre where its light streak crossed the hero shots.
-    const c0 = new THREE.Vector3(...d.pos), toHub = new THREE.Vector3(hubTop.x - c0.x, 0, hubTop.z - c0.z).normalize();
-    const end = c0.clone().addScaledVector(toHub, d.r * .9).add(new THREE.Vector3(0, .35, 0));
+  ISLANDS.forEach((d, i) => { if (i === 0) return;
+    const g = isles[i]; g.updateMatrixWorld(true);
+    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = d.r * .86 / (g.scale.x || 1);
+    let end;
+    const rc = streamReceiver(d.id);
+    if (rc) {
+      rc.position.set(hl.x * rimR, 0, hl.z * rimR); rc.rotation.y = Math.atan2(-hl.x, -hl.z); // ring faces the island centre
+      g.add(rc); g.updateMatrixWorld(true); g.userData.receiver = rc;
+      end = (rc.userData.port || rc).getWorldPosition(new THREE.Vector3());
+    } else end = g.localToWorld(new THREE.Vector3(hl.x * rimR, .7, hl.z * rimR));
     const mid = hubTop.clone().lerp(end, .5); mid.y += 2.2 + hubTop.distanceTo(end) * .12;
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .045, 6), streamMat));
-    // End: a small soft cyan glow in place of the old unlit cream ball (QA-33),
-    // fading out within about 1.5 of the camera.
-    if (typeof FX.wisp === 'function') { const w = FX.wisp('data', .26); w.position.copy(end); w.userData.op = .6; w.material.opacity = .6; scene.add(w); streamEnds.push(w); }
-  }
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
+  });
   // Clouds below and among the islands.
   const clouds = [];
   for (let i = 0; i < 18; i++) {
@@ -463,7 +472,7 @@ export function init(root) {
   // Career island: the stations stand inside a ring of paths round the home
   // tree, so walk round that ring (outside the stations) rather than straight
   // across, in steps of about 30 degrees the short way round (review 22).
-  const CAREER_TREE = new THREE.Vector2(-.5, -.5);
+  const CAREER_TREE = new THREE.Vector2(-1.36, -1.36);
   function careerRoute(e) {
     const i = e.group.userData.i; if (i !== cur || e.isle !== 'about') return [];
     const g = isles[i], o = g.worldToLocal(owl.position.clone()), ht = g.userData.homeTree, T = ht ? new THREE.Vector2(ht.position.x, ht.position.z) : CAREER_TREE; // the tree's real spot (it may move, review 25)
@@ -1010,7 +1019,7 @@ export function init(root) {
     // Waterfall drops.
     fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
     fall.instanceMatrix.needsUpdate = true;
-    streamMat.uniforms.t.value = t; sway.value = t; for (const w of streamEnds) { const dc = w.position.distanceTo(camera.position); w.material.opacity = w.userData.op * (.75 + .25 * Math.sin(t * 2 + w.position.x)) * Math.min(1, Math.max(0, (dc - .6) / .9)); } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    streamMat.uniforms.t.value = t; sway.value = t; for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; } if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     islets.forEach(g => { g.position.y = g.userData.base + Math.sin(t * .5 + g.userData.phase) * .15; });
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     birds.forEach(b => { const u = b.userData, a = t * u.s + u.p; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t + u.p) * .3, Math.sin(a) * u.r); b.lookAt(Math.cos(a + .1) * u.r, u.h, Math.sin(a + .1) * u.r); b.scale.y = 1 + Math.sin(t * 9 + u.p) * .6; });
@@ -1067,7 +1076,7 @@ export function init(root) {
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
-        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN });
+        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors }); // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
       });
     }));

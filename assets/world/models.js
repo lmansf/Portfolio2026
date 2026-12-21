@@ -24,7 +24,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
     // trees.glb: the big oak and home tree; nature.glb: island undersides,
     // scatter trees, bushes and rocks (Environments). Loaded side by side.
     const [g, n] = await Promise.all([L.loadAsync(u('trees.glb')).catch(() => L.loadAsync(u('trees.json'))), L.loadAsync(u('nature.glb')).catch(() => null)]);
-    for (const s of [g, n]) if (s) s.scene.traverse(o => { if (o.isMesh) { o.material.roughness = .9; o.material.metalness = 0; o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(o.material, /^IslandBase/.test(o.name) ? .42 : /^Workshop/.test(o.name) ? .05 : .3); MODELS[o.name] = o; } });
+    for (const s of [g, n]) if (s) s.scene.traverse(o => { if (o.isMesh) { o.material.roughness = .9; o.material.metalness = 0; o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(o.material, /^IslandBase/.test(o.name) ? .42 : /^Workshop/.test(o.name) ? .05 : /^Home/.test(o.name) ? .5 : .3); MODELS[o.name] = o; } });
   } catch (e) { /* fall back to code-built trees */ }
 }
 export const model = name => { const m = MODELS[name]; if (!m) return null; const c = m.clone(); return c; };
