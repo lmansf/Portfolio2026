@@ -48,21 +48,23 @@ export const TEX = {
     for (let i = 0; i < 40; i++) { x.strokeStyle = sr() < .5 ? cols[2] : cols[0]; x.globalAlpha = .3; x.lineWidth = 1 + sr() * 2; const px = sr() * w; x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + 6, h * .3, px - 6, h * .6, px + 3, h); x.stroke(); } x.globalAlpha = 1; })),
   // Greyscale brushwork laid over the painted rock undersides (their colour is
   // in vertex colours): broad horizontal strokes, chips and cracks.
-  rockDetail: () => once('rockDetail', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, w, h);
-    strokes(x, w, h, ['#ffffff', '#c4c4c4', '#d6d6d6'], 140, 46, 8, .35);
-    for (let i = 0; i < 40; i++) { x.strokeStyle = '#a8a8a8'; x.globalAlpha = .35; x.lineWidth = 1 + sr() * 1.5; const x0 = sr() * w, y0 = sr() * h; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (sr() - .5) * 10, y0 + 8 + sr() * 14); x.stroke(); }
+  // Brush detail over the painted rock (multiplied): horizontal strata grain,
+  // a few chisel marks and dark hairline cracks, so a big face never reads as one flat plane.
+  rockDetail: () => once('rockDetail', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#e2e2e2'; x.fillRect(0, 0, w, h);
+    strokes(x, w, h, ['#ffffff', '#b4b4b4', '#d2d2d2', '#c2c2c2'], 220, 56, 9, .55);
+    for (let i = 0; i < 26; i++) { const y = sr() * h; x.strokeStyle = sr() < .5 ? '#9c9c9c' : '#f4f4f4'; x.globalAlpha = .45; x.lineWidth = 1 + sr() * 2.5; x.beginPath(); x.moveTo(0, y); for (let k = 1; k <= 8; k++) x.lineTo(k * w / 8, y + (sr() - .5) * 6); x.stroke(); } // grain
+    for (let i = 0; i < 60; i++) { x.strokeStyle = '#8a8a8a'; x.globalAlpha = .55; x.lineWidth = .8 + sr() * 1.4; const x0 = sr() * w, y0 = sr() * h; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (sr() - .5) * 8, y0 + 6 + sr() * 12); x.lineTo(x0 + (sr() - .5) * 12, y0 + 14 + sr() * 16); x.stroke(); } // cracks
     x.globalAlpha = 1; })),
-  // Future paving for the data city: smooth lavender-slate slabs, soft bevels,
-  // thin cool seams, an occasional lit inlay. No cobbles under a future city.
-  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = TW.stone[1]; x.fillRect(0, 0, w, h);
-    const S = 64; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const px = c * S + 2, py = r * S + 2, k = sr();
-      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .3 ? '#b0a9c8' : '#9a93b4'); g.addColorStop(1, k < .3 ? '#8a83a8' : TW.stone[1]); // about 40% lighter than r2: the baked plaza light multiplies it down to stone shadow (Tech Art ask)
-      x.fillStyle = g; x.beginPath(); x.roundRect(px, py, S - 4, S - 4, 6); x.fill();
-      x.strokeStyle = 'rgba(184,178,201,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px + 4, py + 3); x.lineTo(px + S - 9, py + 3); x.stroke(); }
-    strokes(x, w, h, ['#7c7598', '#5a5478'], 60, 40, 6, .12);
-    x.strokeStyle = 'rgba(127,214,239,.31)'; x.lineWidth = 1.2; // seams ~30% dimmer than the screens' cyan
-    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S, 0); x.lineTo(i * S, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S); x.lineTo(w, i * S); x.stroke(); }
-    x.fillStyle = 'rgba(127,214,239,.38)'; x.fillRect(S * 2 + 10, S + 30, S - 24, 3); x.fillRect(S + 30, S * 3 + 12, 3, S - 28); }, [6, 6])),
+  // Future paving for the data city: big dark slate slabs (2.5x the r2 size),
+  // hairline seams, no grout; light lanes are separate meshes (cityLanes).
+  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#3e3a54'; x.fillRect(0, 0, w, h);
+    const S = 128; for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) { const px = c * S, py = r * S, k = sr();
+      const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .4 ? '#56526e' : '#504c68'); g.addColorStop(1, k < .4 ? '#46425e' : '#403c58'); // the baked plaza light and the grade bring this to about #2c2844 to #34294b
+      x.fillStyle = g; x.fillRect(px + 1, py + 1, S - 1, S - 1);
+      x.strokeStyle = 'rgba(184,178,201,.12)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px + 3, py + 2.5); x.lineTo(px + S - 4, py + 2.5); x.stroke(); }  // a faint lit bevel on each slab's top edge
+    strokes(x, w, h, ['#504c6a', '#302d44'], 50, 60, 8, .1);
+    x.strokeStyle = 'rgba(28,26,48,.8)'; x.lineWidth = 1; // hairline seams
+    for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * S + .5, 0); x.lineTo(i * S + .5, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S + .5); x.lineTo(w, i * S + .5); x.stroke(); } }, [2.4, 2.4])),
   // Earth band under the turf: dark violet soil, root threads, a few pebbles.
   soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.wood[1]); g.addColorStop(.5, '#3e3040'); g.addColorStop(1, TW.wood[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
     strokes(x, w, h, [TW.wood[1], '#4a3d5e', TW.bark[1]], 110, 26, 5, .4);
@@ -104,7 +106,7 @@ function clumpTexture() {
     x.fillStyle = g; x.beginPath(); x.moveTo(bx - wd, W); const tw = wd * .75; x.bezierCurveTo(bx - wd * .8 + lean * .25, W - h * .45, bx + lean * .75 - wd * .6, W - h * .82, bx + lean - tw, W - h + tw);
     x.quadraticCurveTo(bx + lean, W - h - tw * .6, bx + lean + tw, W - h + tw);
     x.bezierCurveTo(bx + lean * .75 + wd * .6, W - h * .82, bx + wd * .8 + lean * .25, W - h * .45, bx + wd, W); x.closePath(); x.fill(); };
-  const back = ['#2f7a6a', '#3f8a78', '#5aa58c'], front = ['#357f6e', '#4a9a85', TW.grass[0]]; // inside the grass ramp: root no darker than the turf, tip no lighter than its light step
+  const back = ['#2f7a6a', '#3a8574', '#4a9a85'], front = ['#2f7a6a', '#3f8a78', '#58a28a']; // inside the grass ramp, tips held off mint toward #2f7a6a (review 12)
   for (let i = 0; i < 5; i++) { const k = (i + .5) / 5 - .5; blade(W / 2 + k * 46 + (sr() - .5) * 6, 62 + sr() * 30, k * 54 + (sr() - .5) * 10, 8 + sr() * 2.5, back); }
   for (let i = 0; i < 4; i++) { const k = (i + .5) / 4 - .5; blade(W / 2 + k * 38 + (sr() - .5) * 6, 78 + sr() * 30 - Math.abs(k) * 30, k * 46 + (sr() - .5) * 10, 9.5 + sr() * 2.5, front); }
   // a soft light catch along the tips
@@ -118,7 +120,7 @@ export function grassField(r, n, avoid = [], inner = 0) {
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push((u * 2 - 1) * cx, v * .19, (u * 2 - 1) * cz); U.push(u, v); N.push(0, 1, 0); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
-  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .3, alphaToCoverage: true });
+  const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: '#2f7a6a', emissiveIntensity: .22, alphaToCoverage: true });
   mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); sh.uniforms.uT = sway; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vec4 wp = modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
 float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
@@ -273,7 +275,8 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
   const band = add(g, bg, PM('soil', { emissive: '#ffffff', emissiveIntensity: .35, emissiveMap: TEX.soil().map })); band.castShadow = false; // painted soil keeps its colour in shade
-  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true; }
+  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
+    g.add(cityLanes(r, opts.lanes || [])); }
   const base = model(Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA');
   if (base) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
@@ -288,6 +291,19 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   if (opts.path) { const w = wornPath(r, opts.path); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
   return g;
+}
+
+// ── City light lanes: thin cyan strips set into the plaza along the walk
+// paths (one radial lane per angle in `angles`, toward each bridge) and a ring
+// round the HQ. Unlit and under the bloom threshold, so they read as inlays.
+function cityLanes(r, angles) {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(TW.spirit[1]).multiplyScalar(.55), polygonOffset: true, polygonOffsetFactor: -3 });
+  const w = .035, y = .031;
+  for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
+    const arm = new THREE.Group(); arm.rotation.y = -a; g.add(arm); // arm's +x points along angle a (x = cos a, z = sin a)
+    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
+  g.userData.noCollide = true; return g;
 }
 
 // ── A worn turf path: bare earth with soft grassy edges and a few flat
