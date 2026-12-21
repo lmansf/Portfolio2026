@@ -131,7 +131,8 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
   for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), x = Math.cos(ang) * d, z = Math.sin(ang) * d;
-    if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
+    { let k = 9; for (const [ax, az, ar] of avoid) k = Math.min(k, Math.hypot(x - ax, z - az) / ar);
+      if (k < 1 || (k < 1.7 && sr() > (k - 1) / .7)) continue; } // clear inside, thinning out over the next 70% so paths and pools have soft edges
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
     m4.compose(v.set(x, 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
     m.setColorAt(k++, col.setHSL(.47 + (sr() - .5) * .03, .25 + sr() * .15, .86 + sr() * .1)); }
@@ -142,7 +143,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
 export function twTree(s = 1) {
   const g = new THREE.Group();
   { const kind = sr() < .6 ? 'TreeA' : 'TreeB', tr = model(kind + 'Trunk'), cn = model(kind + 'Crown'); // Blender models (nature.glb)
-    if (tr && cn) { g.add(tr, cn); g.rotation.y = sr() * 6.28; g.scale.setScalar(s * (kind === 'TreeA' ? 1 : .92)); g.userData.sway = sr() * 6; return g; } }
+    if (tr && cn) { g.add(tr, cn); const lb = model(kind + 'Limbs'); if (lb) g.add(lb); g.rotation.y = sr() * 6.28; g.scale.setScalar(s * (kind === 'TreeA' ? 1 : .92)); g.userData.sway = sr() * 6; return g; } }
   const c = new THREE.CatmullRomCurve3([[0, -.03, 0], [.04, .45, .02], [-.05, .9, -.02], [.04, 1.25, 0]].map(p => new THREE.Vector3(...p)));
   const geo = new THREE.TubeGeometry(c, 12, .15, 10), p = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < p.count; i++) { const k = uv.getX(i), cp = c.getPoint(k), f = 1.3 - k * .7 + (k < .12 ? (.12 - k) * 4 : 0); p.setX(i, cp.x + (p.getX(i) - cp.x) * f); p.setZ(i, cp.z + (p.getZ(i) - cp.z) * f); }
