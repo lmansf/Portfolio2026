@@ -26,7 +26,7 @@ export const EXHIBITS = [
   { id: 'rfm', isle: 'data', at: [-.856, 1.645], title: 'Member Segmentation (RFM)', tag: '',
     text: 'Recency, frequency, and monetary segmentation of membership data, modeled in SQL and reported in Power BI, to turn one big member list into groups a marketing team can act on differently.',
     links: [['Open the dashboard', 'https://member-segmentation-analysis.vercel.app'], ['GitHub', 'https://github.com/lmansf/Member-Segmentation-Analysis']] },
-  { id: 'usl', isle: 'data', at: [.5, .9], title: 'USL Attendance Forecasting', tag: '',
+  { id: 'usl', isle: 'data', at: [.95, .85], title: 'USL Attendance Forecasting', tag: '',
     text: 'An XGBoost demand model on nine seasons of USL Championship matches, on a staged DuckDB warehouse (raw, staging, marts).',
     links: [['GitHub', 'https://github.com/lmansf/USL-ticketing-and-stadium-revenue-forecasting'], ['Project details', '/projects#usl']] },
   { id: 'nowcast', isle: 'data', at: [-.3, 1.0], title: 'Attendance Nowcast', tag: '',

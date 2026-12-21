@@ -785,7 +785,15 @@ export function init(root) {
   let down = null, hover = -1;
   function pick(e) {
     const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    ray.setFromCamera(ndc, camera); return ray.intersectObjects([...isles, ...bridges], true)[0];
+    ray.setFromCamera(ndc, camera); return ray.intersectObjects([...isles, ...bridges], true).find(h => !h.object.isPoints && !h.object.isLine && h.object.visible); // fireflies and hidden walls never block a tap
+  }
+  // Of the rings along the ray, take the one whose axis passes closest to it,
+  // so a ring behind another can still be clicked.
+  const axisPt = new THREE.Vector3();
+  function pickExhibit() {
+    let best = null, bd = 1e9;
+    for (const hit of ray.intersectObject(ex.hitMesh)) { const e = ex.byInstance(hit.instanceId); axisPt.copy(e.world); axisPt.y += .45; const d = ray.ray.distanceToPoint(axisPt); if (d < bd) { bd = d; best = { ...hit, distance: ray.ray.origin.distanceTo(axisPt) }; } }
+    return best;
   }
   function isleOf(o) { while (o && o.userData.i === undefined) o = o.parent; return o; }
   const coach = wrap.querySelector('.tw-coach');
@@ -811,15 +819,16 @@ export function init(root) {
     const rr = canvas.getBoundingClientRect();
     for (const m of minis) { m.o.getWorldPosition(v); v.project(camera); const sx = (v.x + 1) / 2 * rr.width, sy = (1 - v.y) / 2 * rr.height; if (Math.hypot(sx - (e.clientX - rr.left), sy - (e.clientY - rr.top)) < 70) startle(m, clock.elapsedTime); }
     const h = pick(e), g = h && isleOf(h.object); hover = g ? g.userData.i : -1;
-    const xh = ray.intersectObject(ex.hitMesh)[0];
+    const xh = pickExhibit();
     canvas.style.cursor = xh || (hover >= 0 && hover !== cur) ? 'pointer' : 'grab';
   });
   let lastDrag = 0;
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
     const d = down; down = null; if (!d || d.moved > 6) return;
-    const h = pick(e), xh = ray.intersectObject(ex.hitMesh)[0];
-    if (xh && (!h || xh.distance < h.distance + .4)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
+    const h = pick(e), xh = pickExhibit();
+    // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
+    if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
     if (!h) return;
     const say = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => toast.classList.remove('on'), 4500); };
     let o = h.object; while (o && o.parent && !(o.userData.egg === true || o.userData.lantern || o.userData.oakEgg || o.userData.mini)) o = o.parent;
@@ -970,7 +979,7 @@ export function init(root) {
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { owl, isles, ex, colliders, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow }; } };
+  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, go, walkToExhibit, flap, ground, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
