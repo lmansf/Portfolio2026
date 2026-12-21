@@ -1,9 +1,9 @@
 {
   "_about": "Written by scripts/data_run.py: one line per SQL source caption, for the trust badge beside it (assets/sql-source.js). Full detail is in run-log.json.",
-  "run_at": "2026-12-21T15:10:20Z",
+  "run_at": "2026-12-21T19:23:43Z",
   "pieces": {
     "now": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
       "passed": 4,
       "total": 4,
@@ -11,15 +11,15 @@
       "failed": []
     },
     "featured": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
-      "passed": 8,
-      "total": 8,
+      "passed": 10,
+      "total": 10,
       "table": "projects",
       "failed": []
     },
     "experience": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
       "passed": 6,
       "total": 6,
@@ -27,7 +27,7 @@
       "failed": []
     },
     "credentials": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
       "passed": 5,
       "total": 5,
@@ -35,7 +35,7 @@
       "failed": []
     },
     "toolkit": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
       "passed": 6,
       "total": 6,
@@ -43,18 +43,18 @@
       "failed": []
     },
     "projects-featured": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
-      "passed": 8,
-      "total": 8,
+      "passed": 10,
+      "total": 10,
       "table": "projects",
       "failed": []
     },
     "projects-more": {
-      "as_of": "2026-12-21T15:10:16Z",
+      "as_of": "2026-12-21T19:23:40Z",
       "max_hours": 36,
-      "passed": 8,
-      "total": 8,
+      "passed": 10,
+      "total": 10,
       "table": "projects",
       "failed": []
     },

@@ -1,20 +1,20 @@
 {
   "_about": "Written by scripts/data_run.py on every data run. latest is the newest run in full; history is the last 30 runs, newest first. /status and the SQL source trust badges read it.",
   "latest": {
-    "id": "2026-12-21T15:10:16Z",
-    "started_at": "2026-12-21T15:10:16Z",
-    "finished_at": "2026-12-21T15:10:20Z",
-    "seconds": 4.0,
-    "trigger": "nightly",
-    "commit": "8bd03bc",
+    "id": "2026-12-21T19:23:40Z",
+    "started_at": "2026-12-21T19:23:40Z",
+    "finished_at": "2026-12-21T19:23:43Z",
+    "seconds": 3.0,
+    "trigger": "after a merge",
+    "commit": "9eda8bc",
     "status": "passed",
-    "passed": 124,
-    "total": 124,
+    "passed": 126,
+    "total": 126,
     "sources": [
       {
         "name": "site_pages",
         "status": "ok",
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "detail": "Rebuilt the site tables from index.html and projects.html."
       },
       {
@@ -26,29 +26,29 @@
       {
         "name": "github",
         "status": "ok",
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "detail": "Pulled 300 public events and 70 public repositories."
       }
     ],
     "tables": {
       "projects": {
-        "as_of": "2026-12-21T15:10:16Z",
-        "rows": 12
+        "as_of": "2026-12-21T19:23:40Z",
+        "rows": 16
       },
       "experience": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "rows": 3
       },
       "skills": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "rows": 19
       },
       "credentials": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "rows": 3
       },
       "resume": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "rows": 1
       },
       "fraud_totals": {
@@ -88,11 +88,11 @@
         "rows": 9
       },
       "github_activity": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "rows": 16
       },
       "github_repos": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "rows": 70
       }
     },
@@ -102,19 +102,19 @@
         "node": "projects",
         "name": "every column is described",
         "status": "pass",
-        "detail": "11 columns described"
+        "detail": "12 columns described"
       },
       {
         "id": "projects.row_count",
         "node": "projects",
         "name": "at least 3 rows",
         "status": "pass",
-        "detail": "12 rows"
+        "detail": "16 rows"
       },
       {
         "id": "projects.not_null",
         "node": "projects",
-        "name": "no blanks in slug, title, eyebrow, year, summary",
+        "name": "no blanks in slug, title, eyebrow, year, category, summary",
         "status": "pass",
         "detail": "none blank"
       },
@@ -138,6 +138,20 @@
         "name": "status is one of active, archived",
         "status": "pass",
         "detail": "all expected"
+      },
+      {
+        "id": "projects.accepted_values_",
+        "node": "projects",
+        "name": "category is one of data, hardware, software",
+        "status": "pass",
+        "detail": "all expected"
+      },
+      {
+        "id": "projects.featured_projects_are_data_projects",
+        "node": "projects",
+        "name": "featured projects are data projects",
+        "status": "pass",
+        "detail": "holds"
       },
       {
         "id": "projects.exactly_three_featured_projects",
@@ -918,7 +932,7 @@
       {
         "id": "projects-more.matches_page",
         "node": "projects",
-        "name": "Projects: the SQL source for the more builds returns exactly what the page shows",
+        "name": "Projects: the SQL source for the more data builds returns exactly what the page shows",
         "status": "pass",
         "detail": "matches",
         "piece": "projects-more"
@@ -982,7 +996,7 @@
     ],
     "pieces": {
       "now": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "resume.documented",
@@ -992,7 +1006,7 @@
         ]
       },
       "featured": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "projects.documented",
@@ -1001,12 +1015,14 @@
           "projects.unique_slug",
           "projects.unique_title",
           "projects.accepted_values",
+          "projects.accepted_values_",
+          "projects.featured_projects_are_data_projects",
           "projects.exactly_three_featured_projects",
           "featured.matches_page"
         ]
       },
       "experience": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "experience.documented",
@@ -1018,7 +1034,7 @@
         ]
       },
       "credentials": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "credentials.documented",
@@ -1029,7 +1045,7 @@
         ]
       },
       "toolkit": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "skills.documented",
@@ -1041,7 +1057,7 @@
         ]
       },
       "projects-featured": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "projects.documented",
@@ -1050,12 +1066,14 @@
           "projects.unique_slug",
           "projects.unique_title",
           "projects.accepted_values",
+          "projects.accepted_values_",
+          "projects.featured_projects_are_data_projects",
           "projects.exactly_three_featured_projects",
           "projects-featured.matches_page"
         ]
       },
       "projects-more": {
-        "as_of": "2026-12-21T15:10:16Z",
+        "as_of": "2026-12-21T19:23:40Z",
         "max_hours": 36,
         "checks": [
           "projects.documented",
@@ -1064,6 +1082,8 @@
           "projects.unique_slug",
           "projects.unique_title",
           "projects.accepted_values",
+          "projects.accepted_values_",
+          "projects.featured_projects_are_data_projects",
           "projects.exactly_three_featured_projects",
           "projects-more.matches_page"
         ]
@@ -1179,6 +1199,15 @@
     }
   },
   "history": [
+    {
+      "id": "2026-12-21T19:23:40Z",
+      "finished_at": "2026-12-21T19:23:43Z",
+      "trigger": "after a merge",
+      "status": "passed",
+      "passed": 126,
+      "total": 126,
+      "failed": []
+    },
     {
       "id": "2026-12-21T15:10:16Z",
       "finished_at": "2026-12-21T15:10:20Z",
@@ -1684,25 +1713,6 @@
     {
       "id": "2026-11-24T17:39:35Z",
       "finished_at": "2026-11-24T17:39:42Z",
-      "trigger": "nightly",
-      "status": "failed",
-      "passed": 113,
-      "total": 122,
-      "failed": [
-        "fraud_totals.freshness",
-        "fraud_daily.freshness",
-        "fraud_score_bins.freshness",
-        "fraud_patterns.freshness",
-        "fraud_compare.freshness",
-        "fraud_compare_patterns.freshness",
-        "fraud_compare_sweep.freshness",
-        "fraud_compare_day_one.freshness",
-        "fraud_metrics.freshness"
-      ]
-    },
-    {
-      "id": "2026-11-23T18:02:14Z",
-      "finished_at": "2026-11-23T18:02:19Z",
       "trigger": "nightly",
       "status": "failed",
       "passed": 113,
