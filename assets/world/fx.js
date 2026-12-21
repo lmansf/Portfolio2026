@@ -15,12 +15,31 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 // mapping. ?grade=shadowMix,sat tunes it for QA; ?nograde turns it off.
 export const GRADE = { shadow: [.046, .040, .098], mix: .35, sat: 1.06 };
 const gt = location.search.match(/[?&]grade=([\d.]+),([\d.]+)/); if (gt) { GRADE.mix = +gt[1]; GRADE.sat = +gt[2]; }
-const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: GRADE.shadow }, uMix: { value: GRADE.mix }, uSat: { value: GRADE.sat } },
+const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: GRADE.shadow }, uMix: { value: GRADE.mix }, uSat: { value: GRADE.sat }, uGain: { value: new THREE.Vector3(1, 1, 1) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 uShadow; uniform float uMix, uSat; varying vec2 vUv;\n' +
-    'void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126, .7152, .0722));\n' +
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 uShadow, uGain; uniform float uMix, uSat; varying vec2 vUv;\n' +
+    'void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb *= uGain; float l = dot(c.rgb, vec3(.2126, .7152, .0722));\n' +
     ' float w = uMix * (1. - smoothstep(.0, .12, l)); vec3 tint = uShadow / max(dot(uShadow, vec3(.2126, .7152, .0722)), 1e-4) * l;\n' +
     ' vec3 g = mix(c.rgb, tint, w); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, uSat); gl_FragColor = vec4(g, c.a); }' };
+
+// Per-island mood (style bible sec. 7): the grade eases toward the island the camera looks at.
+// gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
+export const MOODS = {
+  data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06 },     // cool night city, darkest content island
+  workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06 }, // lamplight in a dark room: blues held down
+  oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
+  about: { gain: [1.06, 1.0, .94], mix: .28, sat: 1.06 },   // bright, open golden hour, warmest
+};
+const _v = new THREE.Vector3(), _d = new THREE.Vector3();
+function moodWeights(scene, camera, isles) {
+  if (!isles.length) scene.traverse(o => { if (o.userData && o.userData.def && o.userData.def.id && MOODS[o.userData.def.id] && !isles.includes(o)) isles.push(o); });
+  camera.getWorldDirection(_d); camera.getWorldPosition(_v);
+  if (_d.y < -.05) _v.addScaledVector(_d, Math.min(40, (_v.y - .5) / -_d.y));
+  const w = {}; let sum = 0;
+  for (const g of isles) { const dx = g.position.x - _v.x, dz = g.position.z - _v.z, r = (g.userData.def.r || 2) * 1.6;
+    const k = Math.exp(-(dx * dx + dz * dz) / (r * r)); w[g.userData.def.id] = k; sum += k; }
+  return { w, sum };
+}
 
 export const BLOOM = { strength: .45, radius: .4, threshold: .85 };
 // QA tuning: ?bloom=strength,radius,threshold
@@ -38,11 +57,23 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   const scale = phone ? 1 / 3 : 1 / 2;
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x * scale, size.y * scale), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
   composer.addPass(bloom);
-  if (!/[?&]nograde\b/.test(location.search)) composer.addPass(new ShaderPass(GradeShader));
+  let grade = null;
+  if (!/[?&]nograde\b/.test(location.search)) { grade = new ShaderPass(GradeShader); composer.addPass(grade); }
+  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat };
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
   return {
     bloom,
-    render() { composer.render(); },
+    render() {
+      if (mood) {
+        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0 };
+        const rest = Math.max(0, 1 - sum), base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(1, sum);
+        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot; for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; }
+        const b = sum < 1 ? rest : 0; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b;
+        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * .06; cur.mix += (t.mix - cur.mix) * .06; cur.sat += (t.sat - cur.sat) * .06;
+        const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat;
+      }
+      composer.render();
+    },
     setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); bloom.resolution.set(w * scale, h * scale); },
   };
 }
