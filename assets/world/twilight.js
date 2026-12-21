@@ -325,7 +325,7 @@ export function warpXZ(geo, k, turn = 0) {
 }
 export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
-  const K = kind === 'city' ? null : outline(opts.shape); // the data hub stays a planned circle for now (bible: may stay the most regular)
+  const K = typeof opts.footprint === 'function' ? opts.footprint : outline(opts.shape); // opts.footprint: angle -> edge multiplier (A&G's footprint(def, a)); or opts.shape for outline()
   // turf: a soft dome that rolls over the rim, then a short earth band
   // narrow rim (review 15): the turf rolls over in the last ~5% of the radius, not 10%
   const top = add(g, soft(lathe([[r * 1.004, -.075], [r * .997, -.045], [r * .984, -.014], [r * .958, .011], [r * .9, .018], [r * .6, .022], [0, .02]], 72), .03, f), PM('grass', { vertexColors: true })); top.userData.ground = true;
@@ -347,8 +347,9 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const bandTex = kind === 'city' ? 'foundation' : 'soil'; // the city stands on dressed stone with a lit seam, the others on soil
   const band = add(g, bg, PM(bandTex, { emissive: '#ffffff', emissiveIntensity: kind === 'city' ? .55 : .35, emissiveMap: TEX[bandTex]().map })); band.castShadow = false; // painted band keeps its colour in shade
   if (kind === 'city') { const pr = r * .92; // plaza out to the kerb (r3: was .8 r with a grass ring outside)
-    const plaza = add(g, soft(new THREE.CircleGeometry(pr, 72), .015, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
-    g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [])); }
+    const pg = soft(new THREE.CircleGeometry(pr, 72), .015, f); if (K) { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = K(Math.atan2(-y, x)); p.setX(i, x * k); p.setY(i, y * k); } pg.computeBoundingSphere(); } // the circle lies in x,y and is turned flat: island angle = atan2(-y, x)
+    const plaza = add(g, pg, PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
+    g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [], K)); }
   const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod'); let base0 = null;
   if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
@@ -412,14 +413,14 @@ function cityLanes(r, angles) {
 
 // ── City kerb: a low dressed-stone kerb round the plaza with a cyan inlay
 // on top, broken where each walk leaves for a bridge (angles as cityLanes).
-function cityKerb(R, angles) {
+function cityKerb(R, angles, K = null) {
   const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: '#7a7498', map: TEX.rockDetail().map, roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }) /* painted stone grain, not one flat colour (Evaluator's material check) */, inlay = glowMat(LANE);
   const prof = [[R + .035, 0], [R + .035, .058], [R + .022, .07], [R - .018, .07], [R - .03, .058], [R - .03, .018]], v2 = (latheArea(prof) < 0 ? [...prof].reverse() : prof).map(([x, y]) => new THREE.Vector2(x, y));
   const gap = .62 / R, cuts = angles.map(a => ((Math.PI / 2 - a) % 6.283 + 6.283) % 6.283).sort((p, q) => p - q); // lathe phi puts a point at (sin phi, cos phi); a walk at angle a points at (cos a, sin a)
   const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
   for (const [a0, a1] of spans) { const L = a1 - a0, seg = Math.max(6, Math.round(L * 24));
-    const k = new THREE.Mesh(new THREE.LatheGeometry(v2, seg, a0, L), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
-    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbInlay'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
+    const k = new THREE.Mesh(warpXZ(new THREE.LatheGeometry(v2, seg, a0, L), K), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
+    const t = new THREE.Mesh(warpXZ(new THREE.LatheGeometry([new THREE.Vector2(R + .008, .0715), new THREE.Vector2(R - .008, .0715)], seg, a0, L), K), inlay); t.name = 'CityKerbInlay'; g.add(t); } // a flat lathe strip, so it can follow the footprint // the ring's theta 0 is +x; turned to start where the lathe span starts
   g.userData.noCollide = true; return g;
 }
 
