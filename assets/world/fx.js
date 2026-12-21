@@ -26,7 +26,7 @@ const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: G
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
 export const MOODS = {
   data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1, tint: [.5, 1.05, 1.2], glow: 1.15 }, // tint: bloom halos lean #7fd6ef, so pale #c9f4ff cores get a cyan halo (slice bar)     // cool night city, darkest content island
-  workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06, sky: [.5, .47, .78] }, // sky: dusk lavender horizon (review 29), lamp stays the hottest point // lamplight in a dark room: blues held down
+  workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06, sky: [.485, .455, .757] }, // sky: dusk lavender horizon (review 29), 3% lower so the desk shot sky mean sits under 150, lamp stays the hottest point // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
   about: { gain: [1.34, 1.24, 1.08], mix: .2, sat: 1.06, fog: .7 }, // bright, open golden hour, warmest; key about 120%, lighter fog
 };

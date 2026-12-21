@@ -200,7 +200,8 @@ function dress(def) {
   const g = new THREE.Group(), id = def.id, r = def.r;
   const perch = new THREE.Vector3(0, 0, 0);
   if (id === 'about') {
-    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); } } t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open g.userData.nest = t.userData.nest; g.userData.homeTree = t;
+    const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); for (const [o, e, k] of [[tr, '#5a4238', .45], [cn, '#2f7a6a', .3]]) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(e); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = k; } } } // painted self-light so the trunk and canopy don't drop to near-black on the phone close-up (round 4)
+    t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); g.userData.nest = t.userData.nest; g.userData.homeTree = t; // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open
     const gt = gate(); gt.scale.setScalar(.62); gt.position.set(1.05, 0, -.35); gt.rotation.y = -.5; g.add(gt); g.userData.gate = gt;
     for (let i = 0; i < 2; i++) { const f = flamingo(); f.scale.setScalar(.75); f.position.set(-1.25 + i * .3, 0, .75 + i * .15); f.rotation.y = 1.2 + i; g.add(f); }
     const pb = postbox(); pb.position.set(.6, 0, 1.05); pb.scale.setScalar(1.1); g.add(pb); g.userData.pb = pb;
