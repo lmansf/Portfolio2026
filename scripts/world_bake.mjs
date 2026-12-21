@@ -1,6 +1,8 @@
 // Needs puppeteer-core and @sparticuz/chromium (npm), a local server on the repo root,
 // and world.js's ?debug hook. Usage: node scripts/world_bake.mjs http://localhost:8794 data 1024 64
 // Writes /tmp/bake/<id>-{sun,sky,pts}.f32; then python3 scripts/world_bake_fit.py <id>.
+// A 5th argument adds to the page query: `node scripts/world_bake.mjs <base> data 512 64 layout=v2`, then
+// OUT=light-data-v2.webp python3 scripts/world_bake_fit.py data writes the v2 map beside the default one.
 // Bakes the light a sky island's ground receives, in the page with three.js:
 // renders the ground top-down (matching world.js's uv1 = x/2R+.5, z/2R+.5)
 // under the sun, many sky directions (soft occlusion) and the island's point
@@ -8,15 +10,15 @@
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
-const [base, id = 'data', N = '1024', K = '96'] = process.argv.slice(2);
+const [base, id = 'data', N = '1024', K = '96', extra = '', Rset = ''] = process.argv.slice(2); // Rset: bake radius override (v2: r x max outline x 1.03, A&G) // extra: more query, e.g. layout=v2 (bakes that layout's island sizes)
 const browser = await puppeteer.launch({ args: [...chromium.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], executablePath: await chromium.executablePath(), headless: true, protocolTimeout: 900000, defaultViewport: { width: 400, height: 300 } });
 const page = await browser.newPage(); page.on('pageerror', e => console.log('ERR ' + e.message)); page.on('console', m => console.log('page:', m.text()));
-await page.goto(base + '/world.html?debug&nobake&nobloom', { waitUntil: 'networkidle0', timeout: 120000 });
+await page.goto(base + '/world.html?debug&nobake&nobloom' + (extra ? '&' + extra : ''), { waitUntil: 'networkidle0', timeout: 120000 });
 await new Promise(r => setTimeout(r, 5000));
-const out = await page.evaluate(async (id, N, K) => {
+const out = await page.evaluate(async (id, N, K, Rset) => {
   const T = await import('/assets/world/vendor/three.module.min.js');
   const W = window.__world, g = W.isles.find(x => x.userData.def.id === id);
-  const R = g.userData.def.r * 1.03; g.updateMatrixWorld(true);
+  const R = Rset ? +Rset : g.userData.def.r * 1.03; g.updateMatrixWorld(true);
   const inv = new T.Matrix4().copy(g.matrixWorld).invert();
   const live = o => { for (let p = o; p && p !== g.parent; p = p.parent) if (p.userData && p.userData.live) return true; return false; };
   const scene = new T.Scene(), ground = new T.MeshLambertMaterial({ color: 0x808080 });
@@ -58,7 +60,7 @@ const out = await page.evaluate(async (id, N, K) => {
   glows.sort((a, b) => b[6] - a[6]); for (const [x, y, z, r, gg, b, a] of glows.slice(0, 16)) { const P = new T.PointLight(new T.Color(r, gg, b), Math.min(6, 3 + a * 20), 2.6, 2); P.position.set(x, Math.max(y, .25), z); P.layers.enableAll(); scene.add(P); }
   const pp = read(); const pr = new Float32Array(N * N * 3); for (let i = 0; i < N * N; i++) { pr[i * 3] = pp[i * 4]; pr[i * 3 + 1] = pp[i * 4 + 1]; pr[i * 3 + 2] = pp[i * 4 + 2]; }
   return { nG, nC, nP: pts.length + Math.min(16, glows.length), sun: enc(sun), sky: enc(sky), pts: enc(pr) };
-}, id, +N, +K);
+}, id, +N, +K, Rset);
 console.log('grounds', out.nG, 'casters', out.nC, 'points', out.nP);
 for (const k of ['sun', 'sky', 'pts']) fs.writeFileSync(`/tmp/bake/${id}-${k}.f32`, Buffer.from(out[k], 'base64'));
 await browser.close();
