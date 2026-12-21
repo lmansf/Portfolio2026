@@ -54,6 +54,9 @@ export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) ret
   let e = 0; if (f.tip) { e = a - f.pt; e = Math.atan2(Math.sin(e), Math.cos(e)); e = f.tip * Math.exp(-(e * e) / (f.tw * f.tw)); } // a1/p1: one end narrower; tip/pt/tw: a soft leaf tip
   return 1 + (f.a1 || 0) * Math.cos(a - (f.p1 || 0)) + e + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
+// v2 light-map radius per island = r x widest outline x 1.03 (world.js FP at 7fceeb2). Tech Art bakes light-<id>-v2.webp at exactly
+// these values, so a change to FP means a re-bake and a new table (needs.md 20:27).
+const V2_BAKE_R = { data: 5.58, workshop: 4.622, oak: 4.876, about: 4.653 };
 const edgeR = (def, x, z, k = 1) => def.r * k * outlineAt(def, Math.atan2(z, x));
 if (LAYOUT2) {
   for (const d of ISLANDS) { const f = FP[d.id]; if (f) { d.r = f.r; d.pos = f.pos.slice(); } }
@@ -1329,12 +1332,12 @@ export function init(root) {
     if (/[?&]nobake\b/.test(location.search)) return;
     const loader = new THREE.TextureLoader(); let n = 0;
     await Promise.all(owners.map(async ([id, g, r]) => {
-      // ?layout=v2: data, workshop and career maps baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp); oak keeps its map.
+      // ?layout=v2: every content island's map baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp, studio/techart-qa-r5 9ae98c1).
       // Falls back to the plain map if the v2 file isn't there yet, so v2 never loses its bake.
-      const v2 = LAYOUT2 && /^(data|workshop|about)$/.test(id); let tex;
-      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${v2 ? '-v2' : ''}.webp`); } catch (e) { if (!v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
+      const v2 = LAYOUT2 && id in V2_BAKE_R; let tex, isV2 = false;
+      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (!v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
-      const R = r * 1.03;
+      const R = isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
       g.traverse(o => {
         if (!o.isMesh || !o.userData.ground) return;
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
