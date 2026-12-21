@@ -273,11 +273,15 @@ export function createExhibits(opts) {
     for (const e of list) { e.d = e.world.distanceTo(owlPos); v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera); e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
       v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
       if (e._sy - 34 < barTop && ry > barTop + 8) e._sy = Math.min(barTop + 34, ry);
-      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
+      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot;
+      v.set(e.world.x, e.world.y + .04, e.world.z).project(camera); e._gx = (v.x + 1) / 2 * w; e._gy = (1 - v.y) / 2 * h; e._gz = v.z; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
     for (const e of [...list].sort((a, b) => a._k - b._k)) {
       const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = e._sx, y = e._sy;
       let show = onIsle && e._sz < 1 && (e._on || e === nearest) && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
       if (show && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) show = false;
+      // A tag never sits over another ring of this island: a tap there is
+      // meant for that ring (QA-36: the Fraud tag covered Nowcast's ring).
+      if (show && e !== nearest) { const tw = (e.tagEl.offsetWidth || 150) / 2 + 8; if (list.some(o => o !== e && o.group.userData.i === cur && o._gz < 1 && Math.abs(o._gx - x) < tw && o._gy > y - 42 && o._gy < y + 8)) show = false; }
       if (show) placed.push([x, y]);
       const op = show ? Math.max(.75, Math.min(1, (TAG_RANGE - d) / 1.5)) : 0, far = false;
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
