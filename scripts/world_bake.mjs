@@ -1,6 +1,8 @@
 // Needs puppeteer-core and @sparticuz/chromium (npm), a local server on the repo root,
 // and world.js's ?debug hook. Usage: node scripts/world_bake.mjs http://localhost:8794 data 1024 64
 // Writes /tmp/bake/<id>-{sun,sky,pts}.f32; then python3 scripts/world_bake_fit.py <id>.
+// A 5th argument adds to the page query: `node scripts/world_bake.mjs <base> data 512 64 layout=v2`, then
+// OUT=light-data-v2.webp python3 scripts/world_bake_fit.py data writes the v2 map beside the default one.
 // Bakes the light a sky island's ground receives, in the page with three.js:
 // renders the ground top-down (matching world.js's uv1 = x/2R+.5, z/2R+.5)
 // under the sun, many sky directions (soft occlusion) and the island's point
@@ -8,10 +10,10 @@
 import chromium from '@sparticuz/chromium';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
-const [base, id = 'data', N = '1024', K = '96'] = process.argv.slice(2);
+const [base, id = 'data', N = '1024', K = '96', extra = ''] = process.argv.slice(2); // extra: more query, e.g. layout=v2 (bakes that layout's island sizes)
 const browser = await puppeteer.launch({ args: [...chromium.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], executablePath: await chromium.executablePath(), headless: true, protocolTimeout: 900000, defaultViewport: { width: 400, height: 300 } });
 const page = await browser.newPage(); page.on('pageerror', e => console.log('ERR ' + e.message)); page.on('console', m => console.log('page:', m.text()));
-await page.goto(base + '/world.html?debug&nobake&nobloom', { waitUntil: 'networkidle0', timeout: 120000 });
+await page.goto(base + '/world.html?debug&nobake&nobloom' + (extra ? '&' + extra : ''), { waitUntil: 'networkidle0', timeout: 120000 });
 await new Promise(r => setTimeout(r, 5000));
 const out = await page.evaluate(async (id, N, K) => {
   const T = await import('/assets/world/vendor/three.module.min.js');
