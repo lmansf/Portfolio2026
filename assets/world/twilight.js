@@ -369,7 +369,10 @@ export function twCloud(s = 1) {
 // door and lit window on its -z side.
 export function twShed() {
   const sh = model('WorkshopShed'); if (!sh) return null;
-  const g = new THREE.Group(); g.add(sh); const win = model('WorkshopWindow'); if (win) { win.material.toneMapped = false; win.castShadow = false; g.add(win); }
+  const g = new THREE.Group(); g.add(sh); const win = model('WorkshopWindow');
+  // A warm window at about 40% of the desk lamp's brightness, amber, and under
+  // the bloom threshold so its glow stays inside the frame (Art Director review 08).
+  if (win) { win.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(TW.lamp[1]).multiplyScalar(.42) }); win.castShadow = false; g.add(win); }
   return g;
 }
 
