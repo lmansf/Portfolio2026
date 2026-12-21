@@ -9,7 +9,7 @@
 // caller can keep its code-built fallback. Node names lose their dots in
 // three.js ("TinkerDesk.Screen" -> "TinkerDeskScreen").
 import * as THREE from './vendor/three.module.min.js';
-import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
 import { EXHIBITS } from './exhibits.js';
@@ -43,7 +43,7 @@ function prep(scene) {
   for (const r of scene.children) ROOTS[r.name] = r;
 }
 if (!/[?&](nomodels|noprops)\b/.test(location.search)) {
-  const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+  const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
   const files = await Promise.all(['props.glb', 'critters.glb', 'city.glb'].map(f => L.loadAsync(u(f)).catch(() => null)));
   for (const g of files) if (g) prep(g.scene);
 }

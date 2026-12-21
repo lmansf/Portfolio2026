@@ -4,7 +4,7 @@
 // It keeps the same handles as the first owl (neck, head, eyes, lids, body,
 // wingL, wingR) plus rig, an inner group for idle bobbing.
 import * as THREE from './vendor/three.module.min.js';
-import { GLTFLoader } from './vendor/jsm/GLTFLoader.js';
+import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 // The sculpted owl from Blender (models/owl.glb): body, head with a carved
@@ -15,7 +15,7 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 let PARTS = null;
 if (!/[?&]codeowl\b/.test(location.search)) {
   try {
-    const L = new GLTFLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
+    const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
     PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
     if (!PARTS.Body || !PARTS.Head) PARTS = null;
