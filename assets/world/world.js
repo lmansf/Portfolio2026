@@ -405,9 +405,18 @@ export function init(root) {
       g.add(rc); g.updateMatrixWorld(true); g.userData.receiver = rc;
       end = (rc.userData.port || rc).getWorldPosition(new THREE.Vector3());
     } else end = g.localToWorld(new THREE.Vector3(hl.x * rimR, .7, hl.z * rimR));
-    const mid = hubTop.clone().lerp(end, .5); mid.y += 2.2 + hubTop.distanceTo(end) * .12;
+    // Low arc (review 27, Art Director): it falls from the HQ crown over the hub
+    // and crosses the gap low and level, never above the rims' 1.2 r, so at a
+    // walk camera it arrives behind the island rather than across the frame;
+    // bend sideways until the path's footprint keeps clear of every other
+    // island (and of this one's walkable middle).
+    const side = new THREE.Vector3(end.z - hubTop.z, 0, hubTop.x - end.x).normalize();
+    const curveFor = off => { const m = hubTop.clone().lerp(end, .35).addScaledVector(side, off); m.y = end.y + .15; /* drops off the crown near the hub, then runs low and level into the receiver */ return new THREE.QuadraticBezierCurve3(hubTop, m, end); };
+    const overLand = c => { let bad = 0; for (let k = 2; k < 39; k++) { const p = c.getPoint(k / 40); ISLANDS.forEach((o, j) => { const q = isles[j].position, rr = Math.hypot(p.x - q.x, p.z - q.z);
+      if (j === i ? rr < o.r * .8 : j === 0 ? (k > 12 && rr < o.r * .95) : rr < o.r + .3) bad++; }); } return bad; };
+    let curve = curveFor(0), worst = overLand(curve); for (const off of [1, -1, 2, -2, 3, -3, 4, -4]) { if (!worst) break; const c = curveFor(off), b = overLand(c); if (b < worst) { curve = c; worst = b; } }
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(hubTop, mid, end), 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
     streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
   });
   // Clouds below and among the islands.
