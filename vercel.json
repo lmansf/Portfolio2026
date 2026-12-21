@@ -5,56 +5,174 @@
   "headers": [
     {
       "source": "/(.*).html",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/(projects|owl-park|live|status|catalog|world)",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/(.*).(css|js|json|txt|xml|sql)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     },
     {
       "source": "/data/playground/(.*).gz",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" },
-        { "key": "Content-Type", "value": "application/gzip" }
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/gzip"
+        }
       ]
     },
     {
       "source": "/(.*).(avif|png|jpg|jpeg|svg|webp|ico|pdf|woff|woff2|ttf|glb)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        }
+      ]
     }
   ],
   "redirects": [
-    { "source": "/blog", "destination": "/", "permanent": true },
-    { "source": "/blog.html", "destination": "/", "permanent": true },
-    { "source": "/sql", "destination": "/", "permanent": true },
-    { "source": "/python", "destination": "/", "permanent": true },
-    { "source": "/bi", "destination": "/", "permanent": true },
-    { "source": "/ai-engineering", "destination": "/", "permanent": true },
-    { "source": "/work", "destination": "/projects", "permanent": true },
-    { "source": "/shop", "destination": "/projects", "permanent": true },
-    { "source": "/fraud", "destination": "/projects#fraud", "permanent": true },
-    { "source": "/pipeline", "destination": "/owl-park", "permanent": true },
-    { "source": "/architecture", "destination": "/owl-park", "permanent": true },
-    { "source": "/resume", "destination": "/assets/loganmansfield.pdf", "permanent": false },
-    { "source": "/feedback", "destination": "/", "permanent": true },
-    { "source": "/playground", "destination": "/", "permanent": false },
-    { "source": "/playground.html", "destination": "/", "permanent": false }
+    {
+      "source": "/blog",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/blog.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/sql",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/python",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/bi",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/ai-engineering",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/work",
+      "destination": "/projects",
+      "permanent": true
+    },
+    {
+      "source": "/shop",
+      "destination": "/projects",
+      "permanent": true
+    },
+    {
+      "source": "/fraud",
+      "destination": "/projects#fraud",
+      "permanent": true
+    },
+    {
+      "source": "/pipeline",
+      "destination": "/owl-park",
+      "permanent": true
+    },
+    {
+      "source": "/architecture",
+      "destination": "/owl-park",
+      "permanent": true
+    },
+    {
+      "source": "/resume",
+      "destination": "/assets/loganmansfield.pdf",
+      "permanent": false
+    },
+    {
+      "source": "/feedback",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/playground",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/playground.html",
+      "destination": "/",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/", "destination": "/index.html" },
-    { "source": "/projects", "destination": "/projects.html" },
-    { "source": "/owl-park", "destination": "/owl-park-infographic.html" },
-    { "source": "/live", "destination": "/live.html" },
-    { "source": "/status", "destination": "/status.html" },
-    { "source": "/catalog", "destination": "/catalog.html" },
-    { "source": "/world", "destination": "/world.html" }
-  ]
+    {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/projects",
+      "destination": "/projects.html"
+    },
+    {
+      "source": "/owl-park",
+      "destination": "/owl-park-infographic.html"
+    },
+    {
+      "source": "/live",
+      "destination": "/live.html"
+    },
+    {
+      "source": "/status",
+      "destination": "/status.html"
+    },
+    {
+      "source": "/catalog",
+      "destination": "/catalog.html"
+    },
+    {
+      "source": "/world",
+      "destination": "/world.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "studio/**": false,
+      "claude/world-r4": false
+    }
+  }
 }
