@@ -457,7 +457,9 @@ export function init(root) {
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
   // a 'world:event' CustomEvent on the page and a log in window.__worldEvents.
   const emit = (type, detail = {}) => { const ev = { type, t: +performance.now().toFixed(0), ...detail }; (window.__worldEvents = window.__worldEvents || []).push(ev); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); wrap.dispatchEvent(new CustomEvent('world:event', { detail: ev, bubbles: true })); };
-  const ex = createExhibits({ scene, isles, wrap, camera, reduce, makeWisp: typeof FX.wisp === 'function' ? (sc, c) => FX.wisp(sc, c) : undefined,
+  const ex = createExhibits({ scene, isles, wrap, camera, reduce, makeWisp: typeof FX.wisp === 'function' ? (sc, c) => { // adapter (Studio Director): fx.js wisp() returns a sprite; the exhibit hook wants { update }
+      const w = FX.wisp(c), seed = Math.random() * 6.28; sc.add(w);
+      return { update(p, dt, t, near) { w.position.copy(p); w.position.y += Math.sin(t * 1.6 + seed) * .03; w.material.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; w.scale.setScalar(.12 * (1 + near * .5)); } }; } : undefined,
     onWalkTo: (pos, e) => walkToExhibit(e),
     onOpen: e => { emit('panel-open', { id: e.id }); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {

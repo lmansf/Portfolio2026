@@ -25,10 +25,10 @@ const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: G
 // Per-island mood (style bible sec. 7): the grade eases toward the island the camera looks at.
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
 export const MOODS = {
-  data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06 },     // cool night city, darkest content island
+  data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1 },     // cool night city, darkest content island
   workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06 }, // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
-  about: { gain: [1.06, 1.0, .94], mix: .28, sat: 1.06 },   // bright, open golden hour, warmest
+  about: { gain: [1.16, 1.09, .98], mix: .25, sat: 1.06, fog: .7 }, // bright, open golden hour, warmest; key about 120%, lighter fog
 };
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 function moodWeights(scene, camera, isles) {
@@ -59,17 +59,18 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   composer.addPass(bloom);
   let grade = null;
   if (!/[?&]nograde\b/.test(location.search)) { grade = new ShaderPass(GradeShader); composer.addPass(grade); }
-  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat };
+  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, fog: 1 }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
   return {
     bloom,
     render() {
       if (mood) {
-        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0 };
+        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, fog: 0 };
         const rest = Math.max(0, 1 - sum), base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(1, sum);
-        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot; for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; }
-        const b = sum < 1 ? rest : 0; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b;
-        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * .06; cur.mix += (t.mix - cur.mix) * .06; cur.sat += (t.sat - cur.sat) * .06;
+        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot; for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.fog += (m.fog || 1) * a; }
+        const b = sum < 1 ? rest : 0; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.fog += b;
+        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * .06; cur.mix += (t.mix - cur.mix) * .06; cur.sat += (t.sat - cur.sat) * .06; cur.fog += (t.fog - cur.fog) * .06;
+        if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat;
       }
       composer.render();
@@ -99,4 +100,25 @@ export function burst(parent, at, color = '#ffe2a3', n = 28) {
     if (life > .9) { parent.remove(pts); geo.dispose(); mat.dispose(); return false; }
     return true;
   };
+}
+
+// A small soft wisp for project spots that have no glowing object of their own (review 20):
+// additive, no hard edge, about 40% of the old orb, bobbing gently. Colour by island accent.
+// Use: const w = wisp('about'); group.add(w); w.position.set(x, y, z); each frame w.userData.tick(t).
+export const WISP_COLORS = { data: '#c9f4ff', workshop: '#ffb347', oak: '#ffb347', about: '#ffd27a' };
+let wispTex = null;
+function wispTexture() {
+  if (wispTex) return wispTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.55)'); r.addColorStop(.6, 'rgba(255,255,255,.12)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); wispTex = new THREE.CanvasTexture(c); wispTex.colorSpace = THREE.SRGBColorSpace; return wispTex;
+}
+// The old orb is r .07; the wisp's visible core is about 40% of it.
+export function wisp(isle = 'data', size = .12) {
+  const m = new THREE.SpriteMaterial({ map: wispTexture(), color: WISP_COLORS[isle] || isle, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85, toneMapped: false });
+  const s = new THREE.Sprite(m); s.scale.setScalar(size); s.renderOrder = 4; s.userData.live = true; // live: kept out of the light bake
+  const seed = Math.random() * 6.28; let y0 = null;
+  s.userData.tick = t => { if (y0 === null) y0 = s.position.y; s.position.y = y0 + Math.sin(t * 1.6 + seed) * .03; m.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; };
+  return s;
 }
