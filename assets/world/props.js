@@ -320,9 +320,9 @@ export function careerStations(list = EXHIBITS, tree = null) {
 }
 const placed = (o, x, z, ry = 0, s = 1) => { o.position.set(x, 0, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
 function swapLanterns(g) {
-  const found = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
+  const found = [], made = []; g.traverse(o => { if (o.userData && o.userData.lantern && !o.userData.cp) found.push(o); });
   found.forEach(o => {
-    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false;
+    const L = lantern(); if (!L) return; L.userData.lantern = false; L.userData.live = false; made.push(L);
     o.children.filter(c => c.isMesh).forEach(c => { c.visible = false; });
     o.add(L); o.userData.cp = true;
     // The old lantern's point light sat right under the new iron cap and washed
@@ -331,6 +331,9 @@ function swapLanterns(g) {
     // world.js dims or lights the lantern through userData.bulb.
     if (L.userData.glass) o.userData.bulb = L.userData.glass;
   });
+  // The posts, caps and brackets of every lantern on this island in one draw per
+  // look (round 3 Performance); the swinging lamp and its glass stay separate.
+  if (made.length > 1) mergeAcross(g, made, 'LanternsStatic');
 }
 export function dressProps(id, g) {
   if (!hasProps()) return;
