@@ -13,7 +13,7 @@ import { makeBloom, burst } from './fx.js';
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
 import { dressProps, crow as cpCrow, goose as cpGoose } from './props.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase , twCloud, twShed } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -99,10 +99,12 @@ function workshop() {
   const g = new THREE.Group();
   // A small brick shed with a shingle roof and a lit window.
   const shed = new THREE.Group(); shed.position.set(-.6, 0, -.5); shed.rotation.y = .5;
+  const shedM = twShed(); if (shedM) shed.add(shedM); else { // Blender shed (Environments); code shed as fallback
   tadd(shed, new THREE.BoxGeometry(1, .7, .75), PM('bricks'), 0, .35, 0);
   for (const s of [-1, 1]) { const r = tadd(shed, new THREE.BoxGeometry(1.18, .06, .52), PM('shingles'), 0, .84, s * .19); r.rotation.x = s * .6; }
   tadd(shed, new THREE.BoxGeometry(.28, .44, .03), PM('wood'), .22, .22, .38);
   tadd(shed, new THREE.PlaneGeometry(.24, .18), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false }), -.24, .44, .38);
+  }
   g.add(shed);
   // Antenna with pulsing Wi-Fi rings, for the cat finder.
   const mast = new THREE.Group(); mast.position.set(.95, 0, -.75);
@@ -296,6 +298,7 @@ function bridge(a, b) {
 }
 
 function cloud(s) {
+  const m = twCloud(s); if (m) return m; // Blender clouds (Environments); code puffs as fallback
   const g = new THREE.Group();
   const n = 4 + (rnd() * 4 | 0);
   for (let i = 0; i < n; i++) { const r = (.4 + rnd() * .5) * s; g.add(mesh(new THREE.IcosahedronGeometry(r, 1), M('#b9b2d8', { roughness: 1, emissive: '#ffb59a', emissiveIntensity: .12, flatShading: false }), (i - n / 2) * .55 * s, (rnd() - .3) * .35 * s, (rnd() - .5) * .5 * s)); }
