@@ -462,9 +462,18 @@ export function init(root) {
     const i = e.group.userData.i; if (i !== cur || e.isle !== 'about') return [];
     const g = isles[i], o = g.worldToLocal(owl.position.clone());
     const a0 = Math.atan2(o.z - CAREER_TREE.y, o.x - CAREER_TREE.x), a1 = Math.atan2(e.at[1] - CAREER_TREE.y, e.at[0] - CAREER_TREE.x);
-    let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const n = Math.floor(Math.abs(da) / .52); const pts = [];
-    for (let k = 1; k <= n; k++) { const a = a0 + da * k / (n + 1); let R = 1.6; const x = CAREER_TREE.x + Math.cos(a) * R, z = CAREER_TREE.y + Math.sin(a) * R, rr = Math.hypot(x, z);
-      const s = rr > 1.95 ? 1.95 / rr : 1; pts.push(g.localToWorld(new THREE.Vector3(x * s, 0, z * s))); }
+    let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const n = Math.floor(Math.abs(da) / .4);
+    // Try whole arcs round the tree, outer path first, and take the first one
+    // whose every step (owl to ring) clears the station footprints (owl r .12
+    // plus margin). A station that moves onto one path then just moves the walk
+    // to another, out at the rim or in by the trunk.
+    const clear = (x, z) => colliders[i].every(c => Math.hypot(x - c[0], z - c[1]) > c[2] + .14);
+    const arc = R => { const p = []; for (let k = 1; k <= n; k++) { const a = a0 + da * k / (n + 1); let x = CAREER_TREE.x + Math.cos(a) * R, z = CAREER_TREE.y + Math.sin(a) * R; const rr = Math.hypot(x, z); if (rr > 1.95) { x *= 1.95 / rr; z *= 1.95 / rr; } p.push([x, z]); } return p; };
+    const ok = p => { const q = [[o.x, o.z], ...p, e.at]; for (let k = 1; k < q.length; k++) { const L = Math.hypot(q[k][0] - q[k - 1][0], q[k][1] - q[k - 1][1]), m = Math.max(1, Math.ceil(L / .05));
+      for (let j = 1; j < m; j++) { const t = j / m; if (!clear(q[k - 1][0] + (q[k][0] - q[k - 1][0]) * t, q[k - 1][1] + (q[k][1] - q[k - 1][1]) * t)) return false; } } return true; };
+    let pts = null; for (const R of [1.6, 1.4, 1.8, 1.25, 1.1, .95, .8]) { const p = arc(R); if (ok(p)) { pts = p; break; } }
+    if (!pts) pts = arc(1.6).map(([x, z]) => { for (const R of [1.6, 1.4, 1.8, 1.25, 1.1, .95, .8]) { const a = Math.atan2(z - CAREER_TREE.y, x - CAREER_TREE.x), X = CAREER_TREE.x + Math.cos(a) * R, Z = CAREER_TREE.y + Math.sin(a) * R; if (clear(X, Z)) return [X, Z]; } return [x, z]; });
+    pts = pts.map(([x, z]) => g.localToWorld(new THREE.Vector3(x, 0, z)));
     return pts;
   }
   // Readable events for QA and the studio (ring pickup, panel open, bursts):
