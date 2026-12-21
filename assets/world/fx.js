@@ -8,6 +8,19 @@ import { EffectComposer } from './vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './vendor/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
+
+// Colour grade (style bible sections 3 and 7): shadows lean blue-violet, never
+// grey or teal; highlights keep their warmth. Done in linear light before tone
+// mapping. ?grade=shadowMix,sat tunes it for QA; ?nograde turns it off.
+export const GRADE = { shadow: [.046, .040, .098], mix: .35, sat: 1.06 };
+const gt = location.search.match(/[?&]grade=([\d.]+),([\d.]+)/); if (gt) { GRADE.mix = +gt[1]; GRADE.sat = +gt[2]; }
+const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: GRADE.shadow }, uMix: { value: GRADE.mix }, uSat: { value: GRADE.sat } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec3 uShadow; uniform float uMix, uSat; varying vec2 vUv;\n' +
+    'void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(.2126, .7152, .0722));\n' +
+    ' float w = uMix * (1. - smoothstep(.0, .12, l)); vec3 tint = uShadow / max(dot(uShadow, vec3(.2126, .7152, .0722)), 1e-4) * l;\n' +
+    ' vec3 g = mix(c.rgb, tint, w); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, uSat); gl_FragColor = vec4(g, c.a); }' };
 
 export const BLOOM = { strength: .45, radius: .4, threshold: .85 };
 // QA tuning: ?bloom=strength,radius,threshold
@@ -25,6 +38,7 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   const scale = phone ? 1 / 3 : 1 / 2;
   const bloom = new UnrealBloomPass(new THREE.Vector2(size.x * scale, size.y * scale), BLOOM.strength, BLOOM.radius, BLOOM.threshold);
   composer.addPass(bloom);
+  if (!/[?&]nograde\b/.test(location.search)) composer.addPass(new ShaderPass(GradeShader));
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
   return {
     bloom,
