@@ -166,13 +166,18 @@ export function createOwlAnim(owl, { reduce } = {}) {
       if (P.stance) {
         if (!P.on) { P.w.copy(f.position).applyMatrix4(rig.matrixWorld); P.y0 = P.w.y - owl.position.y; P.on = true; }
         P.w.y = owl.position.y + P.y0; tmp.copy(P.w).applyMatrix4(inv);
-        if (tmp.distanceTo(h) > STRIDE * .55) P.on = false;           // a sharp turn or a stop: let go, step again
+        if (tmp.distanceTo(h) > STRIDE * .95) P.on = false;           // a sharp turn: let go, step again (start-up lag needs up to ~.8 stride)
         else { f.position.copy(tmp); P.end.copy(tmp); P.endK = 1; }
       } else {
         P.on = false;
         if (P.endK > 0) { P.endK = Math.max(0, P.endK - dt / Math.max(.08, .5 / Math.max(cyc, .5))); const k = smooth(P.endK); f.position.x += (P.end.x - f.position.x) * k; f.position.z += (P.end.z - f.position.z) * k; }
       }
     });
+    // A swinging foot never dips to the planted foot's height (the waddle's roll could put it level at
+    // lift-off and touchdown), so the planted foot is always the lower one, as the drift check reads it.
+    const lockd = feet.find(f => f.userData.plant.on);
+    if (lockd) { const ly = lockd.userData.plant.w.y, sy = Math.max(1e-3, owl.scale.y * rig.scale.y);
+      for (const f of feet) if (f !== lockd) { tmp.copy(f.position).applyMatrix4(rig.matrixWorld); if (tmp.y < ly + .004) f.position.y += (ly + .004 - tmp.y) / sy; } }
     if (tail) tail.rotation.set(st.air * -.25 + st.flare * .4, 0, -waddle * 1.4);
 
     // Wings: tucked on the ground (a small lift each step), flapping or
