@@ -468,7 +468,18 @@ export function twShed() {
   const g = new THREE.Group(); g.add(sh); const win = model('WorkshopWindow');
   // A warm window at about 40% of the desk lamp's brightness, amber, and under
   // the bloom threshold so its glow stays inside the frame (Art Director review 08).
-  if (win) { win.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(TW.lamp[1]).multiplyScalar(.42) }); win.castShadow = false; g.add(win); }
+  // Review 29: at most 60% of the lamp mouth, a warm gradient (brightest low, where the lamp light inside falls)
+  // and a cross mullion, so it reads as a window into a lamplit room, not a flat amber card.
+  if (win) {
+    const geo = win.geometry.clone(), p = geo.attributes.position; geo.computeBoundingBox(); const bb = geo.boundingBox, c = new Float32Array(p.count * 3);
+    const lo = new THREE.Color(TW.lamp[1]).multiplyScalar(.3), hi = new THREE.Color(TW.lamp[2]).multiplyScalar(.12), t = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { const k = (p.getY(i) - bb.min.y) / Math.max(1e-4, bb.max.y - bb.min.y); t.copy(lo).lerp(hi, k); t.toArray(c, i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); win.geometry = geo;
+    win.material = new THREE.MeshBasicMaterial({ vertexColors: true }); win.castShadow = false; g.add(win);
+    const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, z = bb.max.z + .006, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, frame = SM(TW.wood[2], { roughness: .9 });
+    const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, .012), frame); m.position.set(x, y, z); m.castShadow = false; g.add(m); };
+    bar(.016, h, cx, cy); bar(w, .016, cx, cy + h * .08); // cross mullion, the cross bar a touch above centre
+  }
   return g;
 }
 
