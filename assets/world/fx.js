@@ -28,16 +28,17 @@ export const MOODS = {
   data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1 },     // cool night city, darkest content island
   workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06 }, // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
-  about: { gain: [1.16, 1.09, .98], mix: .25, sat: 1.06, fog: .7 }, // bright, open golden hour, warmest; key about 120%, lighter fog
+  about: { gain: [1.34, 1.24, 1.08], mix: .2, sat: 1.06, fog: .7 }, // bright, open golden hour, warmest; key about 120%, lighter fog
 };
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 function moodWeights(scene, camera, isles) {
   if (!isles.length) scene.traverse(o => { if (o.userData && o.userData.def && o.userData.def.id && MOODS[o.userData.def.id] && !isles.includes(o)) isles.push(o); });
   camera.getWorldDirection(_d); camera.getWorldPosition(_v);
-  if (_d.y < -.05) _v.addScaledVector(_d, Math.min(40, (_v.y - .5) / -_d.y));
+  // Weight each island by how close its centre is to the line of sight (closest approach of the view ray).
   const w = {}; let sum = 0;
-  for (const g of isles) { const dx = g.position.x - _v.x, dz = g.position.z - _v.z, r = (g.userData.def.r || 2) * 1.6;
-    const k = Math.exp(-(dx * dx + dz * dz) / (r * r)); w[g.userData.def.id] = k; sum += k; }
+  for (const g of isles) { const px = g.position.x - _v.x, py = g.position.y - _v.y, pz = g.position.z - _v.z, t = Math.max(0, px * _d.x + py * _d.y + pz * _d.z);
+    const ex = px - _d.x * t, ey = py - _d.y * t, ez = pz - _d.z * t, r = (g.userData.def.r || 2) * .6;
+    const k = Math.exp(-(ex * ex + ey * ey + ez * ez) / (r * r)); w[g.userData.def.id] = k; sum += k; }
   return { w, sum };
 }
 
@@ -66,10 +67,11 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
     render() {
       if (mood) {
         const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, fog: 0 };
-        const rest = Math.max(0, 1 - sum), base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(1, sum);
-        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot; for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.fog += (m.fog || 1) * a; }
-        const b = sum < 1 ? rest : 0; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.fog += b;
-        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * .06; cur.mix += (t.mix - cur.mix) * .06; cur.sat += (t.sat - cur.sat) * .06; cur.fog += (t.fog - cur.fog) * .06;
+        const base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
+        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.fog += (m.fog || 1) * a; }
+        const now = performance.now(), e = 1 - Math.exp(-Math.min(.25, (now - (cur.t || now)) / 1000) * 2.5); cur.t = now; // eases over about a second, whatever the frame rate
+        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.fog += b;
+        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.fog += (t.fog - cur.fog) * e;
         if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat;
       }
