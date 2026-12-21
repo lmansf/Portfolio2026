@@ -26,10 +26,31 @@ const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: G
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
 export const MOODS = {
   data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1 },     // cool night city, darkest content island
-  workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06 }, // lamplight in a dark room: blues held down
+  workshop: { gain: [.94, .97, .84], mix: .38, sat: 1.06, sky: [.5, .47, .78] }, // sky: dusk lavender horizon (review 29), lamp stays the hottest point // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
   about: { gain: [1.34, 1.24, 1.08], mix: .2, sat: 1.06, fog: .7 }, // bright, open golden hour, warmest; key about 120%, lighter fog
 };
+
+// Per-island sky tint (review 29): patches the sky dome's shader once with a multiplier uniform,
+// so the tinker island can have a dusk-lavender horizon while career keeps its golden one.
+function skyPatch(scene) {
+  let sky = null;
+  scene.traverse(o => { if (!sky && o.isMesh && o.material && o.material.isShaderMaterial && /hor = vec3/.test(o.material.fragmentShader || '')) sky = o; });
+  if (!sky) return null;
+  const m = sky.material; m.uniforms = m.uniforms || {}; m.uniforms.uSkyMul = { value: new THREE.Vector3(1, 1, 1) };
+  m.fragmentShader = 'uniform vec3 uSkyMul;\n' + m.fragmentShader.replace('gl_FragColor = vec4(c, 1.);', 'gl_FragColor = vec4(c * uSkyMul, 1.);');
+  m.needsUpdate = true; return m.uniforms.uSkyMul;
+}
+
+// Tinker desk lamp (review 29): a cream core inside the amber halo C&P gave the bulb. Off with ?nolamp.
+function lampKit(scene) {
+  const bulb = scene.getObjectByName('TinkerDeskLampBulb'); if (!bulb) return false;
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: wispTexture(), color: '#ffe2a3', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+  core.scale.setScalar(.09); core.renderOrder = 3; core.userData.live = true; bulb.add(core);
+  // The warm pool on the desk top is not drawn here: an overlay quad spilt past the desk's edges onto
+  // the shed wall. It belongs in the desk's own material or in a bake that includes the desk top.
+  return true;
+}
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 function moodWeights(scene, camera, isles) {
   if (!isles.length) scene.traverse(o => { if (o.userData && o.userData.def && o.userData.def.id && MOODS[o.userData.def.id] && !isles.includes(o)) isles.push(o); });
@@ -60,18 +81,20 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   composer.addPass(bloom);
   let grade = null;
   if (!/[?&]nograde\b/.test(location.search)) { grade = new ShaderPass(GradeShader); composer.addPass(grade); }
-  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, fog: 1 }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
+  const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, fog: 1, sky: [1, 1, 1] }, kit = { sky: undefined, lamp: /[?&]nolamp\b/.test(location.search) }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
   return {
     bloom,
     render() {
       if (mood) {
-        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, fog: 0 };
+        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, fog: 0, sky: [0, 0, 0] };
         const base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
-        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.fog += (m.fog || 1) * a; }
+        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; }
         const now = performance.now(), e = 1 - Math.exp(-Math.min(.25, (now - (cur.t || now)) / 1000) * 2.5); cur.t = now; // eases over about a second, whatever the frame rate
-        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.fog += b;
-        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.fog += (t.fog - cur.fog) * e;
+        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.fog += b; for (let i = 0; i < 3; i++) t.sky[i] += b;
+        for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.fog += (t.fog - cur.fog) * e; for (let i = 0; i < 3; i++) cur.sky[i] += (t.sky[i] - cur.sky[i]) * e;
+        if (kit.sky === undefined) kit.sky = skyPatch(scene); if (kit.sky) kit.sky.value.set(...cur.sky);
+        if (!kit.lamp) kit.lamp = lampKit(scene);
         if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat;
       }
