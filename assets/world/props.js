@@ -72,7 +72,7 @@ function mergeStatic(g, keep) {
 }
 const KEEP = {
   HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
-  PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
+  PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
@@ -149,6 +149,18 @@ export function postbox() { const g = prop('Postbox'); if (g) { g.userData = { f
 
 // ── Kit ──
 export function lantern() { const g = prop('Lantern'); if (g) { const lamp = find(g, 'LanternLamp'); g.userData = { lantern: true, lamp, glass: find(g, 'LanternGlass'), live: true }; } return g; }
+// Stream receiver (Art Director review 27): where a hub data stream lands at an
+// island's rim. Stone plinth, upright brass ring, a soft orb in the island's
+// accent colour. Origin on the ground; the ring faces local +z (the island
+// side); userData.port is the ring's centre, where the stream should end.
+const ACCENT = { data: '#7fd6ef', workshop: '#ffb347', oak: '#ffb347', about: '#ffc58a' };
+export function streamReceiver(isle = 'data') {
+  const g = prop('StreamReceiver'); if (!g) return null;
+  const c = new THREE.Color(ACCENT[isle] || isle);
+  for (const n of ['StreamReceiverGlow', 'StreamReceiverInner']) { const m = find(g, n); if (m) { m.material = m.material.clone(); m.material.color.copy(c).multiplyScalar(n.endsWith('Glow') ? .8 : 1); } }
+  const port = find(g, 'StreamReceiverPort'); g.userData = { port, orb: find(g, 'StreamReceiverGlow'), accent: c, colliders: [[0, 0, .15]] };
+  return g;
+}
 export function signpost() { const g = prop('Signpost'); if (g) g.userData = { boards: [0, 1].map(i => find(g, 'SignpostBoard' + i)).filter(Boolean) }; return g; }
 export function entryFrame() { const g = prop('EntryFrame'); if (g) g.userData = { glow: find(g, 'EntryFrameGlow'), panel: find(g, 'EntryFramePanel') }; return g; }
 
