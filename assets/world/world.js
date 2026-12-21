@@ -987,6 +987,17 @@ export function init(root) {
     if (w * d < .006 || fpBox.max.y - fpBox.min.y < .12) return null; // flat things (stepping stones, plaques) don't block
     return [(fpBox.min.x + fpBox.max.x) / 2, (fpBox.min.z + fpBox.max.z) / 2, Math.min(Math.max(w, d) / 2 * .8, 1.1)];
   }
+  // An outer ring on the hollow oak's walls: the shipped colliders sit at r 1.1, but the wall meshes reach about 1.5 from the
+  // centre, so the owl could stand inside the outer face (p3c oak lap: HollowOakWall06, 388 polls). Measured from the wall
+  // meshes' own vertices, in the prop's frame, keeping the doorway gap.
+  function outerWall(hol, g, out) {
+    const h = hol.userData.hollow; let r1 = 0; hol.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(hol.matrixWorld).invert(), wv = new THREE.Vector3(), mm = new THREE.Matrix4();
+    hol.traverse(m => { if (!m.isMesh || !/^HollowOakWall/.test(m.name)) return; const pos = m.geometry.attributes.position; mm.multiplyMatrices(inv, m.matrixWorld);
+      for (let k = 0; k < pos.count; k++) { wv.fromBufferAttribute(pos, k).applyMatrix4(mm); r1 = Math.max(r1, Math.hypot(wv.x - h.x, wv.z - h.z)); } });
+    if (r1 <= h.r + .1) return; const rr = r1 - .12, pt = new THREE.Vector3();
+    for (let a = 0; a < 6.28; a += .25) { let da = a - h.door; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < h.gap + .12) continue;
+      g.worldToLocal(hol.localToWorld(pt.set(h.x + Math.sin(a) * rr, 0, h.z + Math.cos(a) * rr))); out.push([pt.x, pt.z, .16]); }
+  }
   const colliders = isles.map(g => {
     const out = []; g.updateMatrixWorld(true);
     const visit = (ch, depth) => {
@@ -997,6 +1008,7 @@ export function init(root) {
       if (src) {
         const sc = src.getWorldScale(new THREE.Vector3()).x / g.scale.x, pt = new THREE.Vector3();
         for (const [x, z, r] of src.userData.colliders) { g.worldToLocal(src.localToWorld(pt.set(x, 0, z))); out.push([pt.x, pt.z, r * sc]); }
+        const hol = ch.userData.hollow ? ch : src.userData.hollow ? src : null; if (hol) outerWall(hol, g, out); // the hollow oak's shipped ring sits inside the walls' outer face
         if (src !== ch) ch.children.forEach(c => { if (c !== src) visit(c, depth + 1); });
         return;
       }
