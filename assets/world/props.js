@@ -187,7 +187,16 @@ export function tickProps(t) {
     if (d.userData.rotor) d.userData.rotor.rotation.y = t * 25;
   }
 }
-export const crow = () => winged('Crow', 'CrowWingL', 'CrowWingR');
+// Crow: a blue-violet sheen on the black feathers so it reads glossy, not as a
+// flat cutout (Art Director, round 4 note): a soft rim light plus a lower roughness.
+const crowMats = new Map();
+function crowSheen(m) {
+  let c = crowMats.get(m); if (c) return c;
+  c = m.clone(); c.roughness = Math.min(c.roughness ?? .7, .42);
+  c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * 0.28;\n#endif\nfloat crowFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.30, 0.28, 0.66) * crowFr * 0.5;'); };
+  c.customProgramCacheKey = () => 'cpCrow'; crowMats.set(m, c); return c;
+}
+export const crow = () => { const g = winged('Crow', 'CrowWingL', 'CrowWingR'); if (g) g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) o.material = crowSheen(o.material); }); return g; };
 export const goose = () => { const g = winged('Goose', 'GooseWingL', 'GooseWingR'); if (g) g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g; };
 export function cat() { const g = prop('Cat'); if (g) g.userData = { tail: find(g, 'CatTail'), live: true }; return g; }
 

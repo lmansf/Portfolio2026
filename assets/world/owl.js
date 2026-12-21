@@ -104,7 +104,19 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
   const HO = new THREE.Vector3(0, 1.58, 0);
   for (const n of ['Head', 'TuftL', 'TuftR', 'Beak']) part(n, head, HO);
   const hl = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6, roughness: .2 });
-  const lidM = mat('#ecd3ae', { roughness: .85 });
+  // Lids: cream with a soft painted crease along the rim and a warmer crown, so
+  // they read as rounded lids, not flat cream discs (Evaluator, round 3).
+  const lidM = mat('#ffffff', { roughness: .85, vertexColors: true });
+  const lidGeo = (() => {
+    const g = new THREE.SphereGeometry(.275, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position, col = [];
+    const cream = new THREE.Color('#ecd3ae'), crease = new THREE.Color('#a8825e'), crown = new THREE.Color('#d2ad86'), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getY(i) / .275;   // 0 at the rim, 1 at the crown
+      if (t < .1) c.copy(crease).lerp(cream, t / .1); else c.copy(cream).lerp(crown, Math.pow((t - .1) / .9, 1.6));
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+  })();
   const eyes = [], lids = [];
   for (const s of [-1, 1]) {
     const eye = new THREE.Group(); head.add(eye);
@@ -119,7 +131,7 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
       add(eye, new THREE.SphereGeometry(.025, 12, 8), hl, .07, -.06, s < 0 ? .085 : .025, 1, 1, .45);
       // Lid: a soft cream cap that rolls down over the lens to blink.
       const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
-      add(lidPivot, new THREE.SphereGeometry(.275, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidM, 0, 0, .01, 1, 1.02, .62);
+      add(lidPivot, lidGeo, lidM, 0, 0, .01, 1, 1.02, .62);
       lidPivot.rotation.x = -1.5; lids.push(lidPivot);
     } else {
       eye.position.set(s * .25, .04, .74);
