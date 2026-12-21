@@ -28,7 +28,7 @@ export const MOODS = {
   data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1, tint: [.5, 1.05, 1.2], glow: 1.15 }, // tint: bloom halos lean #7fd6ef, so pale #c9f4ff cores get a cyan halo (slice bar)     // cool night city, darkest content island
   workshop: { gain: [.94, .97, .84], mix: .5, edge: .2, /* edge: darks up to l .2 lean violet, so grass shadows read blue (round 4 shadow hue) */ sat: 1.06, sky: [.485, .455, .757] }, // sky: dusk lavender horizon (review 29), 3% lower so the desk shot sky mean sits under 150, lamp stays the hottest point // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
-  about: { gain: [1.34, 1.24, 1.08], mix: 1, edge: .11, knee: .75, sat: 1.06, fog: .7 }, // knee: only darks under l .08 to .11 turn violet, fully, so career shadows read blue (hue 220-290) without half-mixed off-palette greys // bright, open golden hour, warmest; key about 120%, lighter fog
+  about: { gain: [1.34, 1.24, 1.08], mix: 1, edge: .125, knee: .75, sat: 1.06, fog: .7 }, // knee: only darks under l .094 to .125 turn violet, fully, so career shadows read blue (hue 220-290) without half-mixed off-palette greys // bright, open golden hour, warmest; key about 120%, lighter fog
 };
 
 // Per-island sky tint (review 29): patches the sky dome's shader once with a multiplier uniform,
