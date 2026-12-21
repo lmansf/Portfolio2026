@@ -339,8 +339,8 @@ function cityLanes(r, angles) {
   const w = .035, y = .031;
   for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
     const arm = new THREE.Group(); arm.rotation.y = -a; g.add(arm); // arm's +x points along angle a (x = cos a, z = sin a)
-    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
-  const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
+    for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.name = 'CityFloorLine'; s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.name = 'CityFloorRing'; ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
   g.userData.noCollide = true; return g;
 }
 
