@@ -55,16 +55,29 @@ export const TEX = {
     for (let i = 0; i < 26; i++) { const y = sr() * h; x.strokeStyle = sr() < .5 ? '#9c9c9c' : '#f4f4f4'; x.globalAlpha = .45; x.lineWidth = 1 + sr() * 2.5; x.beginPath(); x.moveTo(0, y); for (let k = 1; k <= 8; k++) x.lineTo(k * w / 8, y + (sr() - .5) * 6); x.stroke(); } // grain
     for (let i = 0; i < 60; i++) { x.strokeStyle = '#8a8a8a'; x.globalAlpha = .55; x.lineWidth = .8 + sr() * 1.4; const x0 = sr() * w, y0 = sr() * h; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + (sr() - .5) * 8, y0 + 6 + sr() * 12); x.lineTo(x0 + (sr() - .5) * 12, y0 + 14 + sr() * 16); x.stroke(); } // cracks
     x.globalAlpha = 1; })),
-  // Future paving for the data city: big dark slate slabs (2.5x the r2 size),
-  // hairline seams, no grout; light lanes are separate meshes (cityLanes).
-  paving: () => once('paving', () => canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#3e3a54'; x.fillRect(0, 0, w, h);
-    const S = 128; for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) { const px = c * S, py = r * S, k = sr();
+  // Future paving for the data city: big dark slate slabs, 16 per tile so the
+  // repeat doesn't show; some slabs carry an inset service panel with corner
+  // bolts or a vent grille. Seams are lighter than before (#2c2844, in palette).
+  // Light lanes and the kerb inlay are separate meshes (cityLanes, cityKerb).
+  paving: () => once('paving', () => canvasTex(512, 512, (x, w, h) => { x.fillStyle = '#3e3a54'; x.fillRect(0, 0, w, h);
+    const S = 128; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const px = c * S, py = r * S, k = sr(), v = sr();
       const g = x.createLinearGradient(px, py, px + S, py + S); g.addColorStop(0, k < .4 ? '#56526e' : '#504c68'); g.addColorStop(1, k < .4 ? '#46425e' : '#403c58'); // the baked plaza light and the grade bring this to about #2c2844 to #34294b
       x.fillStyle = g; x.fillRect(px + 1, py + 1, S - 1, S - 1);
-      x.strokeStyle = 'rgba(184,178,201,.12)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px + 3, py + 2.5); x.lineTo(px + S - 4, py + 2.5); x.stroke(); }  // a faint lit bevel on each slab's top edge
-    strokes(x, w, h, ['#504c6a', '#302d44'], 50, 60, 8, .1);
-    x.strokeStyle = 'rgba(28,26,48,.8)'; x.lineWidth = 1; // hairline seams
-    for (let i = 0; i <= 2; i++) { x.beginPath(); x.moveTo(i * S + .5, 0); x.lineTo(i * S + .5, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S + .5); x.lineTo(w, i * S + .5); x.stroke(); } }, [2.4, 2.4])),
+      x.strokeStyle = 'rgba(184,178,201,.12)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px + 3, py + 2.5); x.lineTo(px + S - 4, py + 2.5); x.stroke(); // a faint lit bevel on each slab's top edge
+      if (v < .28) { const m = 22 + Math.floor(sr() * 10); x.strokeStyle = 'rgba(28,26,48,.55)'; x.lineWidth = 1.2; x.strokeRect(px + m + .5, py + m + .5, S - 2 * m, S - 2 * m); // inset service panel
+        x.strokeStyle = 'rgba(184,178,201,.10)'; x.beginPath(); x.moveTo(px + m + 1, py + m + 2); x.lineTo(px + S - m - 1, py + m + 2); x.stroke();
+        x.fillStyle = 'rgba(124,117,152,.55)'; for (const [bx, by] of [[m - 8, m - 8], [S - m + 6, m - 8], [m - 8, S - m + 6], [S - m + 6, S - m + 6]]) { x.beginPath(); x.arc(px + bx, py + by, 2.2, 0, 6.283); x.fill(); } } // corner bolts
+      else if (v < .4) { const gx = px + 30 + sr() * 40, gy = py + 34 + sr() * 30; x.fillStyle = 'rgba(28,26,48,.7)'; x.fillRect(gx, gy, 44, 26); x.fillStyle = 'rgba(90,84,120,.6)'; for (let i = 0; i < 6; i++) x.fillRect(gx + 4 + i * 6.6, gy + 4, 3, 18); } } // vent grille
+    strokes(x, w, h, ['#504c6a', '#302d44'], 200, 60, 8, .1);
+    x.strokeStyle = 'rgba(44,40,68,.95)'; x.lineWidth = 1.6; // seams
+    for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * S + .5, 0); x.lineTo(i * S + .5, h); x.stroke(); x.beginPath(); x.moveTo(0, i * S + .5); x.lineTo(w, i * S + .5); x.stroke(); } }, [1.38, 1.38])),
+  // Foundation band under the data city's rim: dark stone courses with one
+  // lit seam, instead of soil (the city stands on built ground).
+  foundation: () => once('foundation', () => canvasTex(512, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4a4566'); g.addColorStop(1, '#2c2844'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(28,26,48,.9)'; x.lineWidth = 2; for (const y of [18, 40]) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
+    for (let row = 0; row < 3; row++) { const y0 = [0, 18, 40][row], y1 = [18, 40, 64][row]; for (let xx = (row % 2) * 30; xx < w; xx += 60 + Math.floor(sr() * 30)) { x.beginPath(); x.moveTo(xx + .5, y0); x.lineTo(xx + .5, y1); x.stroke(); } }
+    strokes(x, w, h, ['#5a5478', '#2c2844'], 90, 30, 5, .25);
+    x.fillStyle = '#7fd6ef'; x.fillRect(0, 28, w, 2); x.fillStyle = 'rgba(127,214,239,.3)'; x.fillRect(0, 26, w, 6); }, [6, 1])), // the lit seam
   // Earth band under the turf: dark violet soil, root threads, a few pebbles.
   soil: () => once('soil', () => canvasTex(256, 64, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TW.wood[1]); g.addColorStop(.5, '#3e3040'); g.addColorStop(1, TW.wood[2]); x.fillStyle = g; x.fillRect(0, 0, w, h);
     strokes(x, w, h, [TW.wood[1], '#4a3d5e', TW.bark[1]], 110, 26, 5, .4);
@@ -137,7 +150,7 @@ transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); };
     const edge = d / r, sc = (.75 + sr() * .55) * (1 - Math.max(0, edge - .85) * 2.2); // shorter at the rim so the lip reads
     m4.compose(v.set(x, isl ? turfY(d, isl) - .02 : 0, z), q.setFromEuler(e.set(0, sr() * 3, 0)), s.set(sc * (.9 + sr() * .3), sc * tall * near, sc * (.9 + sr() * .3))); m.setMatrixAt(k, m4);
     m.setColorAt(k++, col.setHSL(.47 + bright * .015 + (sr() - .5) * .03, .25 + sr() * .15 - bright * .04, .86 + sr() * .1 + bright * .18)); }
-  m.count = k; m.receiveShadow = true; m.instanceColor.needsUpdate = true; return m;
+  m.count = k; m.receiveShadow = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; return m; // no instanceColor when none were placed (the data plaza clears its whole field)
 }
 
 // ── Tree: curved, flared trunk with a puffy painted canopy ──
@@ -292,10 +305,12 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
-  const band = add(g, bg, PM('soil', { emissive: '#ffffff', emissiveIntensity: .35, emissiveMap: TEX.soil().map })); band.castShadow = false; // painted soil keeps its colour in shade
-  if (kind === 'city') { const plaza = add(g, soft(new THREE.CircleGeometry(r * .8, 56), .03, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
-    g.add(cityLanes(r, opts.lanes || [])); }
-  const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod');
+  const bandTex = kind === 'city' ? 'foundation' : 'soil'; // the city stands on dressed stone with a lit seam, the others on soil
+  const band = add(g, bg, PM(bandTex, { emissive: '#ffffff', emissiveIntensity: kind === 'city' ? .55 : .35, emissiveMap: TEX[bandTex]().map })); band.castShadow = false; // painted band keeps its colour in shade
+  if (kind === 'city') { const pr = r * .92; // plaza out to the kerb (r3: was .8 r with a grass ring outside)
+    const plaza = add(g, soft(new THREE.CircleGeometry(pr, 72), .015, f), PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
+    g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [])); }
+  const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod'); let base0 = null;
   if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
     const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
@@ -303,7 +318,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     let base = hi;
     if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
       if (r < 1.2) base = lo; else { base = new THREE.LOD(); base.addLevel(hi, 0); base.addLevel(lo, r * 6); } }
-    base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base);
+    base.scale.setScalar(r * .985); base.position.y = -.25; base.rotation.y = seed * 2.39; base.castShadow = false; base.receiveShadow = false; hi.castShadow = hi.receiveShadow = false; g.add(base); base0 = base === lo ? lo : hi;
   } else { // code fallback: same strata idea, profile wound bottom to top so the faces point outward
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
     add(g, soft(lathe(pts, 40), .07, f * 1.6), PM('cliff'));
@@ -312,6 +327,8 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
   for (const pth of [].concat(opts.path || [])) { const w = wornPath(r, pth); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); } // one path or a list
   if (opts.clear) g.userData.grassAvoid.push(...opts.clear); // [x, z, radius] circles kept free of grass, e.g. inside the hollow oak
+  if (kind === 'city') g.userData.grassAvoid.push([0, 0, r * .93]); // paving runs to the kerb, so no clumps on it
+  if (kind === 'city' && base0) g.add(cityConduits(r, base0, seed)); // lit conduits run down the data island's rock
   if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
   return g;
 }
@@ -334,13 +351,49 @@ function rimTufts(r, seed) {
 // ── City light lanes: thin cyan strips set into the plaza along the walk
 // paths (one radial lane per angle in `angles`, toward each bridge) and a ring
 // round the HQ. Unlit and under the bloom threshold, so they read as inlays.
+const LANE = '#4fb8dc'; // lanes, kerb inlay, conduits
 function cityLanes(r, angles) {
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(TW.spirit[1]).multiplyScalar(.55), polygonOffset: true, polygonOffsetFactor: -3 });
-  const w = .035, y = .031;
+  // r3: LANE is picked so it lands on spirit cyan #7fd6ef on screen (the output pass washes #7fd6ef itself out to #aedbe3, saturation .23); under the bloom threshold (.85)
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: LANE, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 });
+  const w = .045, y = .031;
   for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
     const arm = new THREE.Group(); arm.rotation.y = -a; g.add(arm); // arm's +x points along angle a (x = cos a, z = sin a)
     for (const side of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(L, w), m); s.name = 'CityFloorLine'; s.rotation.x = -Math.PI / 2; s.position.set(r0 + L / 2, y, side * .32); arm.add(s); } } // a lane each side of the walk
   const ring = new THREE.Mesh(new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72), m); ring.name = 'CityFloorRing'; ring.rotation.x = -Math.PI / 2; ring.position.y = y; g.add(ring);
+  { const dim = new THREE.MeshBasicMaterial({ color: TW.spirit[2], toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }); // a second, deeper-blue ring further out, broken where the lanes cross
+    const r2 = r * .62, gap = .5 / r2; const cuts = angles.map(a => ((-a % 6.283) + 6.283) % 6.283).sort((p, q) => p - q);
+    const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
+    for (const [a0, a1] of spans) { const s2 = new THREE.Mesh(new THREE.RingGeometry(r2 - .014, r2 + .014, 48, 1, a0, a1 - a0), dim); s2.name = 'CityFloorRingOuter'; s2.rotation.x = -Math.PI / 2; s2.position.y = y; g.add(s2); } }
+  g.userData.noCollide = true; return g;
+}
+
+// ── City kerb: a low dressed-stone kerb round the plaza with a cyan inlay
+// on top, broken where each walk leaves for a bridge (angles as cityLanes).
+function cityKerb(R, angles) {
+  const g = new THREE.Group(), stone = SM('#6a6488', { roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }), inlay = new THREE.MeshBasicMaterial({ color: LANE, toneMapped: false });
+  const prof = [[R + .035, 0], [R + .035, .058], [R + .022, .07], [R - .018, .07], [R - .03, .058], [R - .03, .018]], v2 = (latheArea(prof) < 0 ? [...prof].reverse() : prof).map(([x, y]) => new THREE.Vector2(x, y));
+  const gap = .62 / R, cuts = angles.map(a => ((Math.PI / 2 - a) % 6.283 + 6.283) % 6.283).sort((p, q) => p - q); // lathe phi puts a point at (sin phi, cos phi); a walk at angle a points at (cos a, sin a)
+  const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
+  for (const [a0, a1] of spans) { const L = a1 - a0, seg = Math.max(6, Math.round(L * 24));
+    const k = new THREE.Mesh(new THREE.LatheGeometry(v2, seg, a0, L), stone); k.name = 'CityKerb'; k.castShadow = false; k.receiveShadow = true; g.add(k);
+    const t = new THREE.Mesh(new THREE.RingGeometry(R - .008, R + .008, seg, 1, 0, L), inlay); t.name = 'CityKerbInlay'; t.rotation.x = -Math.PI / 2; t.rotation.z = a0 - Math.PI / 2; t.position.y = .0715; g.add(t); } // the ring's theta 0 is +x; turned to start where the lathe span starts
+  g.userData.noCollide = true; return g;
+}
+
+// ── Conduits: thin lit cables that run down the data island's rock from the
+// foundation band toward the tip, following the rock's surface (ray cast
+// against the modelled underside), each ending in a small node.
+function cityConduits(r, rock, seed) {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: LANE, toneMapped: false, transparent: true, opacity: .85 }), node = new THREE.MeshBasicMaterial({ color: TW.spirit[1], toneMapped: false });
+  const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(); rock.updateWorldMatrix(true, false); // in the island group's own frame (it isn't placed yet)
+  const box = new THREE.Box3().setFromObject(rock), yTop = -.3, yBot = box.min.y * .55 + yTop * .45;
+  const n = 7; for (let i = 0; i < n; i++) { let a = (i / n + .03 * Math.sin(i * 7 + seed)) * 6.283; const pts = [];
+    for (let k = 0; k <= 16; k++) { const y = yTop + (yBot - yTop) * k / 16; a += (sr() - .5) * .06;
+      o.set(Math.cos(a) * r * 3, y, Math.sin(a) * r * 3); dir.set(-Math.cos(a), 0, -Math.sin(a)); rc.set(o, dir);
+      const hit = rc.intersectObject(rock, false)[0]; if (!hit) break; pts.push(hit.point.clone().addScaledVector(dir, -.012)); }
+    if (pts.length < 4) continue;
+    const curve = new THREE.CatmullRomCurve3(pts), tube = new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 4, .011, 5), m); tube.name = 'CityConduit'; g.add(tube);
+    const end = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), node); end.position.copy(pts[pts.length - 1]); end.name = 'CityConduitNode'; g.add(end); }
   g.userData.noCollide = true; return g;
 }
 
