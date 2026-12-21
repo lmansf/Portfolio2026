@@ -237,14 +237,16 @@ export function screen(kind, w = 256, h = 160) {
   let t0 = null; // kpi: when the count started
   const draw = t => {
     frame();
-    if (kind === 'fraud') { title('Fraud flagged by day'); const n = DAYS.length, k = Math.min(n, (t * 4 % (n + 8)) | 0);
-      for (let i = 0; i < n; i++) { const v = DAYS[i][2] / MAXF, bh = v * h * .62; x.fillStyle = i < k ? (i === k - 1 ? B : A) : 'rgba(255,226,163,.18)'; x.fillRect(w * .05 + i * w * .9 / n, h * .9 - bh, w * .9 / n - 2, bh); } }
+    if (kind === 'fraud') { title('Fraud flagged by day'); const n = DAYS.length, bw = w * .9 / n, off = t * 1.2, f = off % 1, s0 = off | 0; /* build-09: slow slide, no pause; the newest bar on the right is lit */
+      x.save(); x.beginPath(); x.rect(w * .05, h * .2, w * .9, h * .72); x.clip();
+      for (let i = 0; i <= n; i++) { const v = DAYS[(i + s0) % n][2] / MAXF, bh = v * h * .62; x.fillStyle = i >= n - 1 ? B : A; x.fillRect(w * .05 + (i - f) * bw, h * .9 - bh, bw - 2, bh); }
+      x.restore(); }
     else if (kind === 'kpi') { title('New model, first 24 hours'); x.fillStyle = A; x.font = `700 ${h * .36 | 0}px "Schibsted Grotesk", sans-serif`; if (t0 === null && t > 0) t0 = t; const n = t0 === null ? 0 : Math.min(110, ((t - t0) * 30) | 0); x.fillText(`${n}`, w * .06, h * .66); /* QA-34: counts up once (3.7 s) from the first frame, then holds 110; no loop back to 0 */
       x.font = `500 ${h * .11 | 0}px "Schibsted Grotesk", sans-serif`; x.fillStyle = B; x.fillText('of 111 fraudulent orders caught', w * .06, h * .86); }
     else if (kind === 'forecast') { title('Attendance forecast'); x.fillStyle = 'rgba(127,214,239,.22)'; x.beginPath();
-      for (let i = 0; i <= 30; i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 - h * .08; i ? x.lineTo(px, py) : x.moveTo(px, py); }
-      for (let i = 30; i >= 0; i--) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 + h * .08; x.lineTo(px, py); } x.fill();
-      x.strokeStyle = A; x.lineWidth = 3; x.beginPath(); const end = (t * 6 % 40) | 0; for (let i = 0; i <= Math.min(30, end); i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin(i * .5 + 1) * h * .15 + Math.sin(i * 2.3) * h * .03; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+      for (let i = 0; i <= 30; i++) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin((i + t * 8 / (w * .03)) * .5 + 1) * h * .15 - h * .08; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+      for (let i = 30; i >= 0; i--) { const px = w * .05 + i * w * .03, py = h * .55 - Math.sin((i + t * 8 / (w * .03)) * .5 + 1) * h * .15 + h * .08; x.lineTo(px, py); } x.fill();
+      x.strokeStyle = A; x.lineWidth = 3; x.beginPath(); const sh = t * 8 / (w * .03); /* build-09: the line scrolls left about 8 px a second, seamless */ for (let i = 0; i <= 30; i++) { const u = i + sh, px = w * .05 + i * w * .03, py = h * .55 - Math.sin(u * .5 + 1) * h * .15 + Math.sin(u * 2.3) * h * .03; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
     else if (kind === 'segments') { title('Members by segment'); const parts = [.34, .26, .22, .18], cols = [A, B, TW.lamp[2], TW.spirit[2]]; let a0 = -Math.PI / 2 + t * .2;
       parts.forEach((p, i) => { x.beginPath(); x.strokeStyle = cols[i]; x.lineWidth = h * .14; x.arc(w * .3, h * .58, h * .25, a0, a0 + p * 6.28 - .05); x.stroke(); a0 += p * 6.28; });
       ['Champions', 'Loyal', 'At risk', 'New'].forEach((s, i) => { x.fillStyle = cols[i]; x.fillRect(w * .6, h * (.35 + i * .14), 10, 10); x.font = `500 ${h * .09 | 0}px "Schibsted Grotesk", sans-serif`; x.fillText(s, w * .6 + 16, h * (.35 + i * .14) + 10); }); }
@@ -332,8 +334,8 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   { const p = top.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Z = p.getZ(i), d = Math.hypot(X, Z); if (d < r * .985) continue;
       const a = Math.atan2(Z, X), lump = Math.max(0, Math.sin(a * 6 + seed) * .7 + Math.sin(a * 13 + seed * 3) * .45 - .15) ** .8, out = 1 + lump * .025;
       p.setY(i, p.getY(i) - lump * .14); p.setX(i, X * out); p.setZ(i, Z * out); } top.geometry.computeVertexNormals();
-    // painted lip: the turf darkens to grass shadow #173f45 as it rolls over the edge (ratio to the grass texture's #4a9a85)
-    const c = new Float32Array(p.count * 3), lip = [.31, .41, .53], lift = opts.lawn === true ? [1.25, 1.18, 1.34] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
+    // painted lip: the turf darkens to the cooled grass shadow #24345c as it rolls over the edge (ratio to the grass texture's #4a9a85; Evaluator 14:40 ruling)
+    const c = new Float32Array(p.count * 3), lip = [.49, .34, .69], lift = opts.lawn === true ? [1.25, 1.18, 1.34] : [1, 1, 1]; // career lawn lifted from #4a9a85 toward #6fb39a (review 16)
     for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i), p.getZ(i)) / r, k = Math.min(1, Math.max(0, (d - .955) / .045) + Math.max(0, -p.getY(i)) * 4);
       let lf = lift; if (opts.cool) { const [cx, cz, cr] = opts.cool, w = Math.max(0, 1 - Math.hypot(p.getX(i) - cx, p.getZ(i) - cz) / cr); if (w > 0) { const s = w * w * (3 - 2 * w); lf = lift.map((v, j) => v * (1 + ([-.36, -.24, .04][j]) * s)); } } // cool a warm bake pool back toward #2f7a6a
       for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
@@ -379,7 +381,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
 let tuftMat = null;
 function rimTufts(r, seed, K = null) {
   if (!bladeTex) bladeTex = clumpTexture();
-  if (!tuftMat) tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#173f45', emissiveIntensity: .25 });
+  if (!tuftMat) tuftMat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, color: '#9fc2b4', emissive: '#24345c', emissiveIntensity: .25 });
   const n = Math.round(r * 80), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, .5, 0);
   const m = new THREE.InstancedMesh(geo, tuftMat, n), o = new THREE.Object3D(); o.rotation.order = 'YXZ'; let k = 0;
   for (let i = 0; i < n; i++) { const a = (i + sr() * .7) / n * 6.283, d = r * (.984 + sr() * .018), s = .11 + sr() * .1;
