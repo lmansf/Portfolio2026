@@ -375,7 +375,8 @@ export function dressProps(id, g) {
       u.city = city;
       // Round 3 data slice: a crow perched on the HQ crown's front rail and a
       // courier drone circling the plaza under the sky bridge (Character Artist).
-      const pc = crow(); if (pc) { pc.position.set(.5, 3.17, -1.185); pc.rotation.y = 0; pc.scale.setScalar(.85); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
+      // HQ crow on the sky-bridge roof by the HQ, in frame at hero-data-hq and isle-data-close (review 34)
+      const pc = crow(); if (pc) { pc.position.set(-.05, 1.405, -1.36); pc.rotation.y = .7; pc.scale.setScalar(1.05); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
       const dr = drone(); if (dr) { g.add(dr); u.drone = dr; DRONES.push(dr); tickProps(0); }
     }
   }
