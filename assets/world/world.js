@@ -13,7 +13,7 @@ import { makeBloom, burst } from './fx.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim } from './anim.js';
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen } from './props.js';
+import { dressProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META } from './props.js';
 import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
 
@@ -36,6 +36,38 @@ const ISLANDS = [
 ];
 // Small uninhabited islets that finish the chain, as a volcano would leave them.
 const ISLETS = [[3.9, 1.9, -3.6, .7], [-3.8, 2.2, -2.2, .6], [16.3, -2.0, -8.5, 1.0], [-10.6, -2.4, 5.2, .85], [9.6, 2.3, -1.0, .5]];
+
+// ── Layout v2 block-out (round 4 L1, Logan Dec 21: "make the islands larger, more spread out, so each project isn't
+// right on top of themselves ... not all be perfectly round"). Behind ?layout=v2 until the Studio Director switches it.
+// Plan: needs.md 14:40 UTC. Each island's edge sits at r * footprint(def, angle); the outline follows bible v1.3 sec. 14.
+export const LAYOUT2 = typeof location !== 'undefined' && /[?&]layout=v2\b/.test(location.search);
+export const FOOTPRINT_SPREAD = { data: 1.55, workshop: 1.6, about: 1.6, oak: 1 }; // ring (and, from C&P, station) spread from the island centre
+const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the island's one notch
+  data: { r: 4.8, pos: [0, 0, 0], a2: .08, p2: -.31, a3: 0, p3: 0, a4: .06, bay: 0, pb: 0, bw: .4 },
+  workshop: { r: 3.3, pos: [11.0, .5, -3.5], a2: .23, p2: -.31, a3: .05, p3: .7, a4: 0, bay: .18, pb: 1.2, bw: .45 },
+  oak: { r: 3.6, pos: [19.2, -.6, -9.1], a2: .1, p2: -.6, a3: .14, p3: .3, a4: 0, bay: .2, pb: -.9, bw: .4 },
+  about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .28, pb: -2.2, bw: .5 },
+};
+export function footprint(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
+  return 1 + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
+// edge distance from the island centre toward local (x, z), as a fraction k of the edge
+const edgeR = (def, x, z, k = 1) => def.r * k * footprint(def, Math.atan2(z, x));
+if (LAYOUT2) {
+  for (const d of ISLANDS) { const f = FP[d.id]; if (f) { d.r = f.r; d.pos = f.pos.slice(); } }
+  for (const it of ISLETS) { it[0] *= 1.55; it[2] *= 1.55; }
+  // Data plaza: the city's towers are fixed, so its eight rings are placed by hand (relaxed apart: at least 1.75 between
+  // rings, .44 clear of every building footprint, inside .72 of the edge). Other islands spread from their centres.
+  const DATA_V2 = { 'fraud': [0.27, -0.23], 'quack-query': [-1.59, -0.26], 'attendance': [1.99, 0.09], 'rfm': [-1.38, 2.51], 'usl': [2.83, 1.97], 'nowcast': [-3.30, -0.65], 'roll-call': [1.71, -1.64], 'owl-park-pipeline': [-1.11, -3.27] };
+  for (const e of EXHIBITS) { if (DATA_V2[e.id]) { e.at = DATA_V2[e.id].slice(); continue; } const k = FOOTPRINT_SPREAD[e.isle] || 1; e.at = [e.at[0] * k, e.at[1] * k]; }
+}
+// Block-out warp: scale every vertex (or grass instance) of a round island piece out to the footprint, so the turf,
+// rim and underside all follow the same outline (Environments builds it natively in round 5).
+function warpToFootprint(obj, def) { if (!LAYOUT2) return; const m4 = new THREE.Matrix4(), pv = new THREE.Vector3(); obj.updateMatrixWorld(true); const rootInv = obj.matrixWorld.clone().invert();
+  obj.traverse(o => { if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); pv.setFromMatrixPosition(m4); const s = footprint(def, Math.atan2(pv.z, pv.x)); m4.elements[12] *= s; m4.elements[14] *= s; o.setMatrixAt(i, m4); } o.instanceMatrix.needsUpdate = true; return; }
+    if (!o.isMesh && !o.isPoints) return; o.geometry = o.geometry.clone(); const p = o.geometry.attributes.position, mw = rootInv.clone().multiply(o.matrixWorld); // relative to the island piece's own origin
+    const loc = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { loc.fromBufferAttribute(p, i).applyMatrix4(mw); const s = footprint(def, Math.atan2(loc.z, loc.x)); loc.x *= s; loc.z *= s; loc.applyMatrix4(mw.clone().invert()); p.setXYZ(i, loc.x, loc.y, loc.z); }
+    p.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); }); }
+const warpGrass = (def, g) => { warpToFootprint(g, def); return g; };
 
 export const html = `
 <div class="tw">
@@ -72,7 +104,7 @@ const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e
 function scatter(g, r, n, avoid = [], id) {
   avoid = avoid.concat(clearings(id));
   for (let i = 0; i < n; i++) {
-    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38), x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const a = rnd() * 6.28, d = r * (.55 + rnd() * .38) * footprint(ISLANDS.find(q => q.id === id) || {}, Math.atan2(Math.sin(a), Math.cos(a))), x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (avoid.some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar)) continue;
     const k = rnd(), open = id === 'about'; // career island stays open (review 14): one small tree at the edge, low bushes and rocks
     if (open && k < .35 && (g.userData.edgeTree || d < r * .85)) continue;
@@ -359,8 +391,8 @@ export function init(root) {
           return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45, .2, .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
-    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base);
-    grp.add(grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0)); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
+    const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', opts); grp.add(base); base.updateMatrixWorld(true); warpToFootprint(base, def);
+    grp.add(warpGrass(def, grassField(def.r * .9, def.id === 'data' ? 420 : def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, def.id === 'data' ? def.r * .8 : 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0))); // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -399,7 +431,7 @@ export function init(root) {
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
   ISLANDS.forEach((d, i) => { if (i === 0) return;
     const g = isles[i]; g.updateMatrixWorld(true);
-    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = d.r * .86 / (g.scale.x || 1);
+    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = edgeR(d, hl.x, hl.z, .86) / (g.scale.x || 1);
     let end;
     const rc = streamReceiver(d.id);
     if (rc) {
@@ -493,7 +525,7 @@ export function init(root) {
       // Take the side whose detour spot is clear of every other footprint and
       // inside the rim; if neither is, the nearer side as before.
       const R = g.userData.def.r * .86, spot = (sx, d) => [cx + sx * nx * (cr + d), cz + sx * nz * (cr + d)];
-      const clearAt = ([x, z]) => Math.hypot(x, z) < R && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
+      const clearAt = ([x, z]) => Math.hypot(x, z) < edgeR(g.userData.def, x, z, .86) && clusters(i).every(c => (c[0] === cx && c[1] === cz) || Math.hypot(x - c[0], z - c[1]) > c[2] + .22);
       let pick = null; for (const d of [.45, .32, .6]) { for (const sx of [1, -1]) { const q = spot(sx, d); if (clearAt(q)) { pick = q; break; } } if (pick) break; }
       if (!pick) pick = spot(1, .45);
       a = new THREE.Vector3(pick[0], 0, pick[1]); pts.push(g.localToWorld(a.clone()));
@@ -683,7 +715,7 @@ export function init(root) {
   function aimFor(i) {
     const d = ISLANDS[i];
     focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
-    distTo = (d.id === 'data' ? 21 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
+    distTo = (d.id === 'data' ? 21 * d.r / 3.6 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
   }
   // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
@@ -943,10 +975,12 @@ export function init(root) {
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
-      const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = ISLANDS[i].r * .9;
+      const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
       if (dx * dx + dz * dz < r * r) {
         const odx = ox - g.position.x, odz = oz - g.position.z;
         if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
+        // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
+        const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
         return { y: g.position.y + .02, isle: i };
       }
     }
