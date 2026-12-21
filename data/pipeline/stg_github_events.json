@@ -1,270 +1,12 @@
 {
-  "fetched_at": "2026-12-20T17:51:45Z",
+  "fetched_at": "2026-12-21T15:10:16Z",
   "user": "lmansf",
   "events": [
-    {
-      "id": "27985380936",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T18:19:38Z"
-    },
-    {
-      "id": "27987709936",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T19:27:59Z"
-    },
-    {
-      "id": "28001995257",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T19:32:15Z"
-    },
-    {
-      "id": "28029352336",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T20:43:13Z"
-    },
-    {
-      "id": "28018549533",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T21:11:37Z"
-    },
-    {
-      "id": "28014930773",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T21:44:23Z"
-    },
-    {
-      "id": "28015516597",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T21:49:59Z"
-    },
-    {
-      "id": "28016367050",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T21:56:37Z"
-    },
-    {
-      "id": "28030154597",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T23:12:10Z"
-    },
-    {
-      "id": "28030162621",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T23:12:16Z"
-    },
-    {
-      "id": "27981075288",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-20T23:12:23Z"
-    },
-    {
-      "id": "28018868060",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-21T01:11:19Z"
-    },
-    {
-      "id": "28037140268",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-21T02:28:36Z"
-    },
-    {
-      "id": "28016473141",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-21T07:40:32Z"
-    },
-    {
-      "id": "28050153410",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-21T08:38:48Z"
-    },
-    {
-      "id": "28202620016",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:11:12Z"
-    },
-    {
-      "id": "21133258256",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:11:22Z"
-    },
-    {
-      "id": "28172280348",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:13:19Z"
-    },
-    {
-      "id": "21133460631",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:13:28Z"
-    },
-    {
-      "id": "28207980865",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:16:17Z"
-    },
-    {
-      "id": "21133730781",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:16:18Z"
-    },
-    {
-      "id": "21135653318",
-      "type": "IssueCommentEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:36:10Z"
-    },
-    {
-      "id": "28211763210",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:41:43Z"
-    },
-    {
-      "id": "21136161874",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T13:41:44Z"
-    },
-    {
-      "id": "21140372795",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T14:23:59Z"
-    },
     {
       "id": "28290368360",
       "type": "PushEvent",
       "repo": "lmansf/Welcome-to-Owl-Park",
       "created_at": "2026-11-24T14:24:01Z"
-    },
-    {
-      "id": "21141057556",
-      "type": "IssueCommentEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T14:30:56Z"
-    },
-    {
-      "id": "28222148937",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T14:54:05Z"
-    },
-    {
-      "id": "21143665428",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T14:56:15Z"
-    },
-    {
-      "id": "28217225680",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T14:56:17Z"
-    },
-    {
-      "id": "21146439474",
-      "type": "IssueCommentEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T15:03:28Z"
-    },
-    {
-      "id": "21145774658",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T15:17:22Z"
-    },
-    {
-      "id": "28220378346",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T15:17:23Z"
-    },
-    {
-      "id": "28225955654",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T15:18:34Z"
-    },
-    {
-      "id": "21152690344",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T16:23:34Z"
-    },
-    {
-      "id": "21153910760",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T16:34:37Z"
-    },
-    {
-      "id": "28228536997",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T16:34:38Z"
-    },
-    {
-      "id": "28174924227",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T17:39:26Z"
-    },
-    {
-      "id": "21160869412",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T17:39:36Z"
-    },
-    {
-      "id": "28212913459",
-      "type": "CreateEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T17:44:08Z"
-    },
-    {
-      "id": "21161337376",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T17:44:09Z"
-    },
-    {
-      "id": "21169203204",
-      "type": "IssueCommentEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T18:58:38Z"
-    },
-    {
-      "id": "21170359060",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T19:09:24Z"
-    },
-    {
-      "id": "28221150443",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T19:09:25Z"
     },
     {
       "id": "28331317136",
@@ -273,28 +15,10 @@
       "created_at": "2026-11-24T19:33:23Z"
     },
     {
-      "id": "28228438424",
-      "type": "PushEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T20:08:50Z"
-    },
-    {
-      "id": "21180941449",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-24T20:52:18Z"
-    },
-    {
       "id": "28276048309",
       "type": "PushEvent",
       "repo": "lmansf/Welcome-to-Owl-Park",
       "created_at": "2026-11-24T20:52:19Z"
-    },
-    {
-      "id": "21263069837",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-25T13:12:39Z"
     },
     {
       "id": "28337705788",
@@ -307,12 +31,6 @@
       "type": "CreateEvent",
       "repo": "lmansf/Welcome-to-Owl-Park",
       "created_at": "2026-11-25T13:58:45Z"
-    },
-    {
-      "id": "21267835913",
-      "type": "PullRequestEvent",
-      "repo": "lmansf/Welcome-to-Owl-Park",
-      "created_at": "2026-11-25T13:59:13Z"
     },
     {
       "id": "21270008685",
@@ -1749,6 +1467,12 @@
       "created_at": "2026-12-20T13:56:26Z"
     },
     {
+      "id": "30844109693",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T13:56:26Z"
+    },
+    {
       "id": "24165787964",
       "type": "PullRequestEvent",
       "repo": "lmansf/Portfolio2026",
@@ -1783,6 +1507,300 @@
       "type": "PullRequestEvent",
       "repo": "lmansf/fraud-detection-pipeline",
       "created_at": "2026-12-20T17:51:34Z"
+    },
+    {
+      "id": "24168243956",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Attendance-Projections",
+      "created_at": "2026-12-20T18:07:10Z"
+    },
+    {
+      "id": "24168297687",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Attendance-Projections",
+      "created_at": "2026-12-20T18:08:02Z"
+    },
+    {
+      "id": "24173607803",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T19:36:35Z"
+    },
+    {
+      "id": "24179337432",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T21:13:36Z"
+    },
+    {
+      "id": "24180940947",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T21:40:51Z"
+    },
+    {
+      "id": "24181220841",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T21:45:39Z"
+    },
+    {
+      "id": "24182152428",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:02:10Z"
+    },
+    {
+      "id": "24183817076",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:30:20Z"
+    },
+    {
+      "id": "24183897469",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:31:44Z"
+    },
+    {
+      "id": "24184363060",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:39:51Z"
+    },
+    {
+      "id": "24185089772",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:52:48Z"
+    },
+    {
+      "id": "24185204486",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:54:47Z"
+    },
+    {
+      "id": "24185258246",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T22:55:49Z"
+    },
+    {
+      "id": "24185729008",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:04:12Z"
+    },
+    {
+      "id": "24185822470",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:05:45Z"
+    },
+    {
+      "id": "24185900839",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:07:00Z"
+    },
+    {
+      "id": "24185900860",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:07:00Z"
+    },
+    {
+      "id": "24186256833",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:13:05Z"
+    },
+    {
+      "id": "24186595548",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:19:06Z"
+    },
+    {
+      "id": "24186680839",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:20:39Z"
+    },
+    {
+      "id": "24186714341",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:20:45Z"
+    },
+    {
+      "id": "24186712305",
+      "type": "IssueCommentEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-20T23:21:14Z"
+    },
+    {
+      "id": "24195822143",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T01:50:09Z"
+    },
+    {
+      "id": "24196329358",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T01:58:15Z"
+    },
+    {
+      "id": "24197638412",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T02:18:16Z"
+    },
+    {
+      "id": "24197941404",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T02:22:56Z"
+    },
+    {
+      "id": "24206567194",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T04:34:17Z"
+    },
+    {
+      "id": "24207000178",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T04:40:47Z"
+    },
+    {
+      "id": "24207740736",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T04:52:11Z"
+    },
+    {
+      "id": "24207769433",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T04:52:37Z"
+    },
+    {
+      "id": "24208535618",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:04:18Z"
+    },
+    {
+      "id": "24208630711",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:05:41Z"
+    },
+    {
+      "id": "24209007343",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:11:08Z"
+    },
+    {
+      "id": "24209264231",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:14:43Z"
+    },
+    {
+      "id": "24209323008",
+      "type": "IssueCommentEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:15:30Z"
+    },
+    {
+      "id": "24210544032",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:31:58Z"
+    },
+    {
+      "id": "24210604079",
+      "type": "IssueCommentEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:32:46Z"
+    },
+    {
+      "id": "24211257457",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T05:41:30Z"
+    },
+    {
+      "id": "30850554611",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T09:06:02Z"
+    },
+    {
+      "id": "30847785971",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T09:08:23Z"
+    },
+    {
+      "id": "30851212014",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T09:11:00Z"
+    },
+    {
+      "id": "30857812040",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T09:59:29Z"
+    },
+    {
+      "id": "30856034147",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T10:06:45Z"
+    },
+    {
+      "id": "30856565295",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T10:10:14Z"
+    },
+    {
+      "id": "30859650078",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T10:31:24Z"
+    },
+    {
+      "id": "30860651080",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T10:38:22Z"
+    },
+    {
+      "id": "30865172662",
+      "type": "PushEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T10:52:07Z"
+    },
+    {
+      "id": "24246595168",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T11:53:04Z"
+    },
+    {
+      "id": "24246821978",
+      "type": "PullRequestEvent",
+      "repo": "lmansf/Portfolio2026",
+      "created_at": "2026-12-21T11:55:19Z"
     }
   ]
 }
