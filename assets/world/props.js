@@ -23,6 +23,12 @@ function paintLit(m, k = .28) {
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + ';\n#endif'); };
   m.customProgramCacheKey = () => 'cpLit' + k;
 }
+let HALO = null;
+function haloTex() {   // a soft round falloff, drawn once
+  if (HALO) return HALO; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  if (x && x.createRadialGradient) { const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); }
+  HALO = new THREE.CanvasTexture(c); return HALO;
+}
 function prep(scene) {
   scene.traverse(o => {
     if (!o.isMesh) return;
@@ -65,7 +71,7 @@ function mergeStatic(g, keep) {
   return g;
 }
 const KEEP = {
-  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
+  HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|RingPad|Bulb|TabletScreen|Keys/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow|Globe|Sign|Window/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, Cat: /Tail/, City: /Screen(Back)?$|Stream/,
 };
@@ -255,11 +261,23 @@ export function dressProps(id, g) {
       // a little bigger with a hot cream bulb. Its warm pool is baked by Tech
       // Art (a live point light here lit the shed gable, so there is none).
       const lamp = D.getObjectByName('TinkerDeskLamp');
-      if (lamp && d.bulb) { lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffb347'); }   // amber bulb inside a warm-lit shade (review 23)
+      if (lamp && d.bulb) {
+        lamp.scale.setScalar(1.3); d.bulb.material = d.bulb.material.clone(); d.bulb.material.color.set('#ffb347');   // amber bulb in a dim warm shade (review 23)
+        // a soft amber halo round the bulb so it reads as the island's hottest point (Director 05:44)
+        const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffb347', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .85 }));
+        H.scale.setScalar(.16); H.renderOrder = 2; d.bulb.add(H);
+      }
+      // The keys were the island's hottest point: lit by the screen glow and
+      // ivory. Dim their painted light to 40% and tone them down.
+      const keys = D.getObjectByName('TinkerDeskKeys');
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.multiplyScalar(.75); lit.delete(km); paintLit(km, .11); keys.material = km; }
+      if (w.glow && w.glow.isLight) w.glow.intensity = Math.min(w.glow.intensity, .8);
+      // the ring dish read large beside the keyboard
+      if (d.ringPad) d.ringPad.scale.multiplyScalar(.8);
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
       if (R) {
-        const ring = new THREE.Group(); R.rotation.x = -Math.PI / 2; R.scale.setScalar(1.35); ring.add(R); ring.userData.live = true;
+        const ring = new THREE.Group(); R.rotation.x = -Math.PI / 2; R.scale.setScalar(1.05); ring.add(R); ring.userData.live = true;
         D.updateMatrixWorld(true); const p = d.ringPad.position.clone(); p.y += .03;
         ring.position.copy(p); ring.rotation.set(Math.PI / 2.4, 0, 0); D.add(ring);
         w.ring = ring; w.ringHome = ring.position.clone(); w.ringRot = ring.rotation.clone();
