@@ -119,7 +119,7 @@ function clumpTexture() {
     x.fillStyle = g; x.beginPath(); x.moveTo(bx - wd, W); const tw = wd * .75; x.bezierCurveTo(bx - wd * .8 + lean * .25, W - h * .45, bx + lean * .75 - wd * .6, W - h * .82, bx + lean - tw, W - h + tw);
     x.quadraticCurveTo(bx + lean, W - h - tw * .6, bx + lean + tw, W - h + tw);
     x.bezierCurveTo(bx + lean * .75 + wd * .6, W - h * .82, bx + wd * .8 + lean * .25, W - h * .45, bx + wd, W); x.closePath(); x.fill(); };
-  const back = ['#2f7a6a', '#3a8574', '#4a9a85'], front = ['#2f7a6a', '#3f8a78', '#58a28a']; // inside the grass ramp, tips held off mint toward #2f7a6a (review 12)
+  const back = ['#367a60', '#41856a', '#4f9a7c'], front = ['#367a60', '#45896f', '#5aa184']; // r4: a touch warmer (more red, less blue) so the cool sky light lands the shaded blades on #2f7a6a, not #186868; // inside the grass ramp, tips held off mint toward #2f7a6a (review 12)
   for (let i = 0; i < 5; i++) { const k = (i + .5) / 5 - .5; blade(W / 2 + k * 46 + (sr() - .5) * 6, 62 + sr() * 30, k * 54 + (sr() - .5) * 10, 8 + sr() * 2.5, back); }
   for (let i = 0; i < 4; i++) { const k = (i + .5) / 4 - .5; blade(W / 2 + k * 38 + (sr() - .5) * 6, 78 + sr() * 30 - Math.abs(k) * 30, k * 46 + (sr() - .5) * 10, 9.5 + sr() * 2.5, front); }
   // a soft light catch along the tips
