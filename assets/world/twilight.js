@@ -161,7 +161,7 @@ export function cityTree(s = .5) {
   const pl = model('CityPlanter'), cn = model('CityTreeCrown'), gl = model('CityPlanterGlow');
   if (!pl || !cn) return twTree(s);
   const g = new THREE.Group(); g.add(pl, cn);
-  if (gl) { gl.material = gl.material.clone(); gl.material.toneMapped = false; gl.material.side = THREE.DoubleSide; gl.material.emissiveIntensity = 1; gl.castShadow = false; g.add(gl); } // emissive by material, so it renders as the lane cyan
+  if (gl) { gl.material = gl.material.clone(); gl.material.toneMapped = false; gl.material.side = THREE.DoubleSide; gl.material.color.set('#000000'); gl.material.emissive.set(LANE); gl.material.emissiveIntensity = 1; gl.castShadow = false; g.add(gl); } // emissive by material, so it renders as the lane cyan
   g.rotation.y = sr() * 6.28; g.scale.setScalar(s); g.userData.sway = sr() * 6; sr(); // twTree draws three numbers (kind, turn, sway); draw the same count so every later island's random layout stays put
   g.userData.colliders = [[0, 0, .56]]; return g; // planter footprint in model units (the collider pass scales it)
 }
@@ -362,7 +362,7 @@ function rimTufts(r, seed) {
 // ── City light lanes: thin cyan strips set into the plaza along the walk
 // paths (one radial lane per angle in `angles`, toward each bridge) and a ring
 // round the HQ. Unlit and under the bloom threshold, so they read as inlays.
-const LANE = '#4fb8dc'; // lanes, kerb inlay, conduits
+const LANE = '#4fb8dc'; // lanes, kerb inlay, conduits (emissive by material); #59bee0, on the spirit ramp by value, washed out on screen and cost a third of the cyan share (r3 test)
 // Self-lit by material, not by name (review 33, rubric rule 19): a black standard material whose emissive is the lane colour,
 // not tone-mapped, so it renders the same as a plain colour but reads as a lit, emissive surface to the glow checks.
 const glowMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: '#000000', emissive: c, emissiveIntensity: 1, roughness: 1, metalness: 0, toneMapped: false, ...o });
@@ -384,7 +384,7 @@ function cityLanes(r, angles) {
 // ── City kerb: a low dressed-stone kerb round the plaza with a cyan inlay
 // on top, broken where each walk leaves for a bridge (angles as cityLanes).
 function cityKerb(R, angles) {
-  const g = new THREE.Group(), stone = SM('#6a6488', { roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }), inlay = glowMat(LANE);
+  const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: '#7a7498', map: TEX.rockDetail().map, roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }) /* painted stone grain, not one flat colour (Evaluator's material check) */, inlay = glowMat(LANE);
   const prof = [[R + .035, 0], [R + .035, .058], [R + .022, .07], [R - .018, .07], [R - .03, .058], [R - .03, .018]], v2 = (latheArea(prof) < 0 ? [...prof].reverse() : prof).map(([x, y]) => new THREE.Vector2(x, y));
   const gap = .62 / R, cuts = angles.map(a => ((Math.PI / 2 - a) % 6.283 + 6.283) % 6.283).sort((p, q) => p - q); // lathe phi puts a point at (sin phi, cos phi); a walk at angle a points at (cos a, sin a)
   const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];

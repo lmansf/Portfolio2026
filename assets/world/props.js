@@ -307,7 +307,7 @@ export function dressProps(id, g) {
       // The keys were the island's hottest point: lit by the screen glow and
       // ivory. Dim their painted light to 40% and tone them down.
       const keys = D.getObjectByName('TinkerDeskKeys');
-      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .05); keys.material = km; }   // grey dusk keycaps (#74737a painted), painted light .05 (reviews 26, 29)
+      if (keys && keys.material) { const km = keys.material.clone(); km.color.set('#ffffff'); lit.delete(km); paintLit(km, .15); keys.material = km; }   // warm stone keycaps (#8a7466 painted), painted light .15: neutral grey under the blue monitor light (check 13)
       if (w.glow && w.glow.isLight) { w.glow.intensity = Math.min(w.glow.intensity, .4); w.glow.position.set(0, .5, .28); }   // the screen's light tints the keys less (mood check 13)
       // The ring: the same pivot conventions as the old torus (its axis on local z).
       const R = ringModel();
@@ -375,7 +375,8 @@ export function dressProps(id, g) {
       u.city = city;
       // Round 3 data slice: a crow perched on the HQ crown's front rail and a
       // courier drone circling the plaza under the sky bridge (Character Artist).
-      const pc = crow(); if (pc) { pc.position.set(.5, 3.17, -1.185); pc.rotation.y = 0; pc.scale.setScalar(.85); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
+      // HQ crow on the sky-bridge roof by the HQ, in frame at hero-data-hq and isle-data-close (review 34)
+      const pc = crow(); if (pc) { pc.position.set(-.05, 1.405, -1.36); pc.rotation.y = .7; pc.scale.setScalar(1.05); pc.userData.noCollide = true; pc.name = 'HQCrow'; g.add(pc); u.hqCrow = pc; }
       const dr = drone(); if (dr) { g.add(dr); u.drone = dr; DRONES.push(dr); tickProps(0); }
     }
   }
