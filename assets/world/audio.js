@@ -4,19 +4,25 @@
 
 export function createAudio({ reduce } = {}) {
   let ctx = null, master = null, comp = null, noiseBuf = null;
-  let muted = false;
+  let muted = false, unlocked = false;
   try { muted = localStorage.getItem('lm-world-mute') === '1'; } catch (e) {}
-  let unlocked = false, curIsle = 'data', stepSide = 0, nextAmbientEvent = 0;
+  let curIsle = 'data', stepSide = 0, nextAmbientEvent = 0, nextMusicNote = 0, musicStep = 0;
+  let inInterior = false, isFlying = false;
 
   // Ambient voice nodes (one shared filtered wind noise + two soft harmonic beds)
   let amb = null;
 
   const ISLE_AMB = {
-    data:     { windGain: .038, windFreq: 420, padGain: .022, freqs: [146.83, 220.00], padCut: 620, kind: 'pulse' },
-    ai:       { windGain: .034, windFreq: 480, padGain: .024, freqs: [164.81, 246.94], padCut: 740, kind: 'shimmer' },
-    workshop: { windGain: .042, windFreq: 360, padGain: .012, freqs: [130.81, 196.00], padCut: 420, kind: 'cricket' },
-    oak:      { windGain: .046, windFreq: 320, padGain: .014, freqs: [110.00, 164.81], padCut: 360, kind: 'hearth' },
-    about:    { windGain: .048, windFreq: 440, padGain: .016, freqs: [174.61, 261.63], padCut: 560, kind: 'breeze' },
+    data:     { windGain: .034, windFreq: 420, padGain: .020, freqs: [146.83, 220.00], padCut: 620, kind: 'pulse',
+                scale: [293.66, 369.99, 440.00, 554.37, 659.25, 739.99], bass: [146.83, 164.81, 110.00, 146.83], timbre: 'piano', tempo: 1.45 },
+    ai:       { windGain: .030, windFreq: 480, padGain: .022, freqs: [164.81, 246.94], padCut: 740, kind: 'shimmer',
+                scale: [329.63, 392.00, 493.88, 587.33, 739.99, 783.99], bass: [164.81, 130.81, 146.83, 123.47], timbre: 'harp', tempo: 1.25 },
+    workshop: { windGain: .038, windFreq: 360, padGain: .012, freqs: [130.81, 196.00], padCut: 420, kind: 'cricket',
+                scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25], bass: [130.81, 174.61, 196.00, 130.81], timbre: 'marimba', tempo: 1.55 },
+    oak:      { windGain: .042, windFreq: 320, padGain: .014, freqs: [110.00, 164.81], padCut: 360, kind: 'hearth',
+                scale: [220.00, 261.63, 329.63, 392.00, 493.88, 523.25], bass: [110.00, 130.81, 146.83, 110.00], timbre: 'lute', tempo: 1.75 },
+    about:    { windGain: .042, windFreq: 440, padGain: .016, freqs: [174.61, 261.63], padCut: 560, kind: 'breeze',
+                scale: [349.23, 440.00, 523.25, 659.25, 783.99, 880.00], bass: [174.61, 130.81, 146.83, 196.00], timbre: 'piano', tempo: 1.65 },
   };
 
   function makeNoiseBuffer(c) {
@@ -88,10 +94,12 @@ export function createAudio({ reduce } = {}) {
     const cfg = ISLE_AMB[id] || ISLE_AMB.data;
     const now = ctx.currentTime, tau = snap ? .05 : .65;
     const rScale = reduce && reduce.matches ? .55 : 1;
-    amb.windGain.gain.setTargetAtTime(cfg.windGain * rScale, now, tau);
-    amb.windFilt.frequency.setTargetAtTime(cfg.windFreq, now, tau);
-    amb.padGain.gain.setTargetAtTime(cfg.padGain * rScale, now, tau);
-    amb.padFilt.frequency.setTargetAtTime(cfg.padCut, now, tau);
+    const intWind = inInterior ? .32 : isFlying ? 1.45 : 1;
+    const intPad = inInterior ? .75 : isFlying ? 1.3 : 1;
+    amb.windGain.gain.setTargetAtTime(cfg.windGain * rScale * intWind, now, tau);
+    amb.windFilt.frequency.setTargetAtTime(inInterior ? cfg.windFreq * .62 : isFlying ? cfg.windFreq * 1.4 : cfg.windFreq, now, tau);
+    amb.padGain.gain.setTargetAtTime(cfg.padGain * rScale * intPad, now, tau);
+    amb.padFilt.frequency.setTargetAtTime(inInterior ? cfg.padCut * .68 : cfg.padCut, now, tau);
     amb.o1.frequency.setTargetAtTime(cfg.freqs[0], now, tau * .8);
     amb.o2.frequency.setTargetAtTime(cfg.freqs[1], now, tau * .8);
   }
@@ -130,6 +138,25 @@ export function createAudio({ reduce } = {}) {
     osc.start(t0); osc.stop(t0 + dur + .02);
   }
 
+  // Warm felt-piano / harp / marimba musical voice for the generative twilight score
+  function musicVoice(freq, timbre, gain = .032, delay = 0) {
+    if (!ready()) return;
+    const cut = inInterior ? 1150 : 1900;
+    if (timbre === 'piano') {
+      tone(freq, 1.55, { type: 'triangle', gain, attack: .018, delay, cut });
+      tone(freq * 2, .75, { type: 'sine', gain: gain * .28, attack: .012, delay, cut: cut * 1.1 });
+    } else if (timbre === 'harp') {
+      tone(freq, 1.8, { type: 'sine', gain: gain * 1.05, attack: .006, delay, cut: cut * 1.2 });
+      tone(freq * 2, .95, { type: 'triangle', gain: gain * .22, attack: .008, delay, cut });
+    } else if (timbre === 'marimba') {
+      tone(freq, .62, { type: 'sine', gain: gain * 1.15, attack: .005, delay, cut: 1500 });
+      tone(freq * 4, .14, { type: 'sine', gain: gain * .16, attack: .003, delay, cut: 2400 });
+    } else { // warm cozy lute
+      tone(freq, 1.35, { type: 'triangle', gain: gain * .95, attack: .012, delay, cut: 1250 });
+      tone(freq * 1.5, .55, { type: 'sine', gain: gain * .18, attack: .02, delay, cut: 1100 });
+    }
+  }
+
   function noiseBurst(dur, { freq = 900, freqEnd = 500, q = 1.4, gain = .08, attack = .006, delay = 0, type = 'bandpass' } = {}) {
     if (!ready() || !noiseBuf) return;
     const t0 = ctx.currentTime + delay;
@@ -151,18 +178,44 @@ export function createAudio({ reduce } = {}) {
     curIsle = id;
     applyIsland(id, false);
   }
+  function setInterior(on) {
+    const v = !!on; if (v === inInterior) return;
+    inInterior = v; applyIsland(curIsle, false);
+  }
+  function setFlying(on) {
+    const v = !!on; if (v === isFlying) return;
+    isFlying = v; applyIsland(curIsle, false);
+  }
 
-  // Subtle organic island-specific ambient micro-events (hearth crackle on oak, cricket on workshop)
+  // Adaptive twilight score scheduler + organic island ambient micro-events
+  const PHRASE = [0, 2, 4, 3, 5, 4, 2, 1];
   function tick(t) {
     if (!ready() || (reduce && reduce.matches)) return;
+    const cfg = ISLE_AMB[curIsle] || ISLE_AMB.data;
+    // 1. Calm generative pentatonic score (breathes with pauses between 4-note phrases!)
+    if (t >= nextMusicNote) {
+      const idx = musicStep % PHRASE.length;
+      const noteIdx = (PHRASE[idx] + ((musicStep >> 3) % 2)) % cfg.scale.length;
+      const baseGain = isFlying ? .038 : inInterior ? .024 : .028;
+      musicVoice(cfg.scale[noteIdx], cfg.timbre, baseGain, 0);
+      if (idx === 0 || idx === 4) {
+        const bFreq = cfg.bass[(musicStep >> 2) % cfg.bass.length];
+        tone(bFreq, 2.8, { type: 'sine', gain: .022, attack: .14, cut: 620 });
+      }
+      // Occasional soft upper octave shimmer when flying
+      if (isFlying && idx % 2 === 1) musicVoice(cfg.scale[(noteIdx + 2) % cfg.scale.length] * 1.5, 'harp', .018, .18);
+      musicStep++;
+      const phraseGap = (musicStep % 4 === 0) ? (1.8 + Math.random() * 1.4) : (0.72 + Math.random() * 0.45);
+      nextMusicNote = t + cfg.tempo * phraseGap * (isFlying ? .62 : 1);
+    }
+    // 2. Organic island ambient micro-events (hearth crackle on oak, cricket on workshop)
     if (t < nextAmbientEvent) return;
-    const cfg = ISLE_AMB[curIsle];
-    if (cfg && cfg.kind === 'hearth') {
-      noiseBurst(.035, { freq: 2400 + Math.random() * 1400, freqEnd: 900, q: 3.5, gain: .028, attack: .002 });
+    if (cfg.kind === 'hearth') {
+      noiseBurst(.035, { freq: 2400 + Math.random() * 1400, freqEnd: 900, q: 3.5, gain: inInterior ? .038 : .026, attack: .002 });
       nextAmbientEvent = t + .45 + Math.random() * 1.4;
-    } else if (cfg && cfg.kind === 'cricket') {
+    } else if (cfg.kind === 'cricket') {
       const f = 3850 + Math.random() * 220;
-      for (let k = 0; k < 3; k++) tone(f, .045, { type: 'sine', gain: .012, attack: .005, delay: k * .065, cut: 4800 });
+      for (let k = 0; k < 3; k++) tone(f, .045, { type: 'sine', gain: inInterior ? .005 : .012, attack: .005, delay: k * .065, cut: 4800 });
       nextAmbientEvent = t + 2.8 + Math.random() * 3.8;
     } else {
       nextAmbientEvent = t + 3.0;
@@ -285,6 +338,8 @@ export function createAudio({ reduce } = {}) {
     toggleMuted: () => setMuted(!muted),
     isMuted: () => muted,
     setIsland,
+    setInterior,
+    setFlying,
     tick,
     playStep,
     playFlap,

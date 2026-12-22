@@ -356,7 +356,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
       for (let j = 0; j < 3; j++) c[i * 3 + j] = lf[j] + (lip[j] - lf[j]) * Math.min(1, k); }
     top.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); } // turf hangs over the earth band in lumps
   warpXZ(top.geometry, K); // follow the outline (after the lip paint, which goes by unwarped radius)
-  g.add(rimTufts(r, seed, K));
+  const rt = rimTufts(r, seed, K); rt.name = 'RimTufts'; g.add(rt);
   const bg = soft(lathe([[r * .998, -.27], [r * 1.002, -.2], [r * 1.0, -.06]], 64), .03, f);
   { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > -.25) continue; const a = Math.atan2(p.getZ(i), p.getX(i));
       p.setY(i, -.27 - Math.max(0, Math.sin(a * 5 + seed * 2) * .07 + Math.sin(a * 11 + seed) * .04)); } bg.computeVertexNormals(); }
@@ -374,7 +374,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     const base = underLOD(h, l, r, g); g.add(base); base0 = h;
   } else if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
     // mostly self-lit from its painted colour, so the warm sun can't push the rock off the cliff ramp into pink
-    const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .25; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
+    const m = hi.material.clone(), d = TEX.rockDetail(); m.map = d.map; m.bumpMap = d.bump; m.bumpScale = .45; m.vertexColors = true; m.color.setScalar(.5); paintLit(m, .55); hi.material = m;
     // LOD: the full mesh (10.3k tris) up close, the light one (3k, same shape) from map distance and on small islets
     let base = hi;
     if (lo) { lo.material = m; lo.castShadow = lo.receiveShadow = false;
@@ -385,6 +385,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     const d = r * 1.25, pts = [[r * 1.0, -.24], [r * .98, -.55], [r * .9, -.9], [r * .74, -1.25], [r * .5, -1.25 - d * .45], [r * .26, -1.25 - d * .8], [.001, -1.25 - d]].reverse();
     add(g, soft(lathe(pts, 40), .07, f * 1.6), PM('cliff'));
   }
+  if (kind !== 'city' && r >= 1.5) { const cr = cliffRoots(r, seed, K); if (cr) g.add(cr); }
   g.userData.grassAvoid = []; g.userData.shape = K; g.userData.grassAvoid.shape = K; // grassField reads the outline off the avoid list
   if (opts.spring) { const w = spring(r, opts.spring); g.add(w); g.userData.grassAvoid.push(...w.userData.avoid); }
   const paths = [].concat(opts.path || []);
@@ -393,7 +394,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   if (kind === 'city') g.userData.grassAvoid.push([0, 0, r * .93]); // paving runs to the kerb, so no clumps on it
   if (kind === 'city' && base0) g.add(cityConduits(r, base0, seed)); // lit conduits run down the data island's rock
   if (kind !== 'city' && typeof opts.footprint === 'function' && opts.meadow !== false) g.add(meadow(r, K, g.userData.grassAvoid, Math.round(seed * 7) + 3)); // r5 L1: dress the added ground (v2 islands only)
-  if (kind !== 'city') g.add(grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0)); // an outer ring of clumps right up to the lip, so the bare band is half as wide
+  if (kind !== 'city') { const og = grassField(r * .975, Math.round(r * (opts.lawn ? 30 : 70)), g.userData.grassAvoid, r * .88, r, opts.lawn ? .35 : 1, opts.lawn === true ? 1 : 0); og.name = 'OuterGrass'; og.userData.grass = true; g.add(og); } // an outer ring of clumps right up to the lip, so the bare band is half as wide
   return g;
 }
 
@@ -468,13 +469,14 @@ export function nativeUnderside(r, K, seed = 0, detail = 1) {
   for (let k = 0, i = 0; k < N; k++) { const want = k / N * per; while (i < M && S[i + 1] < want) i++; const f = (want - S[i]) / Math.max(1e-6, S[i + 1] - S[i]); A.push((i + f) / M * 6.2832); }
   const d = r * 1.25, prof = [[1.0, -.2], [.995, -.42], [.975, -.62], [.94, -.86], [.88, -1.1], [.8, -1.32], [.7, -1.25 - d * .2], [.58, -1.25 - d * .38], [.45, -1.25 - d * .55], [.32, -1.25 - d * .72], [.18, -1.25 - d * .88]];
   const rings = []; { const sub = detail >= 1 ? 2 : 1; for (let k = 0; k < prof.length - 1; k++) for (let t = 0; t < sub; t++) { const w = t / sub; rings.push([prof[k][0] + (prof[k + 1][0] - prof[k][0]) * w, prof[k][1] + (prof[k + 1][1] - prof[k][1]) * w]); } rings.push(prof[prof.length - 1]); }
-  const band = .22, P = [], C = [], U = [], I = [], cl = [new THREE.Color(TW.cliff[0]), new THREE.Color(TW.cliff[1]), new THREE.Color(TW.cliff[2])], c = new THREE.Color();
+  const band = .24, P = [], C = [], U = [], I = [], cl = [new THREE.Color(TW.cliff[0]), new THREE.Color(TW.cliff[1]), new THREE.Color(TW.cliff[2])], c = new THREE.Color();
   rings.forEach(([f, y], j) => { const depth = (-.2 - y) / (d + 1.05), b = ((-y - .2) / band) % 1; // b: 0 at a ledge top, 1 at its undercut
-    const ledge = Math.max(0, 1 - b / .25) * .035 - Math.max(0, (b - .75) / .25) * .03; // a lip that juts and an undercut below it
+    const ledge = Math.max(0, 1 - b / .24) * .068 - Math.max(0, (b - .72) / .28) * .054; // chiseled geological strata shelf + undercut
     for (let k = 0; k < N; k++) { const a = A[k], s = k / N * per, e = edge(a) * f;
-      const lump = (vnoise(s * f / .55, y / .35, seed) - .5) * .16 * Math.min(1, f * 1.3) + (vnoise(s * f / .18, y / .12, seed + 3) - .5) * .05; // keyed to world arc length
-      const wj = Math.min(1, j / 2), rr = Math.max(.02, e * (1 + lump * wj) + ledge * wj); /* the top ring sits on the outline, under the soil band */ P.push(Math.cos(a) * rr, y + (vnoise(s / .4, j, seed + 7) - .5) * .03 * (j ? 1 : 0), Math.sin(a) * rr);
-      const lit = b < .22 ? 0 : b < .78 ? 1 : 2; c.copy(cl[lit]).lerp(cl[2], Math.min(1, depth * .9)).multiplyScalar(.9 + vnoise(s / .3, y / .2, seed + 11) * .2); C.push(c.r, c.g, c.b);
+      const facet = Math.cos(a * 7 + seed * 1.7 + Math.floor((-y - .2) / band) * 1.3) * .035 * Math.min(1, f * 1.2);
+      const lump = (vnoise(s * f / .55, y / .35, seed) - .5) * .17 * Math.min(1, f * 1.3) + (vnoise(s * f / .18, y / .12, seed + 3) - .5) * .05 + facet;
+      const wj = Math.min(1, j / 2), rr = Math.max(.02, e * (1 + lump * wj) + ledge * wj); /* the top ring sits on the outline, under the soil band */ P.push(Math.cos(a) * rr, y + (vnoise(s / .4, j, seed + 7) - .5) * .028 * (j ? 1 : 0), Math.sin(a) * rr);
+      const lit = b < .24 ? 0 : b < .74 ? 1 : 2; c.copy(cl[lit]).lerp(cl[2], Math.min(1, depth * .92)).multiplyScalar((lit === 0 ? 1.06 : lit === 2 ? .82 : .94) + vnoise(s / .3, y / .2, seed + 11) * .18); C.push(c.r, c.g, c.b);
       U.push(s * f / 1.2, -y / 1.2); } });
   const tip = P.length / 3; P.push(0, -1.25 - d * 1.0, 0); C.push(cl[2].r, cl[2].g, cl[2].b); U.push(0, (1.25 + d) / 1.2);
   for (let j = 0; j < rings.length - 1; j++) for (let k = 0; k < N; k++) { const a0 = j * N + k, a1 = j * N + (k + 1) % N, b0 = a0 + N, b1 = a1 + N; I.push(a0, a1, b0, a1, b1, b0); }
@@ -859,4 +861,413 @@ export function twShed() {
   }
   return g;
 }
+
+// ── Hanging twilight roots & stepped rim stones (1 batched draw call per grass island) ──
+function cliffRoots(r, seed = 0, K = null) {
+  const R = rng(Math.round(Math.abs(seed) * 97) + 41);
+  const geos = [], cTop = new THREE.Color(TW.wood[0]), cBot = new THREE.Color(TW.bark[2]), cRock = new THREE.Color(TW.cliff[0]), cDeep = new THREE.Color(TW.cliff[2]), cc = new THREE.Color();
+  const nRoots = Math.round(r * 6);
+  for (let i = 0; i < nRoots; i++) {
+    const a = (i / nRoots) * 6.283 + (R() - .5) * .35;
+    const kf = K ? K(a) : 1, rad = r * .95 * kf;
+    const len = .55 + R() * .95, swayX = (R() - .5) * .18, swayZ = (R() - .5) * .18;
+    const x0 = Math.cos(a) * rad, z0 = Math.sin(a) * rad;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x0, -.16, z0),
+      new THREE.Vector3(x0 * .97 + swayX * .5, -.16 - len * .45, z0 * .97 + swayZ * .5),
+      new THREE.Vector3(x0 * .91 + swayX, -.16 - len, z0 * .91 + swayZ),
+    ]);
+    const tg = new THREE.TubeGeometry(curve, 6, .018 + R() * .014, 5, false);
+    const pos = tg.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k++) {
+      const f = THREE.MathUtils.clamp((-pos.getY(k) - .16) / len, 0, 1);
+      cc.copy(cTop).lerp(cBot, f).toArray(col, k * 3);
+    }
+    tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    for (const ak of Object.keys(tg.attributes)) if (!/^(position|normal|color)$/.test(ak)) tg.deleteAttribute(ak);
+    geos.push(tg);
+  }
+  // Chiseled strata basalt buttress ledges tucked around the upper cliff band
+  const nLedges = Math.round(r * 4.5);
+  for (let i = 0; i < nLedges; i++) {
+    const a = (i / nLedges) * 6.283 + .22 + (R() - .5) * .28;
+    const kf = K ? K(a) : 1, rad = r * .92 * kf, y = -.38 - R() * .42;
+    const lg = new THREE.BoxGeometry(.26 + R() * .24, .11 + R() * .08, .18 + R() * .12);
+    lg.rotateY(-a + (R() - .5) * .4); lg.rotateZ((R() - .5) * .15);
+    lg.translate(Math.cos(a) * rad, y, Math.sin(a) * rad);
+    const pos = lg.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k++) {
+      const top = THREE.MathUtils.clamp((pos.getY(k) - (y - .08)) / .16, 0, 1);
+      cc.copy(cDeep).lerp(cRock, top).toArray(col, k * 3);
+    }
+    lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    for (const ak of Object.keys(lg.attributes)) if (!/^(position|normal|color)$/.test(ak)) lg.deleteAttribute(ak);
+    geos.push(lg);
+  }
+  const merged = merge(geos); geos.forEach(gg => gg.dispose());
+  if (!merged) return null;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 });
+  paintLit(mat, .35);
+  const m = new THREE.Mesh(merged, mat);
+  m.name = 'CliffRoots'; m.castShadow = false; m.receiveShadow = false; m.userData.noCollide = true;
+  return m;
+}
+
+// ── Walkable Arched Twilight Rope-and-Lantern Sky Bridges (3 batched draw calls total!) ──
+export function buildSkyBridges(isles, ISLANDS, outlineAt) {
+  const PAIRS = [
+    ['data', 'ai', .18, TW.spirit[1]],
+    ['data', 'workshop', .16, TW.lamp[0]],
+    ['workshop', 'oak', 0, TW.lamp[0]],
+    ['data', 'about', -.16, TW.lamp[0]],
+  ];
+  const deckGeos = [], ropeGeos = [], lampGeos = [], curves = [];
+  const woodLight = new THREE.Color('#9c775e'), woodMid = new THREE.Color('#6a4e40'), woodDark = new THREE.Color('#2c2232');
+  const ropeCol = new THREE.Color('#7a6258'), postTop = new THREE.Color('#8a6a58'), postBot = new THREE.Color('#342836');
+  const cc = new THREE.Color(), tmp = new THREE.Vector3(), tan = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const stripUV = (g, keepUv = false) => { for (const k of Object.keys(g.attributes)) if (!(keepUv ? /^(position|normal|color|uv)$/ : /^(position|normal|color)$/).test(k)) g.deleteAttribute(k); return g; };
+  const paintV = (g, cLo, cHi, y0, y1, keepUv = false) => {
+    const p = g.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const f = THREE.MathUtils.clamp((p.getY(i) - y0) / Math.max(.001, y1 - y0), 0, 1);
+      cc.copy(cLo).lerp(cHi, f).toArray(c, i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return stripUV(g, keepUv);
+  };
+
+  for (const [idA, idB, angOff, lampHex] of PAIRS) {
+    const ia = ISLANDS.findIndex(d => d.id === idA), ib = ISLANDS.findIndex(d => d.id === idB);
+    if (ia < 0 || ib < 0) continue;
+    const A = ISLANDS[ia], B = ISLANDS[ib], gA = isles[ia], gB = isles[ib];
+    const baseAng = Math.atan2(gB.position.z - gA.position.z, gB.position.x - gA.position.x);
+    const aA = baseAng + angOff, aB = baseAng + Math.PI - angOff;
+    const rA = A.r * .93 * outlineAt(A, aA), rB = B.r * .93 * outlineAt(B, aB);
+    const p0 = new THREE.Vector3(gA.position.x + Math.cos(aA) * rA, gA.position.y + .02, gA.position.z + Math.sin(aA) * rA);
+    const p1 = new THREE.Vector3(gB.position.x + Math.cos(aB) * rB, gB.position.y + .02, gB.position.z + Math.sin(aB) * rB);
+    const mid = p0.clone().lerp(p1, .5);
+    mid.y = Math.max(p0.y, p1.y) + .38;
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+    curves.push({ curve, ia, ib });
+
+    const len = curve.getLength(), nPlanks = Math.max(10, Math.round(len / .19));
+    const leftPts = [], rightPts = [], lowL = [], lowR = [];
+    for (let i = 0; i <= nPlanks; i++) {
+      const u = i / nPlanks;
+      curve.getPoint(u, tmp); curve.getTangent(u, tan).normalize();
+      side.crossVectors(tan, up).normalize();
+      const yaw = Math.atan2(tan.x, tan.z), pitch = -Math.asin(THREE.MathUtils.clamp(tan.y, -.6, .6));
+      const plank = new THREE.BoxGeometry(.46 + (i % 2 ? .03 : 0), .038, .145);
+      plank.rotateX(pitch); plank.rotateY(yaw); plank.translate(tmp.x, tmp.y, tmp.z);
+      const tone = i % 3 === 0 ? woodLight : woodMid;
+      deckGeos.push(paintV(plank, woodDark, tone, tmp.y - .02, tmp.y + .02, true));
+
+      // Rope rail points follow a gentle suspension catenary
+      const railH = .28 + Math.sin(u * Math.PI) * .06;
+      leftPts.push(tmp.clone().addScaledVector(side, -.24).add(new THREE.Vector3(0, railH, 0)));
+      rightPts.push(tmp.clone().addScaledVector(side, .24).add(new THREE.Vector3(0, railH, 0)));
+      lowL.push(tmp.clone().addScaledVector(side, -.24).add(new THREE.Vector3(0, .02, 0)));
+      lowR.push(tmp.clone().addScaledVector(side, .24).add(new THREE.Vector3(0, .02, 0)));
+
+      // Timber anchor posts at ends and quarter-spans
+      if (i === 0 || i === nPlanks || i === Math.round(nPlanks / 3) || i === Math.round(nPlanks * 2 / 3)) {
+        const isEnd = i === 0 || i === nPlanks;
+        const ph = isEnd ? .42 : .33;
+        for (const sgn of [-1, 1]) {
+          const px = tmp.x + side.x * sgn * .25, pz = tmp.z + side.z * sgn * .25;
+          const post = new THREE.CylinderGeometry(.024, .032, ph, 6);
+          post.translate(px, tmp.y + ph * .48, pz);
+          ropeGeos.push(paintV(post, postBot, postTop, tmp.y, tmp.y + ph));
+          // Glowing twilight lantern bead atop the bridge posts
+          const bead = new THREE.SphereGeometry(isEnd ? .040 : .030, 8, 6);
+          bead.translate(px, tmp.y + ph + .02, pz);
+          const lCol = new THREE.Color(lampHex), bp = bead.attributes.position, bc = new Float32Array(bp.count * 3);
+          for (let k = 0; k < bp.count; k++) lCol.toArray(bc, k * 3);
+          bead.setAttribute('color', new THREE.BufferAttribute(bc, 3));
+          lampGeos.push(stripUV(bead));
+        }
+      }
+    }
+    // Braided upper handrails + lower deck cables
+    for (const pts of [leftPts, rightPts, lowL, lowR]) {
+      const c = new THREE.CatmullRomCurve3(pts);
+      const tg = new THREE.TubeGeometry(c, 16, .012, 4, false);
+      ropeGeos.push(paintV(tg, postBot, ropeCol, mid.y - 1.2, mid.y + .5));
+    }
+  }
+
+  const grp = new THREE.Group(); grp.name = 'SkyBridges';
+  const deckMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.wood().map, roughness: .88, metalness: 0 });
+  paintLit(deckMat, .42);
+  const ropeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 });
+  paintLit(ropeMat, .35);
+  // Subtle breathing lantern glow shader (1 draw call for all bridge lanterns)
+  const lampMat = new THREE.ShaderMaterial({
+    toneMapped: false,
+    uniforms: { uT: sway },
+    vertexShader: `attribute vec3 color; varying vec3 vCol; varying vec3 vW;
+void main() { vCol = color; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform float uT; varying vec3 vCol; varying vec3 vW;
+void main() {
+  float pulse = 0.86 + 0.14 * sin(uT * 2.1 + vW.x * 1.4 + vW.z * 1.1);
+  gl_FragColor = vec4(vCol * pulse, 1.0);
+  #include <colorspace_fragment>
+}`,
+  });
+  lampMat.userData.unlit = true;
+
+  const deckGeo = merge(deckGeos); deckGeos.forEach(g => g.dispose());
+  const ropeGeo = merge(ropeGeos); ropeGeos.forEach(g => g.dispose());
+  const lampGeo = merge(lampGeos); lampGeos.forEach(g => g.dispose());
+
+  let deckMesh = null;
+  if (deckGeo) {
+    deckMesh = new THREE.Mesh(deckGeo, deckMat);
+    deckMesh.name = 'SkyBridgeDecks'; deckMesh.castShadow = false; deckMesh.receiveShadow = true;
+    grp.add(deckMesh);
+  }
+  if (ropeGeo) {
+    const rm = new THREE.Mesh(ropeGeo, ropeMat);
+    rm.name = 'SkyBridgeRopes'; rm.castShadow = false; rm.userData.noCollide = true; rm.raycast = () => {};
+    grp.add(rm);
+  }
+  if (lampGeo) {
+    const lm = new THREE.Mesh(lampGeo, lampMat);
+    lm.name = 'SkyBridgeLanterns'; lm.castShadow = false; lm.userData.noCollide = true; lm.raycast = () => {};
+    grp.add(lm);
+  }
+  return { group: grp, deckMesh, curves };
+}
+
+// ── Soft Volumetric Twilight Sun Shafts (1 single batched draw call for the whole sky) ──
+export function buildSunShafts(isles, ISLANDS) {
+  const spots = [
+    ['data', .35, 2.7, -1.35, 3.8, 7.8],
+    ['oak', -.15, 3.2, -.35, 3.6, 7.4],
+    ['ai', 0, 2.2, -.1, 3.0, 6.4],
+    ['workshop', -.55, 1.7, -.55, 2.6, 5.6],
+    ['about', -1.2, 2.1, -1.2, 2.8, 6.0],
+  ];
+  const sunDir = new THREE.Vector3(-14, 9, -10).normalize();
+  const geos = [];
+  for (const [id, ox, oy, oz, w, h] of spots) {
+    const idx = ISLANDS.findIndex(d => d.id === id);
+    if (idx < 0) continue;
+    const g = isles[idx];
+    for (const rot of [0, Math.PI * .45]) {
+      const p = new THREE.PlaneGeometry(w, h, 1, 1);
+      // Tilt plane along the sunset ray direction (-14, 9, -10) -> leans toward (+x, -y, +z)
+      p.rotateY(rot);
+      p.rotateZ(-.44);
+      p.rotateX(.26);
+      p.translate(g.position.x + ox - sunDir.x * .6, g.position.y + oy, g.position.z + oz - sunDir.z * .6);
+      geos.push(p);
+    }
+  }
+  const merged = merge(geos); geos.forEach(g => g.dispose());
+  if (!merged) return null;
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uT: sway },
+    vertexShader: `varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+void main() {
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vNormal = normalize(normalMatrix * normal);
+  vView = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`,
+    fragmentShader: `uniform float uT; varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+void main() {
+  float across = pow(max(0.0, sin(vUv.x * 3.14159265)), 3.2);
+  float along = smoothstep(0.0, 0.36, vUv.y) * pow(smoothstep(1.0, 0.08, vUv.y), 1.45);
+  float facing = pow(abs(dot(normalize(vNormal), normalize(vView))), 1.5);
+  float drift = 0.86 + 0.14 * sin(vUv.x * 7.0 + uT * 0.4 + vUv.y * 2.5);
+  float alpha = across * along * facing * drift * 0.088;
+  if (alpha < 0.002) discard;
+  vec3 col = mix(vec3(0.95, 0.56, 0.34), vec3(1.0, 0.80, 0.56), vUv.y);
+  gl_FragColor = vec4(col * alpha, alpha);
+}`,
+  });
+  mat.userData.unlit = true;
+  const m = new THREE.Mesh(merged, mat);
+  m.name = 'VolumetricSunShafts'; m.raycast = () => {}; m.renderOrder = 3; m.userData.noCollide = true;
+  return m;
+}
+
+// ── Cozy Enterable Tinkering Workshop Shed Interior (2 batched draw calls + interactive animated oscilloscope) ──
+export function buildShedInterior() {
+  const g = new THREE.Group(); g.name = 'ShedInterior';
+  const parts = [], cTmp = new THREE.Color();
+  const box = (w, h, d, x, y, z, colLo, colHi, ry = 0) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    if (ry) geo.rotateY(ry);
+    geo.translate(x, y, z);
+    const p = geo.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(colLo), b = new THREE.Color(colHi);
+    for (let i = 0; i < p.count; i++) {
+      const f = THREE.MathUtils.clamp((p.getY(i) - (y - h * .5)) / Math.max(.001, h), 0, 1);
+      cTmp.copy(a).lerp(b, f).toArray(c, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    for (const ak of Object.keys(geo.attributes)) if (!/^(position|normal|color)$/.test(ak)) geo.deleteAttribute(ak);
+    parts.push(geo);
+  };
+  // Warm plank floor + indigo workbench rug
+  box(1.16, .035, .82, 0, .022, 0, '#44322d', '#6e4e3d');
+  box(.64, .012, .42, .05, .042, .08, '#2b2a4a', '#444172');
+  // Back interior timber panelling + pegboard tool wall (z = -.37)
+  box(1.12, .72, .04, 0, .38, -.38, '#382a30', '#5b433b');
+  box(.88, .30, .022, .04, .54, -.35, '#2b2434', '#3f354a');
+  // Electronics soldering workbench along the back wall
+  box(.98, .045, .30, .04, .30, -.22, '#5a4035', '#8c654d');
+  for (const lx of [-.40, .48]) for (const lz of [-.33, -.10]) box(.045, .28, .045, lx, .15, lz, '#332528', '#563f38');
+  // Oscilloscope chassis on left side of bench + Roku/ESP32 breadboard rig + soldering iron stand
+  box(.24, .18, .16, -.22, .41, -.23, '#3c3b52', '#646282', .12);
+  box(.22, .025, .14, .14, .335, -.20, '#2c5a52', '#47887b', -.08); // PCB breadboard
+  box(.08, .035, .08, .36, .34, -.21, '#584078', '#8062a8'); // mini purple Roku dev unit
+  // Small wooden workshop stool + tool chest
+  box(.18, .03, .18, .28, .20, .06, '#64483a', '#8c664e', .3);
+  box(.045, .18, .045, .28, .11, .06, '#38282b', '#523b38');
+  box(.24, .22, .18, -.42, .14, .06, '#8a3e2e', '#c05c3c'); // red-terracotta tool chest
+  // Overhead hanging brass bulb fixture
+  box(.018, .18, .018, 0, .74, -.04, '#3a3038', '#5e4c44');
+  box(.14, .05, .14, 0, .64, -.04, '#8c6a42', '#c79a5e');
+
+  const merged = merge(parts); parts.forEach(gg => gg.dispose());
+  if (merged) {
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .08 });
+    paintLit(mat, .52);
+    const stat = new THREE.Mesh(merged, mat);
+    stat.name = 'ShedInteriorStatic'; stat.castShadow = false; stat.receiveShadow = true; stat.userData.noCollide = true;
+    g.add(stat);
+  }
+  // Live animated interactive oscilloscope canvas screen + warm ceiling bulb
+  const MODES = [
+    { label: 'ESP32 · ECP', col: '#7fd6ef', fn: (x, t) => Math.sin(x * .11 + t * 5.2) * 18 + Math.sin(x * .27 - t * 3.1) * 7 },
+    { label: 'WIFI · CSI', col: '#9fe6f7', fn: (x, t) => Math.sin(x * .22 + t * 7.5) * 14 * Math.cos(x * .04 - t * 1.4) + Math.sin(x * .45 + t * 3) * 5 },
+    { label: 'OURA · BLE', col: '#ffb347', fn: (x, t) => { const p = ((x * .06 + t * 1.8) % 6.283); return p < 1.1 ? Math.sin(p * 2.8) * 24 : Math.sin(x * .08) * 3; } },
+    { label: 'OWL · PWM', col: '#c8f169', fn: (x, t) => (Math.sin(x * .16 + t * 4.2) > .15 ? -15 : 15) },
+  ];
+  let scopeMode = 0;
+  const sc = document.createElement('canvas'); sc.width = 128; sc.height = 80;
+  const sx = sc.getContext('2d'), scopeTex = new THREE.CanvasTexture(sc);
+  scopeTex.colorSpace = THREE.SRGBColorSpace;
+  const drawScope = t => {
+    const m = MODES[scopeMode];
+    sx.fillStyle = '#0e1d24'; sx.fillRect(0, 0, 128, 80);
+    sx.strokeStyle = 'rgba(127,214,239,0.22)'; sx.lineWidth = 1;
+    for (let x = 16; x < 128; x += 16) { sx.beginPath(); sx.moveTo(x, 0); sx.lineTo(x, 80); sx.stroke(); }
+    for (let y = 16; y < 80; y += 16) { sx.beginPath(); sx.moveTo(0, y); sx.lineTo(128, y); sx.stroke(); }
+    sx.strokeStyle = m.col; sx.lineWidth = 2.4; sx.beginPath();
+    for (let x = 0; x <= 128; x += 3) {
+      const y = 42 + m.fn(x, t);
+      if (x === 0) sx.moveTo(x, y); else sx.lineTo(x, y);
+    }
+    sx.stroke();
+    sx.fillStyle = '#ffe2a3'; sx.font = '600 10px "JetBrains Mono", monospace';
+    sx.fillText(m.label, 8, 13);
+    scopeTex.needsUpdate = true;
+  };
+  drawScope(0);
+  const scrMat = new THREE.MeshBasicMaterial({ map: scopeTex, toneMapped: false });
+  scrMat.userData.unlit = true;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.19, .12), scrMat);
+  scr.name = 'ShedScopeScreen'; scr.position.set(-.21, .42, -.145); scr.rotation.y = .12; scr.userData.noCollide = true; scr.userData.toy = 'scope';
+  g.add(scr);
+
+  const bulbGeo = new THREE.SphereGeometry(.042, 10, 8);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false });
+  bulbMat.userData.unlit = true;
+  const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+  bulb.name = 'ShedInteriorBulb'; bulb.position.set(0, .60, -.04); bulb.userData.noCollide = true;
+  g.add(bulb);
+
+  // Soft warm ceiling light positioned slightly higher so it bathes the workbench without blowing out the owl's crown
+  const light = new THREE.PointLight('#ffae5c', 0, 2.8);
+  light.position.set(0, .74, -.06);
+  g.add(light);
+
+  const cycleScope = () => { scopeMode = (scopeMode + 1) % MODES.length; return MODES[scopeMode].label; };
+  g.userData = { drawScope, cycleScope, light, noCollide: true };
+  return g;
+}
+
+// ── Walkable Raised Architectural Focal Plinths (1 batched draw per plinth, smooth ramp elevation) ──
+export function buildFocalPlinths(isles, ISLANDS) {
+  const ramps = []; // { isleIdx, x, z, rTop, rOuter, h }
+  const makePlinth = (isleIdx, x, z, rTop, rOuter, h, sides, colTop, colSide, trimHex) => {
+    const g = isles[isleIdx]; if (!g) return;
+    const geos = [], cA = new THREE.Color(colSide), cB = new THREE.Color(colTop), cc = new THREE.Color();
+    const base = new THREE.CylinderGeometry(rTop, rOuter, h, sides);
+    base.translate(x, h * .5 + .018, z);
+    const p = base.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const f = THREE.MathUtils.clamp((p.getY(i) - .018) / h, 0, 1);
+      cc.copy(cA).lerp(cB, f).toArray(c, i * 3);
+    }
+    base.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    for (const ak of Object.keys(base.attributes)) if (!/^(position|normal|color)$/.test(ak)) base.deleteAttribute(ak);
+    geos.push(base);
+    if (trimHex) {
+      const rim = new THREE.CylinderGeometry(rTop * .985, rTop * .995, .012, sides);
+      rim.translate(x, h + .022, z);
+      const rp = rim.attributes.position, rc = new Float32Array(rp.count * 3), tc = new THREE.Color(trimHex);
+      for (let i = 0; i < rp.count; i++) tc.toArray(rc, i * 3);
+      rim.setAttribute('color', new THREE.BufferAttribute(rc, 3));
+      for (const ak of Object.keys(rim.attributes)) if (!/^(position|normal|color)$/.test(ak)) rim.deleteAttribute(ak);
+      geos.push(rim);
+    }
+    const merged = merge(geos); geos.forEach(gg => gg.dispose());
+    if (!merged) return;
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: .08 });
+    paintLit(mat, .45);
+    const m = new THREE.Mesh(merged, mat);
+    m.name = 'FocalPlinth'; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true;
+    g.add(m);
+    ramps.push({ isleIdx, x, z, rTop, rOuter, h });
+  };
+
+  const dataI = ISLANDS.findIndex(d => d.id === 'data');
+  const aiI = ISLANDS.findIndex(d => d.id === 'ai');
+  const wsI = ISLANDS.findIndex(d => d.id === 'workshop');
+  const oakI = ISLANDS.findIndex(d => d.id === 'oak');
+  // Data HQ stepped octagonal twilight-slate surround plinth (centered on CITY_META HQ at (.5, -1.35), clear of fraud ring at (.35, -.25))
+  makePlinth(dataI, .50, -1.35, .74, .92, .085, 8, '#6e688c', '#3b3656', '#4fb8dc');
+  // AI & Agents Orrery octagonal focal dais under the central arch (all 4 AI rings are at r >= 1.05)
+  makePlinth(aiI, 0, 0, .72, .90, .085, 8, '#666494', '#333158', '#7fd6ef');
+  // Tinkering Workshop Shed compact warm timber porch step positioned cleanly outside the open doorway
+  makePlinth(wsI, -.49, .12, .20, .28, .032, 6, '#8a664f', '#4c3832', null);
+  // Hollow Oak dressed twilight-stone threshold stepping pad outside its doorway
+  makePlinth(oakI, 0, .92, .34, .46, .040, 8, '#8a84a4', '#4d4766', null);
+
+  return function plinthHeight(isleIdx, lx, lz) {
+    let extra = 0;
+    for (const r of ramps) {
+      if (r.isleIdx !== isleIdx) continue;
+      const d = Math.hypot(lx - r.x, lz - r.z);
+      if (d < r.rOuter) {
+        const k = d <= r.rTop ? 1 : 1 - (d - r.rTop) / Math.max(.001, r.rOuter - r.rTop);
+        extra = Math.max(extra, r.h * (k * k * (3 - 2 * k)));
+      }
+    }
+    return extra;
+  };
+}
+
+// ── Soft Feathered Radial Contact Shadow Texture (replaces hard flat blob circle) ──
+let _featherTex = null;
+export function featherShadowTex() {
+  if (_featherTex) return _featherTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+  g.addColorStop(0, 'rgba(16, 12, 30, 0.72)');
+  g.addColorStop(.42, 'rgba(16, 12, 30, 0.38)');
+  g.addColorStop(.75, 'rgba(18, 14, 34, 0.12)');
+  g.addColorStop(1, 'rgba(18, 14, 34, 0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  _featherTex = new THREE.CanvasTexture(c);
+  return _featherTex;
+}
+
 
