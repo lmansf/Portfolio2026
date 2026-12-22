@@ -116,6 +116,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     // ── Ground: walk cycle ──
     const localSpeed = st.speed / scale;              // owl units per second
     const STRIDE = 1.2;                               // owl units per full cycle
+    const STEP_T = .12;                               // recovery step length, seconds
     const walking = onGround && st.speed > .08;
     const gaitTo = onGround ? smooth(clamp((st.speed - .03) / .6, 0, 1)) : 0;
     st.gait = damp(st.gait, gaitTo, 8, dt);
@@ -180,12 +181,20 @@ export function createOwlAnim(owl, { reduce } = {}) {
     rig.updateWorldMatrix(true, false); inv.copy(rig.matrixWorld).invert();
     feet.forEach(f => {
       const h = f.userData.home, P = f.userData.plant;
-      if (P.stance) {
+      if (P.stance && P.stepT > 0) {
+        // Recovery step (Cell B, Dec 22): a foot that had to let go mid-stance (a sharp turn or a
+        // standing start) lifts and steps to its new spot over ~0.12 s instead of snapping there in
+        // one frame, which read as the foot sliding when the owl starts to walk.
+        P.stepT = Math.max(0, P.stepT - dt); const k = smooth(1 - P.stepT / STEP_T);
+        f.position.x = P.end.x + (f.position.x - P.end.x) * k; f.position.z = P.end.z + (f.position.z - P.end.z) * k;
+        f.position.y += Math.sin(k * Math.PI) * .1; f.rotation.x -= Math.sin(k * Math.PI) * .35; P.on = false;
+      } else if (P.stance) {
         if (!P.on) { P.w.copy(f.position).applyMatrix4(rig.matrixWorld); P.y0 = P.w.y - owl.position.y; P.on = true; }
         P.w.y = owl.position.y + P.y0; tmp.copy(P.w).applyMatrix4(inv);
-        if (tmp.distanceTo(h) > STRIDE * .95) P.on = false;           // a sharp turn: let go, step again (start-up lag needs up to ~.8 stride)
+        if (tmp.distanceTo(h) > STRIDE * .95) { P.on = false; P.stepT = STEP_T; f.position.copy(tmp); P.end.copy(tmp); } // a sharp turn: let go, step again (start-up lag needs up to ~.8 stride)
         else { f.position.copy(tmp); P.end.copy(tmp); P.endK = 1; }
       } else {
+        P.stepT = 0;
         P.on = false;
         if (P.endK > 0) { P.endK = Math.max(0, P.endK - dt / Math.max(.08, .5 / Math.max(cyc, .5))); const k = smooth(P.endK); f.position.x += (P.end.x - f.position.x) * k; f.position.z += (P.end.z - f.position.z) * k; }
       }
