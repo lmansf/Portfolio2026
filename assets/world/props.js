@@ -189,6 +189,7 @@ const KEEP = {
   HollowOak: /Wall\d|Screen|Glow/, TinkerDesk: /Monitor|Bulb|TabletScreen|Keys|Plank/, EsportsCorner: /Screen/, ZooGate: /Spinner|Glow/,
   PosCorner: /Led|Screen/, CredBoard: /Cert\d$/, Postbox: /Flag/, Lantern: /Lamp/, Signpost: /Front|Back/, StreamReceiver: /Glow|Inner/, EntryFrame: /Glow|Panel/, Ring: /Strip/,
   Crow: /Wing/, Goose: /Wing/, CityDrone: /Rotor|Lamp/, Cat: /Tail/, WifiMast: /(?!)/, City: /Screen(Back)?$|Stream/,
+  RokuStation: /Screen|Glow/, AiFactoryStation: /Screen|Glow/, AiLighthouseStation: /Screen|Beacon/, AiLearningStation: /Screen|Glow/, AiQuackStation: /Screen|Glow/, AiCoreArch: /Orb|Ring/,
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
 for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { const k = r.getObjectByName(n); if (k && !k.isMesh) mergeStatic(k, protect); }
@@ -559,13 +560,43 @@ export function drone() {
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return g;
 }
+const AI_ANIM = { orb: null, ringA: null, ringB: null, beacon: null, swarmUntil: 0, swarmDrones: [] };
+let rokuCycle = null;
+export function triggerAiSwarm(now = 0) { AI_ANIM.swarmUntil = Math.max(AI_ANIM.swarmUntil, now + 6.5); }
+export function cycleRokuChannel() { return rokuCycle ? rokuCycle() : null; }
 export function tickProps(t) {
+  const boost = t < AI_ANIM.swarmUntil ? Math.min(1, (AI_ANIM.swarmUntil - t) / 1.2) : 0;
   for (const d of DRONES) {
-    const f = d.userData.flight, a = t * Math.PI * 2 / f.lap;
-    d.position.set(f.cx + Math.cos(a) * f.rx, f.y + Math.sin(t * 1.7) * .04, f.cz + Math.sin(a) * f.rz);
+    const f = d.userData.flight, isAi = d.name === 'AiAgentDrone';
+    const spd = isAi ? 1 + boost * 1.45 : 1;
+    const a = t * Math.PI * 2 / f.lap * spd + (f.phase || 0);
+    const radK = isAi ? 1 + boost * .32 : 1;
+    d.position.set(f.cx + Math.cos(a) * f.rx * radK, f.y + Math.sin(t * 1.7 + (f.phase || 0)) * .04 + (isAi ? boost * .22 : 0), f.cz + Math.sin(a) * f.rz * radK);
     const dx = -Math.sin(a) * f.rx, dz = Math.cos(a) * f.rz;   // tangent
-    d.rotation.set(0, Math.atan2(dx, dz), -.15);
-    if (d.userData.rotor) d.userData.rotor.rotation.y = t * 25;
+    d.rotation.set(0, Math.atan2(dx, dz), -.15 - (isAi ? boost * .18 : 0));
+    if (d.userData.rotor) d.userData.rotor.rotation.y = t * (25 + (isAi ? boost * 20 : 0));
+  }
+  // Extra swarm scout drones fan out over AI stations only while swarm toy is active (zero steady-state draw calls!)
+  for (let i = 0; i < AI_ANIM.swarmDrones.length; i++) {
+    const sd = AI_ANIM.swarmDrones[i];
+    sd.visible = boost > .02;
+    if (!sd.visible) continue;
+    const a = t * 1.65 + i * 2.094, rx = 1.28 * boost, rz = .98 * boost;
+    sd.position.set(Math.cos(a) * rx, .95 + Math.sin(t * 3.2 + i) * .12 + (1 - boost) * .3, -.15 + Math.sin(a) * rz);
+    sd.rotation.set(0, Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz), -.22);
+    if (sd.userData.rotor) sd.userData.rotor.rotation.y = t * 42;
+  }
+  if (AI_ANIM.orb) {
+    const s = 1 + boost * 1.8;
+    AI_ANIM.orb.position.y = 1.02 + Math.sin(t * 1.6) * .045;
+    AI_ANIM.orb.rotation.y = t * .7 * s;
+    AI_ANIM.orb.scale.setScalar(1 + boost * .16);
+  }
+  if (AI_ANIM.ringA) { AI_ANIM.ringA.rotation.y = t * .95 * (1 + boost * 2.2); AI_ANIM.ringA.rotation.z = Math.sin(t * .7) * .25; }
+  if (AI_ANIM.ringB) { AI_ANIM.ringB.rotation.y = -t * .68 * (1 + boost * 2.0); AI_ANIM.ringB.rotation.x = -.58 + Math.cos(t * .6) * .22; }
+  if (AI_ANIM.beacon) {
+    const p = .86 + Math.sin(t * 2.2) * .14 + boost * .18;
+    AI_ANIM.beacon.scale.set(p, 1, p);
   }
 }
 // Crow: a blue-violet sheen on the black feathers so it reads glossy, not as a
@@ -774,59 +805,86 @@ export function dressProps(id, g) {
       shed.add(door);
     }
     const C = cat(); if (C && w.cat) { C.position.copy(w.cat.position); C.rotation.copy(w.cat.rotation); C.userData.live = true; ws.remove(w.cat); ws.add(C); w.cat = C; }
-    // Roku Remote Takeover station: compact streaming TV + ECP control terminal behind the roku-takeover ring.
-    const roku = posCorner();
+    // Roku Remote Takeover station: bespoke sculpted media console, TV, purple Roku box & angled remote.
+    const roku = prop('RokuStation') || posCorner();
     if (roku) {
       const rx = -1.52 * (u.wsScale || 1), rz = -.02 * (u.wsScale || 1);
       roku.position.set(rx, 0, rz);
       roku.rotation.y = Math.atan2(-1.18 * (u.wsScale || 1) - rx, .22 * (u.wsScale || 1) - rz);
-      roku.scale.setScalar(.54);
+      roku.scale.setScalar(.74);
       roku.name = 'RokuStation';
-      roku.userData.colliders = [[-.18, 0, .14], [.14, 0, .14]];
-      if (roku.userData.leds) for (const l of roku.userData.leds) if (l && l.parent) l.parent.remove(l);
+      roku.userData.colliders = [[-.26, 0, .18], [.26, 0, .18]];
+      roku.userData.toy = 'roku';
       roku.traverse(o => { if (o.isMesh) o.castShadow = false; });
-      if (roku.userData.screen) {
-        const tex = careerCanvas('rokuScr', 192, 128, (x, w2, h2) => {
-          x.fillStyle = '#241c22'; x.fillRect(0, 0, w2, h2);
-          x.fillStyle = '#3d3858'; x.fillRect(0, 0, w2, 24);
-          x.fillStyle = '#ffe2a3'; x.font = '700 12px "Schibsted Grotesk", sans-serif'; x.fillText('ROKU · ECP :8060', 10, 16);
-          const tiles = ['#5a5478', '#3a7a9a', '#5c6394', '#2f7a6a', '#7c7598', '#7a6058'];
+      const rScr = find(roku, 'RokuTvScreen') || roku.userData.screen;
+      if (rScr) {
+        const channels = [
+          { title: 'ROKU · ECP :8060', cmd: '> POST /keypress/Play', tiles: ['#5a5478', '#3a7a9a', '#5c6394', '#2f7a6a', '#7c7598', '#7a6058'] },
+          { title: 'ROKU · HOME MENU', cmd: '> POST /keypress/Home', tiles: ['#3a7a9a', '#6b4c9a', '#2f7a6a', '#8c564b', '#5a5478', '#3c7a8e'] },
+          { title: 'ROKU · OWL STREAM', cmd: '> POST /launch/dev-app', tiles: ['#2c5870', '#c79a5e', '#4a9a85', '#5a3d8a', '#3d3858', '#6fb39a'] },
+        ];
+        const rTexs = channels.map((ch, ci) => careerCanvas('rokuScr' + ci, 224, 128, (x, w2, h2) => {
+          x.fillStyle = '#20182a'; x.fillRect(0, 0, w2, h2);
+          x.fillStyle = '#48346e'; x.fillRect(0, 0, w2, 24);
+          x.fillStyle = '#ffe2a3'; x.font = '700 12px "Schibsted Grotesk", sans-serif'; x.fillText(ch.title, 10, 16);
           for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
-            x.fillStyle = tiles[r * 3 + c];
-            x.fillRect(10 + c * 38, 34 + r * 30, 32, 22);
-            x.fillStyle = '#c9f4ff'; x.fillRect(14 + c * 38, 43 + r * 30, 16, 3);
+            x.fillStyle = ch.tiles[r * 3 + c];
+            x.fillRect(10 + c * 68, 32 + r * 30, 58, 22);
+            x.fillStyle = '#c9f4ff'; x.fillRect(16 + c * 68, 41 + r * 30, 28, 3);
           }
-          x.fillStyle = '#2c2844'; x.fillRect(10, 96, w2 - 20, 22);
-          x.fillStyle = '#7fd6ef'; x.font = '600 10px "JetBrains Mono", monospace'; x.fillText('> POST /keypress/Play', 16, 111);
-        });
-        setScreen(roku.userData.screen, tex); roku.userData.screen.material.color.setScalar(.84);
+          x.fillStyle = '#2a243e'; x.fillRect(10, 96, w2 - 20, 22);
+          x.fillStyle = '#7fd6ef'; x.font = '600 10px "JetBrains Mono", monospace'; x.fillText(ch.cmd, 16, 111);
+        }));
+        let rIdx = 0;
+        setScreen(rScr, rTexs[0]); rScr.material.color.setScalar(.86);
+        rokuCycle = () => { rIdx = (rIdx + 1) % rTexs.length; rScr.material.map = rTexs[rIdx]; rScr.material.needsUpdate = true; return channels[rIdx].cmd; };
       }
       g.add(roku); u.roku = roku;
     }
   }
   if (id === 'ai') {
-    // AI & agents island: 4 sculpted stations (Software Factory, Educational Material, Quack Query, Lighthouse)
-    // placed behind each exhibit ring facing the central neural courtyard, plus a circling agent drone.
+    // AI & agents island: centerpiece Neural Orrery Archway (vertical silhouette landmark on map & walk)
+    // + 4 bespoke sculpted stations (Software Factory, Educational Material, Quack Query, Lighthouse) + agent drone.
     const S = u.aiScale || 1;
     const screens = [];
     const BG = '#1d1424', DEEP = '#2c2844', SLATE = '#3d3858', CYAN = '#7fd6ef', ICE = '#c9f4ff', AMBER = '#ffb347', CREAM = '#ffe2a3', SAGE = '#6fb39a';
     const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 
-    // 1. Software Factory (multi-agent command console + server rack behind [-.85, -.62])
-    const fac = posCorner();
+    // 0. Centerpiece Neural Orrery Archway at back-center [0, 0, -1.58] facing arrival perch (+Z)
+    const arch = prop('AiCoreArch');
+    if (arch) {
+      arch.position.set(0, 0, -1.58 * S);
+      arch.rotation.y = 0;
+      arch.scale.setScalar(.96);
+      arch.name = 'AiCoreArch';
+      arch.userData.colliders = [[-.44, 0, .24], [.44, 0, .24], [0, -.05, .36]];
+      arch.userData.toy = 'swarm';
+      AI_ANIM.orb = find(arch, 'AiCoreOrb');
+      AI_ANIM.ringA = find(arch, 'AiCoreRingA');
+      AI_ANIM.ringB = find(arch, 'AiCoreRingB');
+      if (AI_ANIM.orb) {
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#7fd6ef', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .65 }));
+        halo.scale.setScalar(.62); halo.name = 'AiCoreHalo'; AI_ANIM.orb.add(halo);
+      }
+      g.add(arch); u.aiArch = arch;
+    }
+
+    // 1. Software Factory (bespoke triple-monitor command desk + glowing orchestrator server spire behind [-.85, -.62])
+    const fac = prop('AiFactoryStation') || posCorner();
     if (fac) {
-      const fx = -1.28 * S, fz = -1.08 * S;
-      fac.position.set(fx, 0, fz); fac.rotation.y = face(fx, fz, -.85 * S, -.62 * S); fac.scale.setScalar(.74);
+      const fx = -1.36 * S, fz = -1.04 * S;
+      fac.position.set(fx, 0, fz); fac.rotation.y = face(fx, fz, -.85 * S, -.62 * S); fac.scale.setScalar(.78);
       fac.name = 'AiFactoryStation';
-      fac.userData.colliders = [[-.2, 0, .15], [.12, 0, .15], [.38, 0, .12]];
-      if (fac.userData.leds) for (const l of fac.userData.leds) if (l && l.parent) l.parent.remove(l);
-      if (fac.userData.screen) {
+      fac.userData.colliders = [[-.28, 0, .18], [.16, 0, .18], [.44, -.06, .16]];
+      fac.userData.toy = 'swarm';
+      const fScr = find(fac, 'AiFactoryScreen') || fac.userData.screen;
+      if (fScr) {
         const tex = careerCanvas('aiFactory', 224, 140, (x, w2, h2) => {
           x.fillStyle = BG; x.fillRect(0, 0, w2, h2);
           x.fillStyle = DEEP; x.fillRect(0, 0, w2, 24);
           x.fillStyle = ICE; x.font = '700 11px "Schibsted Grotesk", sans-serif'; x.fillText('SOFTWARE FACTORY', 10, 16);
-          x.fillStyle = AMBER; x.font = '700 10px "JetBrains Mono", monospace'; x.fillText('4 CELLS', w2 - 54, 16);
-          const lanes = [['CELL 1 · GLB', .92, CYAN], ['CELL 2 · ANIM', .88, SAGE], ['CELL 3 · FX', .95, CYAN], ['CELL 4 · A11Y', 1.0, AMBER]];
+          x.fillStyle = AMBER; x.font = '700 10px "JetBrains Mono", monospace'; x.fillText('CREW · LIVE', w2 - 74, 16);
+          const lanes = [['FIRSTMATE', .92, CYAN], ['OPENSPEC', .88, SAGE], ['GH-AXI CLI', .95, CYAN], ['PLAYGROUND', .84, AMBER]];
           lanes.forEach(([nm, v, col], i) => {
             const y = 34 + i * 24;
             x.fillStyle = SLATE; x.fillRect(10, y, w2 - 20, 16);
@@ -834,73 +892,65 @@ export function dressProps(id, g) {
             x.fillStyle = BG; x.font = '700 9px "JetBrains Mono", monospace'; x.fillText(nm, 16, y + 11);
           });
         });
-        setScreen(fac.userData.screen, tex); fac.userData.screen.material.color.setScalar(.9);
+        setScreen(fScr, tex); fScr.material.color.setScalar(.9);
       }
-      addSoftwareFactoryGantry(fac);
+      if (!ROOTS.AiFactoryStation) addSoftwareFactoryGantry(fac);
       g.add(fac);
     }
 
-    // 2. Educational Material (Learning-X lab gallery board behind [.85, -.62])
-    const edu = credBoard();
+    // 2. Educational Material (bespoke pitched-roof timber library kiosk + colorful notebooks + lab tablet behind [.85, -.62])
+    const edu = prop('AiLearningStation') || credBoard();
     if (edu) {
-      const ex = 1.28 * S, ez = -1.08 * S;
-      edu.position.set(ex, 0, ez); edu.rotation.y = face(ex, ez, .85 * S, -.62 * S); edu.scale.setScalar(.82);
+      const ex = 1.36 * S, ez = -1.04 * S;
+      edu.position.set(ex, 0, ez); edu.rotation.y = face(ex, ez, .85 * S, -.62 * S); edu.scale.setScalar(.84);
       edu.name = 'AiLearningStation';
-      edu.userData.colliders = [[-.28, 0, .1], [0, 0, .1], [.28, 0, .1]];
-      if (edu.userData.certs) {
-        const labs = [['RL · AI', 'PYTORCH', CYAN], ['DAGSTER', 'DBT LABS', SAGE], ['DOCKER', 'ASM · GIT', AMBER]];
-        edu.userData.certs.forEach((m, i) => {
-          const [top, sub, acc] = labs[i] || labs[0];
-          const tex = careerCanvas('aiEdu' + i, 128, 170, (x, w2, h2) => {
-            x.fillStyle = '#efe4cc'; x.fillRect(0, 0, w2, h2);
-            x.strokeStyle = SLATE; x.lineWidth = 6; x.strokeRect(7, 7, w2 - 14, h2 - 14);
-            x.strokeStyle = acc; x.lineWidth = 2; x.strokeRect(13, 13, w2 - 26, h2 - 26);
-            x.fillStyle = DEEP; x.textAlign = 'center';
-            x.font = '700 18px "Schibsted Grotesk", sans-serif'; x.fillText(top, w2 / 2, 54);
-            x.fillStyle = '#5a4238'; x.font = '600 11px "JetBrains Mono", monospace'; x.fillText(sub, w2 / 2, 74);
-            x.fillStyle = '#7a6058'; for (let r = 0; r < 3; r++) x.fillRect(24, 92 + r * 11, w2 - 48, 3);
-            x.fillStyle = acc; x.beginPath(); x.arc(w2 / 2, 138, 13, 0, Math.PI * 2); x.fill();
-            x.strokeStyle = DEEP; x.lineWidth = 2; x.stroke();
+      edu.userData.colliders = [[-.28, 0, .18], [.28, 0, .18]];
+      const eScr = find(edu, 'AiLearningScreen');
+      if (eScr) {
+        const tex = careerCanvas('aiLearnTab', 224, 132, (x, w2, h2) => {
+          x.fillStyle = BG; x.fillRect(0, 0, w2, h2);
+          x.fillStyle = DEEP; x.fillRect(0, 0, w2, 24);
+          x.fillStyle = CREAM; x.font = '700 11px "Schibsted Grotesk", sans-serif'; x.fillText('LEARNING-X LABS', 10, 16);
+          const items = [['RL & PyTorch', CYAN], ['Dagster & dbt', SAGE], ['Docker · Git · Asm', AMBER], ['Chat · Encryption', ICE]];
+          items.forEach(([nm, col], i) => {
+            const y = 34 + i * 22;
+            x.fillStyle = col; x.fillRect(12, y + 3, 8, 8);
+            x.fillStyle = '#efe4cc'; x.font = '600 10px "JetBrains Mono", monospace'; x.fillText(nm, 28, y + 11);
           });
-          m.material = new THREE.MeshStandardMaterial({ map: tex, roughness: .85, metalness: 0, emissive: '#ffe2a3', emissiveMap: tex, emissiveIntensity: .22 });
         });
+        setScreen(eScr, tex); eScr.material.color.setScalar(.9);
       }
       g.add(edu);
     }
 
-    // 3. Quack Query (wide-screen live SQL desk behind [-.92, .62])
-    const quack = esportsCorner();
+    // 3. Quack Query (bespoke DuckDB SQL analytics console + golden duck figurine behind [-.92, .62])
+    const quack = prop('AiQuackStation') || esportsCorner();
     if (quack) {
       const qx = -1.48 * S, qz = .42 * S;
-      quack.position.set(qx, 0, qz); quack.rotation.y = face(qx, qz, -.92 * S, .62 * S); quack.scale.setScalar(.62);
+      quack.position.set(qx, 0, qz); quack.rotation.y = face(qx, qz, -.92 * S, .62 * S); quack.scale.setScalar(.84);
       quack.name = 'AiQuackStation';
-      quack.userData.colliders = [[-.32, -.38, .14], [0, -.38, .14], [.32, -.38, .14], [-.12, -.12, .12]];
+      quack.userData.colliders = [[-.28, 0, .18], [.24, 0, .18]];
       const sqlTex = twScreen('sql', 256, 160);
       screens.push(sqlTex);
-      const big = quack.userData.screens && quack.userData.screens.find(m => /EsportsCornerScreen$/.test(m.name));
-      const mon = quack.userData.screens && quack.userData.screens.find(m => /MonScreen/.test(m.name));
-      if (big) { setScreen(big, sqlTex); big.material.color.setScalar(.92); }
-      if (mon) {
-        const mTex = careerCanvas('aiQuackMon', 128, 68, (x, w2, h2) => {
-          x.fillStyle = BG; x.fillRect(0, 0, w2, h2);
-          x.fillStyle = DEEP; x.fillRect(4, 4, w2 - 8, 14);
-          x.fillStyle = CREAM; x.font = '700 9px "JetBrains Mono", monospace'; x.fillText('DUCKDB · WASM', 8, 14);
-          for (let r = 0; r < 3; r++) { x.fillStyle = r % 2 ? CYAN : SAGE; x.fillRect(8, 26 + r * 12, 48 + r * 16, 6); }
-        });
-        setScreen(mon, mTex); mon.material.color.setScalar(.86);
-      }
+      const qScr = find(quack, 'AiQuackScreen') || (quack.userData.screens && quack.userData.screens.find(m => /EsportsCornerScreen$/.test(m.name)));
+      if (qScr) { setScreen(qScr, sqlTex); qScr.material.color.setScalar(.92); }
       g.add(quack);
     }
 
-    // 4. Lighthouse (local-first AI beacon terminal behind [.92, .62])
-    const lh = posCorner();
+    // 4. Lighthouse (bespoke tall stylized twilight lighthouse tower + local-search lectern behind [.92, .62])
+    const lh = prop('AiLighthouseStation') || posCorner();
     if (lh) {
       const lx = 1.48 * S, lz = .42 * S;
-      lh.position.set(lx, 0, lz); lh.rotation.y = face(lx, lz, .92 * S, .62 * S); lh.scale.setScalar(.74);
+      lh.position.set(lx, 0, lz); lh.rotation.y = face(lx, lz, .92 * S, .62 * S); lh.scale.setScalar(.88);
       lh.name = 'AiLighthouseStation';
-      lh.userData.colliders = [[-.2, 0, .15], [.12, 0, .15], [.38, 0, .12]];
-      if (lh.userData.leds) for (const l of lh.userData.leds) if (l && l.parent) l.parent.remove(l);
-      if (lh.userData.screen) {
+      lh.userData.colliders = [[0, -.06, .28], [0, .30, .18]];
+      AI_ANIM.beacon = find(lh, 'AiLighthouseBeacon');
+      if (AI_ANIM.beacon) {
+        const bh = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .75 }));
+        bh.scale.setScalar(.48); bh.name = 'AiLighthouseHalo'; AI_ANIM.beacon.add(bh);
+      }
+      const lScr = find(lh, 'AiLighthouseScreen') || lh.userData.screen;
+      if (lScr) {
         const tex = careerCanvas('aiLighthouse', 224, 140, (x, w2, h2) => {
           x.fillStyle = BG; x.fillRect(0, 0, w2, h2);
           x.fillStyle = '#3d3858'; x.fillRect(0, h2 * .72, w2, h2 * .28);
@@ -914,21 +964,27 @@ export function dressProps(id, g) {
           x.fillStyle = ICE; x.font = '700 12px "Schibsted Grotesk", sans-serif'; x.fillText('LIGHTHOUSE', 12, 24);
           x.fillStyle = CYAN; x.font = '600 9px "JetBrains Mono", monospace'; x.fillText('LOCAL CITATIONS', 12, h2 - 12);
         });
-        setScreen(lh.userData.screen, tex); lh.userData.screen.material.color.setScalar(.9);
+        setScreen(lScr, tex); lScr.material.color.setScalar(.9);
       }
-      addLighthouseBeacon(lh);
+      if (!ROOTS.AiLighthouseStation) addLighthouseBeacon(lh);
       g.add(lh);
     }
 
-    // Circling autonomous agent drone above the AI courtyard
+    // Circling autonomous agent drone above the AI courtyard (+ 2 swarm scouts shown when Arch toy is triggered!)
     const dr = drone();
     if (dr) {
       dr.name = 'AiAgentDrone';
-      dr.userData.flight = { cx: 0, cz: -.08, rx: .95 * S, rz: .62 * S, y: 1.32, lap: 11 };
-      g.add(dr); u.aiDrone = dr; DRONES.push(dr); tickProps(0);
+      dr.userData.flight = { cx: 0, cz: -.08, rx: .95 * S, rz: .62 * S, y: 1.48, lap: 11 };
+      g.add(dr); u.aiDrone = dr; DRONES.push(dr);
     }
+    AI_ANIM.swarmDrones = [];
+    for (let k = 0; k < 2; k++) {
+      const sd = drone();
+      if (sd) { sd.name = 'AiSwarmScout' + k; sd.visible = false; sd.scale.setScalar(.82); g.add(sd); AI_ANIM.swarmDrones.push(sd); }
+    }
+    tickProps(0);
     if (screens.length) u.screens = screens;
-    mergeAcross(g, [fac, edu, quack, lh], 'AiIslandStatic');
+    mergeAcross(g, [arch, fac, edu, quack, lh], 'AiIslandStatic');
   }
   if (id === 'oak' && u.oak) {
     const o = u.oak, H = hollowOak();

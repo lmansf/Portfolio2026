@@ -249,3 +249,19 @@ body.world{margin:0;overflow:hidden}
   .tw .tw-coach__hand{width:18px;height:18px}
   .tw .tw-card__teaser{font-size:13px;line-height:1.35;max-width:none}
 }
+/* Sound toggle (matches Twilight Field Guide nav pills; stays clear of .tw-where on desktop & phone) */
+.tw .tw-audiobtn{padding:0 11px;font-size:14.5px}
+.tw .tw-audiobtn[aria-pressed=false]{opacity:.78;color:#c9f4ff}
+@media(min-width:1181px) and (max-width:1460px){
+  .tw .tw-where,.tw .tw-where.on{left:41%}
+  .tw .tw-top nav a,.tw .tw-top nav button{padding:0 11px;font-size:15px}
+}
+@media(max-width:760px){
+  .tw-top nav{grid-template-columns:auto auto auto}
+  .tw-top nav .tw-classic{grid-column:3;grid-row:1/span 2}
+  .tw-top nav .tw-audiobtn{grid-column:1;grid-row:1;font-size:13.5px;padding:0 9px}
+  .tw-top nav .tw-mapbtn{grid-column:2;grid-row:1}
+  .tw-top nav a:nth-child(4){display:inline-flex;grid-column:1/span 2;grid-row:2}
+  .tw-top nav a:nth-child(5){display:none}
+  .tw-id{max-width:144px;padding:8px 10px}
+}

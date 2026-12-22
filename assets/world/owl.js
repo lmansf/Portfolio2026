@@ -17,13 +17,24 @@ if (!/[?&]codeowl\b/.test(location.search)) {
   try {
     const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
+    const rimMats = new Set();
+    const addRim = m => {
+      if (!m || rimMats.has(m)) return; rimMats.add(m);
+      const prev = m.onBeforeCompile;
+      m.onBeforeCompile = (s, r) => {
+        if (prev) prev(s, r);
+        s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\nfloat owlFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.7);\ntotalEmissiveRadiance += vec3(0.92, 0.64, 0.44) * owlFr * 0.36;');
+      };
+      m.customProgramCacheKey = () => 'owlSunsetRim';
+    };
     const lodNode = g.scene.getObjectByName('OwlLod');
     if (lodNode) {
-      lodNode.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; o.castShadow = true; } });
+      lodNode.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) { o.material.roughness = .8; addRim(o.material); } o.material.metalness = 0; o.castShadow = true; } });
       if (lodNode.parent) lodNode.parent.remove(lodNode);
       OWL_LOD = lodNode;
     }
-    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
+    PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) { o.material.roughness = .8; addRim(o.material); } o.material.metalness = 0; PARTS[o.name] = o; } });
     if (!PARTS.Body || !PARTS.Head) PARTS = null;
   } catch (e) { PARTS = null; OWL_LOD = null; }
 }

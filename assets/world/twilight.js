@@ -128,6 +128,8 @@ function clumpTexture() {
   // (no extra tip highlight: tips stop at the ramp's light step)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+export const owlPush = { value: new THREE.Vector3(999, 999, 999) };
+export const catPush = { value: new THREE.Vector3(999, 999, 999) };
 const _hsl = {};
 export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1, bright = 0) { // bright: lift clump lightness, e.g. the career lawn // isl: island radius, to sit clumps on the turf dome; tall: clump height (lawn about .35)
   if (!bladeTex) bladeTex = clumpTexture();
@@ -137,13 +139,19 @@ export function grassField(r, n, avoid = [], inner = 0, isl = 0, tall = 1, brigh
     I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setIndex(I);
   const mat = new THREE.MeshStandardMaterial({ map: bladeTex, alphaTest: .45, side: THREE.DoubleSide, roughness: 1, emissive: LOOK.grass.glowSwatch, emissiveIntensity: LOOK.grass.glow, alphaToCoverage: true }); // r6: was .22; through look.js
-  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); sh.uniforms.uT = sway; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); sh.uniforms.uT = sway; sh.uniforms.uOwl = owlPush; sh.uniforms.uCat = catPush; sh.vertexShader = 'uniform float uT; uniform vec3 uOwl; uniform vec3 uCat;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vec4 wp = modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
 float fade = 1. - smoothstep(13., 24., distance(cameraPosition, wp.xyz));
 transformed *= fade;
 float bend = uv.y * uv.y;
 transformed.x += sin(uT*1.6 + wp.x*2.1 + wp.z*1.7) * .045 * bend;
-transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;`); }; coolShadow(mat); /* r5: grass shadow side leans to #24345c (Evaluator 14:40 ruling) */
+transformed.z += cos(uT*1.3 + wp.x*1.3 + wp.z*.7) * .03 * bend;
+vec2 od = wp.xz - uOwl.xz; float oy = abs(wp.y - uOwl.y);
+float op = (1. - smoothstep(.06, .72, length(od))) * (1. - smoothstep(.15, .65, oy)) * bend;
+transformed.xz += normalize(od + vec2(1e-4, 0.)) * op * .17; transformed.y -= op * .055;
+vec2 cd = wp.xz - uCat.xz; float cy = abs(wp.y - uCat.y);
+float cp = (1. - smoothstep(.05, .48, length(cd))) * (1. - smoothstep(.15, .5, cy)) * bend;
+transformed.xz += normalize(cd + vec2(1e-4, 0.)) * cp * .12; transformed.y -= cp * .04;`); }; coolShadow(mat); /* r5: grass shadow side leans to #24345c (Evaluator 14:40 ruling) */
   const m = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler(), col = new THREE.Color();
   let k = 0;
   for (let i = 0; i < n * 3 && k < n; i++) { const ang = sr() * 6.28, d = inner + Math.sqrt(sr()) * (r - inner), kf = avoid.shape ? avoid.shape(ang) : 1, x = Math.cos(ang) * d * kf, z = Math.sin(ang) * d * kf; // kf: the island's outline (islandBase puts it on the avoid list)
@@ -766,9 +774,19 @@ function spring(r, o) {
 // ── Clouds and the workshop shed: Blender models (nature.glb) ──
 // twCloud(s): a soft painted cloud, lit lavender on top with the sunset's
 // warmth on one side; null if the models didn't load (callers keep their own).
-let cloudN = 0;
+let cloudN = 0; const cloudRimMats = new Set();
 export function twCloud(s = 1) {
   const m = model(['CloudA', 'CloudB', 'CloudC'][cloudN++ % 3]); if (!m) return null;
+  if (m.material && !cloudRimMats.has(m.material)) {
+    cloudRimMats.add(m.material);
+    const prev = m.material.onBeforeCompile;
+    m.material.onBeforeCompile = (sh, r) => {
+      if (prev) prev(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\nfloat clUnder = clamp(-normalize(normal).y * 0.55 + 0.45, 0.0, 1.0);\nfloat clRim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.2);\ntotalEmissiveRadiance += vec3(0.52, 0.24, 0.18) * clUnder * clRim * 0.65;');
+    };
+    m.material.customProgramCacheKey = () => 'twCloudSunset';
+  }
   const g = new THREE.Group(); g.add(m); m.castShadow = m.receiveShadow = false; g.scale.setScalar(s * 1.25); g.rotation.y = sr() * 6.28; return g;
 }
 // twShed(): the tinker island's workshop, 1 wide x 0.75 deep like the old one,
