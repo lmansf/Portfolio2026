@@ -578,13 +578,15 @@ void main() {
 }
 export function cityLanes(r, angles) {
   // r3: LANE is picked so it lands on spirit cyan #7fd6ef on screen (the output pass washes #7fd6ef itself out to #aedbe3, saturation .23); under the bloom threshold (.85)
-  const g = new THREE.Group(), m = laneShader(LANE, LANE_PULSE, { r0: r * .3 });
-  const w = .045, y = .031, lineGeos = [];
+  // Director's cut: the fine inlaid traces are secondary to the playable doorways.
+  // Retain the same animated signal and path geometry, but let the paving and landmarks breathe.
+  const g = new THREE.Group(), m = laneShader(TW.spirit[2], LANE, { r0: r * .3 });
+  const w = .022, y = .031, lineGeos = [];
   for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
     for (const side of [-1, 1]) { const sg = new THREE.PlaneGeometry(L, w); sg.rotateX(-Math.PI / 2); sg.translate(r0 + L / 2, y, side * .32); sg.rotateY(-a); lineGeos.push(sg); } } // a lane each side of the walk
   const rg = new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72); rg.rotateX(-Math.PI / 2); rg.translate(0, y, 0); lineGeos.push(rg);
   const ring = new THREE.Mesh(merge(lineGeos), m); ring.name = 'CityFloorRing'; ring.castShadow = false; g.add(ring);
-  { const dim = laneShader(TW.spirit[2], TW.spirit[1], { outer: true }); // a second, deeper-blue ring further out, broken where the lanes cross
+  { const dim = laneShader(TW.cliff[2], TW.spirit[2], { outer: true }); // a second, deeper-blue ring further out, broken where the lanes cross
     const r2 = r * .62, gap = .5 / r2; const cuts = angles.map(a => ((-a % 6.283) + 6.283) % 6.283).sort((p, q) => p - q);
     const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
     const outerGeos = spans.map(([a0, a1]) => { const og = new THREE.RingGeometry(r2 - .014, r2 + .014, 48, 1, a0, a1 - a0); og.rotateX(-Math.PI / 2); og.translate(0, y, 0); return og; });
@@ -595,9 +597,9 @@ export function cityLanes(r, angles) {
 // ── City kerb: a low dressed-stone kerb round the plaza with a cyan inlay
 // on top, broken where each walk leaves for a bridge (angles as cityLanes).
 function cityKerb(R, angles, K = null) {
-  const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: '#7a7498', map: TEX.rockDetail().map, roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }) /* painted stone grain, not one flat colour (Evaluator's material check) */, inlay = glowMat(LANE);
+  const g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: '#7a7498', map: TEX.rockDetail().map, roughness: .8, emissive: '#2c2844', emissiveIntensity: .6 }) /* painted stone grain, not one flat colour (Evaluator's material check) */, inlay = glowMat(TW.spirit[2]);
   const prof = [[R + .035, 0], [R + .035, .058], [R + .022, .07], [R - .018, .07], [R - .03, .058], [R - .03, .018]];
-  const inlayProf = [[R + .008, .0715], [R - .008, .0715]];
+  const inlayProf = [[R + .006, .0715], [R - .006, .0715]];
   const gap = .62 / R, cuts = angles.map(a => ((Math.PI / 2 - a) % 6.283 + 6.283) % 6.283).sort((p, q) => p - q); // lathe phi puts a point at (sin phi, cos phi); a walk at angle a points at (cos a, sin a)
   const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
   const kerbGeos = [], inlayGeos = [];
@@ -613,7 +615,7 @@ function cityKerb(R, angles, K = null) {
 // foundation band toward the tip, following the rock's surface (ray cast
 // against the modelled underside), each ending in a small node.
 function cityConduits(r, rock, seed) {
-  const g = new THREE.Group(), m = laneShader(LANE, LANE_PULSE, { conduit: true }), node = glowMat(TW.spirit[1]);
+  const g = new THREE.Group(), m = laneShader(TW.spirit[2], LANE, { conduit: true }), node = glowMat(TW.spirit[2]);
   const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(); rock.updateWorldMatrix(true, false); // in the island group's own frame (it isn't placed yet)
   const box = new THREE.Box3().setFromObject(rock), yTop = -.3, yBot = box.min.y * .55 + yTop * .45;
   const n = 7, tubeGeos = [], nodeGeos = [];

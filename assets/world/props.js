@@ -26,6 +26,40 @@ function paintLit(m, k = .28, pool = false) {   // pool: glow only where the pai
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * ' + k.toFixed(2) + f + ';\n#endif'); };
   m.customProgramCacheKey = () => 'cpLit' + k + (pool ? 'p' : '');
 }
+// Fine scored stone-panel joints on the skyline silhouettes, aligned to the
+// architectural planes rather than random noise. Screen-space derivatives
+// fade the shallow grooves at distance to keep the overview clean. This one
+// shared facade material is merged like the existing satin meshes.
+const cityFacades = new Map();
+function cityFacade(m) {
+  if (cityFacades.has(m)) return cityFacades.get(m);
+  const n = m.clone();
+  n.roughness = .76;
+  paintLit(n, .13);
+  const base = n.onBeforeCompile;
+  n.onBeforeCompile = (s, r) => {
+    base(s, r);
+    s.vertexShader = 'varying vec3 vCityP, vCityN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityP = position; vCityN = normal;');
+    s.fragmentShader = 'varying vec3 vCityP, vCityN;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 facadeN = normalize(vCityN);
+      float facade = 1. - smoothstep(.35, .85, abs(facadeN.y));
+      float courses = vCityP.y * 3.2;
+      float cf = fract(courses), aa = clamp(fwidth(courses), .008, .07);
+      float panelFade = 1. - smoothstep(.055, .16, fwidth(courses));
+      float joint = 1. - smoothstep(.016, .045 + aa, min(cf, 1.-cf));
+      float ledge = smoothstep(.055, .09+aa, cf) * (1. - smoothstep(.115, .16+aa, cf));
+      float across = abs(facadeN.x) > abs(facadeN.z) ? vCityP.z : vCityP.x;
+      float columns = across * 1.9 + .5 * mod(floor(courses),2.);
+      float vf = fract(columns), va = clamp(fwidth(columns),.008,.07);
+      float vjoint = (1.-smoothstep(.014,.042+va,min(vf,1.-vf))) * (1.-joint);
+      float panel = .99 + .035 * mod(floor(courses),2.);
+      diffuseColor.rgb *= mix(1., panel - .25*joint - .12*vjoint + .115*ledge, facade*panelFade);
+    `);
+  };
+  n.customProgramCacheKey = () => 'wren-city-facade-v1';
+  cityFacades.set(m, n);
+  return n;
+}
 let HALO = null;
 function haloTex() {   // a soft round falloff, drawn once
   if (HALO) return HALO; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
@@ -36,12 +70,49 @@ function prep(scene) {
   scene.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material;
+    const city = /^City/.test(o.name), hero = /^CityHQ/.test(o.name);
     if (/^(x_)?glow/.test(m.name)) {   // x_: materials appended by glbappend.py
       // Screens, bulbs and data strips: unlit and bright so bloom picks them up.
       if (/Arcade(Screen|Marquee)|LampGlow|LODGlow/.test(o.name) && o.geometry.attributes.color) { o.material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: m.name }); o.material.userData.unlit = true; } // painted game picture
-      else if (!m.userData.unlit) { const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone(); o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true; }
+      else if (!m.userData.unlit) {
+        const c = m.emissive && m.emissive.getHex() ? m.emissive.clone() : m.color.clone();
+        // Deliberate light hierarchy: brass window warmth, softer peripheral neon, and
+        // a clear HQ focal spire. Reuse the existing batched material colours.
+        if (city && !/Screen|MastBulb|Window|RoofBulb/.test(o.name)) c.multiplyScalar(hero ? .68 : .40);
+        o.material = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, name: m.name }); o.material.userData.unlit = true;
+      }
       o.castShadow = false;
-    } else { o.castShadow = o.receiveShadow = true; if (o.geometry.attributes.color) paintLit(m); }
+    } else {
+      o.castShadow = o.receiveShadow = true;
+      if (o.geometry.attributes.color) {
+        // City cladding retains its painted albedo and existing grain, with less uniform
+        // self-light. Keep the material batching and do not move the collider geometry.
+        paintLit(m, city ? .16 : .28);
+        if (city && /Body|Crown|Cap|Top|Podium/.test(o.name) && !/LOD/.test(o.name)) {
+          const c = o.geometry.attributes.color;
+          const warm = /TowerB|Block[135]/.test(o.name);
+          const rgb = hero ? [.98, 1.06, 1.11] : warm ? [1.22, 1.08, .83] : [.90, 1.00, 1.16];
+          // Distinct warm-slate and blue-slate cladding in the existing palette.
+          for (let i=0;i<c.count;i++) c.setXYZ(i, Math.min(1,c.getX(i)*rgb[0]), Math.min(1,c.getY(i)*rgb[1]), Math.min(1,c.getZ(i)*rgb[2]));
+          c.needsUpdate = true;
+          // The building's broad vertical body is the stone panel material;
+          // caps, crown and metal details keep a contrasting smooth finish.
+          if (/Body|Podium/.test(o.name)) o.material = cityFacade(m);
+        }
+        if (hero && /BladeFrame|ScreenFrame|Ledges|Door.*Frame|Door.*Canopy|Fin[LR]|RoofKit|Mast$/.test(o.name)) {
+          // Bronze craftsman-like trim identifies the HQ without moving its
+          // collision silhouette. Preserve the baked gradient and occlusion.
+          const c = o.geometry.attributes.color, shade = new THREE.Color('#5a4238'), glint = new THREE.Color('#c79a5e'), v = new THREE.Color(), tint = new THREE.Color();
+          for (let i=0;i<c.count;i++) {
+            v.setRGB(c.getX(i),c.getY(i),c.getZ(i)); const l = .2126*v.r+.7152*v.g+.0722*v.b;
+            tint.copy(shade).lerp(glint, Math.min(1,l*3.4+.18));
+            v.lerp(tint, /Fin[LR]|RoofKit/.test(o.name) ? .38 : .64);
+            c.setXYZ(i,v.r,v.g,v.b);
+          }
+          c.needsUpdate = true;
+        }
+      }
+    }
   });
   for (const r of scene.children) ROOTS[r.name] = r;
 }

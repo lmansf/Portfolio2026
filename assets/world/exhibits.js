@@ -126,9 +126,9 @@ export function createExhibits(opts) {
   list.forEach((e, i) => { e.i = i; e.local = new THREE.Vector3(e.at[0], 0, e.at[1]); e.world = new THREE.Vector3(); e.near = 0; e.seen = false; });
 
   // ── Markers ──
-  const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.75)', 'rgba(255,255,255,.28)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.48)', 'rgba(255,255,255,.14)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const disc = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 32).rotateX(-Math.PI / 2), discMat, N); disc.name = 'ExhibitRingDisc';
-  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N); ring.name = 'ExhibitRing'; ring.material.userData.unlit = true;
+  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .012, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N); ring.name = 'ExhibitRing'; ring.material.userData.unlit = true;
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { t: { value: 0 }, c: { value: SPIRIT.clone() } },
     vertexShader: 'varying vec2 vU; varying vec3 vC; void main(){ vU = uv; vC = instanceColor; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
@@ -148,7 +148,7 @@ export function createExhibits(opts) {
   const haloCol = new Float32Array(N * 3), cc = new THREE.Color();
   for (const e of list) {
     const tc = TINT[e.isle] || SPIRIT; e.tint = tc;
-    disc.setColorAt(e.i, cc.copy(tc).multiplyScalar(.8)); ring.setColorAt(e.i, tc); beam.setColorAt(e.i, tc);
+    disc.setColorAt(e.i, cc.copy(tc).multiplyScalar(.6)); ring.setColorAt(e.i, cc.copy(tc).multiplyScalar(.82)); beam.setColorAt(e.i, tc);
     orb.setColorAt(e.i, cc.copy(CORE).lerp(tc, .55).multiplyScalar(HERO.has(e.id) ? .95 : .85)); cc.copy(tc).toArray(haloCol, e.i * 3);
   }
   haloGeo.setAttribute('color', new THREE.BufferAttribute(haloCol, 3));
@@ -294,6 +294,9 @@ export function createExhibits(opts) {
       e.near += ((inReach ? 1 : 0) - e.near) * Math.min(1, dt * 10);
       const pulse = reduce && reduce.matches ? 1 : 1 + Math.sin(t * 2.4 + e.i) * .06;
       const s = pulse * (1 + e.near * .25);
+      // A doorway becomes the focal light in reach, rather than every marker shouting at once.
+      disc.setColorAt(e.i, cc.copy(e.tint).multiplyScalar(.6 + e.near * .55));
+      ring.setColorAt(e.i, cc.copy(e.tint).multiplyScalar(.82 + e.near * .28));
       m4.compose(e.world, q.identity(), sc.setScalar(s)); disc.setMatrixAt(e.i, m4); ring.setMatrixAt(e.i, m4); hit.setMatrixAt(e.i, m4);
       m4.compose(e.world, q.identity(), HERO.has(e.id) ? sc.set(1, 1 + e.near * .2, 1) : sc.setScalar(0)); beam.setMatrixAt(e.i, m4);
       const bob = reduce && reduce.matches ? 0 : Math.sin(t * 1.8 + e.i * 1.7) * .06;
@@ -304,6 +307,7 @@ export function createExhibits(opts) {
         if (wispy) haloGeo.attributes.position.setXYZ(e.i, p.x, p.y, p.z); else haloGeo.attributes.position.setXYZ(e.i, 0, -999, 0); }
     }
     for (const m of [disc, ring, beam, orb, hit]) m.instanceMatrix.needsUpdate = true;
+    disc.instanceColor.needsUpdate = ring.instanceColor.needsUpdate = true;
     haloGeo.attributes.position.needsUpdate = true;
     beamMat.uniforms.t.value = t;
 

@@ -306,10 +306,10 @@ function dress(def) {
     // Lanes of light flowing through the paving, from the main tower outward.
     const laneMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: sway, c: { value: new THREE.Color(TW.spirit[1]) } }, // spirit cyan leads on the data island (Tech Art light.py, G3/G7)
       vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float d = fract(vU.x*5. - t*.6); float e = smoothstep(0.,.25,vU.y)*smoothstep(1.,.75,vU.y); gl_FragColor = vec4(c, e*(.15 + smoothstep(.0,.15,d)*smoothstep(.45,.15,d)*.85)); }' });
+      fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; void main(){ float d = fract(vU.x*5. - t*.6); float e = smoothstep(0.,.25,vU.y)*smoothstep(1.,.75,vU.y); gl_FragColor = vec4(c, e*(.07 + smoothstep(.0,.15,d)*smoothstep(.45,.15,d)*.22)); }' });
     for (const [x2, z2] of [[-1.55, -1.05], [1.85, -.55], [2.2, .85], [-2.3, .05], [-1.3, 1.35], [2.6, 2.2], [-2.8, -1.6]]) {
       const ax = .35, az = -1.3, dx = x2 - ax, dz = z2 - az, L = Math.hypot(dx, dz);
-      const lane = new THREE.Mesh(new THREE.PlaneGeometry(L, .07), laneMat); lane.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx)); lane.position.set(ax + dx / 2, .045, az + dz / 2); deco.add(lane);
+      const lane = new THREE.Mesh(new THREE.PlaneGeometry(L, .035), laneMat); lane.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx)); lane.position.set(ax + dx / 2, .045, az + dz / 2); deco.add(lane);
     }
     // Lantern strings between the towers.
     for (const [a, b] of [[[.35, 2.2, -1.3], [-1.55, 1.25, -1.05]], [[.35, 2.0, -1.3], [1.85, 1.45, -.55]], [[1.85, 1.3, -.55], [2.2, 1.0, .85]], [[-1.55, 1.2, -1.05], [-2.3, 1.2, .05]]])
@@ -464,8 +464,8 @@ export function init(root) {
     // Outline only, in the island's lead accent like the project rings: cyan on
     // the data city and AI island, lantern amber elsewhere (Art Director review 18: the filled
     // lime pad on the tinker island was off palette and the brightest shape there).
-    const col = new THREE.Color(g.userData.def.id === 'data' || g.userData.def.id === 'ai' ? '#7fd6ef' : '#ffb347'), pp = g.userData.perch;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .022, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
+    const col = new THREE.Color(g.userData.def.id === 'data' || g.userData.def.id === 'ai' ? '#3a7a9a' : '#c79a5e'), pp = g.userData.perch;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .014, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
     ring.material.userData.unlit = true;
     ring.name = 'LandingRing'; ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
   });
@@ -484,7 +484,7 @@ export function init(root) {
   // tube's ends follow the hub and the island as they bob (vertex shader).
   const streams = [];
   const streamVS = 'uniform float s0; uniform float s1; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.y += mix(s0, s1, smoothstep(0., 1., uv.x)); gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }';
-  const streamFS = 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.14 + a*.6)*edge); }';
+  const streamFS = 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.065 + a*.28)*edge); }';
   const streamT = { value: 0 }, streamMat = { uniforms: { t: streamT } }; // shared clock (kept as streamMat for the render loop)
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
   ISLANDS.forEach((d, i) => { if (i === 0) return;
@@ -508,7 +508,7 @@ export function init(root) {
       if (j === i ? rr < o.r * .8 : j === 0 ? (k > 12 && rr < o.r * .95) : rr < o.r + .3) bad++; }); } return bad; };
     let curve = curveFor(0), worst = overLand(curve); for (const off of [1, -1, 2, -2, 3, -3, 4, -4]) { if (!worst) break; const c = curveFor(off), b = overLand(c); if (b < worst) { curve = c; worst = b; } }
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .04, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .028, 6), mat); tube.frustumCulled = false; scene.add(tube);
     streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
   });
   // Clouds below and among the islands.
@@ -771,11 +771,27 @@ export function init(root) {
   const mapBtn = wrap.querySelector('.tw-mapbtn');
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
   let mode = 'walk'; wrap.dataset.mode = 'walk';
-  function setMode(m) { mode = m; wrap.dataset.mode = m; /* fx.js reads walk or map here (Tech Art 15:06) */ mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map')); if (m === 'map') aimFor(Math.max(cur, 0)); if (reduce.matches) draw(); }
+  function setMode(m) {
+    mode = m; wrap.dataset.mode = m; mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
+    // The atlas should frame the whole world, not the currently occupied island.
+    // Quiet the info panel and preserve its explicit disclosure when switching.
+    if (m === 'map') { card.classList.remove('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded', 'false'); }
+    size(); if (m === 'map') aimFor(Math.max(cur, 0));
+    if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
+  }
+  // One truthful, concise recruiting proof-point per island. All details and
+  // links remain in the existing expandable guide.
+  const guideTeaser = {
+    data: 'Fraud model (retired) · 110 of 111 fraudulent orders caught in its first 24 hours live.',
+    ai: 'Quack Query · DuckDB runs SQL right in your browser.',
+    workshop: 'Owl OS · a custom Hyprland look over BlackArch Linux.',
+    oak: 'Owl Park · an online owl park with its own shop.',
+    about: 'ZooTampa IT · two POS platforms and about 90 terminals.'
+  };
   function renderCard(i) {
     const d = ISLANDS[i];
     where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on'); fillWhere(d);
-    card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span></button><div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
+    card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span><span class="tw-card__teaser">${guideTeaser[d.id] || ''}</span><span class="tw-card__label">Show project overview</span></button><div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
@@ -795,7 +811,7 @@ export function init(root) {
     focusTo.set(d.pos[0], d.pos[1] + .7, d.pos[2]);
     distTo = (d.id === 'data' ? 21 * d.r / 3.6 : d.r * 3.4 + 4.5) * (innerWidth < 760 ? 1.4 : 1);
     yawTo = .25;
-    if (LAYOUT2 && mode === 'map') aimChain();
+    if (mode === 'map') aimChain();
   }
   // Map detail budget: every mesh smaller than .15 across in radius (pebbles, flowers, mini owls, LEDs)
   // plus far grass fields leave the camera layer while the map is out, and come back as the camera returns.
@@ -808,7 +824,7 @@ export function init(root) {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < .15) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
   }
-  // Map view under ?layout=v2 (round 5 item 1, Art Director condition 2): frame the whole chain, not one island.
+  // Map view: use the same whole-chain fit for both layouts, not one island.
   // Sample points: each island's rim at 16 angles (its real outline) and its name tag's anchor. For a set of yaws
   // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
   // the top bar, the island card and the stops bar), and take the yaw that gives the biggest chain.
@@ -827,13 +843,20 @@ export function init(root) {
     const W = wrap.clientWidth || innerWidth, H = wrap.clientHeight || innerHeight, tall = camera.aspect < .8, r = sel => { const e = wrap.querySelector(sel); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; };
     const wr = wrap.getBoundingClientRect(), bt = sel => Math.max(...[sel].map(r).filter(Boolean).map(b => b.bottom - wr.top), 0), top = bt('.tw-top') + 8, tagTop = Math.max(bt('.tw-where'), top) + 30, card = r('.tw-card'); // rims may pass under the "You're on" line; tags (30 px tall, anchored at their foot) stay below it
     let bot = Math.min(...['.tw-stops'].map(r).filter(Boolean).map(b => b.top - wr.top), H) - 8, left = 12;
-    if (card && tall) bot = Math.min(bot, card.top - wr.top - 8); else if (card && card.right - wr.left < W * .45) left = card.right - wr.left + 12;
+    // On a phone the full-width card reserves a band. On desktop the
+    // compact card only occupies one corner, so fit around that rectangle
+    // instead of shrinking the entire archipelago to clear its top edge.
+    if (card && tall) bot = Math.min(bot, card.top - wr.top - 8);
+    const hint = r('.tw-hint'); if (hint && hint.height) bot = Math.min(bot, hint.top - wr.top - 7);
+    const cardHits = (x,y,padx=0,pady=0) => !!(card && !tall &&
+      x + padx >= card.left-wr.left-8 && x-padx <= card.right-wr.left+8 &&
+      y + pady >= card.top-wr.top-8 && y-pady <= card.bottom-wr.top+8);
     const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot), tx = 140 / W; // tx: 70 px in NDC
     mapCam.fov = camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = 400; mapCam.updateProjectionMatrix();
     const fits = (yw, dd) => { mapCam.position.set(focusTo.x + Math.sin(yw) * Math.cos(pitch) * dd, focusTo.y + Math.sin(pitch) * dd, focusTo.z + Math.cos(yw) * Math.cos(pitch) * dd);
       mapCam.lookAt(focusTo); mapCam.updateMatrixWorld();
-      for (const q of pts) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 || mv.x > X1 || mv.y > Yt || mv.y < Yb) return false; }
-      for (const q of tags) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb) return false; } return true; };
+      for (const q of pts) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 || mv.x > X1 || mv.y > Yt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2,6,6)) return false; }
+      for (const q of tags) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2-14,70,14)) return false; } return true; };
     // The fit is off-centre when the safe box is (card on the left): shift the look-at point after the search.
     // For each yaw, the shortest fitting distance and how far apart the closest pair of islands sits on screen (px).
     // End-on views fit closest but stack the islands; side-on views spread them but shrink them.
@@ -895,7 +918,11 @@ export function init(root) {
       if (inOak) { let dy = 0 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3)); }
       // Ring pickup: the camera leans in on the owl for about a second (not under reduced motion).
       const pk = reduce.matches ? 1 : Math.min(1, (clock.elapsedTime - pickupAt) / 1.3), push = pk < 1 ? 1 - .3 * Math.sin(Math.PI * pk) : 1;
-      const d = (inOak ? 3.0 : (innerWidth < 760 ? 7 : 6.2)) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      // On the data island, a slightly wider lens position shows the actual skyline
+      // and leaves breathing room around the owl. Other close/interior views unchanged.
+      const dataView = cur >= 0 && ISLANDS[cur].id === 'data';
+      const d = (inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : 7) : (dataView ? 8.15 : 6.2))) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      const eyeY = dataView ? 1.04 : .45;
       // Inside the hollow oak: a dollhouse view. The camera-facing walls and
       // canopy fade out smoothly while the back trunk wall stays solid behind
       // the alcoves (round 2 camera check + Studio v2 smooth cutaway).
@@ -916,8 +943,8 @@ export function init(root) {
       camGoal.set(owl.position.x + Math.sin(camYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(camYaw) * Math.cos(P) * d);
       if (!inOak) camClip(camGoal, d, dt);
       const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + .45); } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + .45), k); }
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); camAt.lerp(v.copy(owl.position).setY(owl.position.y + eyeY), k); }
       updateCutaway(dt, inOak, camPos, snap);
       keepCamOut();
       camera.position.copy(camPos); camera.lookAt(camAt); return;
@@ -955,7 +982,8 @@ export function init(root) {
     if (cur === interiorFor && mode === interiorMode) return;
     interiorFor = cur; interiorMode = mode;
     const o = oakInfo();
-    if (o) { const onOak = ISLANDS[cur] && ISLANDS[cur].id === 'oak'; o.traverse(m => { if (m.isMesh && /^(HollowOak(Wall|Static|Alcove|Arcade|Lantern|DoorLantern)|Crow(Wing|Static))/.test(m.name)) m.layers.set(onOak ? 0 : 31); }); }
+    if (o) { // The full archipelago map needs the oak's complete silhouette, not a floating canopy.
+      const onOak = mode === 'map' || (ISLANDS[cur] && ISLANDS[cur].id === 'oak'); o.traverse(m => { if (m.isMesh && /^(HollowOak(Wall|Static|Alcove|Arcade|Lantern|DoorLantern)|Crow(Wing|Static))/.test(m.name)) m.layers.set(onOak ? 0 : 31); }); }
     const setSub = (idx, re) => {
       const g = isles[idx]; if (!g) return;
       const on = cur === idx || mode === 'map';
@@ -1082,8 +1110,9 @@ export function init(root) {
     // Roll Call and Owl Park Data Architecture were off the sides). Wider
     // screens keep the 40 degree lens.
     camera.fov = Math.min(60, Math.max(40, 2 * Math.atan(Math.tan(15 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
-    if (w >= 760) camera.setViewOffset(w, h, -w * .15, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
-    camera.updateProjectionMatrix(); if (reduce.matches) draw();
+    if (mode === 'map') camera.clearViewOffset();
+    else if (w >= 760) camera.setViewOffset(w, h, -w * .09, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
+    camera.updateProjectionMatrix(); if (mode === 'map') aimChain(); if (reduce.matches) draw();
   }
   new ResizeObserver(size).observe(wrap);
 
@@ -1343,7 +1372,8 @@ export function init(root) {
   if (tipsDone) coachTo(2);
   const doneCoach = () => coachTo(1);
   addEventListener('keydown', e => { if (WALK[e.key.toLowerCase()] || e.key === ' ') doneCoach(); });
-  if (matchMedia('(min-width: 760px)').matches) card.classList.add('open');
+  // Leave the world unobstructed on arrival; the clearly labelled card is
+  // still a one-action route to the same complete portfolio information.
   // Focus moving to an off-screen name tag (or the panel closing) could scroll
   // the clipped world box sideways, so the canvas sat 50 px off and taps
   // landed beside their ring (Evaluator r2, phone). Keep it pinned.
@@ -1420,14 +1450,14 @@ export function init(root) {
   function draw(dt) {
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
     mapDetail(mode === 'map' && dist > distTo * .6); // map view: drop sub-pixel detail once the camera is out
-    if (LAYOUT2) { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // the v2 map sits further out: keep its islands out of the fog
+    { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if (reduce.matches) { syncStatic(); ex.update(.016, 0, owl.position, mode === 'walk' ? cur : -1, mode === 'walk' && fly >= 1 && !airborne); }
     // Labels follow their islands on screen.
     const w = wrap.clientWidth, h = wrap.clientHeight;
     isles.forEach((g, i) => {
       v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? 4.6 : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
-      const show = v.z < 1 && (i !== cur || (LAYOUT2 && mode === 'map')); // map under v2: every island's tag, for the chain read (AD condition 2)
+      const show = v.z < 1 && (i !== cur || mode === 'map'); // map under v2: every island's tag, for the chain read (AD condition 2)
       labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
       labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
