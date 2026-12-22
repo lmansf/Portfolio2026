@@ -458,6 +458,43 @@ function paintCareerStations(E, P, B) {
   }
 }
 
+// Career material vocabulary (Studio v3 r1, Cell A; Wren: "unify gate, cabinet and planting with a single
+// material vocabulary"). The career stations came from separate passes (pale grey stone, navy steel, teal
+// postbox, orange roof), so each painted vertex is regraded onto four shared ramps from the swatch set:
+// violet slate stone, walnut timber, aged brass and terracotta tile. Each vertex keeps its own light (its
+// luminance picks the place on the ramp, so baked occlusion and top light survive). Screens, glows, LEDs,
+// certificates and the flag are separate meshes or unlit materials and are left alone. No draw calls added.
+const VOCAB = (() => { const R = hs => hs.map(h => new THREE.Color(h));
+  return { stone: R(['#2c2844', '#3d3858', '#5a5478', '#7c7598', '#b8b2c9']), wood: R(['#2e2228', '#5a4238', '#8a6a58']), brass: R(['#5a4238', '#c79a5e', '#ffe2a3']), tile: R(['#5e2a24', '#b4532e', '#e0884e']) }; })();
+function careerVocabulary(meshes) {
+  const hsl = {}, cc = new THREE.Color(), lum = c => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+  const ramp = (stops, t) => { t = THREE.MathUtils.clamp(t, 0, 1) * (stops.length - 1); const i = Math.min(stops.length - 2, Math.floor(t)); return cc.copy(stops[i]).lerp(stops[i + 1], t - i); };
+  const lums = {}; for (const k of Object.keys(VOCAB)) lums[k] = VOCAB[k].map(lum);
+  const place = (k, L) => { const ls = lums[k], lo = ls[0], hi = ls[ls.length - 1]; return (L - lo) / Math.max(1e-4, hi - lo); };
+  for (const m of meshes) {
+    const mat = m.material; if (!mat || mat.isMeshBasicMaterial || !mat.vertexColors || mat.transparent) continue;
+    const col = m.geometry.attributes.color; if (!col) continue;
+    // The painted colour is vertex colour x material colour: bake both into the vertex and set the material to white
+    // (a clone that keeps the painted self-light), so the regrade sees the colour the viewer sees.
+    const mc = mat.color ? mat.color.clone() : new THREE.Color(1, 1, 1);
+    if (!m.userData.vocabCloned) { m.geometry = m.geometry.clone(); const cl = mat.clone(); cl.onBeforeCompile = mat.onBeforeCompile; if (mat.customProgramCacheKey) cl.customProgramCacheKey = mat.customProgramCacheKey; cl.color.setRGB(1, 1, 1); m.material = cl; m.userData.vocabCloned = true; }
+    const a = m.geometry.attributes.color, src = new THREE.Color();
+    for (let i = 0; i < a.count; i++) {
+      src.setRGB(a.getX(i) * mc.r, a.getY(i) * mc.g, a.getZ(i) * mc.b); cc.copy(src); cc.getHSL(hsl, THREE.SRGBColorSpace); const L = lum(cc), H = hsl.h * 360;
+      if (hsl.l > .82 && hsl.s < .5) { a.setXYZ(i, src.r, src.g, src.b); continue; } // near-white paint (signs, lettering) keeps its read
+      let k;
+      if (hsl.s < .22) k = 'stone';                                // greys, pale piers, steel
+      else if (H >= 32 && H < 58 && hsl.l > .42) k = 'brass';      // gold and brass trims
+      else if ((H < 24 || H >= 340) && hsl.s > .45) k = 'tile';     // roofs, red-orange paint
+      else if (H < 58 || H >= 300) k = 'wood';                     // browns, purples-browns
+      else k = 'stone';                                            // teal, navy, green paint joins the slate
+      if (k === 'tile') { a.setXYZ(i, src.r, src.g, src.b); continue; } // terracotta roofs are already the shared accent
+      const c = ramp(VOCAB[k], place(k, L));
+      a.setXYZ(i, c.r, c.g, c.b);
+    }
+    a.needsUpdate = true;
+  }
+}
 export function esportsCorner() { const g = prop('EsportsCorner'); if (g) g.userData = { screens: ['EsportsCornerScreen', 'EsportsCornerMonScreen'].map(n => find(g, n)).filter(Boolean) }; return g; }
 // Zoo entrance ironwork, authored within the GLB's local gate frame. Pillars
 // at x=±.5, caps y=.845, arch trim apex .9375, globes y=.925. Brackets
@@ -560,7 +597,7 @@ export function drone() {
   g.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return g;
 }
-const AI_ANIM = { orb: null, ringA: null, ringB: null, beacon: null, swarmUntil: 0, swarmDrones: [] };
+const AI_ANIM = { orb: null, ringA: null, ringB: null, beacon: null, holo: null, swarmUntil: 0, swarmDrones: [] };
 let rokuCycle = null;
 export function triggerAiSwarm(now = 0) { AI_ANIM.swarmUntil = Math.max(AI_ANIM.swarmUntil, now + 6.5); }
 export function cycleRokuChannel() { return rokuCycle ? rokuCycle() : null; }
@@ -598,6 +635,51 @@ export function tickProps(t) {
     const p = .86 + Math.sin(t * 2.2) * .14 + boost * .18;
     AI_ANIM.beacon.scale.set(p, 1, p);
   }
+  // Research hub table: the little five-island plan turns slowly; a swarm lifts and spins it (restrained, no new lights).
+  if (AI_ANIM.holo) {
+    const h = AI_ANIM.holo;
+    h.rotation.y = t * .22 * (1 + boost * 2.4);
+    h.position.y = h.userData.y0 + Math.sin(t * 1.3) * .006 + boost * .03;
+    h.scale.setScalar(h.userData.s0 * (1 + boost * .12));
+    h.material.opacity = .72 + boost * .2;
+  }
+}
+// AI research hub (Cell A, Studio v3 r1, Wren lift 1): a carved slate planning table on the dais centre, brass-collared,
+// with a small hovering plan of the five islands and their bridges. Two draw calls (table, plan), 1.1k triangles.
+// The group ships its own collider (r .2) and is the swarm toy, so a tap on the hub sends the agent swarm.
+function aiResearchHub() {
+  const g = new THREE.Group(); g.name = 'AiResearchHub';
+  const parts = [], cc = new THREE.Color();
+  const piece = (geo, hex, y, dark = 0) => { geo.translate(0, y, 0); const p = geo.attributes.position, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { cc.set(hex); if (dark) cc.multiplyScalar(1 - dark * (1 - THREE.MathUtils.clamp((p.getY(i) - y + .03) / .06, 0, 1))); cc.toArray(c, i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); for (const k of Object.keys(geo.attributes)) if (!/^(position|normal|color)$/.test(k)) geo.deleteAttribute(k); parts.push(geo.index ? geo.toNonIndexed() : geo); };
+  piece(new THREE.CylinderGeometry(.15, .2, .05, 8), '#3d3858', .025, .45);          // foot, darker where it meets the dais (contact)
+  piece(new THREE.CylinderGeometry(.085, .11, .19, 8), '#2c2844', .145);              // column
+  piece(new THREE.CylinderGeometry(.125, .125, .022, 8), '#c79a5e', .245);            // brass collar
+  piece(new THREE.CylinderGeometry(.24, .17, .06, 8), '#5a5478', .286);               // table bowl
+  piece(new THREE.CylinderGeometry(.262, .25, .018, 8), '#c79a5e', .323);             // brass rim
+  piece(new THREE.CylinderGeometry(.235, .235, .006, 8), '#2c2844', .332);            // dark glass top
+  const tg = mergeGeometries(parts); parts.forEach(p => p.dispose()); tg.computeVertexNormals();
+  const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: .12, flatShading: true });
+  paintLit(tm, .22);
+  const table = new THREE.Mesh(tg, tm); table.name = 'AiResearchTable'; table.castShadow = true; table.receiveShadow = true; g.add(table);
+  // The plan: five tiny islands in the map's ring, joined by four bridges, AI marked in lantern amber.
+  const isl = [[0, .12, .044, '#ffb347'], [-.115, .035, .04, '#7fd6ef'], [-.07, -.1, .036, '#7fd6ef'], [.075, -.1, .038, '#7fd6ef'], [.118, .03, .04, '#7fd6ef']], hp = [];
+  for (const [x, z, r, hex] of isl) { const d = new THREE.CylinderGeometry(r, r * .55, .014, 7); d.translate(x, 0, z);
+    const p = d.attributes.position, c = new Float32Array(p.count * 3); cc.set(hex); for (let i = 0; i < p.count; i++) cc.toArray(c, i * 3); d.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    for (const k of Object.keys(d.attributes)) if (!/^(position|normal|color)$/.test(k)) d.deleteAttribute(k); hp.push(d.toNonIndexed()); }
+  for (let i = 0; i < isl.length; i++) { const a = isl[i], b = isl[(i + 1) % isl.length]; if (i === isl.length - 1) break;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), br = new THREE.BoxGeometry(.006, .004, len); br.rotateY(Math.atan2(b[0] - a[0], b[1] - a[1])); br.translate((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2);
+    const p = br.attributes.position, c = new Float32Array(p.count * 3); cc.set('#c9f4ff'); for (let k = 0; k < p.count; k++) cc.toArray(c, k * 3); br.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    for (const k of Object.keys(br.attributes)) if (!/^(position|normal|color)$/.test(k)) br.deleteAttribute(k); hp.push(br.toNonIndexed()); }
+  const hg = mergeGeometries(hp); hp.forEach(p => p.dispose());
+  // Unlit, kept well under the bloom threshold (no pure white), semi-transparent so it reads as a projection.
+  const hm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .72, depthWrite: false, color: new THREE.Color(.8, .8, .8) });
+  const holo = new THREE.Mesh(hg, hm); holo.name = 'AiResearchPlan'; holo.position.y = .40; holo.userData.y0 = .40; holo.userData.s0 = 1.4; holo.scale.setScalar(1.4); holo.castShadow = false; holo.renderOrder = 2; g.add(holo);
+  AI_ANIM.holo = holo;
+  g.userData.colliders = [[0, 0, .2]];
+  g.userData.toy = 'swarm';
+  return g;
 }
 // Crow: a blue-violet sheen on the black feathers so it reads glossy, not as a
 // flat cutout (Art Director, round 4 note): a soft rim light plus a lower roughness.
@@ -970,6 +1052,9 @@ export function dressProps(id, g) {
       g.add(lh);
     }
 
+    // 5. Research hub at the dais centre (stands on the dais top, y .103; twilight.js makeAiDais).
+    const hub = aiResearchHub(); hub.position.set(0, .103, 0); g.add(hub); u.aiHub = hub;
+
     // Circling autonomous agent drone above the AI courtyard (+ 2 swarm scouts shown when Arch toy is triggered!)
     const dr = drone();
     if (dr) {
@@ -1069,6 +1154,8 @@ export function dressProps(id, g) {
     attachPropLod(E, 'EsportsCornerLod', 16);
     const hasZooLod = !!(ROOTS.ZooGateLod || ROOTS.ZooGateLOD);
     if (hasZooLod) attachPropLod(Z, 'ZooGateLod', 16);
+    // Studio v3 r1 (Cell A, Wren lift 2): one material vocabulary for gate, cabinet, board and postbox, before the merge.
+    careerVocabulary([Z, P, B, M].filter(Boolean).flatMap(r => r.children.filter(o => o.isMesh && /Static$/.test(o.name))));
     mergeAcross(g, hasZooLod ? [P, B, M] : [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
   }
   swapLanterns(g);
