@@ -118,13 +118,13 @@ export function createExhibits(opts) {
   // ── Markers ──
   const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.75)', 'rgba(255,255,255,.28)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const disc = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 32).rotateX(-Math.PI / 2), discMat, N); disc.name = 'ExhibitRingDisc';
-  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N); ring.name = 'ExhibitRing';
+  const ring = new THREE.InstancedMesh(new THREE.TorusGeometry(.3, .016, 6, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), N); ring.name = 'ExhibitRing'; ring.material.userData.unlit = true;
   const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { t: { value: 0 }, c: { value: SPIRIT.clone() } },
     vertexShader: 'varying vec2 vU; varying vec3 vC; void main(){ vU = uv; vC = instanceColor; vec4 p = instanceMatrix*vec4(position,1.); gl_Position = projectionMatrix*modelViewMatrix*p; }',
     fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 vU; varying vec3 vC; void main(){ float a = pow(1.-vU.y, 2.)*.11; a *= .8 + .2*sin(t*2.2 + vU.y*8.); a *= smoothstep(0.,.25,vU.x)*smoothstep(1.,.75,vU.x)*1.6; gl_FragColor = vec4(vC, a); }' });
   const beam = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .17, .95, 20, 1, true).translate(0, .55, 0), beamMat, N); beam.name = 'ExhibitBeamGlow';
-  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N); orb.name = 'ExhibitOrbGlow'; // segments cut (C&P 19:25, workshop walk tris)
+  const orb = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 12, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), N); orb.name = 'ExhibitOrbGlow'; orb.material.userData.unlit = true; // segments cut (C&P 19:25, workshop walk tris)
   const haloGeo = new THREE.BufferGeometry(); haloGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
   const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({ map: radialTex(), vertexColors: true, size: .4, opacity: .7, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   // Invisible, generous hit shapes so a tap anywhere near the marker counts.
@@ -157,7 +157,7 @@ export function createExhibits(opts) {
   const prompt = document.createElement('button'); prompt.type = 'button'; prompt.className = 'tw-prompt';
   prompt.innerHTML = '<span class="tw-prompt__orb" aria-hidden="true"></span><span class="tw-prompt__txt">Open <b></b></span><kbd aria-hidden="true">E</kbd>';
   wrap.append(prompt);
-  const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'false'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
+  const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
   wrap.append(panel);
   let compact = false; // inside the hollow oak the camera is close: smaller orbs and halos
   let nearest = null, openEx = null, lastFocus = null; const openAt = new THREE.Vector3(); let openOwl = null;
@@ -205,11 +205,13 @@ export function createExhibits(opts) {
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
   const sparkMat = new THREE.PointsMaterial({ map: radialTex(), color: '#ffe2a3', size: .16, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const sparks = new THREE.Points(sparkGeo, sparkMat); sparks.frustumCulled = false; sparks.renderOrder = 6; scene.add(sparks);
-  const shock = new THREE.Mesh(new THREE.TorusGeometry(.3, .02, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a3', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); shock.name = 'ExhibitRingPulse';
+  const shock = new THREE.Mesh(new THREE.TorusGeometry(.3, .02, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe2a3', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); shock.name = 'ExhibitRingPulse'; shock.material.userData.unlit = true;
   shock.renderOrder = 6; scene.add(shock);
   let sparkT = -1;
   function burst(at, color = '#ffe2a3') {
-    wrap.dispatchEvent(new CustomEvent('world:event', { bubbles: true, detail: { type: 'burst', color, at: [+at.x.toFixed(2), +at.y.toFixed(2), +at.z.toFixed(2)] } }));
+    const detail = { type: 'burst', t: +(performance.now() / 1000).toFixed(2), color, at: [+at.x.toFixed(2), +at.y.toFixed(2), +at.z.toFixed(2)] };
+    if (Array.isArray(window.__worldEvents)) { window.__worldEvents.push(detail); if (window.__worldEvents.length > 200) window.__worldEvents.shift(); }
+    wrap.dispatchEvent(new CustomEvent('world:event', { bubbles: true, detail }));
     if (reduce && reduce.matches) return;
     sparkMat.color.set(color); shock.material.color.set(color);
     for (let i = 0; i < SPARKS; i++) {

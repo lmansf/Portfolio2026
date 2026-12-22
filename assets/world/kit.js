@@ -3,6 +3,7 @@
 // Every prop is built from primitives with flat shading, so the world reads
 // as hand-made, needs no model files, and stays light on a phone.
 import * as THREE from './vendor/three.module.min.js';
+import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 export { THREE };
 export { buildOwl } from './owl.js';
 
@@ -182,7 +183,13 @@ export function arena() {
     chair.add(mesh(new THREE.BoxGeometry(.22, .05, .2), M(C.coral), 0, .22, 0), mesh(new THREE.BoxGeometry(.22, .3, .05), M(C.coral), 0, .38, .09), mesh(new THREE.CylinderGeometry(.02, .02, .2, 6), M(C.ink), 0, .1, 0));
     desk.add(chair); g.add(desk);
   }
-  const cup = mesh(new THREE.LatheGeometry([[0, 0], [.09, 0], [.04, .05], [.03, .14], [.11, .2], [.12, .32], [.0, .32]].map(([x, y]) => new THREE.Vector2(x, y)), 16), M(C.gold, { metalness: .6, roughness: .3 }), 0, .12, -.55);
+  const cupGeo = mergeGeometries([
+    new THREE.CylinderGeometry(.04, .09, .05, 16).translate(0, .025, 0),
+    new THREE.CylinderGeometry(.03, .04, .09, 16, 1, true).translate(0, .095, 0),
+    new THREE.CylinderGeometry(.11, .03, .06, 16, 1, true).translate(0, .17, 0),
+    new THREE.CylinderGeometry(.12, .11, .12, 16).translate(0, .26, 0),
+  ]);
+  const cup = mesh(cupGeo, M(C.gold, { metalness: .6, roughness: .3 }), 0, .12, -.55);
   g.add(cup);
   g.add(mesh(new THREE.BoxGeometry(1.7, .5, .04), M('#1e2b44'), 0, .4, -.85));
   return g;
