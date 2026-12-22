@@ -1471,7 +1471,7 @@ export function init(root) {
     for (const [cx, cz, cr] of colliders[i]) { const ex2 = dx - cx, ez = dz - cz, d = Math.hypot(ex2, ez), rr = cr + .1; if (d < rr && d > 1e-4) { const k = Math.min(rr - d, dt * 2.5); owl.position.x += ex2 / d * k; owl.position.z += ez / d * k; } }
     if (i === catAt.i) for (const [cx, cz, cr] of catAt.circles) { const ex2 = dx - cx, ez = dz - cz, d = Math.hypot(ex2, ez), rr = cr + .1; if (d < rr && d > 1e-4) { const k = Math.min(rr - d, dt * 2.5); owl.position.x += ex2 / d * k; owl.position.z += ez / d * k; } }
   }
-  const WALK_SPEED = 1.4;
+  const WALK_SPEED = 1.4, WALK_ACCEL = WALK_SPEED / .26; let walkV = 0;
   let owlBank = 0, owlSlope = 0;
   function walk(dt, t) {
     moveDir.set(0, 0, 0);
@@ -1505,7 +1505,15 @@ export function init(root) {
     if (moving) {
       stepAcc += dt;
       if (stepAcc >= .33) { stepAcc = 0; const curGr = ground(owl.position.x, owl.position.z); audio.playStep((curGr && curGr.bridge) || (cur >= 0 && ISLANDS[cur].id === 'data') ? 'stone' : 'grass'); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 1, .04); }
-      moveDir.normalize(); const step = WALK_SPEED * dt;
+      // Ease into the walk instead of starting at full speed: the stride (anim.js) follows ground
+      // speed, so a standing start at 1.4 u/s outran it and the planted foot popped forward (foot
+      // slide on walk start, Dec 22 grading). About a quarter second to full speed, and a slower
+      // pace while the owl is still turning to face where it's going.
+      moveDir.normalize();
+      { const yawTo = Math.atan2(moveDir.x, moveDir.z); let dy0 = yawTo - owl.rotation.y; dy0 = Math.atan2(Math.sin(dy0), Math.cos(dy0));
+        const turnK = THREE.MathUtils.clamp(1.25 - Math.abs(dy0) / 1.6, .3, 1);
+        walkV = Math.min(WALK_SPEED * turnK, walkV + WALK_ACCEL * dt); if (walkV > WALK_SPEED * turnK) walkV = WALK_SPEED * turnK; }
+      const step = walkV * dt;
       const tryMove = (x, z) => { const gr = ground(x, z, owl.position.x, owl.position.z); if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
       let gr = tryMove(owl.position.x + moveDir.x * step, owl.position.z + moveDir.z * step)
         || (Math.abs(moveDir.x) > .3 && tryMove(owl.position.x + moveDir.x * step, owl.position.z)) || (Math.abs(moveDir.z) > .3 && tryMove(owl.position.x, owl.position.z + moveDir.z * step));
@@ -1522,6 +1530,7 @@ export function init(root) {
       owl.rotation.set(owlSlope, owl.rotation.y + dy * Math.min(1, dt * 12), owlBank);
       if (target || keys.has('f')) { let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * (target ? 1.2 : .6)); }
     } else {
+      walkV = 0;
       owlBank += (0 - owlBank) * Math.min(1, dt * 10);
       owlSlope += (0 - owlSlope) * Math.min(1, dt * 10);
       if (Math.abs(owlBank) > .001 || Math.abs(owlSlope) > .001) owl.rotation.set(owlSlope, owl.rotation.y, owlBank);
@@ -1599,8 +1608,14 @@ export function init(root) {
       // Measure to the ring on the ground and to its marker above it, nearest
       // counts: a tap on a far ring's disc must not go to a nearer ring whose
       // hit column stands in front of it (QA-36: Nowcast behind Quack Query).
+      // Measure to the whole marker column, ground disc to orb, not just its two ends: a tap on the
+      // light beam between them fell outside both end points, so the raycast fallback could open a
+      // neighbour whose hit column stood in front (Cell B, Dec 22: Crow Game tap opened Owl Park).
       for (const x of ex.list) { if (x.group.userData.i !== cur) continue; let d = 1e9;
-        for (const hy of [.04, .45]) { v.copy(x.world); v.y += hy; v.project(camera); if (v.z >= 1) continue; d = Math.min(d, Math.hypot((v.x + 1) / 2 * rr.width - tx, (1 - v.y) / 2 * rr.height - ty)); }
+        v.copy(x.world); v.y += .04; v.project(camera); const ax = (v.x + 1) / 2 * rr.width, ay = (1 - v.y) / 2 * rr.height, az = v.z;
+        v.copy(x.world); v.y += .62; v.project(camera); const bx = (v.x + 1) / 2 * rr.width, by = (1 - v.y) / 2 * rr.height, bz = v.z;
+        if (az < 1 && bz < 1) { const sx = bx - ax, sy = by - ay, L2 = sx * sx + sy * sy, k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((tx - ax) * sx + (ty - ay) * sy) / L2)) : 0; d = Math.hypot(ax + sx * k - tx, ay + sy * k - ty); }
+        else if (az < 1) d = Math.hypot(ax - tx, ay - ty);
         if (d < nd) { nd = d; near = x; } }
       if (near && mode === 'walk') { walkToExhibit(near); return; } }
     // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
