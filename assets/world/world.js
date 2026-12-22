@@ -717,6 +717,16 @@ export function init(root) {
     if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), ...(e.isle === 'about' ? careerRoute(e) : aroundRoute(e)), e.world.clone()]; target = route.shift(); }
   }
 
+  // Career island arrival (Cell B, Dec 22, Wren's brief: arrival connects to the first career exhibit).
+  // On landing, the camera turns so the nearest career stop sits ahead of the owl, its name tag is cued
+  // (shown even beyond the usual three, marked), and the status line names it for screen readers.
+  function careerArrival() {
+    const L = ex.list.filter(x => x.group.userData.i === cur); if (!L.length) return;
+    let first = L[0], bd = 1e9; for (const x of L) { const d = Math.hypot(x.world.x - owl.position.x, x.world.z - owl.position.z); if (d < bd) { bd = d; first = x; } }
+    if (bd > .3) camSwing = Math.atan2(owl.position.x - first.world.x, owl.position.z - first.world.z);
+    ex.cue(first, 6); toastSay(`First stop: ${first.title}. Tap its ring, or pick it from the list.`); emit('career-cue', { id: first.id });
+  }
+
   // Life: swaying trees, little owls that take off when you come close,
   // lanterns you can light, the cat's rounds, an egg hidden in the oak.
   const swayers = []; scene.traverse(o => { if (o.userData && o.userData.sway !== undefined) swayers.push(o); });
@@ -933,14 +943,16 @@ export function init(root) {
       // Name tags (centred on their point, standing on it) must not overlap each other (Art Director review 39).
       const T = tags.map((q, i) => { mv.copy(q).project(mapCam); const x = (mv.x + 1) / 2 * W, y = (1 - mv.y) / 2 * H, tw = (labels[i] && labels[i].offsetWidth) || 130, th = (labels[i] && labels[i].offsetHeight) || 28; return [x - tw / 2 - 4, x + tw / 2 + 4, y - th - 4, y]; });
       let clash = false; for (let i = 0; i < T.length && !clash; i++) for (let j = i + 1; j < T.length; j++) if (T[i][0] < T[j][1] && T[j][0] < T[i][1] && T[i][2] < T[j][3] && T[j][2] < T[i][3]) { clash = true; break; }
-      cand.push({ d: hi, yo, yw, sep, clash }); }
+      // Every name tag whole on screen and below the top bar (Cell B, Dec 22: phone map labels fit).
+      const out = T.some(([l, r, t, b]) => l < 4 || r > W - 4 || t < 52 || b > H - 4);
+      cand.push({ d: hi, yo, yw, sep, clash, out }); }
     // Rule: stay inside the sky dome and clear of the fog (distance under 80), with no two name tags overlapping; among those, islands at least 44 px apart
     // (centre to centre), take the closest view. With none that far apart, the widest spread.
-    const ok0 = cand.filter(c => c.d < 80), ok1 = ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
+    const ok0 = cand.filter(c => c.d < 80), ok2 = ok0.filter(c => !c.clash && !c.out), ok1 = ok2.length ? ok2 : ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
     if (far.length) { for (const c of far) if (!best || c.d < best.d - .05 || (Math.abs(c.d - best.d) <= .05 && Math.abs(c.yo) < Math.abs(best.yo))) best = c; }
     else for (const c of pool) if (!best || c.sep > best.sep) best = c;
-    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}`).join(" ");
-    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px` : 'none';
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}${c.out ? 'o' : ''}`).join(" ");
+    if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px${best.out ? ' tags-off-screen' : ''}` : 'none';
     { const m = /[?&]debug\b/.test(location.search) && location.search.match(/[?&]mapyaw=(-?[\d.]+)/); if (m) { const c = cand.reduce((a, c) => !a || Math.abs(c.yw - +m[1]) < Math.abs(a.yw - +m[1]) ? c : a, null); if (c) best = c; } } // debug: test one yaw
     if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; pitch = mapPitch; }
   }
@@ -1504,7 +1516,7 @@ export function init(root) {
     const prevY = owl.position.y;
     if (moving) {
       stepAcc += dt;
-      if (stepAcc >= .33) { stepAcc = 0; const curGr = ground(owl.position.x, owl.position.z); audio.playStep((curGr && curGr.bridge) || (cur >= 0 && ISLANDS[cur].id === 'data') ? 'stone' : 'grass'); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 1, .04); }
+      if (stepAcc >= .33) { stepAcc = 0; const curGr = ground(owl.position.x, owl.position.z); audio.playStep(curGr && curGr.bridge ? 'plank' : (cur >= 0 && ISLANDS[cur].id === 'data') ? 'stone' : 'grass'); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 1, .04); }
       // Ease into the walk instead of starting at full speed: the stride (anim.js) follows ground
       // speed, so a standing start at 1.4 u/s outran it and the planted foot popped forward (foot
       // slide on walk start, Dec 22 grading). About a quarter second to full speed, and a slower
@@ -1542,9 +1554,30 @@ export function init(root) {
       const wantSlope = moving ? THREE.MathUtils.clamp(-(owl.position.y - prevY) / Math.max(.005, dt * WALK_SPEED) * .42, -.2, .2) : 0;
       owlSlope += (wantSlope - owlSlope) * Math.min(1, dt * 8);
       if (here.isle >= 0) setIsland(here.isle);
+      crossTick(here);
     }
   }
+  // Sky bridge crossings (Cell B, Dec 22, Wren's brief: a satisfying two-way crossing). Stepping onto a
+  // deck names the island ahead (toast, a rising chime, its label shows), stepping off onto the far island
+  // settles it (falling chime); the same in both directions. Events for QA: bridge-enter / bridge-exit.
   let airH = 0;
+  let onBridge = false, bridgeTo = -1, bridgeFrom = -1;
+  function crossTick(here) {
+    const now = !!here.bridge;
+    if (now && !onBridge) {
+      let bi = -1, bd = 1e9; bridgePts.forEach((pts, k) => { for (const p of pts) { const d = (p.x - owl.position.x) ** 2 + (p.z - owl.position.z) ** 2; if (d < bd) { bd = d; bi = k; } } });
+      if (bi >= 0) { const b = bridges[bi].userData, A0 = isles[b.ia].position, B0 = isles[b.ib].position;
+        const toB = Math.hypot(B0.x - owl.position.x, B0.z - owl.position.z) > Math.hypot(A0.x - owl.position.x, A0.z - owl.position.z);
+        bridgeTo = toB ? b.ib : b.ia; bridgeFrom = toB ? b.ia : b.ib;
+        audio.playBridge(true); toastSay(`Crossing to ${ISLANDS[bridgeTo].label}`); emit('bridge-enter', { from: ISLANDS[bridgeFrom].id, to: ISLANDS[bridgeTo].id }); }
+      onBridge = true;
+    } else if (!now && onBridge && here.isle >= 0) {
+      onBridge = false; audio.playBridge(false);
+      emit('bridge-exit', { to: ISLANDS[here.isle].id, back: here.isle === bridgeFrom });
+      if (here.isle !== bridgeFrom) { if (ISLANDS[here.isle].id === 'about') careerArrival(); else toastSay(`Welcome to ${ISLANDS[here.isle].label}`); }
+      bridgeTo = -1; bridgeFrom = -1;
+    }
+  }
 
   // ── Pointer: drag to look, tap to pick ──
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -1593,6 +1626,7 @@ export function init(root) {
     const xh = pickExhibit();
     canvas.style.cursor = xh || (hover >= 0 && hover !== cur) ? 'pointer' : 'grab';
   });
+  let swarmBusy = -1;
   let lastDrag = 0; canvas.addEventListener('pointercancel', () => { dragNow = false; });
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
@@ -1629,7 +1663,7 @@ export function init(root) {
     if (o && o.userData.oakEgg) { const oakG = isles.find(g => g.userData.def.id === 'oak').userData.dress.userData.oak; if (oakG.userData.egg && !oakG.userData.egg.parent) oakG.add(oakG.userData.egg); oakG.userData.egg.visible = true; audio.playPickup(); say('An egg in the oak! On the real site, the egg hunt starts in a SQL source.'); if (reduce.matches) draw(); return; }
     if (o && o.userData.toy) {
       const toy = o.userData.toy;
-      if (toy === 'swarm') { triggerAiSwarm(clock.elapsedTime); audio.playToy('swarm'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone().add(new THREE.Vector3(0, .35, 0)), '#7fd6ef', 32)); emit('toy', { id: 'ai-swarm' }); say('Agent swarm dispatched across AI & agents!'); return; }
+      if (toy === 'swarm') { if (clock.elapsedTime < swarmBusy) return; swarmBusy = clock.elapsedTime + 3.5; triggerAiSwarm(clock.elapsedTime); /* one dispatch at a time, so the payoff reads (Cell B, Dec 22) */ audio.playToy('swarm'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone().add(new THREE.Vector3(0, .35, 0)), '#7fd6ef', 32)); emit('toy', { id: 'ai-swarm' }); say('Agent swarm dispatched across AI & agents!'); return; }
       if (toy === 'roku') { const cmd = cycleRokuChannel(); audio.playToy('roku'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone().add(new THREE.Vector3(0, .25, 0)), '#9fe6f7', 24)); emit('toy', { id: 'roku-ecp', cmd }); say(cmd ? `Roku ECP: ${cmd}` : 'Roku ECP command sent!'); return; }
       if (toy === 'scope' && ws && ws.shedIn && ws.shedIn.userData.cycleScope) { const modeLbl = ws.shedIn.userData.cycleScope(); ws.shedIn.userData.drawScope(clock.elapsedTime); audio.playToy('roku'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone(), '#7fd6ef', 20)); emit('toy', { id: 'shed-scope', mode: modeLbl }); say(`Oscilloscope channel: ${modeLbl}`); return; }
     }
@@ -1699,7 +1733,10 @@ export function init(root) {
     const w = wrap.clientWidth, h = wrap.clientHeight;
     isles.forEach((g, i) => {
       v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? 4.6 : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
-      const show = v.z < 1 && (i !== cur || mode === 'map'); // map under v2: every island's tag, for the chain read (AD condition 2)
+      // Walking, only the island you're heading to gets its name over the scene (the one a sky bridge you're
+      // on leads to, or the one under the pointer); the map still names every island (Cell B, Dec 22,
+      // Wren's brief: labels for the active context, not neighbours through the scene).
+      const show = v.z < 1 && (mode === 'map' || (i !== cur && (mode !== 'walk' || i === hover || i === bridgeTo)));
       labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
       labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
@@ -1802,6 +1839,7 @@ export function init(root) {
       // the content on his phone). Wider screens keep the flight's heading.
       if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
         if (Math.hypot(owl.position.x - cx, owl.position.z - cz) > .4) camSwing = Math.atan2(owl.position.x - cx, owl.position.z - cz); } }
+      if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'about') careerArrival();
       if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
       walk(dt, t);
