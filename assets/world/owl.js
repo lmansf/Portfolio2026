@@ -12,14 +12,20 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 // each hand-painted (procedural brushwork and occlusion baked to textures).
 // The eyes, lids and cheeks stay live here so the owl can blink and look.
 // If the file can't load, the code-built owl below is used instead.
-let PARTS = null;
+let PARTS = null, OWL_LOD = null;
 if (!/[?&]codeowl\b/.test(location.search)) {
   try {
     const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
+    const lodNode = g.scene.getObjectByName('OwlLod');
+    if (lodNode) {
+      lodNode.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; o.castShadow = true; } });
+      if (lodNode.parent) lodNode.parent.remove(lodNode);
+      OWL_LOD = lodNode;
+    }
     PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) o.material.roughness = .8; o.material.metalness = 0; PARTS[o.name] = o; } });
     if (!PARTS.Body || !PARTS.Head) PARTS = null;
-  } catch (e) { PARTS = null; }
+  } catch (e) { PARTS = null; OWL_LOD = null; }
 }
 const part = (name, parent, origin) => { const m = PARTS[name].clone(); m.position.sub(origin); m.castShadow = true; parent.add(m); return m; };
 
@@ -150,6 +156,14 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
   }
   wingL.rotation.z = -.14; wingR.rotation.z = .14;
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  if (OWL_LOD) {
+    owl.remove(rig);
+    const lod = new THREE.LOD(); lod.name = 'OwlLOD'; lod.autoUpdate = true;
+    const lo = OWL_LOD.clone(true); lo.visible = false;
+    lo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.noCollide = true; } });
+    lod.addLevel(rig, 0); lod.addLevel(lo, 11);
+    owl.add(lod); owl.userData.lod = lod;
+  }
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true });
   return owl;
 }

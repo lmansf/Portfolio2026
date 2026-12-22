@@ -13,6 +13,6 @@ export const tint = (h, k) => '#' + hex(sw(h)).map(v => Math.round(255 + (v - 25
 export const LOOK = {
   grass: { sat: .4, glow: .45, glowSwatch: sw('#2f7a6a') }, // clump cards: +0.4 saturation on the instance colour, self-light from the mid grass swatch (was .22)
   rockB: { tint: tint('#7c7598', .68), glow: sw('#5a5478'), glowK: .4 }, // nature.glb IslandBaseB and its LOD (the career and data undersides)
-  homeTrunk: { tint: tint('#b8b2c9', .58) }, // career home tree, lifted off near-black
+  homeTrunk: { tint: tint('#b8b2c9', .25), glow: sw('#7c7598'), glowK: 2.6 }, // career home tree, lifted off near-black into twilight bark-slate
   homeCanopy: { tint: tint('#6fb39a', .42) },
 };

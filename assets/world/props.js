@@ -12,6 +12,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
+import { model } from './models.js';
+import { LOOK } from './look.js';
 import { EXHIBITS } from './exhibits.js';
 
 const ROOTS = {};
@@ -118,7 +120,23 @@ for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { con
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD')) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD' && !/Lod$/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+
+// Wrap a prop group's children in a real THREE.LOD if a companion *Lod/*LOD root exists in the GLB.
+// Preserves all userData handles (cutaway, colliders, screens, spinners) on the outer group.
+function attachPropLod(g, lodName, dist = 16) {
+  const src = ROOTS[lodName] || ROOTS[lodName.replace(/Lod$/, 'LOD')];
+  if (!g || !src) return g;
+  const near = new THREE.Group(); near.name = (g.name || 'Prop') + 'Near';
+  for (const c of [...g.children]) near.add(c);
+  const far = src.clone(true); far.name = lodName; far.visible = false;
+  far.position.set(0, 0, 0); far.rotation.set(0, 0, 0);
+  far.traverse(o => { if (o.isMesh) { o.userData.noCollide = true; o.castShadow = false; o.raycast = () => {}; } });
+  const lod = new THREE.LOD(); lod.name = (g.name || 'Prop') + 'LOD'; lod.autoUpdate = true;
+  lod.addLevel(near, 0); lod.addLevel(far, dist);
+  g.add(lod);
+  return g;
+}
 
 // ── Games island: the hollow great oak ──
 // Island-local frame, origin = trunk centre (world.js puts the oak at (0, 0, -.2)).
@@ -140,7 +158,7 @@ export function hollowOak() {
     door: m.door, canopySeat: m.canopySeat,
     lanterns: ['HollowOakLanternGlow', 'HollowOakDoorLanternGlow'].map(n => find(g, n)).filter(Boolean),
   };
-  return g;
+  return attachPropLod(g, 'HollowOakLod', 18);
 }
 
 // ── Data island: the cyberpunk city kit ──
@@ -153,26 +171,30 @@ export function cyberCity() {
   g.userData = { colliders: m.colliders,
     screens: m.screens.map(s => ({ mesh: find(g, s.mesh), kind: s.kind })).filter(s => s.mesh),
     streams: m.streams.map(n => find(g, n)).filter(Boolean) };
-  // Far city (round 5, Performance): while the owl is off the data island the city shows as
-  // CityLOD (city_lod.py: two draws, about 4.9k triangles instead of 11 draws and 13.8k), so the
-  // other islands' walk views stay under the phone caps. Up close, and in the map from the data
-  // island, nothing changes. Switched where the renderer updates matrices, so world.js needs no hook.
+  // Far city (round 5, Performance): real THREE.LOD switching between full city (level 0) and
+  // CityLOD (level 1, 2 draws) while the owl is off the data island, keeping phone walk views under
+  // caps while keeping CityHQ, screens, colliders and map-from-data intact.
   if (ROOTS.CityLOD) {
+    const nearGrp = new THREE.Group(); nearGrp.name = 'CityNear';
+    for (const c of [...g.children]) nearGrp.add(c);
     const far = ROOTS.CityLOD.clone(true); far.name = 'CityFar'; far.visible = false;
     far.traverse(o => { if (o.isMesh) { o.userData.noCollide = true; o.castShadow = false; o.raycast = () => {}; } });
-    const near = [...g.children]; g.add(far);
+    const lod = new THREE.LOD(); lod.name = 'CityLOD'; lod.autoUpdate = true;
+    lod.addLevel(nearGrp, 0); lod.addLevel(far, 14);
     let owl = null, r = 0, wasFar = false; const P = new THREE.Vector3(), C = new THREE.Vector3();
-    const umw = g.updateMatrixWorld.bind(g);
-    g.updateMatrixWorld = force => {
+    lod.update = function (cam) {
       if (!owl) { let s = g; while (s.parent) s = s.parent; if (s !== g) owl = s.children.find(c => c.userData && c.userData.sculpted) || null; }
       if (!r) for (let q = g; q; q = q.parent) if (q.userData && q.userData.def) { r = q.userData.def.r || 0; break; }
+      let isFar = false;
       if (owl && r) {
         owl.getWorldPosition(P); g.getWorldPosition(C); P.y = C.y = 0;
-        const isFar = P.distanceTo(C) > r + (wasFar ? .6 : 1);   // a little hysteresis at the rim
-        if (isFar !== wasFar) { wasFar = isFar; far.visible = isFar; for (const c of near) c.visible = !isFar; }
+        isFar = P.distanceTo(C) > r + (wasFar ? .6 : 1);   // a little hysteresis at the rim
+      } else if (cam) {
+        g.getWorldPosition(C); isFar = cam.position.distanceTo(C) >= 14;
       }
-      return umw(force);
+      wasFar = isFar; nearGrp.visible = !isFar; far.visible = isFar; this._currentLevel = isFar ? 1 : 0;
     };
+    g.add(lod);
   }
   return g;
 }
@@ -193,7 +215,9 @@ export function tinkerDesk() {
 export function setScreen(mesh, tex) {
   if (!mesh) return;
   tex.flipY = false; tex.needsUpdate = true;
-  mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  mat.userData.unlit = true;
+  mesh.material = mat;
 }
 export function ringModel() {
   const g = prop('Ring'); if (!g) return null; g.userData.live = true;
@@ -203,6 +227,107 @@ export function ringModel() {
 }
 
 // ── Career island, in path order ──
+// Crisp bible-palette canvas graphics for the already-kept Career station screens and certificates
+// (0 extra draw calls; lifts arrival-distance station storytelling without competing with the ZooGate globes).
+const CAREER_TEX = new Map();
+function careerCanvas(key, w, h, paint) {
+  if (CAREER_TEX.has(key)) return CAREER_TEX.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); if (x) paint(x, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
+  CAREER_TEX.set(key, t); return t;
+}
+function paintCareerStations(E, P, B) {
+  const BG = '#1d1424', SLATE = '#2c2844', CYAN = '#7fd6ef', DEEP = '#3a7a9a', AMBER = '#ffb347', CREAM = '#ffe2a3', SAGE = '#6fb39a';
+  if (E && E.userData.screens) {
+    const big = find(E, 'EsportsCornerScreen'), mon = find(E, 'EsportsCornerMonScreen');
+    if (big) {
+      const tex = careerCanvas('esportsBig', 256, 112, (x, w, h) => {
+        x.fillStyle = BG; x.fillRect(0, 0, w, h);
+        x.fillStyle = SLATE; x.fillRect(0, 0, w, 24);
+        x.strokeStyle = CYAN; x.lineWidth = 2; x.strokeRect(2, 2, w - 4, h - 4);
+        x.fillStyle = AMBER; x.font = '700 13px "Schibsted Grotesk", sans-serif'; x.fillText('EXCEL ESPORTS', 12, 17);
+        x.fillStyle = CYAN; x.font = '600 10px "JetBrains Mono", monospace'; x.fillText('SCOUTING', w - 68, 16);
+        // Tournament bracket on left
+        x.strokeStyle = CYAN; x.lineWidth = 2;
+        for (const [y0, y1] of [[36, 54], [72, 90]]) {
+          x.beginPath(); x.moveTo(14, y0); x.lineTo(44, y0); x.lineTo(44, y1); x.lineTo(14, y1); x.stroke();
+          x.beginPath(); x.moveTo(44, (y0 + y1) / 2); x.lineTo(74, (y0 + y1) / 2); x.stroke();
+        }
+        x.strokeStyle = CREAM; x.beginPath(); x.moveTo(74, 45); x.lineTo(74, 81); x.moveTo(74, 63); x.lineTo(106, 63); x.stroke();
+        x.fillStyle = AMBER; x.fillRect(108, 56, 20, 14);
+        // Scouting bars on right
+        const bars = [.42, .65, .82, .96, .74];
+        bars.forEach((v, i) => {
+          const bx = 148 + i * 19, bh = v * 62;
+          x.fillStyle = i === 3 ? AMBER : i % 2 ? CYAN : SAGE;
+          x.fillRect(bx, h - 14 - bh, 13, bh);
+        });
+      });
+      setScreen(big, tex); big.material.color.setScalar(.86);
+    }
+    if (mon) {
+      const tex = careerCanvas('esportsMon', 128, 68, (x, w, h) => {
+        x.fillStyle = BG; x.fillRect(0, 0, w, h);
+        x.fillStyle = DEEP; x.fillRect(4, 4, w - 8, 12);
+        x.strokeStyle = 'rgba(127,214,239,.35)'; x.lineWidth = 1;
+        for (let r = 0; r < 4; r++) {
+          const y = 20 + r * 11;
+          x.fillStyle = r === 1 ? 'rgba(111,179,154,.35)' : 'rgba(44,40,68,.7)';
+          x.fillRect(4, y, w - 8, 9);
+          x.fillStyle = r === 0 ? CREAM : CYAN; x.fillRect(8, y + 3, 28 + (r * 17) % 24, 3);
+          x.fillStyle = r === 1 ? AMBER : SAGE; x.fillRect(w - 36, y + 3, 24, 3);
+        }
+      });
+      setScreen(mon, tex); mon.material.color.setScalar(.82);
+    }
+  }
+  if (P && P.userData.screen) {
+    const scr = P.userData.screen;
+    const tex = careerCanvas('posScr', 192, 128, (x, w, h) => {
+      x.fillStyle = BG; x.fillRect(0, 0, w, h);
+      x.fillStyle = DEEP; x.fillRect(0, 0, w, 24);
+      x.fillStyle = CREAM; x.font = '700 12px "Schibsted Grotesk", sans-serif'; x.fillText('POS · GALAXY 8', 10, 16);
+      // 3x2 POS touch tiles on left
+      const cols = [CYAN, SAGE, AMBER, SAGE, CYAN, DEEP];
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+        x.fillStyle = cols[r * 3 + c];
+        x.fillRect(10 + c * 36, 34 + r * 36, 30, 28);
+        x.fillStyle = BG; x.fillRect(14 + c * 36, 46 + r * 36, 18, 4);
+      }
+      // Receipt column on right
+      x.fillStyle = SLATE; x.fillRect(124, 34, 58, 82);
+      for (let i = 0; i < 4; i++) { x.fillStyle = CREAM; x.fillRect(130, 42 + i * 11, 34, 3); x.fillStyle = CYAN; x.fillRect(168, 42 + i * 11, 8, 3); }
+      x.fillStyle = SAGE; x.fillRect(130, 92, 46, 18);
+      x.fillStyle = BG; x.font = '700 10px "Schibsted Grotesk", sans-serif'; x.fillText('PAID', 141, 105);
+    });
+    setScreen(scr, tex); scr.material.color.setScalar(.86);
+  }
+  if (B && B.userData.certs) {
+    const specs = [
+      ['PL-300', 'POWER BI', AMBER],
+      ['SQL', 'LEARNSQL', CYAN],
+      ['FABRIC', 'DATA ENG', SAGE],
+    ];
+    B.userData.certs.forEach((mesh, i) => {
+      const [code, sub, accent] = specs[i] || specs[0];
+      const tex = careerCanvas('cred' + i, 128, 170, (x, w, h) => {
+        x.fillStyle = '#efe4cc'; x.fillRect(0, 0, w, h);
+        x.strokeStyle = '#3d3858'; x.lineWidth = 6; x.strokeRect(7, 7, w - 14, h - 14);
+        x.strokeStyle = accent; x.lineWidth = 2; x.strokeRect(13, 13, w - 26, h - 26);
+        x.fillStyle = '#2c2844'; x.textAlign = 'center';
+        x.font = '700 22px "Schibsted Grotesk", sans-serif'; x.fillText(code, w / 2, 54);
+        x.fillStyle = '#5a4238'; x.font = '600 12px "Schibsted Grotesk", sans-serif'; x.fillText(sub, w / 2, 74);
+        x.fillStyle = '#7a6058'; for (let r = 0; r < 3; r++) x.fillRect(26, 90 + r * 11, w - 52, 3);
+        // Credential seal
+        x.fillStyle = accent; x.beginPath(); x.arc(w / 2, 138, 14, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = '#2c2844'; x.lineWidth = 2; x.stroke();
+      });
+      mesh.material = new THREE.MeshStandardMaterial({ map: tex, roughness: .85, metalness: 0, emissive: '#ffe2a3', emissiveMap: tex, emissiveIntensity: .22 });
+    });
+  }
+}
+
 export function esportsCorner() { const g = prop('EsportsCorner'); if (g) g.userData = { screens: ['EsportsCornerScreen', 'EsportsCornerMonScreen'].map(n => find(g, n)).filter(Boolean) }; return g; }
 export function zooGate() { const g = prop('ZooGate'); if (g) { g.userData = { spinners: ['ZooGateSpinner0', 'ZooGateSpinner1'].map(n => find(g, n)).filter(Boolean) }; g.userData.spinners.forEach(s => { s.userData.live = true; }); } return g; }
 export function posCorner() { const g = prop('PosCorner'); if (g) g.userData = { leds: [0, 1, 2, 3].map(i => find(g, 'PosCornerLed' + i)).filter(Boolean), screen: find(g, 'PosCornerScreen') }; return g; }
@@ -366,6 +491,25 @@ function swapLanterns(g) {
   if (made.length > 1) mergeAcross(g, made, 'LanternsStatic');
 }
 export function dressProps(id, g) {
+  if (id === 'about') {
+    // Home tree trunk lift + THREE.LOD wiring (runs after world.js clones tr.material so both near and LOD share it).
+    const ht0 = g.children.find(c => c.getObjectByName && (c.getObjectByName('HomeTrunk') || c.userData.nest));
+    const tr = ht0 && ht0.getObjectByName('HomeTrunk');
+    if (tr && tr.isMesh) {
+      if (LOOK.homeTrunk.glow && tr.material && tr.material.emissive) {
+        tr.material.emissive.set(LOOK.homeTrunk.glow);
+        tr.material.emissiveIntensity = LOOK.homeTrunk.glowK;
+      }
+      const lo = model('HomeTrunkLod');
+      if (lo) {
+        lo.material = tr.material; lo.visible = false; lo.userData.noCollide = true;
+        const par = tr.parent, lod = new THREE.LOD(); lod.name = 'HomeTrunkLOD'; lod.autoUpdate = true;
+        if (par) par.remove(tr);
+        lod.addLevel(tr, 0); lod.addLevel(lo, 14);
+        if (par) par.add(lod);
+      }
+    }
+  }
   if (!hasProps()) return;
   const u = g.userData;
   if (id === 'workshop' && u.ws) {
@@ -419,6 +563,7 @@ export function dressProps(id, g) {
         ring.position.copy(p); ring.rotation.set(0, .45, 0); D.add(ring);
         w.ring = ring; w.ringHome = ring.position.clone(); w.ringRot = ring.rotation.clone();
       }
+      attachPropLod(D, 'TinkerDeskLod', 16);
     }
     // Wi-Fi mast for the cat finder: the Blender mast replaces the code pole;
     // the code's pulsing rings move to its glowing tip.
@@ -511,6 +656,7 @@ export function dressProps(id, g) {
     const st = careerStations(EXHIBITS, ht ? new THREE.Vector2(ht.position.x, ht.position.z) : null), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
+    paintCareerStations(E, P, B);
     u.gate = Z; u.pb = M;
     // Gate globe lamps: the island's brightest point (round 4 bar 3), a soft additive halo on each.
     // The globes are merged into the gate's static glow (draw calls), so the halos sit at their spots in the gate's frame.
@@ -518,7 +664,10 @@ export function dressProps(id, g) {
       const H = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .9 }));
       H.scale.setScalar(.34); H.position.set(x, .925, 0); H.name = n + 'Halo'; H.userData.noCollide = true; Z.add(H); }
     u.career = { esports: E, zoo: Z, pos: P, creds: B, postbox: M, spots: st };
-    mergeAcross(g, [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
+    attachPropLod(E, 'EsportsCornerLod', 16);
+    const hasZooLod = !!(ROOTS.ZooGateLod || ROOTS.ZooGateLOD);
+    if (hasZooLod) attachPropLod(Z, 'ZooGateLod', 16);
+    mergeAcross(g, hasZooLod ? [P, B, M] : [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
   }
   swapLanterns(g);
 }

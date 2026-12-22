@@ -160,15 +160,45 @@ export function createExhibits(opts) {
   const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
   wrap.append(panel);
   let compact = false; // inside the hollow oak the camera is close: smaller orbs and halos
-  let nearest = null, openEx = null, lastFocus = null; const openAt = new THREE.Vector3(); let openOwl = null;
+  let nearest = null, openEx = null, lastFocus = null, closeTimer = 0; const openAt = new THREE.Vector3(); let openOwl = null;
+  let chromeRects = [], lastUiSig = '';
   prompt.addEventListener('click', () => { if (nearest) open(nearest); });
+
+  const FOCUS_SEL = 'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function panelFocusables() {
+    return [...panel.querySelectorAll(FOCUS_SEL)].filter(el => !el.hidden && el.offsetParent !== null);
+  }
+  function isUsableFocus(el) {
+    if (!el || typeof el.focus !== 'function' || !document.contains(el)) return false;
+    if (el === document.body || el === document.documentElement || el.tagName === 'CANVAS') return false;
+    if (panel.contains(el) || el.hidden || el.disabled) return false;
+    if (el.closest('[hidden],[aria-hidden="true"]')) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < .2) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  function restoreFocus(closedEx) {
+    if (isUsableFocus(lastFocus)) { lastFocus.focus({ preventScroll: true }); return; }
+    if (prompt.classList.contains('on') && !prompt.hidden) { prompt.focus({ preventScroll: true }); return; }
+    if (closedEx && closedEx.tagEl && isUsableFocus(closedEx.tagEl)) { closedEx.tagEl.focus({ preventScroll: true }); return; }
+    const visTag = list.find(x => x.tagEl && isUsableFocus(x.tagEl));
+    if (visTag) { visTag.tagEl.focus({ preventScroll: true }); return; }
+    const fallback = wrap.querySelector('.tw-stops button[aria-current]')
+      || wrap.querySelector('.tw-where.on .tw-where__btn')
+      || wrap.querySelector('.tw-stops button')
+      || wrap.querySelector('.tw-mapbtn');
+    if (fallback && typeof fallback.focus === 'function') fallback.focus({ preventScroll: true });
+  }
 
   // A project the owl couldn't walk all the way to (stuck behind a prop) still
   // counts as within reach from where the owl stopped, so E reopens it there
   // (QA-31). Cleared once the owl moves more than .3 away from that spot.
   let sticky = null; const stickyAt = new THREE.Vector3();
   function open(e, o = {}) { if (o.stuck) { sticky = e; stickyAt.copy(o.from); }
-    openEx = e; openOwl = null; e.seen = true; lastFocus = document.activeElement;
+    clearTimeout(closeTimer);
+    if (!openEx) lastFocus = document.activeElement;
+    openEx = e; openOwl = null; e.seen = true;
     const isleLabel = e.group.userData.def.label;
     panel.innerHTML = `<button class="tw-ex__close" type="button" aria-label="Close">×</button><small></small><h2 id="tw-ex-title"></h2><p></p><div class="tw-ex__links"></div>`;
     panel.querySelector('small').textContent = e.tag ? `${isleLabel} · ${e.tag}` : isleLabel;
@@ -183,21 +213,40 @@ export function createExhibits(opts) {
     }
     panel.querySelector('.tw-ex__close').addEventListener('click', close);
     panel.hidden = false; wrap.classList.add('ex-open');
-    requestAnimationFrame(() => panel.classList.add('on'));
-    (panel.querySelector('.tw-ex__links a') || panel.querySelector('.tw-ex__close')).focus({ preventScroll: true });
+    requestAnimationFrame(() => { if (openEx === e) panel.classList.add('on'); });
+    const first = panel.querySelector('.tw-ex__links a') || panel.querySelector('.tw-ex__close');
+    if (first) first.focus({ preventScroll: true });
     burst(e.world);
     opts.onOpen && opts.onOpen(e);
   }
   function close() {
-    if (!openEx) return; openEx = null; openOwl = null; panel.classList.remove('on'); wrap.classList.remove('ex-open');
-    setTimeout(() => { if (!openEx) panel.hidden = true; }, reduce && reduce.matches ? 0 : 220);
-    if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    if (!openEx) return;
+    const closedEx = openEx; openEx = null; openOwl = null;
+    panel.classList.remove('on'); wrap.classList.remove('ex-open');
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => { if (!openEx) panel.hidden = true; }, reduce && reduce.matches ? 0 : 220);
+    restoreFocus(closedEx);
+    lastFocus = null;
   }
   addEventListener('keydown', ev => {
-    if (ev.key === 'Escape' && openEx) { ev.preventDefault(); close(); }
-    // Keep Tab inside the open panel.
-    if (ev.key === 'Tab' && openEx) { const f = [...panel.querySelectorAll('a,button')]; if (!f.length) return; const i = f.indexOf(document.activeElement);
-      if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); } else if (!ev.shiftKey && (i === f.length - 1 || i < 0)) { ev.preventDefault(); f[0].focus(); } }
+    if (!openEx) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+    // Keep Tab strictly inside the open panel.
+    if (ev.key === 'Tab') {
+      const f = panelFocusables();
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (ev.shiftKey) {
+        if (i <= 0) { ev.preventDefault(); f[f.length - 1].focus({ preventScroll: true }); }
+      } else if (i === f.length - 1 || i < 0) {
+        ev.preventDefault(); f[0].focus({ preventScroll: true });
+      }
+    }
+  }, true);
+  document.addEventListener('focusin', ev => {
+    if (!openEx || panel.contains(ev.target)) return;
+    const f = panelFocusables();
+    if (f.length) f[0].focus({ preventScroll: true });
   });
 
   // ── A little burst of light when something opens or is picked up ──
@@ -267,24 +316,52 @@ export function createExhibits(opts) {
     // which matters on a narrow phone screen), then the owl's distance.
     // Keep tags out from under the page's own bars (top title and "You're on",
     // bottom card and island buttons): a tag that would sit under the top bar
-    // drops just below it, and one under the bottom bar doesn't show. On a
-    // phone the top bar covers the far side of the island (Evaluator r2).
-    if (!(frameN++ % 20)) { const wr = wrap.getBoundingClientRect(); barTop = 56; barBot = h - 40;
-      for (const el of wrap.querySelectorAll('.tw-top, .tw-where.on')) { const r = el.getBoundingClientRect(); if (r.height && r.bottom - wr.top < h * .3) barTop = Math.max(barTop, r.bottom - wr.top + 4); }
-      for (const el of wrap.querySelectorAll('.tw-card, .tw-stops')) { const r = el.getBoundingClientRect(); if (r.height && r.top - wr.top > h * .5) barBot = Math.min(barBot, r.top - wr.top - 4); } }
-    for (const e of list) { e.d = e.world.distanceTo(owlPos); v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera); e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
+    // drops just below it, and one colliding with any visible HUD chrome stays
+    // hidden. On a phone the top bar covers the far side of the island (Evaluator r2).
+    const cardEl = wrap.querySelector('.tw-card'), whereListEl = wrap.querySelector('.tw-where__list');
+    const uiSig = `${w}x${h}|${wrap.className}|${cardEl ? cardEl.className : ''}|${whereListEl ? whereListEl.hidden : ''}`;
+    if (uiSig !== lastUiSig || !(frameN++ % 6)) {
+      lastUiSig = uiSig;
+      const wr = wrap.getBoundingClientRect();
+      barTop = 56; barBot = h - 40; chromeRects = [];
+      for (const el of wrap.querySelectorAll('.tw-top .tw-id, .tw-top nav, .tw-where.on .tw-where__btn, .tw-where__list:not([hidden]), .tw-card, .tw-stops ol, .tw-stops .tw-arrow')) {
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < .1) continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const rl = r.left - wr.left, rt = r.top - wr.top, rr = r.right - wr.left, rb = r.bottom - wr.top;
+        chromeRects.push([rl, rt, rr, rb]);
+        if (el.matches('.tw-top .tw-id, .tw-top nav, .tw-where.on .tw-where__btn') && rb < h * .3) barTop = Math.max(barTop, rb + 4);
+        if (el.matches('.tw-stops ol, .tw-stops .tw-arrow') && rt > h * .5) barBot = Math.min(barBot, rt - 4);
+        if (el.matches('.tw-card') && (rr - rl) > w * .6) barBot = Math.min(barBot, rt - 4);
+      }
+    }
+    const cxView = w >= 760 ? w * .62 : w * .5;
+    for (const e of list) {
+      e.d = e.world.distanceTo(owlPos);
+      v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera);
+      e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
+      const th = e.tagEl.offsetHeight || 34;
       v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
-      if (e._sy - 34 < barTop && ry > barTop + 8) e._sy = Math.min(barTop + 34, ry);
-      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - 34 >= barTop - 1 && e._sy < barBot;
-      v.set(e.world.x, e.world.y + .04, e.world.z).project(camera); e._gx = (v.x + 1) / 2 * w; e._gy = (1 - v.y) / 2 * h; e._gz = v.z; e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - w / 2) / w, (e._sy - h * .45) / h) * 4 + e.d * .25; }
+      if (e._sy - th < barTop && ry > barTop + 8) e._sy = Math.min(barTop + th, ry);
+      e._on = e._sz < 1 && e._sx > 24 && e._sx < w - 24 && e._sy - th >= barTop - 1 && e._sy < barBot;
+      v.set(e.world.x, e.world.y + .04, e.world.z).project(camera); e._gx = (v.x + 1) / 2 * w; e._gy = (1 - v.y) / 2 * h; e._gz = v.z;
+      e._k = e === nearest ? -1e9 : (e._on ? 0 : 1e6) + Math.hypot((e._sx - cxView) / w, (e._sy - h * .45) / h) * 4 + e.d * .25;
+    }
     for (const e of [...list].sort((a, b) => a._k - b._k)) {
-      const hw0 = (e.tagEl.offsetWidth || 120) / 2 + 6, onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d, x = Math.min(w - hw0, Math.max(hw0, e._sx)), y = e._sy; // kept whole on screen (QA-37)
+      const tw = e.tagEl.offsetWidth || 120, th = e.tagEl.offsetHeight || 34, hw0 = tw / 2 + 6;
+      const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d;
+      const x = Math.min(w - hw0, Math.max(hw0, e._sx)), y = e._sy; // kept whole on screen (QA-37)
+      const lx = x - tw / 2, rx = x + tw / 2, ty = y - th, by = y;
       let show = onIsle && e._sz < 1 && (e._on || e === nearest) && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
-      if (show && e !== nearest && placed.some(([px, py]) => Math.abs(px - x) < 150 && Math.abs(py - y) < 34)) show = false;
+      // Never overlap visible HUD chrome (.tw-top, .tw-where, .tw-card, .tw-stops).
+      if (show && chromeRects.some(([cl, ct, cr, cb]) => lx - 4 < cr && cl < rx + 4 && ty - 4 < cb && ct < by + 4)) show = false;
+      // Never overlap another placed tag (measured bounding box + 6px breathing room).
+      if (show && e !== nearest && placed.some(([pl, pt, pr, pb]) => lx - 6 < pr && pl < rx + 6 && ty - 6 < pb && pt < by + 6)) show = false;
       // A tag never sits over another ring of this island: a tap there is
       // meant for that ring (QA-36: the Fraud tag covered Nowcast's ring).
-      if (show && e !== nearest) { const tw = (e.tagEl.offsetWidth || 150) / 2 + 8; if (list.some(o => o !== e && o.group.userData.i === cur && o._gz < 1 && Math.abs(o._gx - x) < tw && o._gy > y - 42 && o._gy < y + 8)) show = false; }
-      if (show) placed.push([x, y]);
+      if (show && e !== nearest) { const hw = tw / 2 + 8; if (list.some(o => o !== e && o.group.userData.i === cur && o._gz < 1 && Math.abs(o._gx - x) < hw && o._gy > ty - 8 && o._gy < by + 8)) show = false; }
+      if (show) placed.push([lx, ty, rx, by]);
       const op = show ? Math.max(.75, Math.min(1, (TAG_RANGE - d) / 1.5)) : 0, far = false;
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
       e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', far); e.tagEl.classList.toggle('seen', e.seen);
