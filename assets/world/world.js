@@ -54,6 +54,9 @@ export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) ret
   let e = 0; if (f.tip) { e = a - f.pt; e = Math.atan2(Math.sin(e), Math.cos(e)); e = f.tip * Math.exp(-(e * e) / (f.tw * f.tw)); } // a1/p1: one end narrower; tip/pt/tw: a soft leaf tip
   return 1 + (f.a1 || 0) * Math.cos(a - (f.p1 || 0)) + e + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
+// v2 light-map radius per island = r x widest outline x 1.03 (world.js FP at 7fceeb2). Tech Art bakes light-<id>-v2.webp at exactly
+// these values, so a change to FP means a re-bake and a new table (needs.md 20:27).
+const V2_BAKE_R = { data: 5.58, workshop: 4.622, oak: 4.876, about: 4.653 };
 const edgeR = (def, x, z, k = 1) => def.r * k * outlineAt(def, Math.atan2(z, x));
 if (LAYOUT2) {
   for (const d of ISLANDS) { const f = FP[d.id]; if (f) { d.r = f.r; d.pos = f.pos.slice(); } }
@@ -73,7 +76,7 @@ export const html = `
     <a class="tw-id" href="/world"><b>Logan Mansfield</b><span>IT analyst moving into data analytics</span></a>
     <nav><button class="tw-mapbtn" type="button" aria-pressed="false">Map</button><a class="tw-classic" href="/?view=classic" title="The same content as a regular page. Your choice is remembered.">Classic view</a><a href="/resume">Résumé</a><a href="https://github.com/lmansf" rel="noopener">GitHub</a></nav>
   </header>
-  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
+  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span><b class="tw-where__more">List</b></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
     <button class="tw-arrow" type="button" data-step="-1" aria-label="Previous island">‹</button>
@@ -346,7 +349,7 @@ export function init(root) {
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
   const whereBtn = where.querySelector('.tw-where__btn'), whereList = where.querySelector('.tw-where__list');
-  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); };
+  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); whereBtn.querySelector('.tw-where__more').textContent = o ? 'Hide' : 'List'; };
   function fillWhere(d) { whereOpen(false); whereList.innerHTML = '';
     for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; b.dataset.id = x.id; li.append(b); whereList.append(li); } }
   whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
@@ -726,6 +729,16 @@ export function init(root) {
     yawTo = .25;
     if (LAYOUT2 && mode === 'map') aimChain();
   }
+  // v2 map budget (Build Captain build-16: 442 calls vs the 300 cap): the whole chain is in view, so every mesh smaller than
+  // .15 across in radius (under 1 px on a phone at map distance: pebbles, flowers, mini owls, LEDs) leaves the camera layer
+  // while the map is out, and comes back as the camera returns. Instanced meshes, the sky and labels are left alone.
+  let mapHid = null; const mapSp = new THREE.Sphere();
+  function mapDetail(on) {
+    if (on === !!mapHid) return;
+    if (!on) { for (const [o, m] of mapHid) if (o.layers.mask === 1 << 30) o.layers.mask = m; mapHid = null; return; } // skip any the oak-interior switch moved meanwhile
+    mapHid = []; scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.visible) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < .15) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
+  }
   // Map view under ?layout=v2 (round 5 item 1, Art Director condition 2): frame the whole chain, not one island.
   // Sample points: each island's rim at 16 angles (its real outline) and its name tag's anchor. For a set of yaws
   // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
@@ -771,6 +784,7 @@ export function init(root) {
     else for (const c of pool) if (!best || c.sep > best.sep) best = c;
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}`).join(" ");
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px` : 'none';
+    { const m = /[?&]debug\b/.test(location.search) && location.search.match(/[?&]mapyaw=(-?[\d.]+)/); if (m) { const c = cand.reduce((a, c) => !a || Math.abs(c.yw - +m[1]) < Math.abs(a.yw - +m[1]) ? c : a, null); if (c) best = c; } } // debug: test one yaw
     if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; }
   }
 
@@ -973,6 +987,17 @@ export function init(root) {
     if (w * d < .006 || fpBox.max.y - fpBox.min.y < .12) return null; // flat things (stepping stones, plaques) don't block
     return [(fpBox.min.x + fpBox.max.x) / 2, (fpBox.min.z + fpBox.max.z) / 2, Math.min(Math.max(w, d) / 2 * .8, 1.1)];
   }
+  // An outer ring on the hollow oak's walls: the shipped colliders sit at r 1.1, but the wall meshes reach about 1.5 from the
+  // centre, so the owl could stand inside the outer face (p3c oak lap: HollowOakWall06, 388 polls). Measured from the wall
+  // meshes' own vertices, in the prop's frame, keeping the doorway gap.
+  function outerWall(hol, g, out) {
+    const h = hol.userData.hollow; let r1 = 0; hol.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(hol.matrixWorld).invert(), wv = new THREE.Vector3(), mm = new THREE.Matrix4();
+    hol.traverse(m => { if (!m.isMesh || !/^HollowOakWall/.test(m.name)) return; const pos = m.geometry.attributes.position; mm.multiplyMatrices(inv, m.matrixWorld);
+      for (let k = 0; k < pos.count; k++) { wv.fromBufferAttribute(pos, k).applyMatrix4(mm); r1 = Math.max(r1, Math.hypot(wv.x - h.x, wv.z - h.z)); } });
+    if (r1 <= h.r + .1) return; const rr = r1 - .12, pt = new THREE.Vector3();
+    for (let a = 0; a < 6.28; a += .25) { let da = a - h.door; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < h.gap + .12) continue;
+      g.worldToLocal(hol.localToWorld(pt.set(h.x + Math.sin(a) * rr, 0, h.z + Math.cos(a) * rr))); out.push([pt.x, pt.z, .16]); }
+  }
   const colliders = isles.map(g => {
     const out = []; g.updateMatrixWorld(true);
     const visit = (ch, depth) => {
@@ -983,6 +1008,7 @@ export function init(root) {
       if (src) {
         const sc = src.getWorldScale(new THREE.Vector3()).x / g.scale.x, pt = new THREE.Vector3();
         for (const [x, z, r] of src.userData.colliders) { g.worldToLocal(src.localToWorld(pt.set(x, 0, z))); out.push([pt.x, pt.z, r * sc]); }
+        const hol = ch.userData.hollow ? ch : src.userData.hollow ? src : null; if (hol) outerWall(hol, g, out); // the hollow oak's shipped ring sits inside the walls' outer face
         if (src !== ch) ch.children.forEach(c => { if (c !== src) visit(c, depth + 1); });
         return;
       }
@@ -1035,11 +1061,13 @@ export function init(root) {
     if (!o.isMesh || !o.visible || o.name === 'OakCanopy') return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
+  const catAt = { i: -1, x: 0, z: 0 }, catV = new THREE.Vector3(); // the cat's world spot, kept by its clip each frame
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
       const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
       if (dx * dx + dz * dz < r * r) {
         const odx = ox - g.position.x, odz = oz - g.position.z;
+        if ((ox !== x || oz !== z) && catAt.i === i && (x - catAt.x) ** 2 + (z - catAt.z) ** 2 < .26 ** 2 && (x - catAt.x) ** 2 + (z - catAt.z) ** 2 <= (ox - catAt.x) ** 2 + (oz - catAt.z) ** 2) return { blocked: true }; // the walking cat is solid too (QA-42)
         if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
         // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
         const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
@@ -1078,7 +1106,7 @@ export function init(root) {
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
     if (keys.has('f')) { moveDir.x += fx; moveDir.z += fz; } if (keys.has('b')) { moveDir.x -= fx; moveDir.z -= fz; }
     if (keys.has('r')) { moveDir.x += -fz; moveDir.z += fx; } if (keys.has('l')) { moveDir.x -= -fz; moveDir.z -= fx; }
-    if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08) target = null; }
+    if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08 || (moveDir.length() < .45 && catAt.i === cur && Math.hypot(target.x - catAt.x, target.z - catAt.z) < .32)) target = null; } // a waypoint the stopped cat sits on counts as reached
     const moving = moveDir.lengthSq() > 0;
     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
@@ -1201,6 +1229,7 @@ export function init(root) {
   const lookTmp = new THREE.Vector3();
   function draw(dt) {
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
+    if (LAYOUT2) mapDetail(mode === 'map' && dist > distTo * .6); // v2 map: drop sub-pixel detail once the camera is out
     if (LAYOUT2) { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // the v2 map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if (reduce.matches) ex.update(.016, 0, owl.position, cur, true);
@@ -1262,7 +1291,9 @@ export function init(root) {
     }
     const catIsle = isles.find(g => g.userData.def.id === 'workshop').userData.dress.userData.ws.userData.cat;
     if (catIsle) { // the cat's clip (Animator): walks its circle, stops to sit a while, tail always going
-      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
+      catIsle.getWorldPosition(catV); const near = (owl.position.x - catV.x) ** 2 + (owl.position.z - catV.z) ** 2 < .45 ** 2; // it stops for the owl rather than walk through it (QA-42)
+      catAt.i = isles.findIndex(g => g.userData.def.id === 'workshop'); catAt.x = catV.x; catAt.z = catV.z;
+      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3 && !near; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
       cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; // eases into and out of the walk, no jump where it starts again
       const a = cu.a; const cs = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1; catIsle.position.set(.05 * cs + Math.cos(a) * .6, Math.abs(Math.sin(t * 9)) * .012 * cu.w, .25 * cs + Math.sin(a) * .6); catIsle.rotation.y = -a;
       if (cu.tail && cu.tail0) { cu.tail.rotation.y = cu.tail0.y + Math.sin(t * (2 + 2.5 * cu.w)) * (.25 + .15 * (1 - cu.w)); cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w); } }
@@ -1306,7 +1337,7 @@ export function init(root) {
     if (pendingEx && fly >= 1 && mode === 'walk' && !airborne) {
       const d = Math.hypot(pendingEx.world.x - owl.position.x, pendingEx.world.z - owl.position.z);
       if (!target && route.length) target = route.shift();
-      else if (d < .12 || !target) { const e = pendingEx; route = []; pendingEx = null; target = null; emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
+      else if (d < .12 || !target || (d < .45 && catAt.i === cur && Math.hypot(pendingEx.world.x - catAt.x, pendingEx.world.z - catAt.z) < .32)) { const e = pendingEx; /* the cat can stop on a ring (it pauses for the owl): next to it counts as there */ route = []; pendingEx = null; target = null; emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
     }
     ex.update(dt, t, owl.position, cur, fly >= 1 && mode === 'walk' && !airborne);
     anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
@@ -1329,9 +1360,12 @@ export function init(root) {
     if (/[?&]nobake\b/.test(location.search)) return;
     const loader = new THREE.TextureLoader(); let n = 0;
     await Promise.all(owners.map(async ([id, g, r]) => {
-      let tex; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e) { return; }
+      // ?layout=v2: every content island's map baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp, studio/techart-qa-r5 9ae98c1).
+      // Falls back to the plain map if the v2 file isn't there yet, so v2 never loses its bake.
+      const v2 = LAYOUT2 && id in V2_BAKE_R; let tex, isV2 = false;
+      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (!v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
-      const R = r * 1.03;
+      const R = isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
       g.traverse(o => {
         if (!o.isMesh || !o.userData.ground) return;
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
