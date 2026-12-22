@@ -47,7 +47,7 @@ body{background:#3d3a66;color:var(--ink);font:400 16.5px/1.55 "Schibsted Grotesk
 .tw-arrow{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,253,248,.9);font:600 24px/1 "Schibsted Grotesk",sans-serif;color:var(--ink);cursor:pointer;box-shadow:0 4px 14px -8px rgba(16,40,60,.4)}
 .tw-arrow:hover{background:#fff}
 .tw button:focus-visible,.tw a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
-.tw-hint{position:absolute;z-index:3;right:clamp(14px,3vw,36px);bottom:132px;margin:0;font:500 12.5px/1.4 "JetBrains Mono",monospace;color:#21485a;background:rgba(255,253,248,.7);padding:6px 10px;border-radius:10px;pointer-events:none}
+.tw-hint{position:absolute;z-index:3;right:clamp(14px,3vw,36px);bottom:132px;margin:0;font:500 12.5px/1.4 "JetBrains Mono",monospace;color:#173442;background:rgba(255,253,248,.86);padding:6px 10px;border-radius:10px;pointer-events:none}
 .tw-toast{position:absolute;z-index:4;left:50%;top:84px;transform:translate(-50%,-10px);margin:0;padding:10px 16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:500;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;max-width:calc(100% - 28px);text-align:center}
 .tw-toast.on{opacity:1;transform:translate(-50%,0)}
 .tw-label{position:absolute;z-index:2;left:0;top:0;transform:translate(-50%,-100%);padding:6px 11px;border-radius:999px;background:rgba(255,253,248,.92);font:600 13px/1 "Schibsted Grotesk",sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px -6px rgba(16,40,60,.45);transition:opacity .3s}
@@ -91,7 +91,7 @@ body.world{margin:0;overflow:hidden}
 
 /* ── Project doorways (Animation & Gameplay): name tags, prompt, panel ── */
 .tw-extags{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;overflow:clip}
-.tw-extag{position:absolute;left:0;top:0;opacity:0;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 10px;border:0;border-radius:999px;background:rgba(18,26,52,.78);color:#e9fbff;font:600 13px/1 "Schibsted Grotesk",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(159,230,247,.45),0 6px 18px -8px rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .3s,background .2s,box-shadow .2s}
+.tw-extag{position:absolute;left:0;top:0;opacity:0;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px 0 10px;border:0;border-radius:999px;background:rgba(18,26,52,.84);color:#e9fbff;font:600 13px/1 "Schibsted Grotesk",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px rgba(159,230,247,.45),0 6px 18px -8px rgba(0,0,0,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .3s,background .2s,box-shadow .2s}
 .tw-extag::before{content:"";width:8px;height:8px;border-radius:50%;background:#9fe6f7;box-shadow:0 0 8px 2px rgba(159,230,247,.8)}
 .tw-extag.seen::before{background:#ffe2a3;box-shadow:0 0 8px 2px rgba(255,226,163,.7)}
 .tw-extag:hover,.tw-extag.near{background:rgba(255,253,248,.95);color:#17222b;box-shadow:0 0 0 2px #9fe6f7,0 8px 22px -8px rgba(0,0,0,.6)}

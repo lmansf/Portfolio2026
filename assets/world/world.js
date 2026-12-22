@@ -137,7 +137,7 @@ function cat() {
   g.add(mesh(new THREE.SphereGeometry(.085, 12, 10), fur, 0, .27, .07));
   for (const s of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(.03, .07, 4), fur, s * .05, .35, .07); g.add(e); }
   const tail = new THREE.CatmullRomCurve3([[0, .06, -.12], [.08, .1, -.2], [.1, .25, -.18]].map(p => new THREE.Vector3(...p)));
-  g.add(mesh(new THREE.TubeGeometry(tail, 10, .018, 5), fur));
+  const tailM = mesh(new THREE.TubeGeometry(tail, 10, .018, 5), fur); g.add(tailM); g.userData.tail = tailM;
   return g;
 }
 function workshop() {
@@ -319,6 +319,20 @@ function dress(def) {
     scatter(g, r, 6, [[0, -.2, 1.4], [-.95, .75, .4], [1, 1, .5], [.5, 1.05, .3]], 'oak');
   }
   dressProps(id, g); // Characters & Props: Blender models replace the code-built pieces
+  // Detach unused hidden fallback primitives left behind when GLB props replaced them (lanterns, Wi-Fi mast)
+  // and keep the hidden oak Easter egg detached until the door is clicked.
+  g.traverse(o => {
+    if (o.userData && o.userData.lantern && o.userData.cp) {
+      for (const c of [...o.children]) if (c.isMesh && !c.visible) { o.remove(c); if (c.geometry) c.geometry.dispose(); }
+    }
+  });
+  if (id === 'workshop' && g.userData.ws) {
+    const rings = g.userData.ws.userData.rings || [], mast = rings[0] && rings[0].parent;
+    if (mast) for (const c of [...mast.children]) if (c.isMesh && !c.visible && !rings.includes(c)) { mast.remove(c); if (c.geometry) c.geometry.dispose(); }
+  }
+  if (id === 'oak' && g.userData.oak && g.userData.oak.userData.egg && !g.userData.oak.userData.egg.visible) {
+    g.userData.oak.remove(g.userData.oak.userData.egg);
+  }
   return { g, perch };
 }
 
@@ -1044,7 +1058,7 @@ export function init(root) {
     const prev = cur; cur = i; detail(i); renderCard(i); aimFor(i); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
     if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; }
-    else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .04; anim.crouch(); launchT = -1; }
+    else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .02; anim.crouch(); launchT = -1; }
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
   // Show the card for whichever island the owl is standing on.
@@ -1341,7 +1355,7 @@ export function init(root) {
     if (o && o.userData.egg === true) { say('You found a nest box. On the real site, a hidden SQL table holds the next clue.'); return; }
     if (o && o.userData.mini) { const m = minis.find(m => m.o === o); if (m) startle(m, clock.elapsedTime); return; }
     if (o && o.userData.lantern) { const u = o.userData; u.on = !u.on; u.light.intensity = u.on ? 1.4 : 0; if (!u.bulbCloned) { u.bulb.material = u.bulb.material.clone(); u.bulbCloned = true; } u.bulb.material.color.set(u.on ? TW.lamp[0] : '#5a4a3a'); if (reduce.matches) draw(); return; }
-    if (o && o.userData.oakEgg) { const oakG = isles.find(g => g.userData.def.id === 'oak').userData.dress.userData.oak; oakG.userData.egg.visible = true; say('An egg in the oak! On the real site, the egg hunt starts in a SQL source.'); if (reduce.matches) draw(); return; }
+    if (o && o.userData.oakEgg) { const oakG = isles.find(g => g.userData.def.id === 'oak').userData.dress.userData.oak; if (oakG.userData.egg && !oakG.userData.egg.parent) oakG.add(oakG.userData.egg); oakG.userData.egg.visible = true; say('An egg in the oak! On the real site, the egg hunt starts in a SQL source.'); if (reduce.matches) draw(); return; }
     const g = isleOf(h.object);
     // Walking: tap the ground of this island or a bridge to walk there; tap another island to fly.
     if (mode === 'walk' && (!g || g.userData.i === cur || bridges.some(b => { let x = h.object; while (x) { if (x === b) return true; x = x.parent; } return false; }))) { target = h.point.clone(); pendingEx = null; doneCoach(); return; }
@@ -1431,12 +1445,18 @@ export function init(root) {
     const catIsle = ws && ws.cat;
     if (catIsle) { // the cat's clip (Animator): walks its circle, stops to sit a while, tail always going
       catIsle.getWorldPosition(catV); const near = (owl.position.x - catV.x) ** 2 + (owl.position.z - catV.z) ** 2 < .45 ** 2; // it stops for the owl rather than walk through it (QA-42)
-      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3 && !near; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
-      cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; // eases into and out of the walk, no jump where it starts again
+      const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3 && !near; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; cu.ph = 0; cu.tailPh = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
+      cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; cu.ph += dt * 7.5 * cu.w; cu.tailPh += dt * (2.2 + 2.4 * cu.w); // eases into and out of the walk with integrated phases (no FM tail whip or cusp)
       const a = cu.a, cx = LAYOUT2 ? .4 : .05, cz = LAYOUT2 ? 1.2 : .25, cr = LAYOUT2 ? .42 : .6;
-      catIsle.position.set(cx + Math.cos(a) * cr, Math.abs(Math.sin(t * 9)) * .012 * cu.w, cz + Math.sin(a) * cr); catIsle.rotation.y = -a;
+      const catBob = (.5 - .5 * Math.cos(cu.ph * 2)) * .016 * cu.w;
+      catIsle.position.set(cx + Math.cos(a) * cr, catBob, cz + Math.sin(a) * cr);
+      catIsle.rotation.set(Math.cos(cu.ph * 2) * .018 * cu.w, -a, Math.sin(cu.ph) * .045 * cu.w);
       syncCatProxy(catIsle);
-      if (cu.tail && cu.tail0) { cu.tail.rotation.y = cu.tail0.y + Math.sin(t * (2 + 2.5 * cu.w)) * (.25 + .15 * (1 - cu.w)); cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w); } }
+      if (cu.tail && cu.tail0) {
+        cu.tail.rotation.y = cu.tail0.y + Math.sin(cu.tailPh) * (.28 + .14 * (1 - cu.w));
+        cu.tail.rotation.z = cu.tail0.z + Math.cos(cu.tailPh * .5) * .08 * cu.w;
+        cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w) + .06 * cu.w;
+      } }
     // Waterfall drops (skip when detached or hidden).
     if (fall.parent && fall.visible) {
       fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
@@ -1452,13 +1472,14 @@ export function init(root) {
     // Owl: fly along an arc, else walk or glide, else (map) perch and watch the camera.
     let aState;
     if (fly < 1) {
-      if (flyWait > 0) flyWait -= dt; else fly = Math.min(1, fly + dt / flyDur);
+      const waiting = flyWait > 0;
+      if (waiting) flyWait -= dt; else fly = Math.min(1, fly + dt / flyDur);
       const e = fly < .5 ? 2 * fly * fly : 1 - Math.pow(-2 * fly + 2, 2) / 2, a = 1 - e;
       owl.position.set(a * a * fromP.x + 2 * a * e * ctrlP.x + e * e * toP.x, a * a * fromP.y + 2 * a * e * ctrlP.y + e * e * toP.y, a * a * fromP.z + 2 * a * e * ctrlP.z + e * e * toP.z);
       const e2 = Math.min(1, e + .02), a2 = 1 - e2;
       lookTmp.set(a2 * a2 * fromP.x + 2 * a2 * e2 * ctrlP.x + e2 * e2 * toP.x, owl.position.y, a2 * a2 * fromP.z + 2 * a2 * e2 * ctrlP.z + e2 * e2 * toP.z);
       if (fly > 0 && fly < .995) owl.lookAt(lookTmp);
-      aState = flyWait > 0 ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .4 || fly > .78, flare: fly > .84 };
+      aState = waiting ? { onGround: true } : { onGround: fly >= 1, flapping: fly < .38 || fly > .78, flare: fly > .84 };
       // Tall phone screens: on landing, turn the view so the island's projects
       // are centred in front of the owl (QA-37; Logan couldn't find the owl or
       // the content on his phone). Wider screens keep the flight's heading.
@@ -1482,7 +1503,12 @@ export function init(root) {
       else if (d < .12 || !target || (d < .45 && catAt.i === cur && Math.hypot(pendingEx.world.x - catAt.x, pendingEx.world.z - catAt.z) < .32)) { const e = pendingEx; /* the cat can stop on a ring (it pauses for the owl): next to it counts as there */ route = []; pendingEx = null; target = null; emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
     }
     ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
-    anim.lookAt(ex.nearest ? v.set(ex.nearest.world.x, ex.nearest.world.y + .8, ex.nearest.world.z) : null);
+    let lookEx = ex.nearest;
+    if (!lookEx && mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {
+      let bd = 1.2;
+      for (const e of ex.list) { if (e.group.userData.i !== cur) continue; const d = Math.hypot(e.world.x - owl.position.x, e.world.z - owl.position.z); if (d < bd) { bd = d; lookEx = e; } }
+    }
+    anim.lookAt(lookEx ? v.set(lookEx.world.x, lookEx.world.y + .8, lookEx.world.z) : null);
     anim.update(dt, t, aState);
     { // hero pose (C&P 09:45): on while the owl stands still at the data arrival spot, off as soon as it moves
       const pw = perchWorld(0), dx = owl.position.x - pw.x, dz = owl.position.z - pw.z;

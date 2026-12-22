@@ -514,19 +514,77 @@ function rimTufts(r, seed, K = null) {
 // paths (one radial lane per angle in `angles`, toward each bridge) and a ring
 // round the HQ. Unlit and under the bloom threshold, so they read as inlays.
 const LANE = '#4fb8dc'; // lanes, kerb inlay, conduits; #59bee0, on the spirit ramp by value, washed out on screen and cost a third of the cyan share (r3 test)
+const LANE_PULSE = '#9fe6f7'; // smooth bright cyan pulse crest, kept under bloom threshold (.85) so pure_white_pct stays 0%
 // Unlit glow material matching props.js: MeshBasicMaterial (not tone-mapped) tagged with userData.unlit = true,
 // avoiding untextured MeshStandardMaterial shader overhead and flat-material audit flags.
 const glowMat = (c, o = {}) => { const m = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, ...o }); m.userData.unlit = true; return m; };
 const merge = geos => geos.length > 1 ? mergeGeometries(geos) : geos[0];
+// Animated cyan data-flow shader sharing the sway clock (frozen under prefers-reduced-motion).
+// Uses local position (vPos) so merged radial lanes + rings animate smoothly with 0 extra draw calls.
+function laneShader(baseHex, pulseHex, { r0 = 0, outer = false, conduit = false } = {}) {
+  const m = new THREE.ShaderMaterial({
+    toneMapped: false,
+    ...(conduit ? { transparent: true } : { polygonOffset: true, polygonOffsetFactor: -3 }),
+    uniforms: {
+      t: sway,
+      uBase: { value: new THREE.Color(baseHex) },
+      uPulse: { value: new THREE.Color(pulseHex) },
+      uR0: { value: r0 },
+    },
+    vertexShader: `varying vec3 vPos;
+void main() {
+  vPos = position;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: conduit ? `uniform float t; uniform vec3 uBase, uPulse; varying vec3 vPos;
+void main() {
+  float ang = atan(vPos.z, vPos.x);
+  float ph = fract(-vPos.y * 1.15 - t * 0.55 + sin(ang * 2.0) * 0.18);
+  float pulse = smoothstep(0.0, 0.10, ph) * smoothstep(0.42, 0.10, ph);
+  vec3 col = mix(uBase, uPulse, pulse * 0.72);
+  gl_FragColor = vec4(col, 0.85 + pulse * 0.10);
+  #include <colorspace_fragment>
+}` : outer ? `uniform float t; uniform vec3 uBase, uPulse; varying vec3 vPos;
+void main() {
+  float ang = atan(vPos.z, vPos.x) / 6.2831853;
+  float ph = fract(ang * 4.0 + t * 0.22);
+  float pulse = smoothstep(0.0, 0.10, ph) * smoothstep(0.42, 0.10, ph);
+  vec3 col = mix(uBase, uPulse, pulse * 0.85);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}` : `uniform float t, uR0; uniform vec3 uBase, uPulse; varying vec3 vPos;
+void main() {
+  float rad = length(vPos.xz);
+  float ang = atan(vPos.z, vPos.x) / 6.2831853;
+  float isRing = 1.0 - smoothstep(uR0 + 0.0226, uR0 + 0.028, rad);
+  float phOut = fract(rad * 0.95 - t * 0.65);
+  float pLane1 = smoothstep(0.0, 0.08, phOut) * smoothstep(0.38, 0.08, phOut);
+  float phIn = fract(rad * 0.58 + t * 0.34);
+  float pLane2 = smoothstep(0.0, 0.10, phIn) * smoothstep(0.34, 0.10, phIn) * 0.45;
+  float laneP = clamp(pLane1 + pLane2, 0.0, 1.0);
+  float orb1 = fract(ang * 3.0 - t * 0.28);
+  float pRing1 = smoothstep(0.0, 0.10, orb1) * smoothstep(0.45, 0.10, orb1);
+  float orb2 = fract(ang * 2.0 + t * 0.16);
+  float pRing2 = smoothstep(0.0, 0.12, orb2) * smoothstep(0.40, 0.12, orb2) * 0.45;
+  float ringP = clamp(pRing1 + pRing2, 0.0, 1.0);
+  float pulse = mix(laneP, ringP, isRing);
+  vec3 col = mix(uBase, uPulse, pulse * 0.88);
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`,
+  });
+  m.userData.unlit = true;
+  return m;
+}
 function cityLanes(r, angles) {
   // r3: LANE is picked so it lands on spirit cyan #7fd6ef on screen (the output pass washes #7fd6ef itself out to #aedbe3, saturation .23); under the bloom threshold (.85)
-  const g = new THREE.Group(), m = glowMat(LANE, { polygonOffset: true, polygonOffsetFactor: -3 });
+  const g = new THREE.Group(), m = laneShader(LANE, LANE_PULSE, { r0: r * .3 });
   const w = .045, y = .031, lineGeos = [];
   for (const a of angles) { const r0 = r * .3, r1 = r * .78, L = r1 - r0;
     for (const side of [-1, 1]) { const sg = new THREE.PlaneGeometry(L, w); sg.rotateX(-Math.PI / 2); sg.translate(r0 + L / 2, y, side * .32); sg.rotateY(-a); lineGeos.push(sg); } } // a lane each side of the walk
   const rg = new THREE.RingGeometry(r * .3 - w / 2, r * .3 + w / 2, 72); rg.rotateX(-Math.PI / 2); rg.translate(0, y, 0); lineGeos.push(rg);
   const ring = new THREE.Mesh(merge(lineGeos), m); ring.name = 'CityFloorRing'; ring.castShadow = false; g.add(ring);
-  { const dim = glowMat(TW.spirit[2], { polygonOffset: true, polygonOffsetFactor: -3 }); // a second, deeper-blue ring further out, broken where the lanes cross
+  { const dim = laneShader(TW.spirit[2], TW.spirit[1], { outer: true }); // a second, deeper-blue ring further out, broken where the lanes cross
     const r2 = r * .62, gap = .5 / r2; const cuts = angles.map(a => ((-a % 6.283) + 6.283) % 6.283).sort((p, q) => p - q);
     const spans = cuts.length ? cuts.map((c, i) => [c + gap / 2, (i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + 6.283) - gap / 2]) : [[0, 6.283]];
     const outerGeos = spans.map(([a0, a1]) => { const og = new THREE.RingGeometry(r2 - .014, r2 + .014, 48, 1, a0, a1 - a0); og.rotateX(-Math.PI / 2); og.translate(0, y, 0); return og; });
@@ -555,7 +613,7 @@ function cityKerb(R, angles, K = null) {
 // foundation band toward the tip, following the rock's surface (ray cast
 // against the modelled underside), each ending in a small node.
 function cityConduits(r, rock, seed) {
-  const g = new THREE.Group(), m = glowMat(LANE, { transparent: true, opacity: .85 }), node = glowMat(TW.spirit[1]);
+  const g = new THREE.Group(), m = laneShader(LANE, LANE_PULSE, { conduit: true }), node = glowMat(TW.spirit[1]);
   const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3(); rock.updateWorldMatrix(true, false); // in the island group's own frame (it isn't placed yet)
   const box = new THREE.Box3().setFromObject(rock), yTop = -.3, yBot = box.min.y * .55 + yTop * .45;
   const n = 7, tubeGeos = [], nodeGeos = [];
@@ -728,9 +786,15 @@ export function twShed() {
     win.material = new THREE.MeshBasicMaterial({ vertexColors: true }); win.castShadow = false; g.add(win);
     const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, z = bb.max.z + .006, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, frame = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
     // r5: the mullions are painted, not flat: dark wood #2e2228 at the top, catching the window's lamp light (#5a4238) low down where the glow is brightest
-    const bar = (bw, bh, x, y) => { const bg = new THREE.BoxGeometry(bw, bh, .012), bp = bg.attributes.position, bc = new Float32Array(bp.count * 3), c0 = new THREE.Color(TW.wood[1]), c1 = new THREE.Color(TW.wood[2]), cc = new THREE.Color();
-      for (let i = 0; i < bp.count; i++) { cc.copy(c0).lerp(c1, THREE.MathUtils.clamp((y + bp.getY(i) - bb.min.y) / h, 0, 1)); cc.toArray(bc, i * 3); } bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); const m = new THREE.Mesh(bg, frame); m.position.set(x, y, z); m.castShadow = false; g.add(m); };
-    bar(.016, h, cx, cy); bar(w, .016, cx, cy + h * .08); // cross mullion, the cross bar a touch above centre
+    const barGeo = (bw, bh, x, y) => {
+      const bg = new THREE.BoxGeometry(bw, bh, .012); bg.translate(x, y, z);
+      const bp = bg.attributes.position, bc = new Float32Array(bp.count * 3), c0 = new THREE.Color(TW.wood[1]), c1 = new THREE.Color(TW.wood[2]), cc = new THREE.Color();
+      for (let i = 0; i < bp.count; i++) { cc.copy(c0).lerp(c1, THREE.MathUtils.clamp((bp.getY(i) - bb.min.y) / h, 0, 1)); cc.toArray(bc, i * 3); }
+      bg.setAttribute('color', new THREE.BufferAttribute(bc, 3)); return bg;
+    };
+    const parts = [barGeo(.016, h, cx, cy), barGeo(w, .016, cx, cy + h * .08)]; // cross mullion, the cross bar a touch above centre
+    const mGeo = mergeGeometries(parts); parts.forEach(bg => bg.dispose());
+    if (mGeo) { const mul = new THREE.Mesh(mGeo, frame); mul.name = 'WorkshopWindowMullion'; mul.castShadow = false; g.add(mul); }
   }
   return g;
 }
