@@ -103,7 +103,7 @@ function sculpted(owl, rig, { fluff, dark, blush, add }) {
   const head = new THREE.Group(); head.position.y = .24; neck.add(head);
   const HO = new THREE.Vector3(0, 1.58, 0);
   for (const n of ['Head', 'TuftL', 'TuftR', 'Beak']) part(n, head, HO);
-  const hl = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6, roughness: .2 });
+  const hl = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: .6, roughness: .2 }); hl.userData.unlit = true;
   // Lids: cream with a soft painted crease along the rim and a warmer crown, so
   // they read as rounded lids, not flat cream discs (Evaluator, round 3).
   const lidM = mat('#ffffff', { roughness: .85, vertexColors: true });

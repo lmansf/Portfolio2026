@@ -25,10 +25,10 @@ const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: G
 // Per-island mood (style bible sec. 7): the grade eases toward the island the camera looks at.
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
 export const MOODS = {
-  data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1, tint: [.5, 1.05, 1.2], glow: 1.15 }, // tint: bloom halos lean #7fd6ef, so pale #c9f4ff cores get a cyan halo (slice bar)     // cool night city, darkest content island
-  workshop: { gain: [.94, .97, .84], mix: .5, edge: .2, /* edge: darks up to l .2 lean violet, so grass shadows read blue (round 4 shadow hue) */ sat: 1.06, sky: [.485, .455, .757] }, // sky: dusk lavender horizon (review 29), 3% lower so the desk shot sky mean sits under 150, lamp stays the hottest point // lamplight in a dark room: blues held down
+  data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1, tint: [.5, 1.05, 1.2], glow: 1.15, sky: [.36, .38, .48] }, // sky: a deeper dusk over the night city, so cyan leads amber (Lighting 1; the amber was all horizon band) // tint: bloom halos lean #7fd6ef, so pale #c9f4ff cores get a cyan halo (slice bar)     // cool night city, darkest content island
+  workshop: { gain: [.94, .97, .84], mix: .72, edge: .24, knee: 0, /* edge/mix: darks up to l .24 smoothly lean blue-violet (GRADE.shadow), so dark teal grass shadows stay in 220-290 deg on desktop and phone */ sat: 1.06, sky: [.485, .455, .757] }, // sky: dusk lavender horizon (review 29), 3% lower so the desk shot sky mean sits under 150, lamp stays the hottest point // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
-  about: { gain: [1.34, 1.24, 1.08], mix: 1, edge: .125, knee: .75, sat: 1.06, fog: .7 }, // knee: only darks under l .094 to .125 turn violet, fully, so career shadows read blue (hue 220-290) without half-mixed off-palette greys // bright, open golden hour, warmest; key about 120%, lighter fog
+  about: { gain: [1.34, 1.24, 1.08], mix: 1, edge: .12, knee: .88, sat: 1.06, fog: .7 }, // knee: only darks under l .106 to .12 turn violet, fully, so career shadows read blue (hue 220-290) without half-mixed off-palette greys // bright, open golden hour, warmest; key about 120%, lighter fog
 };
 
 // Per-island sky tint (review 29): patches the sky dome's shader once with a multiplier uniform,
@@ -117,6 +117,8 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   return {
     bloom,
     render() {
+      if (!kit.wrap) kit.wrap = (renderer.domElement && renderer.domElement.closest('.tw')) || document.querySelector('.tw');
+      const inMap = kit.wrap && kit.wrap.dataset.mode ? kit.wrap.dataset.mode === 'map' : (() => { if (!kit.mapBtn) kit.mapBtn = document.querySelector('.tw [aria-pressed]'); return !!(kit.mapBtn && kit.mapBtn.getAttribute('aria-pressed') === 'true'); })();
       if (mood) {
         const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, edge: 0, knee: 0, fog: 0, sky: [0, 0, 0], tint: [0, 0, 0], glow: 0 };
         const base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
@@ -129,11 +131,11 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         if (!kit.lamp) kit.lamp = lampKit(scene);
         if ((kit.owl === undefined || kit.owl === null) && (kit.n = (kit.n || 0) + 1) % 30 === 1) kit.owl = owlKit(scene);
         if (kit.owl) { const d = (w.data || 0) / tot * (1 - rest); cur.owl = (cur.owl || 0) + (d - (cur.owl || 0)) * e; kit.owl.uRim.value.setRGB(.21, .67, .86).multiplyScalar(.55 * cur.owl); kit.owl.uFill.value.setRGB(1, .58, .27).multiplyScalar(.14 * cur.owl); }
-        if (fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser
+        if (!inMap && fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser; map mode keeps world.js's extended fog
         if (halo) { const d = /halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
-        if (phone) { if (!kit.mapBtn) kit.mapBtn = document.querySelector('.tw [aria-pressed]'); bloom.enabled = !(kit.mapBtn && kit.mapBtn.getAttribute('aria-pressed') === 'true'); } // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap. Reads the Map button's state; A&G to expose the mode instead (needs.md)
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat; u.uEdge.value = cur.edge; u.uKnee.value = cur.knee;
       }
+      if (phone) bloom.enabled = !inMap; // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap
       composer.render();
     },
     setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); bloom.resolution.set(w * scale, h * scale); },
