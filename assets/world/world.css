@@ -265,3 +265,5 @@ body.world{margin:0;overflow:hidden}
   .tw-top nav a:nth-child(5){display:none}
   .tw-id{max-width:144px;padding:8px 10px}
 }
+/* Career arrival cue (Cell B, Dec 22): the first stop's name tag gets an accent outline; no motion. */
+.tw-extag.cue{outline:2px solid #ffd27a;outline-offset:2px}
