@@ -340,6 +340,35 @@ export function warpXZ(geo, k, turn = 0) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), f = k(Math.atan2(z, x) - turn); p.setX(i, x * f); p.setZ(i, z * f); }
   p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
 }
+// Career island rim (Studio v3 r1, Cell A; Wren: "terrain strata/edge detail instead of generic
+// decoration"): two broken courses of slate bedrock stand a little proud of the soil band under the turf
+// lip, lit on top, violet in the face and dark beneath, so the edge reads as layered ground. Arcs cover
+// about three quarters of the rim with seeded gaps; the courses undulate with the same seed as the lip
+// lumps. One merged draw, about 2.3k triangles; it follows the island outline like the band.
+function strataCourses(r, seed, K) {
+  const rnd = rng(Math.round(seed * 13) + 5), geos = [], top = new THREE.Color('#7c7598'), face = new THREE.Color('#5a5478'), under = new THREE.Color('#2c2844');
+  const courses = [[-.132, -.092, .024], [-.228, -.194, .019]];
+  for (const [yb, yt, out] of courses) {
+    let a = rnd() * Math.PI * 2; const end = a + Math.PI * 2;
+    while (a < end - .2) {
+      const len = Math.min(end - a, .55 + rnd() * .9), gap = .12 + rnd() * .3;
+      const geo = lathe([[r * 1.0, yb], [r + out * .9, yb + .006], [r + out, yt - .005], [r + .003, yt]], Math.max(4, Math.round(len * 14)), a, len);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), ang = Math.atan2(z, x), n = Math.sin(ang * 7 + seed) * .5 + Math.sin(ang * 17 + seed * 2) * .3;
+        p.setXYZ(i, x * (1 + n * .004), p.getY(i) + n * .012, z * (1 + n * .004)); }
+      geo.deleteAttribute('uv'); geos.push(geo.toNonIndexed()); a += len + gap;
+    }
+  }
+  if (!geos.length) return null;
+  const geo = mergeGeometries(geos); geos.forEach(g0 => g0.dispose()); geo.computeVertexNormals();
+  const n = geo.attributes.normal, c = new Float32Array(n.count * 3), cc = new THREE.Color();
+  for (let i = 0; i < n.count; i++) { const ny = n.getY(i); (ny > .45 ? cc.copy(face).lerp(top, Math.min(1, (ny - .45) * 2.5)) : ny < -.3 ? cc.copy(face).lerp(under, Math.min(1, (-ny - .3) * 2.2)) : cc.copy(face)).toArray(c, i * 3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  if (K) warpXZ(geo, K);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, flatShading: true }); paintLit(mat, .32);
+  const m = new THREE.Mesh(geo, mat); m.name = 'CareerStrata'; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true;
+  return m;
+}
 export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   const g = new THREE.Group(), f = 2 / r;
   const K = typeof opts.footprint === 'function' ? opts.footprint : outline(opts.shape); // opts.footprint: angle -> edge multiplier (A&G's footprint(def, a)); or opts.shape for outline()
@@ -363,6 +392,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
   warpXZ(bg, K);
   const bandTex = kind === 'city' ? 'foundation' : 'soil'; // the city stands on dressed stone with a lit seam, the others on soil
   const band = add(g, bg, PM(bandTex, { emissive: '#ffffff', emissiveIntensity: kind === 'city' ? .55 : .35, emissiveMap: TEX[bandTex]().map })); band.castShadow = false; // painted band keeps its colour in shade
+  if (opts.lawn === true) { const sc = strataCourses(r, seed, K); if (sc) g.add(sc); } // career rim: exposed rock strata, not decoration (Studio v3 r1, Wren lift 2)
   if (kind === 'city') { const pr = r * .92; // plaza out to the kerb (r3: was .8 r with a grass ring outside)
     const pg = soft(new THREE.CircleGeometry(pr, 72), .015, f); if (K) { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = K(Math.atan2(-y, x)); p.setX(i, x * k); p.setY(i, y * k); } pg.computeBoundingSphere(); } // the circle lies in x,y and is turned flat: island angle = atan2(-y, x)
     const plaza = add(g, pg, PM('paving', { roughness: .7 })); plaza.rotation.x = -Math.PI / 2; plaza.position.y = .028; plaza.castShadow = false; plaza.userData.ground = true;
@@ -981,7 +1011,9 @@ export function buildSkyBridges(isles, ISLANDS, outlineAt) {
           // Glowing twilight lantern bead atop the bridge posts
           const bead = new THREE.SphereGeometry(isEnd ? .040 : .030, 8, 6);
           bead.translate(px, tmp.y + ph + .02, pz);
-          const lCol = new THREE.Color(lampHex), bp = bead.attributes.position, bc = new Float32Array(bp.count * 3);
+          // Studio v3 r1 (Cell A, Wren lift 3): end posts keep full lantern light for wayfinding; mid-span beads
+          // drop to 55% so the rails stop competing with the islands' hero objects.
+          const lCol = new THREE.Color(lampHex).multiplyScalar(isEnd ? 1 : .55), bp = bead.attributes.position, bc = new Float32Array(bp.count * 3);
           for (let k = 0; k < bp.count; k++) lCol.toArray(bc, k * 3);
           bead.setAttribute('color', new THREE.BufferAttribute(bc, 3));
           lampGeos.push(stripUV(bead));
@@ -998,9 +1030,9 @@ export function buildSkyBridges(isles, ISLANDS, outlineAt) {
 
   const grp = new THREE.Group(); grp.name = 'SkyBridges';
   const deckMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.wood().map, roughness: .88, metalness: 0 });
-  paintLit(deckMat, .42);
+  paintLit(deckMat, .3); // Studio v3 r1: was .42; the planks self-lit brighter than the turf and read as a lit floor
   const ropeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0 });
-  paintLit(ropeMat, .35);
+  paintLit(ropeMat, .24); // was .35: quieter rails keep the rim silhouettes in front
   // Subtle breathing lantern glow shader (1 draw call for all bridge lanterns)
   const lampMat = new THREE.ShaderMaterial({
     toneMapped: false,
@@ -1009,7 +1041,7 @@ export function buildSkyBridges(isles, ISLANDS, outlineAt) {
 void main() { vCol = color; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uT; varying vec3 vCol; varying vec3 vW;
 void main() {
-  float pulse = 0.86 + 0.14 * sin(uT * 2.1 + vW.x * 1.4 + vW.z * 1.1);
+  float pulse = 0.9 + 0.1 * sin(uT * 2.1 + vW.x * 1.4 + vW.z * 1.1); // gentler breathing (was .86 +- .14)
   gl_FragColor = vec4(vCol * pulse, 1.0);
   #include <colorspace_fragment>
 }`,
@@ -1227,14 +1259,55 @@ export function buildFocalPlinths(isles, ISLANDS) {
     ramps.push({ isleIdx, x, z, rTop, rOuter, h });
   };
 
+  // One merged, flat-shaded mesh (1 draw call): octagonal lathe on the ramp profile plus top-face inlays.
+  const makeAiDais = isleIdx => {
+    const g = isles[isleIdx]; if (!g) return;
+    const S = 8, P = [], C = [], col = h => new THREE.Color(h), Y0 = .018;
+    const tri = (a, b, c, k) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(k.r, k.g, k.b); };
+    const quad = (a, b, c, d, k) => { tri(a, b, c, k); tri(a, c, d, k); };
+    const ang = i => (i / S) * Math.PI * 2 + Math.PI / 8, at = (r, i, y) => [Math.sin(ang(i)) * r, y, Math.cos(ang(i)) * r];
+    // Side profile (radius, height) following the ramp, banded like cut strata: shadowed foot, lit lips.
+    const prof = [[.93, 0], [.905, .016], [.84, .036], [.80, .046], [.775, .068], [.735, .081], [.72, .085]];
+    const band = ['#2c2844', '#5a5478', '#3d3858', '#7c7598', '#3d3858', '#5a5478'];
+    for (let j = 0; j < prof.length - 1; j++) { const [r0, y0] = prof[j], [r1, y1] = prof[j + 1], k = col(band[j]);
+      for (let i = 0; i < S; i++) quad(at(r0, i, Y0 + y0), at(r0, i + 1, Y0 + y0), at(r1, i + 1, Y0 + y1), at(r1, i, Y0 + y1), k); }
+    // Top face, inner to outer: dark table well, cyan inlay, two-tone flagstone sectors, brass compass band, slate lip.
+    const T = Y0 + .085, zones = [[0, .25, null], [.25, .275, '#7fd6ef'], [.275, .60, 'flag'], [.60, .632, '#c79a5e'], [.632, .72, '#3d3858']];
+    const ring = (r0, r1, y, pick) => { for (let i = 0; i < S; i++) { const k = col(pick(i)); if (r0 === 0) tri([0, y, 0], at(r1, i, y), at(r1, i + 1, y), k); else quad(at(r0, i, y), at(r1, i, y), at(r1, i + 1, y), at(r0, i + 1, y), k); } };
+    for (const [r0, r1, h] of zones) ring(r0, r1, T, i => h === null ? '#2c2844' : h === 'flag' ? (i % 2 ? '#5a5478' : '#3d3858') : h);
+    // Four brass spokes from the inlay to the compass band, aimed at the AI stations (world rings at r ~1.05-1.1).
+    const brass = col('#c79a5e'), up = .0012;
+    for (const [sx, sz] of [[-.85, -.62], [.85, -.62], [-.92, .62], [.92, .62]]) {
+      const a = Math.atan2(sx, sz), dx = Math.sin(a), dz = Math.cos(a), nx = Math.cos(a) * .013, nz = -Math.sin(a) * .013;
+      const p0 = [dx * .285, T + up, dz * .285], p1 = [dx * .60, T + up, dz * .60];
+      quad([p0[0] + nx, p0[1], p0[2] + nz], [p0[0] - nx, p0[1], p0[2] - nz], [p1[0] - nx, p1[1], p1[2] - nz], [p1[0] + nx, p1[1], p1[2] + nz], brass); // wound to face up
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: .05, flatShading: true });
+    // Matte self-light like the painted props (.2), plus a glow only on the cyan inlay (blue channel high) and a
+    // faint warm lift on brass; stone never glows, so the dais stops reading as a lit panel.
+    mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * (0.2 + 0.9 * step(0.85, vColor.b) + 0.18 * step(0.5, vColor.r - vColor.b));\n#endif'); };
+    mat.customProgramCacheKey = () => 'aiDais';
+    const m = new THREE.Mesh(geo, mat);
+    m.name = 'FocalPlinth'; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true;
+    g.add(m);
+    ramps.push({ isleIdx, x: 0, z: 0, rTop: .72, rOuter: .90, h: .085 });
+  };
+
   const dataI = ISLANDS.findIndex(d => d.id === 'data');
   const aiI = ISLANDS.findIndex(d => d.id === 'ai');
   const wsI = ISLANDS.findIndex(d => d.id === 'workshop');
   const oakI = ISLANDS.findIndex(d => d.id === 'oak');
   // Data HQ stepped octagonal twilight-slate surround plinth (centered on CITY_META HQ at (.5, -1.35), clear of fraud ring at (.35, -.25))
   makePlinth(dataI, .50, -1.35, .74, .92, .085, 8, '#6e688c', '#3b3656', '#4fb8dc');
-  // AI & Agents Orrery octagonal focal dais under the central arch (all 4 AI rings are at r >= 1.05)
-  makePlinth(aiI, 0, 0, .72, .90, .085, 8, '#666494', '#333158', '#7fd6ef');
+  // AI & Agents research-hub dais (Cell A, Studio v3 r1, Wren lift 1): the flat lavender slab read as a
+  // blank cyan panel under the dusk sky light. It is now a carved two-tier slate dais whose walkable
+  // profile follows the same smooth ramp (rTop .72, rOuter .90, h .085, so plinthHeight is unchanged),
+  // with matte flagstones, a brass compass band, four brass spokes aimed at the four AI stations and one
+  // thin cyan inlay round the planning table (props.js AiResearchHub). All 4 AI rings stay at r >= 1.05.
+  makeAiDais(aiI);
   // Tinkering Workshop Shed compact warm timber porch step positioned cleanly outside the open doorway
   makePlinth(wsI, -.49, .12, .20, .28, .032, 6, '#8a664f', '#4c3832', null);
   // Hollow Oak dressed twilight-stone threshold stepping pad outside its doorway
