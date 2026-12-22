@@ -776,6 +776,47 @@ export function twCloud(s = 1) {
 export function twShed() {
   const sh = model('WorkshopShed'); if (!sh) return null;
   const g = new THREE.Group(); g.add(sh); const win = model('WorkshopWindow');
+  // Model-space butterfly roof: decoded nature.glb roof vertices place the
+  // valley at y=.799/z=±.013 and eaves at y=1.102/z=±.450. The pitches rise
+  // outwards (not a conventional ridge). Dress the existing shell with low
+  // overlapping course edges and two timber eave caps, without changing it.
+  const roofParts = [];
+  const timber = (w, h, d, x, y, z, rx, colors) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    geo.rotateX(rx); geo.translate(x, y, z);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+    const low = new THREE.Color(colors[0]), high = new THREE.Color(colors[1]), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const yy = (pos.getY(i) - y) * Math.cos(rx) + (pos.getZ(i) - z) * Math.sin(rx);
+      c.copy(low).lerp(high, THREE.MathUtils.clamp(.5 + yy / h, 0, 1)).toArray(col, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    roofParts.push(geo);
+  };
+  const pitch = Math.atan(.71);
+  for (const side of [-1, 1]) {
+    // Courses cross each slope but stay below the existing chimney top.
+    for (const z of [.105, .205, .305, .395]) {
+      timber(1.22, .016, .026, 0, .793 + .71 * z + .008, side * z, -side * pitch,
+        ['#713e38', '#b06c4e']);
+    }
+    timber(1.265, .033, .046, 0, 1.097, side * .448, -side * pitch,
+      ['#5a4238', '#ae7a59']);
+    for (const x of [-.43, .43]) {
+      timber(.065, .065, .085, x, 1.005, side * .419, -side * pitch,
+        ['#47353b', '#89634e']);
+    }
+  }
+  // The protected valley seam has a lower profile than the raised eaves.
+  timber(1.22, .016, .020, 0, .803, 0, 0, ['#5e3936', '#8e5845']);
+  const roofGeo = mergeGeometries(roofParts); roofParts.forEach(p => p.dispose());
+  if (roofGeo) {
+    const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0 });
+    paintLit(roofMat, .05);
+    const trim = new THREE.Mesh(roofGeo, roofMat); trim.name = 'WorkshopShedRoofJoinery';
+    trim.castShadow = false; trim.receiveShadow = true;
+    g.add(trim);
+  }
   // A warm window at about 40% of the desk lamp's brightness, amber, and under
   // the bloom threshold so its glow stays inside the frame (Art Director review 08).
   // Review 29: at most 60% of the lamp mouth, a warm gradient (brightest low, where the lamp light inside falls)

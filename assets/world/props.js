@@ -14,7 +14,12 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
 import { model } from './models.js';
 import { LOOK } from './look.js';
+import { addLighthouseBeacon } from './model-detail-ai-lighthouse.js';
 import { EXHIBITS } from './exhibits.js';
+import { reinforceBillboard } from './city-billboard-detail.js';
+import { addSoftwareFactoryGantry } from './model-detail-ai-factory.js';
+import { addOakBark } from './oak-bark.js';
+import { decorateCityHQ } from './city-hq-detail.js';
 
 const ROOTS = {};
 // Painted colour keeps reading on faces the dusk lights barely reach (the same
@@ -187,10 +192,12 @@ const KEEP = {
 };
 for (const n of Object.keys(ROOTS)) if (KEEP[n]) mergeStatic(ROOTS[n], KEEP[n]);
 for (const r of Object.values(ROOTS)) for (const [n, protect] of SUBMERGE) { const k = r.getObjectByName(n); if (k && !k.isMesh) mergeStatic(k, protect); }
+reinforceBillboard(ROOTS.CityBillboard, paintLit);
 // The city kit is merged as one group (its roots never move on their own).
 // Project spots on the Data island are exhibits.js's (Animation & Gameplay own
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
+if (ROOTS.CityHQ) decorateCityHQ(ROOTS.CityHQ);
 if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD' && !/Lod$/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
 
 // Wrap a prop group's children in a real THREE.LOD if a companion *Lod/*LOD root exists in the GLB.
@@ -229,6 +236,9 @@ export function hollowOak() {
     door: m.door, canopySeat: m.canopySeat,
     lanterns: ['HollowOakLanternGlow', 'HollowOakDoorLanternGlow'].map(n => find(g, n)).filter(Boolean),
   };
+  const bark = addOakBark(g, g.userData.cutaway);
+  for (const relief of bark) paintLit(relief.material, .28);
+  g.userData.cutaway.push(...bark);
   return attachPropLod(g, 'HollowOakLod', 18);
 }
 
@@ -270,12 +280,15 @@ export function cyberCity() {
   return g;
 }
 
+import { addTinkerDeskJoinery } from './tinker-desk-detail.js';
+
 // ── Tinker island: desk, monitor (Owl OS screen), ring pad ──
 // Desk top about 1.0 x .5 at height .55; front faces +z.
 export function tinkerDesk() {
   const g = prop('TinkerDesk'); if (!g) return null;
   g.userData = { desk: g, mon: find(g, 'TinkerDeskMonitor'), scr: find(g, 'TinkerDeskScreen'), tablet: find(g, 'TinkerDeskTabletScreen'),
     ringPad: find(g, 'TinkerDeskRingPad'), bulb: find(g, 'TinkerDeskLampBulb') };
+  addTinkerDeskJoinery(g, paintLit);
   return g;
 }
 // Put a canvas texture (e.g. twilight.js osTex) on the monitor screen.
@@ -307,6 +320,51 @@ function careerCanvas(key, w, h, paint) {
   const x = c.getContext('2d'); if (x) paint(x, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
   CAREER_TEX.set(key, t); return t;
+}
+// About-only cabinet joinery and rack face detailing. Geometry follows PosCorner's
+// measured GLB parts in their original local frame; all handles stay within the
+// existing countertop projection. A single painted mesh, no collision proxy.
+function dressPosCabinet(P) {
+  if (!P) return;
+  const parts = [], rack = new THREE.Matrix4().compose(new THREE.Vector3(.36, 0, -.03),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -.174532925), new THREE.Vector3(1, 1, 1));
+  const box = (x, y, z, w, h, d, hex, frame = null) => {
+    const b = new THREE.BoxGeometry(w, h, d);
+    b.translate(x, y, z); b.deleteAttribute('uv');
+    const c = new THREE.Color(hex), n = b.attributes.normal, col = new Float32Array(n.count * 3);
+    for (let i=0; i<n.count; i++) {
+      const shade = n.getY(i) > .5 ? 1.12 : n.getY(i) < -.5 ? .76 : n.getZ(i) > .5 ? 1 : .86;
+      col.set([c.r*shade, c.g*shade, c.b*shade], i*3);
+    }
+    b.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (frame) b.applyMatrix4(frame);
+    parts.push(b);
+  };
+  // Raised walnut frame with darker inset doors and an understated kick rail.
+  box(-.08,.023,.123,.454,.035,.009,'#50403c');
+  box(-.08,.256,.126,.454,.028,.014,'#936a4b');
+  box(-.08,.052,.126,.454,.019,.014,'#80593f');
+  for (const x of [-.293,-.08,.133]) box(x,.154,.126,.022,.186,.014,'#936a4b');
+  for (const x of [-.186,.026]) box(x,.154,.122,.184,.170,.003,'#68493d');
+  // Brass pulls inset just beneath the countertop, not proud of its lip.
+  for (const x of [-.113,-.047]) {
+    for (const y of [.192,.224]) box(x,y,.132,.021,.009,.012,'#80623e');
+    box(x,.208,.136,.011,.036,.007,'#c69c67');
+  }
+  // Rack-local face rails and vent bands; existing LED strips remain clear.
+  for (const x of [-.115,.115]) box(x,.28,.123,.012,.49,.009,'#484852',rack);
+  for (let i=0; i<4; i++) {
+    const y=.10+i*.11;
+    box(.045,y-.020,.129,.078,.011,.003,'#1f232d',rack);
+    box(.045,y-.005,.129,.078,.006,.003,'#484e59',rack);
+    box(.089,y+.015,.131,.010,.034,.006,'#77716f',rack);
+  }
+  const geo = mergeGeometries(parts); parts.forEach(b => b.dispose());
+  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.78 });
+  paintLit(mat, .28);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'AboutPosCabinetStatic'; mesh.userData.noCollide = true;
+  mesh.receiveShadow = true; mesh.castShadow = false; P.add(mesh);
 }
 function paintCareerStations(E, P, B) {
   const BG = '#1d1424', SLATE = '#2c2844', CYAN = '#7fd6ef', DEEP = '#3a7a9a', AMBER = '#ffb347', CREAM = '#ffe2a3', SAGE = '#6fb39a';
@@ -400,7 +458,68 @@ function paintCareerStations(E, P, B) {
 }
 
 export function esportsCorner() { const g = prop('EsportsCorner'); if (g) g.userData = { screens: ['EsportsCornerScreen', 'EsportsCornerMonScreen'].map(n => find(g, n)).filter(Boolean) }; return g; }
-export function zooGate() { const g = prop('ZooGate'); if (g) { g.userData = { spinners: ['ZooGateSpinner0', 'ZooGateSpinner1'].map(n => find(g, n)).filter(Boolean) }; g.userData.spinners.forEach(s => { s.userData.live = true; }); } return g; }
+// Zoo entrance ironwork, authored within the GLB's local gate frame. Pillars
+// at x=±.5, caps y=.845, arch trim apex .9375, globes y=.925. Brackets
+// occupy only the upper shoulders; the original turnstiles and lanes remain
+// untouched. Plinth band stays inside the original ±.10 footprint.
+function zooGateCraftwork(g) {
+  const parts = [], brass = '#c99a60', iron = '#57434b', gilt = '#e0b474';
+  const finish = (geo, color) => {
+    if (geo.index) { const old = geo; geo = old.toNonIndexed(); old.dispose(); }
+    geo.deleteAttribute('uv');
+    const c = new THREE.Color(color), rgb = new Float32Array(geo.attributes.position.count * 3);
+    for (let i = 0; i < rgb.length; i += 3) { rgb[i] = c.r; rgb[i+1] = c.g; rgb[i+2] = c.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); parts.push(geo);
+  };
+  const plate = (vertices, depth, z, color) => {
+    const sh = new THREE.Shape(vertices.map(p => new THREE.Vector2(p[0], p[1])));
+    sh.closePath();
+    finish(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, z - depth / 2), color);
+  };
+  // Continuous mitered, rectangular-section bent straps, not disconnected
+  // cylinders: the light catches their plane and the underside stays open.
+  const strap = (points, width, depth, z, color) => {
+    const a = [], b = [];
+    for (let i = 0; i < points.length; i++) {
+      const p = new THREE.Vector2(...points[i]);
+      const lo = new THREE.Vector2(...points[Math.max(0,i-1)]), hi = new THREE.Vector2(...points[Math.min(points.length-1,i+1)]);
+      const d0 = p.clone().sub(lo), d1 = hi.clone().sub(p);
+      if (!d0.lengthSq()) d0.copy(d1); if (!d1.lengthSq()) d1.copy(d0);
+      d0.normalize(); d1.normalize();
+      const n0 = new THREE.Vector2(-d0.y,d0.x), n1 = new THREE.Vector2(-d1.y,d1.x);
+      const n = n0.clone().add(n1).normalize().multiplyScalar(width / (2 * Math.max(.5, n0.dot(n0.clone().add(n1).normalize()))));
+      a.push(p.clone().add(n).toArray()); b.push(p.clone().sub(n).toArray());
+    }
+    plate(a.concat(b.reverse()), depth, z, color);
+  };
+  for (const side of [-1, 1]) {
+    const mirror = ps => ps.map(([x,y]) => [side*x,y]);
+    // A sweeping shoulder brace plus stepped brass collar on each stone pier.
+    strap(mirror([[.447,.565],[.415,.655],[.365,.713],[.278,.769],[.185,.792]]), .042, .047, .009, iron);
+    strap(mirror([[.446,.593],[.408,.665],[.351,.723],[.270,.770]]), .014, .020, .037, brass);
+    finish(new THREE.BoxGeometry(.184,.027,.184).translate(side*.5,.093,0), iron);
+    finish(new THREE.BoxGeometry(.176,.018,.176).translate(side*.5,.119,0), brass);
+    finish(new THREE.BoxGeometry(.152,.022,.152).translate(side*.5,.795,0), brass);
+  }
+  // Crown: an open arch carrying a little stylised live-oak emblem, in the
+  // same aged brass as the lantern world. Clear of the existing ZOO sign.
+  strap([[-.215,.889],[-.163,.984],[-.085,1.047],[0,1.074],[.085,1.047],[.163,.984],[.215,.889]], .030,.040,0,brass);
+  plate([[-.014,.935],[-.017,.975],[-.046,1.00],[-.084,.993],[-.116,1.018],[-.095,1.039],[-.053,1.042],[-.025,1.032],[0,1.062],[.025,1.032],[.053,1.042],[.095,1.039],[.116,1.018],[.084,.993],[.046,1.00],[.017,.975],[.014,.935]],.028,.015,gilt);
+  const geo = mergeGeometries(parts); for (const p of parts) p.dispose();
+  if (!geo) return;
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .74, metalness: .15 }));
+  mesh.name = 'ZooGateCraftwork'; mesh.userData.noCollide = true; mesh.receiveShadow = true;
+  g.add(mesh);
+}
+export function zooGate() {
+  const g = prop('ZooGate');
+  if (g) {
+    g.userData = { spinners: ['ZooGateSpinner0', 'ZooGateSpinner1'].map(n => find(g, n)).filter(Boolean) };
+    g.userData.spinners.forEach(s => { s.userData.live = true; });
+    zooGateCraftwork(g);
+  }
+  return g;
+}
 export function posCorner() { const g = prop('PosCorner'); if (g) g.userData = { leds: [0, 1, 2, 3].map(i => find(g, 'PosCornerLed' + i)).filter(Boolean), screen: find(g, 'PosCornerScreen') }; return g; }
 export function credBoard() { const g = prop('CredBoard'); if (g) g.userData = { certs: [0, 1, 2].map(i => find(g, 'CredBoardCert' + i)).filter(Boolean) }; return g; }
 export function postbox() { const g = prop('Postbox'); if (g) { g.userData = { flag: find(g, 'PostboxFlag') }; if (g.userData.flag) g.userData.flag.userData.live = true; } return g; }
@@ -717,6 +836,7 @@ export function dressProps(id, g) {
         });
         setScreen(fac.userData.screen, tex); fac.userData.screen.material.color.setScalar(.9);
       }
+      addSoftwareFactoryGantry(fac);
       g.add(fac);
     }
 
@@ -796,6 +916,7 @@ export function dressProps(id, g) {
         });
         setScreen(lh.userData.screen, tex); lh.userData.screen.material.color.setScalar(.9);
       }
+      addLighthouseBeacon(lh);
       g.add(lh);
     }
 
@@ -880,6 +1001,7 @@ export function dressProps(id, g) {
     const st = careerStations(EXHIBITS, ht ? new THREE.Vector2(ht.position.x, ht.position.z) : null), E = esportsCorner(), Z = zooGate(), P = posCorner(), B = credBoard(), M = postbox();
     const put = (o, k, s) => { const q = st[k]; if (!o || !q) return; g.add(placed(o, q.x, q.z, q.ry, q.s || s)); if (q.s) o.userData.colliders = STN_COLLIDE[k]; };
     put(E, 'esports', .8); put(Z, 'zootampa', .8); put(P, 'itpos', .8); put(B, 'credentials', .85); put(M, 'contact', 1.05);
+    dressPosCabinet(P);
     paintCareerStations(E, P, B);
     u.gate = Z; u.pb = M;
     // Gate globe lamps: the island's brightest point (round 4 bar 3), a soft additive halo on each.
