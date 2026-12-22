@@ -576,7 +576,7 @@ void main() {
   m.userData.unlit = true;
   return m;
 }
-function cityLanes(r, angles) {
+export function cityLanes(r, angles) {
   // r3: LANE is picked so it lands on spirit cyan #7fd6ef on screen (the output pass washes #7fd6ef itself out to #aedbe3, saturation .23); under the bloom threshold (.85)
   const g = new THREE.Group(), m = laneShader(LANE, LANE_PULSE, { r0: r * .3 });
   const w = .045, y = .031, lineGeos = [];

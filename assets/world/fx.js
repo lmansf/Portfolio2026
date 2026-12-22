@@ -26,6 +26,7 @@ const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: G
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
 export const MOODS = {
   data: { gain: [.93, .98, 1.0], mix: .4, sat: 1.06, fog: 1.1, tint: [.5, 1.05, 1.2], glow: 1.15, sky: [.36, .38, .48] }, // sky: a deeper dusk over the night city, so cyan leads amber (Lighting 1; the amber was all horizon band) // tint: bloom halos lean #7fd6ef, so pale #c9f4ff cores get a cyan halo (slice bar)     // cool night city, darkest content island
+  ai: { gain: [.94, .95, .96], mix: .68, edge: .22, knee: .04, sat: 1.06, fog: .95, tint: [.58, 1.05, 1.2], glow: 1.1, sky: [.42, .42, .62] }, // electric twilight indigo-cyan for AI & agents
   workshop: { gain: [.94, .97, .84], mix: .72, edge: .24, knee: 0, /* edge/mix: darks up to l .24 smoothly lean blue-violet (GRADE.shadow), so dark teal grass shadows stay in 220-290 deg on desktop and phone */ sat: 1.06, sky: [.485, .455, .757] }, // sky: dusk lavender horizon (review 29), 3% lower so the desk shot sky mean sits under 150, lamp stays the hottest point // lamplight in a dark room: blues held down
   oak: { gain: [1.0, .99, .96], mix: .35, sat: 1.06 },       // warm interior glowing out
   about: { gain: [1.34, 1.24, 1.08], mix: 1, edge: .12, knee: .88, sat: 1.06, fog: .7 }, // knee: only darks under l .106 to .12 turn violet, fully, so career shadows read blue (hue 220-290) without half-mixed off-palette greys // bright, open golden hour, warmest; key about 120%, lighter fog
@@ -187,7 +188,7 @@ export function burst(parent, at, color = '#ffe2a3', n = 28) {
 // A small soft wisp for project spots that have no glowing object of their own (review 20):
 // additive, no hard edge, about 40% of the old orb, bobbing gently. Colour by island accent.
 // Use: const w = wisp('about'); group.add(w); w.position.set(x, y, z); each frame w.userData.tick(t).
-export const WISP_COLORS = { data: '#c9f4ff', workshop: '#ffb347', oak: '#ffb347', about: '#ffd27a' };
+export const WISP_COLORS = { data: '#c9f4ff', ai: '#9fe6f7', workshop: '#ffb347', oak: '#ffb347', about: '#ffd27a' };
 let wispTex = null;
 function wispTexture() {
   if (wispTex) return wispTex;
