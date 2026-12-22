@@ -17,19 +17,28 @@ import { heroPose } from './owl.js'; // hero pose at the data arrival spot (C&P 
 import { createExhibits, EXHIBITS } from './exhibits.js';
 import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META } from './props.js';
 import { oakScreens } from './oakscreens.js';
-import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree } from './twilight.js';
+import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths , twCloud, twShed, cityTree, cityLanes } from './twilight.js';
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
     lead: 'IT analyst moving into data analytics. I build the dashboards, models and pipelines that turn raw operational data into decisions. This is the hub; the streams lead to everything else.',
     items: [['Fraud Detection Pipeline', 'Retired', 'Its new model caught 110 of 111 fraudulent orders in its first 24 hours live. The big screen in the city plays its 23 days of data.', '/projects#fraud'],
+      ['Attendance Forecasting', '2026', 'Daily theme-park attendance with XGBoost from weather, calendar and flight data.', '/projects#attendance'],
+      ['Member Segmentation (RFM)', '', 'Recency, frequency and monetary membership modeling in SQL and Power BI.', '/projects#rfm']],
+    body: 'Also on this island: USL Attendance, Roll Call, Attendance Nowcast and Owl Park Data Architecture.', links: ['All projects', 'Résumé PDF', 'GitHub'] },
+  { id: 'ai', label: 'AI & agents', pos: [3.6, .7, 6.6], r: 2.4, kicker: 'AI tools, agents & learning', title: 'AI & agents',
+    lead: 'Multi-agent software factories, hands-on learning repositories, and local-first AI tools for working with data and files.',
+    items: [['Software Factory', 'Agents', 'Multi-agent harnesses, spec-driven workflows and agent-first CLIs.', 'https://github.com/lmansf/firstmate'],
+      ['Educational Material', 'Learning-X', 'Hands-on learning-* repos covering RL, PyTorch, Dagster, dbt, Docker and Assembly.', 'https://github.com/lmansf?tab=repositories&q=learning'],
       ['Quack Query', 'Live', 'Ask a data file questions in plain English; DuckDB runs the SQL in your browser.', '/projects#quack-query'],
-      ['Attendance Forecasting', '2026', 'Daily theme-park attendance with XGBoost from weather, calendar and flight data.', '/projects#attendance']],
-    body: 'Also on the projects page: Member Segmentation (RFM), USL Attendance, Roll Call and Attendance Nowcast.', links: ['All projects', 'Résumé PDF', 'GitHub'] },
-  { id: 'workshop', label: 'Hardware & AI', pos: [6.9, .5, -2.2], r: 2.2, kicker: 'Tinkering', title: 'Hardware tinkering & AI',
-    items: [['Owl OS', '', ''], ['Ring Unlock', '', ''], ['Wi-Fi Cat Finder', 'In progress', 'Finding the cat through walls from Wi-Fi signals.']], links: ['All projects'] },
+      ['Lighthouse', 'v0.15', 'A local-first desktop app answering questions over local files with citations.', '/projects#lighthouse']], links: ['All projects', 'GitHub'] },
+  { id: 'workshop', label: 'Tinkering', pos: [6.9, .5, -2.2], r: 2.2, kicker: 'Hardware tinkering', title: 'Hardware tinkering',
+    items: [['Roku Remote Takeover', 'Tinkering', 'Controlling a Roku on the local network from code over ECP.'],
+      ['Owl OS', 'Tinkering', 'A custom Hyprland look over BlackArch Linux.'],
+      ['Crow / Black Bird Oura Ring Unlock', 'Tinkering', 'Oura Ring Bluetooth proximity key that wakes Owl OS and the crow.'],
+      ['Wi-Fi Cat Finder', 'In progress', 'Finding the cat through walls from Wi-Fi signals.']], links: ['All projects'] },
   { id: 'oak', label: 'Games & software', pos: [12.2, -.6, -5.8], r: 2.6, kicker: 'Builds you can play or run', title: 'Games & software',
-    items: [['Owl Park', 'Live', 'An online owl park to wander, with its own shop.', '/projects#owl-park'], ['Crow Game', '', ''], ['Patch Board', 'Live', 'Spots known security flaws (CVEs) in your software.', '/projects#patch-board'], ['Lighthouse', 'v0.15', 'A Windows desktop app.', '/projects#lighthouse']], links: ['All projects'] },
+    items: [['Owl Park', 'Live', 'An online owl park to wander, with its own shop.', '/projects#owl-park'], ['Crow Game', '', ''], ['Patch Board', 'Live', 'Spots known security flaws (CVEs) in your software.', '/projects#patch-board']], links: ['All projects'] },
   { id: 'about', label: 'About & résumé', pos: [-6.9, -1.1, 2.7], r: 2.4, kicker: 'Paid work, credentials, contact', title: 'About & résumé',
     items: [['IT Point of Sale Systems Analyst', '2024 to now', 'ZooTampa. Responsible for the Galaxy 8 ticketing platform and eGalaxy webstores; administers two POS platforms and about 90 terminals.', '/resume'],
       ['Guest Engagement Coordinator', '2022 to 2024', 'ZooTampa. Overhauled the department’s reporting, saving about four coordinator hours a week.', '/resume'],
@@ -43,9 +52,10 @@ const ISLETS = [[3.9, 1.9, -3.6, .7], [-3.8, 2.2, -2.2, .6], [16.3, -2.0, -8.5, 
 // right on top of themselves ... not all be perfectly round"). Behind ?layout=v2 until the Studio Director switches it.
 // Plan: needs.md 14:40 UTC. Each island's edge sits at r * footprint(def, angle); the outline follows bible v1.3 sec. 14.
 export const LAYOUT2 = typeof location !== 'undefined' && /[?&]layout=v2\b/.test(location.search);
-export const FOOTPRINT_SPREAD = { data: 1.55, workshop: 1.6, about: 1.6, oak: 1 }; // ring (and, from C&P, station) spread from the island centre
+export const FOOTPRINT_SPREAD = { data: 1.55, ai: 1.45, workshop: 1.6, about: 1.6, oak: 1 }; // ring (and, from C&P, station) spread from the island centre
 const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the island's one notch
   data: { r: 4.8, pos: [0, 0, 0], a2: .08, p2: -.31, a3: 0, p3: 0, a4: .06, bay: 0, pb: 0, bw: .4 },
+  ai: { r: 3.4, pos: [5.6, .7, 10.2], a2: .15, p2: .55, a3: .08, p3: -.4, a4: 0, bay: .18, pb: 2.1, bw: .42 },
   workshop: { r: 3.3, pos: [11.0, .5, -3.5], a2: .17, p2: -.31, a3: .05, p3: .7, a4: 0, bay: .18, pb: 1.2, bw: .45, a1: -.14, p1: -.31, tip: .3, pt: -.31, tw: .25 }, // r5: one tapered leaf tip (AD 15:05)
   oak: { r: 3.6, pos: [19.2, -.6, -9.1], a2: .18, p2: -.6, a3: .14, p3: .3, a4: 0, bay: .2, pb: -.9, bw: .4 },
   about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .4, pb: -2.2, bw: .35 }, // r5: a real concave inlet (AD 15:05)
@@ -57,14 +67,14 @@ export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) ret
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
 // v2 light-map radius per island = r x widest outline x 1.03 (world.js FP at 7fceeb2). Tech Art bakes light-<id>-v2.webp at exactly
 // these values, so a change to FP means a re-bake and a new table (needs.md 20:27).
-const V2_BAKE_R = { data: 5.58, workshop: 4.622, oak: 4.876, about: 4.653 };
+const V2_BAKE_R = { data: 5.58, ai: 4.55, workshop: 4.622, oak: 4.876, about: 4.653 };
 const edgeR = (def, x, z, k = 1) => def.r * k * outlineAt(def, Math.atan2(z, x));
 if (LAYOUT2) {
   for (const d of ISLANDS) { const f = FP[d.id]; if (f) { d.r = f.r; d.pos = f.pos.slice(); } }
   for (const it of ISLETS) { it[0] *= 1.55; it[2] *= 1.55; }
-  // Data plaza: the city's towers are fixed, so its eight rings are placed by hand (relaxed apart: at least 1.75 between
+  // Data plaza: the city's towers are fixed, so its rings are placed by hand (relaxed apart: at least 1.75 between
   // rings, .44 clear of every building footprint, inside .72 of the edge). Other islands spread from their centres.
-  const DATA_V2 = { 'fraud': [0.27, -0.23], 'quack-query': [-1.59, -0.26], 'attendance': [1.99, 0.09], 'rfm': [-1.38, 2.51], 'usl': [2.83, 1.97], 'nowcast': [-3.30, -0.65], 'roll-call': [1.71, -1.64], 'owl-park-pipeline': [-1.11, -3.27] };
+  const DATA_V2 = { 'fraud': [0.27, -0.23], 'attendance': [1.99, 0.09], 'rfm': [-1.38, 2.51], 'usl': [2.83, 1.97], 'nowcast': [-3.30, -0.65], 'roll-call': [1.71, -1.64], 'owl-park-pipeline': [-1.11, -3.27] };
   for (const e of EXHIBITS) { if (DATA_V2[e.id]) { e.at = DATA_V2[e.id].slice(); continue; } const k = FOOTPRINT_SPREAD[e.isle] || 1; e.at = [e.at[0] * k, e.at[1] * k]; }
 }
 // (The block-out's own radial warp is gone: Environments' islandBase takes opts.footprint since a2ca6c1.)
@@ -97,7 +107,7 @@ function glowTex() {
 }
 const BAKE_GAIN = 2.0; // light maps are stored at half brightness
 const LINKS = { 'All projects': '/projects', 'Résumé PDF': '/resume', 'GitHub': 'https://github.com/lmansf', 'Email me': 'mailto:lmansf96@gmail.com', 'LinkedIn': 'https://www.linkedin.com/in/lmansf96' };
-const COLORS = { data: '#56c2d8', workshop: '#c8f169', oak: '#ff7a59', about: '#ff8fb1' };
+const COLORS = { data: '#56c2d8', ai: '#9b8cff', workshop: '#c8f169', oak: '#ff7a59', about: '#ff8fb1' };
 
 // Island bases (grass top and rocky underside) come from islandBase() in twilight.js (Environments).
 const clearings = id => EXHIBITS.filter(e => e.isle === id).map(e => [e.at[0], e.at[1], id === 'about' ? 1.0 : .6]); // career: the station stands ~.5 behind its ring, keep .45 round it clear
@@ -312,7 +322,19 @@ function dress(def) {
     const w = workshop(); g.add(w); g.userData.ws = w;
     perch.set(-.45, 0, .6);
     const wsS = LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1;
-    scatter(g, r, 6, [[-.6, -.5, .9], [.95 * wsS, -.75 * wsS, .4], [.45 * wsS, .2 * wsS, .8], [-.45, .6, .45], [.25 * wsS, .65 * wsS, .3], ...(LAYOUT2 ? [[.4, 1.2, .55]] : [])], 'workshop');
+    g.userData.wsScale = wsS;
+    scatter(g, r, 6, [[-.6, -.5, .9], [.95 * wsS, -.75 * wsS, .4], [.45 * wsS, .2 * wsS, .8], [-1.52 * wsS, -.02 * wsS, .55], [-.45, .6, .45], [.25 * wsS, .65 * wsS, .3], ...(LAYOUT2 ? [[.4, 1.2, .55]] : [])], 'workshop');
+  } else if (id === 'ai') {
+    const aiS = LAYOUT2 ? FOOTPRINT_SPREAD.ai : 1;
+    g.userData.aiScale = aiS;
+    const lanes = cityLanes(r * .85, [.65, 2.49, -2.49, -.65]);
+    lanes.position.y = .004;
+    g.add(lanes);
+    for (const [tx, tz] of [[0, -1.68 * aiS], [-1.62 * aiS, 1.15 * aiS]]) {
+      const tr = cityTree(.44); tr.position.set(tx, 0, tz); tr.traverse(o => { if (o.isMesh) o.castShadow = false; }); g.add(tr);
+    }
+    const l = twLantern(true); l.position.set(1.48 * aiS, 0, 1.18 * aiS); g.add(l);
+    perch.set(0, 0, 1.32);
   } else if (id === 'oak') {
     const o = oak(); o.position.set(0, 0, -.2); g.add(o); g.userData.oak = o;
     perch.set(0, 0, 1.95); // outside the hollow oak's door
@@ -423,10 +445,11 @@ export function init(root) {
     const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
       : def.id === 'about' ? (() => { const ORDER = ['esports', 'zootampa', 'itpos', 'resume', 'credentials', 'contact'], st = EXHIBITS.filter(e => e.isle === 'about').sort((a, b) => (ORDER.indexOf(a.id) + 99) % 99 - (ORDER.indexOf(b.id) + 99) % 99).map(e => e.at); // résumé path in career order (review 14): esports, zoo gate, IT/POS, credentials and postbox; follows the stations wherever they're placed
           return { path: linkPaths(st), clear: st.map(([x, z]) => [x, z, .55]), lawn: true, cool: [.25, .25, 1.1] }; })() // cool: the bake pools warm around the landing stump (review 28)
-      : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .2 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .75], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
-      : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (Hardware & AI, career); the oak lane ran into the towers (review 13)
+      : def.id === 'ai' ? { clear: [...clearings('ai').map(([x, z]) => [x, z, .55]), [0, 0, .95], [0, 1.32, .5]], lawn: 'half' }
+      : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [.45 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .2 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .75], [-1.52 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), -.02 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .5], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the project rings, the desk and the owl's perch, and shorter (Director 04:45)
+      : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (AI, tinkering, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', LAYOUT2 ? { ...opts, footprint: a => outlineAt(def, a) } : opts); grp.add(base); // Env a2ca6c1: turf, lip, soil band, underside, grass and plaza follow the footprint
-    if (def.id !== 'data') { const gf = grassField(def.r * .9, def.id === 'about' ? 260 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, 0, def.r, def.id === 'about' ? .35 : def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0); gf.userData.grass = true; grp.add(gf); } // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
+    if (def.id !== 'data') { const gf = grassField(def.r * .9, def.id === 'about' ? 260 : def.id === 'ai' ? 280 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, 0, def.r, def.id === 'about' ? .35 : def.id === 'ai' || def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0); gf.userData.grass = true; grp.add(gf); } // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -439,9 +462,9 @@ export function init(root) {
   const beacons = [];
   isles.forEach(g => {
     // Outline only, in the island's lead accent like the project rings: cyan on
-    // the data city, lantern amber elsewhere (Art Director review 18: the filled
+    // the data city and AI island, lantern amber elsewhere (Art Director review 18: the filled
     // lime pad on the tinker island was off palette and the brightest shape there).
-    const col = new THREE.Color(g.userData.def.id === 'data' ? '#7fd6ef' : '#ffb347'), pp = g.userData.perch;
+    const col = new THREE.Color(g.userData.def.id === 'data' || g.userData.def.id === 'ai' ? '#7fd6ef' : '#ffb347'), pp = g.userData.perch;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .022, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
     ring.material.userData.unlit = true;
     ring.name = 'LandingRing'; ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
@@ -648,7 +671,7 @@ export function init(root) {
 
   let lastScreen = -1;
   // Fireflies over each content island (cyan spirit motes over the data city).
-  const flies = isles.map(g => { const isData = g.userData.def.id === 'data'; const f = isData ? fireflies(30, g.userData.def.r * .85, 1.8, '#7fd6ef') : fireflies(22, g.userData.def.r * .8, 1.6, '#ffe9a8'); if (isData) f.name = 'CityMotes'; g.add(f); return f; });
+  const flies = isles.map(g => { const id = g.userData.def.id, isData = id === 'data', isAi = id === 'ai'; const f = isData ? fireflies(30, g.userData.def.r * .85, 1.8, '#7fd6ef') : isAi ? fireflies(26, g.userData.def.r * .82, 1.7, '#9fe6f7') : fireflies(22, g.userData.def.r * .8, 1.6, '#ffe9a8'); if (isData) f.name = 'CityMotes'; else if (isAi) f.name = 'AiMotes'; g.add(f); return f; });
   // Dusk grade: the older props were flat-shaded in daytime colours; smooth
   // them and move them into the Lantern Twilight palette.
   const DUSK = new THREE.Color(TW.fog), REMAP = { '#86c06c': TW.grass[1], '#6aa95a': TW.grass[2], '#4f9a5b': '#2f7a6a', '#7cc36e': '#4a9a85', '#3d7f5a': '#1f5a55', '#8a5a3b': TW.wood[1],
@@ -926,9 +949,23 @@ export function init(root) {
   }
   // The hollow oak's inner walls and inner statics can't be seen from another island (the trunk hides them), so they
   // leave the camera's layer while the owl is elsewhere: about 13 phone draw calls off the workshop walk (Tech Art 14:58).
-  let interiorFor = -2;
-  function farInterior() { if (cur === interiorFor) return; const o = oakInfo(); if (!o) return; interiorFor = cur; const on = ISLANDS[cur] && ISLANDS[cur].id === 'oak';
-    o.traverse(m => { if (m.isMesh && /^HollowOak(Wall|Static)/.test(m.name)) m.layers.set(on ? 0 : 31); }); }
+  let interiorFor = -2, interiorMode = '';
+  const dataIdx = ISLANDS.findIndex(d => d.id === 'data'), aiIdx = ISLANDS.findIndex(d => d.id === 'ai'), aboutIdx = ISLANDS.findIndex(d => d.id === 'about');
+  function farInterior() {
+    if (cur === interiorFor && mode === interiorMode) return;
+    interiorFor = cur; interiorMode = mode;
+    const o = oakInfo();
+    if (o) { const onOak = ISLANDS[cur] && ISLANDS[cur].id === 'oak'; o.traverse(m => { if (m.isMesh && /^(HollowOak(Wall|Static|Alcove|Arcade|Lantern|DoorLantern)|Crow(Wing|Static))/.test(m.name)) m.layers.set(onOak ? 0 : 31); }); }
+    const setSub = (idx, re) => {
+      const g = isles[idx]; if (!g) return;
+      const on = cur === idx || mode === 'map';
+      g.traverse(m => { if ((m.isMesh || m.isPoints) && re.test(m.name)) m.layers.set(on ? 0 : 31); });
+    };
+    setSub(dataIdx, /^(CityDrone|CityMotes|CityConduit|CityFloorRing|CityKerb|Crow(Wing|Static))/);
+    setSub(aiIdx, /^(AiAgentDrone|AiMotes|CredBoardCert\d|PosCorner(Screen|ReaderScreen)|EsportsCorner.*Screen|CityFloorRing)/);
+    setSub(aboutIdx, /^(CredBoardCert\d|PosCorner(Led\d|Screen|ReaderScreen)|EsportsCorner.*Screen|ZooGate(Globe.*Halo|Spinner)|PostboxFlag|NestBox)/);
+    setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static))/);
+  }
   function cloneMatKeep(m) {
     const c = m.clone();
     if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile;
@@ -1561,7 +1598,7 @@ export function init(root) {
     if (STATS) { statsN++; statsMs += performance.now() - t0; const now = performance.now(); if (now - statsT > 500) { const i = renderer.info; statsEl.textContent = `fps ${(statsN * 1000 / (now - statsT)).toFixed(0)}  frame ${(statsMs / statsN).toFixed(1)} ms\ncalls ${i.render.calls}  tris ${(i.render.triangles / 1000).toFixed(1)}k\ngeo ${i.memory.geometries}  tex ${i.memory.textures}`; statsN = 0; statsMs = 0; statsT = now; } }
     if (ANIMLOG) { const u = owl.userData, L = (window.__animlog = window.__animlog || []);
       L.push({ t: +clock.elapsedTime.toFixed(3), pos: r3(owl.position), yaw: +owl.rotation.y.toFixed(3), rigPos: r3(u.rig.position), rigRot: r3(u.rig.rotation), rigScale: r3(u.rig.scale), wingL: r3(u.wingL.rotation), wingR: r3(u.wingR.rotation), neck: r3(u.neck.rotation), lid: +u.lids[0].rotation.x.toFixed(3),
-        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state), spin: turnstileAngle(), cat: (c => c ? [r3(c.position), +c.rotation.y.toFixed(3), c.userData.tail ? +c.userData.tail.rotation.y.toFixed(3) : null] : null)(isles[1] && isles[1].userData.dress.userData.ws && isles[1].userData.dress.userData.ws.userData.cat) });
+        feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state), spin: turnstileAngle(), cat: (c => c ? [r3(c.position), +c.rotation.y.toFixed(3), c.userData.tail ? +c.userData.tail.rotation.y.toFixed(3) : null] : null)(isles[wsI] && isles[wsI].userData.dress.userData.ws && isles[wsI].userData.dress.userData.ws.userData.cat) });
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).

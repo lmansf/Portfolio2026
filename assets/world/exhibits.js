@@ -17,9 +17,6 @@ export const EXHIBITS = [
   { id: 'fraud', isle: 'data', at: [.35, -.25], title: 'Fraud Detection Pipeline', tag: 'Retired',
     text: 'Ran Oct 14 to Nov 23, 2026, now retired. Its real-time model scored every simulated webstore checkout as it landed in Supabase and caught 110 of 111 fraudulent orders in its first 24 hours live, Nov 14 to 15. The big screen on the tower plays its data.',
     links: [['Final numbers', '/live'], ['Project details', '/projects#fraud'], ['GitHub', 'https://github.com/lmansf/fraud-detection-pipeline']] },
-  { id: 'quack-query', isle: 'data', at: [-1.2, -.2], title: 'Quack Query', tag: 'Live',
-    text: 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.',
-    links: [['Open the app', 'https://quack-query.vercel.app'], ['GitHub', 'https://github.com/lmansf/Quack-Query']] },
   { id: 'attendance', isle: 'data', at: [1.45, -.05], title: 'Attendance Forecasting', tag: '2026',
     text: 'Daily theme-park attendance forecast with XGBoost from weather, calendar, and flight-volume features, validated with rolling-origin cross-validation and the last 30 operating days held out.',
     links: [['GitHub', 'https://github.com/lmansf/Attendance-Projections'], ['Project details', '/projects#attendance']] },
@@ -38,6 +35,19 @@ export const EXHIBITS = [
   { id: 'owl-park-pipeline', isle: 'data', at: [-1.0, -2.05], title: 'Owl Park Data Architecture', tag: 'Archived',
     text: 'The first Owl Park: a simulated ticket-sales ecosystem where agents role-played customers, Supabase stored the orders, Microsoft Fabric modeled them medallion-style, and Power BI turned them into dashboards.',
     links: [['Architecture diagram', '/owl-park'], ['Project details', '/projects#owl-park-pipeline']] },
+  // AI & agents: multi-agent developer harnesses, hands-on learning repos, and local AI tools.
+  { id: 'software-factory', isle: 'ai', at: [-.85, -.62], title: 'Software Factory', tag: 'Agents',
+    text: 'Multi-agent harnesses and spec-driven tooling for shipping software with AI crews: agent-first CLIs, parallel strike cells, and rubric-gated studios like the one that built these islands.',
+    links: [['Firstmate', 'https://github.com/lmansf/firstmate'], ['OpenSpec', 'https://github.com/lmansf/OpenSpec'], ['gh-axi', 'https://github.com/lmansf/gh-axi'], ['Multi-Agent Playground', 'https://github.com/lmansf/multi-agent-playground']] },
+  { id: 'learning-labs', isle: 'ai', at: [.85, -.62], title: 'Educational Material', tag: 'Learning-X',
+    text: 'Hands-on learning repositories built to explore and teach engineering fundamentals: Reinforcement Learning, PyTorch, Dagster, dbt, Docker with Kafka, Assembly optimization, Git, Excel, and realtime chat.',
+    links: [['All learning-* repos', 'https://github.com/lmansf?tab=repositories&q=learning'], ['Reinforcement Learning', 'https://github.com/lmansf/Learning-ReinforcementLearning'], ['PyTorch', 'https://github.com/lmansf/Learning-Pytorch'], ['Dagster', 'https://github.com/lmansf/learning-dagster'], ['Docker + Kafka', 'https://github.com/lmansf/learning-docker'], ['Assembly Lab', 'https://github.com/lmansf/learning-assembly']] },
+  { id: 'quack-query', isle: 'ai', at: [-.92, .62], title: 'Quack Query', tag: 'Live',
+    text: 'Ask a data file questions in plain English: an LLM writes one read-only SQL query and DuckDB runs it in your browser.',
+    links: [['Open the app', 'https://quack-query.vercel.app'], ['GitHub', 'https://github.com/lmansf/Quack-Query']] },
+  { id: 'lighthouse', isle: 'ai', at: [.92, .62], title: 'Lighthouse', tag: 'v0.15',
+    text: 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read.',
+    links: [['lhvault.app', 'https://lhvault.app'], ['GitHub', 'https://github.com/lmansf/lighthouse']] },
   // Games & software: inside the hollow oak, one per alcove (Characters & Props'
   // OAK_META spots, moved by the oak's -.2 offset on the island). eFrog is retired
   // (Nov 2): no doorway, just its GitHub link in the Classic view.
@@ -49,14 +59,14 @@ export const EXHIBITS = [
     links: [['Open the app', 'https://software-cve-detection.vercel.app'], ['Project details', '/projects#patch-board']] },
   { id: 'crow-game', isle: 'oak', at: [-.247, -.725], title: 'Crow Game', tag: 'In progress',
     text: 'An endless runner in the making: an Everglades crow lost in Miami’s sewers, chased by a cat.', links: [] },
-  { id: 'lighthouse', isle: 'oak', at: [.562, -.344], title: 'Lighthouse', tag: 'v0.15',
-    text: 'A local-first desktop app that answers questions about a small group of files, with citations back to the passages it read.',
-    links: [['lhvault.app', 'https://lhvault.app'], ['GitHub', 'https://github.com/lmansf/lighthouse']] },
-  // Hardware & AI tinkering.
+  // Hardware tinkering.
+  { id: 'roku-takeover', isle: 'workshop', at: [-1.18, .22], title: 'Roku Remote Takeover', tag: 'Tinkering',
+    text: 'Taking over a Roku on the local network from code — sending keypresses, launching apps, and automating playback over Roku’s External Control Protocol.', links: [] },
   { id: 'owl-os', isle: 'workshop', at: [-.2, .95], title: 'Owl OS', tag: 'Tinkering',
     text: 'A custom look for BlackArch Linux. Bring the ring to this computer and see what happens.', links: [] },
-  { id: 'ring-unlock', isle: 'workshop', at: [1.05, .85], title: 'Ring Unlock', tag: 'Tinkering',
-    text: 'A smart ring as the key for a tablet’s security update. The ring is on the desk: walk over it to pick it up.', links: [] },
+  { id: 'ring-unlock', isle: 'workshop', at: [1.05, .85], title: 'Crow / Black Bird Oura Ring Unlock', tag: 'Tinkering',
+    text: 'An Oura Ring as a Bluetooth proximity key for a Linux security tablet. Walk over the ring on the desk and bring it to Owl OS to wake the crow.',
+    links: [['Presence demo on GitHub', 'https://github.com/lmansf/ring-vault-demo']] },
   { id: 'cat-finder', isle: 'workshop', at: [1.25, -.2], title: 'Wi-Fi Cat Finder', tag: 'In progress',
     text: 'Finding the cat through walls from Wi-Fi signals.', links: [] },
   // Career: a clock face round the home tree as seen from the arrival camera (looking along (-.25, -.97))
@@ -87,11 +97,11 @@ export const EXHIBITS = [
 
 const SPIRIT = new THREE.Color('#9fe6f7'), CORE = new THREE.Color('#e9fbff');
 // Marker light follows each island's lead accent (style bible G3/G7): spirit cyan
-// on the data city, lantern amber on the workshop, oak and career islands.
-const TINT = { data: new THREE.Color('#7fd6ef'), workshop: new THREE.Color('#ffb347'), oak: new THREE.Color('#ffb347'), about: new THREE.Color('#ffc58a') };
+// on the data city and AI island, lantern amber on the tinkering, oak and career islands.
+const TINT = { data: new THREE.Color('#7fd6ef'), ai: new THREE.Color('#7fd6ef'), workshop: new THREE.Color('#ffb347'), oak: new THREE.Color('#ffb347'), about: new THREE.Color('#ffc58a') };
 // One short beam per island, on its hero project; every other doorway glows at
 // the object (disc, ring, orb) only (Art Director r1 review 03).
-const HERO = new Set(['fraud', 'owl-park', 'owl-os', 'resume']);
+const HERO = new Set(['fraud', 'software-factory', 'owl-park', 'owl-os', 'resume']);
 // Projects whose own object already glows (a screen, a door, the arcade, the
 // kiosk, a station) get no orb; the rest get a wisp (Art Director review 20).
 const WISP = new Set(['resume', 'contact']);
