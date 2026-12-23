@@ -38,6 +38,9 @@
 .crew .tw-loading__txt{font:600 13px/1.3 system-ui,sans-serif;color:#f8e9cd;margin:0}
 .crew .tw-loading__pct{font-size:12px;color:#a8d7d3;margin-left:4px;font-variant-numeric:tabular-nums}
 .crew .tw-loading__bar{height:5px;width:100%;background:#a4b4cc26;border-radius:3px;grid-column:1;overflow:hidden}
+@keyframes crew-wait{from{transform:translateX(-100%)}to{transform:translateX(460%)}}
+.crew .tw-loading__bar.crew-preparing span{animation:crew-wait 1.6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.crew .tw-loading__bar.crew-preparing span{animation:none}}
 .crew .tw-loading__bar span{background:linear-gradient(90deg,#79d5d2,#f0be86);width:0%;height:100%;transform-origin:0 50%;will-change:transform}
 .crew .tw-loading__alt{grid-column:2;grid-row:1/3;display:flex;align-items:center;min-height:44px;padding:0 9px;color:#f7e8c7;text-underline-offset:4px;font-size:12px;border-radius:7px}
 .crew .tw-loading__alt:focus-visible{outline:2px solid #e9bd86;outline-offset:2px}
@@ -67,7 +70,7 @@
         </div>
     </main>
 
-    <!-- Three-studio real-map 3D-roaming jetpack blueprint loader (GPU-accelerated 60fps canvas) -->
+    <!-- Three-studio real-map 3D-roaming jetpack blueprint loader (worker-rendered canvas with main-thread fallback) -->
     <div class="tw-loading crew" id="tw-loading" role="region" aria-labelledby="crew-title">
       <div class="tw-loading__card">
         <header class="crew-header">
@@ -83,8 +86,8 @@
           <li style="--crew-dot:#f2ba86"><i aria-hidden="true"></i> Claude <small>Anthropic</small></li>
         </ul>
         <div class="crew-foot">
-          <p class="tw-loading__txt" role="status" aria-live="polite">Incoming scout drone<span class="tw-loading__pct"> · 0%</span></p>
-          <div class="tw-loading__bar" role="progressbar" aria-label="World resources loaded" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+          <p class="tw-loading__txt" role="status" aria-live="polite">Loading world assets<span class="tw-loading__pct"> · Starting</span></p>
+          <div class="tw-loading__bar" role="progressbar" aria-label="World loading" aria-valuemin="0" aria-valuemax="100"><span></span></div>
           <a class="tw-loading__alt" href="/?view=classic">Open Classic instead</a>
         </div>
       </div>
@@ -118,8 +121,12 @@
           window.__twLoaderOpaque = true;
           if (txt && txt.firstChild) txt.firstChild.nodeValue = 'Loading the 3D islands';
           pctEl.textContent = '';
-          fill.style.width = '45%';
+          bar.removeAttribute('aria-valuenow');
+          bar.classList.add('crew-preparing');
+          fill.style.width = '28%';
           window.__twFinishLoad = () => {
+            bar.classList.remove('crew-preparing');
+            bar.setAttribute('aria-valuenow','100');
             fill.style.width = '100%';
             root.classList.add('done');
             setTimeout(() => { root.remove(); window.__twLoaderOpaque = false; window.__twWakeWorld?.(); }, 220);
@@ -127,23 +134,22 @@
           return;
         }
 
-        // Pause hidden 3D WebGL loop while opaque loader plays so our 60fps canvas gets 100% GPU/CPU!
+        // Pause hidden 3D WebGL rendering while the intro plays.
         window.__twLoaderOpaque = !(isDebug || reduced);
 
-        const isPhone = matchMedia('(max-width: 520px)').matches;
+        // The same renderer serves the worker and the main-thread fallback. It never reads the load meter.
+        function createCrewPainter(canvas, isPhone, DPR, makeCanvas, loadImage) {
         const W = isPhone ? 440 : 960;
         const H = isPhone ? 480 : 440;
-        const DPR = Math.min(devicePixelRatio || 1, (isPhone || isTouchPhone) ? 1.25 : 1.5);
         const BASE_SCALE = isPhone ? 0.56 : 0.72;
 
         canvas.width = Math.round(W * DPR);
         canvas.height = Math.round(H * DPR);
-        canvas.style.aspectRatio = `${W} / ${H}`;
         const ctx = canvas.getContext('2d', { alpha: false });
 
         // Quarter-res offscreen reveal mask canvas (4x fewer mask pixels -> <0.2ms/frame GPU composite!)
         const mScale = 0.5;
-        const maskC = document.createElement('canvas');
+        const maskC = makeCanvas();
         maskC.width = Math.round(W * mScale);
         maskC.height = Math.round(H * mScale);
         const mCtx = maskC.getContext('2d');
@@ -156,27 +162,16 @@
 
         // Load real-map blueprint + twilight images & pre-rasterize 3 robot SVG sprites ONCE!
         const suffix = isPhone ? 'phone' : 'desktop';
-        const imgBP = new Image();
-        const imgMap = new Image();
-        imgBP.decoding = 'async'; imgMap.decoding = 'async';
-        imgBP.src = `/assets/world/loader/blueprint_${suffix}.webp`;
-        imgMap.src = `/assets/world/loader/map_${suffix}.webp`;
-
-        const BOT_SVGS = {"wren": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-56 -82 140 106' width='280' height='212'><defs><linearGradient id='m' x1='0' x2='1' y1='0' y2='.8'><stop stop-color='#d4ddd7'/><stop offset='.42' stop-color='#9aadb3'/><stop offset='1' stop-color='#485a72'/></linearGradient><linearGradient id='d' x1='0' x2='1' y1='0' y2='1'><stop stop-color='#56667b'/><stop offset='1' stop-color='#29364d'/></linearGradient><linearGradient id='s' x2='.3' y2='1'><stop stop-color='#263d4e'/><stop offset='1' stop-color='#121b2e'/></linearGradient></defs><rect x='-42' y='-34' width='16' height='31' rx='7' fill='url(#m)' stroke='#233447' stroke-width='2'/><rect x='26' y='-34' width='16' height='31' rx='7' fill='url(#m)' stroke='#233447' stroke-width='2'/><path d='M-40-26h12M28-26h12' stroke='#99d9cc' stroke-width='3.4' stroke-linecap='round'/><path d='M-39-16h10M29-16h10' stroke='#2c3e54' stroke-width='2' stroke-linecap='round'/><path d='M-40-3h12l3 8h-18Z' fill='#32445b' stroke='#1c2a3c' stroke-width='1.4'/><path d='M28-3h12l3 8h-18Z' fill='#32445b' stroke='#1c2a3c' stroke-width='1.4'/><path d='M-15-12L-21 6h-11v7h22l7-14M12-13L18 5h13v8H10L2 0' fill='url(#m)' stroke='#293b50' stroke-width='2' stroke-linejoin='round'/><path d='M-22-21Q-33-13-37-5L-43-3' fill='none' stroke='#52637a' stroke-width='6.5' stroke-linecap='round'/><circle cx='-22' cy='-21' r='6.5' fill='url(#m)' stroke='#34445b' stroke-width='1.5'/><path d='M-26-30H26L23-5Q0 5-23-5Z' fill='url(#m)' stroke='#2a4154' stroke-width='2'/><path d='M-19-26H19V-8H-19Z' fill='url(#d)' stroke='#91a6b2' stroke-width='1'/><path d='M-10-17h20' stroke='#99d9cc' stroke-width='2.2' stroke-linecap='round'/><circle cx='15' cy='-17' r='2.4' fill='#99d9cc'/><path d='M-23-56l10-9 7 7h14l8-7 9 9' fill='#a9bdc4' stroke='#425571' stroke-width='1.4'/><rect x='-31' y='-61' width='62' height='32' rx='8' fill='url(#m)' stroke='#2c4158' stroke-width='2'/><path d='M-26-53Q-26-56-21-56H21Q26-56 26-51V-38Q26-34 20-34H-20Q-26-34-26-39Z' fill='url(#s)' stroke='#6e8b99' stroke-width='1.2'/><rect x='-15' y='-50' width='10' height='7' rx='3' fill='#99d9cc'/><rect x='5' y='-50' width='10' height='7' rx='3' fill='#99d9cc'/><path d='M-5-39H5' stroke='#adcbd0' stroke-opacity='.68' stroke-width='1.4' stroke-linecap='round'/><rect x='-34' y='-49' width='4' height='10' rx='2' fill='#99d9cc'/><rect x='30' y='-49' width='4' height='10' rx='2' fill='#99d9cc'/><path d='M26-24l21 8 13-12' fill='none' stroke='#283c51' stroke-width='9.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M26-24l21 8 13-12' fill='none' stroke='url(#m)' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='47' cy='-16' r='4.8' fill='#41566a' stroke='#c1c9c6'/><path d='M54-28l10-7 4 6-8 6Z' fill='#63758a' stroke='#263c52'/><path d='M66-33l10-7' stroke='#99d9cc' stroke-width='3' stroke-linecap='round'/><circle cx='26' cy='-24' r='6.8' fill='url(#m)' stroke='#34445b' stroke-width='2'/><circle cx='26' cy='-24' r='2.5' fill='#99d9cc'/></svg>", "google": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-56 -82 140 106' width='280' height='212'><defs><linearGradient id='m' x1='0' x2='1' y1='0' y2='.8'><stop stop-color='#d4ddd7'/><stop offset='.42' stop-color='#9aadb3'/><stop offset='1' stop-color='#485a72'/></linearGradient><linearGradient id='d' x1='0' x2='1' y1='0' y2='1'><stop stop-color='#56667b'/><stop offset='1' stop-color='#29364d'/></linearGradient><linearGradient id='s' x2='.3' y2='1'><stop stop-color='#263d4e'/><stop offset='1' stop-color='#121b2e'/></linearGradient></defs><rect x='-42' y='-34' width='16' height='31' rx='7' fill='url(#m)' stroke='#233447' stroke-width='2'/><rect x='26' y='-34' width='16' height='31' rx='7' fill='url(#m)' stroke='#233447' stroke-width='2'/><path d='M-40-26h12M28-26h12' stroke='#d9badf' stroke-width='3.4' stroke-linecap='round'/><path d='M-39-16h10M29-16h10' stroke='#2c3e54' stroke-width='2' stroke-linecap='round'/><path d='M-40-3h12l3 8h-18Z' fill='#32445b' stroke='#1c2a3c' stroke-width='1.4'/><path d='M28-3h12l3 8h-18Z' fill='#32445b' stroke='#1c2a3c' stroke-width='1.4'/><path d='M-15-12L-21 6h-11v7h22l7-14M12-13L18 5h13v8H10L2 0' fill='url(#m)' stroke='#293b50' stroke-width='2' stroke-linejoin='round'/><path d='M-22-21Q-33-13-37-5L-43-3' fill='none' stroke='#52637a' stroke-width='6.5' stroke-linecap='round'/><circle cx='-22' cy='-21' r='6.5' fill='url(#m)' stroke='#34445b' stroke-width='1.5'/><path d='M-26-30H26L23-5Q0 5-23-5Z' fill='url(#m)' stroke='#2a4154' stroke-width='2'/><path d='M-19-26H19V-8H-19Z' fill='url(#d)' stroke='#91a6b2' stroke-width='1'/><path d='M-10-17h20' stroke='#d9badf' stroke-width='2.2' stroke-linecap='round'/><circle cx='15' cy='-17' r='2.4' fill='#d9badf'/><path d='M0-59v-12' stroke='#b4c8d4' stroke-width='2'/><circle cy='-73' r='4.2' fill='#d9badf' stroke='#9daec3' stroke-width='1'/><rect x='-31' y='-61' width='62' height='32' rx='8' fill='url(#m)' stroke='#2c4158' stroke-width='2'/><path d='M-26-53Q-26-56-21-56H21Q26-56 26-51V-38Q26-34 20-34H-20Q-26-34-26-39Z' fill='url(#s)' stroke='#6e8b99' stroke-width='1.2'/><circle cx='-10' cy='-47' r='4.2' fill='#d9badf'/><path d='M7-47h7' stroke='#d9badf' stroke-width='6' stroke-linecap='round'/><path d='M-5-39H5' stroke='#adcbd0' stroke-opacity='.68' stroke-width='1.4' stroke-linecap='round'/><rect x='-34' y='-49' width='4' height='10' rx='2' fill='#d9badf'/><rect x='30' y='-49' width='4' height='10' rx='2' fill='#d9badf'/><path d='M26-24l21 8 13-12' fill='none' stroke='#283c51' stroke-width='9.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M26-24l21 8 13-12' fill='none' stroke='url(#m)' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='47' cy='-16' r='4.8' fill='#41566a' stroke='#c1c9c6'/><path d='M54-28l10-7 4 6-8 6Z' fill='#63758a' stroke='#263c52'/><path d='M66-33l10-7' stroke='#d9badf' stroke-width='3' stroke-linecap='round'/><circle cx='26' cy='-24' r='6.8' fill='url(#m)' stroke='#34445b' stroke-width='2'/><circle cx='26' cy='-24' r='2.5' fill='#d9badf'/></svg>", "claude": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-56 -82 140 106' width='280' height='212'><defs><linearGradient id='m' x1='0' x2='1' y1='0' y2='.8'><stop stop-color='#d4ddd7'/><stop offset='.42' stop-color='#9aadb3'/><stop offset='1' stop-color='#485a72'/></linearGradient><linearGradient id='d' x1='0' x2='1' y1='0' y2='1'><stop stop-color='#56667b'/><stop offset='1' stop-color='#29364d'/></linearGradient><linearGradient id='s' x2='.3' y2='1'><stop stop-color='#263d4e'/><stop offset='1' stop-color='#121b2e'/></linearGradient></defs><rect x='-42' y='-34' width='16' height='31' rx='7' fill='url(#m)' stroke='#233447' stroke-width='2'/><rect x='26' y='-34' width='16' height='31' rx='7' fill='url(#m)' stroke='#233447' stroke-width='2'/><path d='M-40-26h12M28-26h12' stroke='#f2ba86' stroke-width='3.4' stroke-linecap='round'/><path d='M-39-16h10M29-16h10' stroke='#2c3e54' stroke-width='2' stroke-linecap='round'/><path d='M-40-3h12l3 8h-18Z' fill='#32445b' stroke='#1c2a3c' stroke-width='1.4'/><path d='M28-3h12l3 8h-18Z' fill='#32445b' stroke='#1c2a3c' stroke-width='1.4'/><path d='M-15-12L-21 6h-11v7h22l7-14M12-13L18 5h13v8H10L2 0' fill='url(#m)' stroke='#293b50' stroke-width='2' stroke-linejoin='round'/><path d='M-22-21Q-33-13-37-5L-43-3' fill='none' stroke='#52637a' stroke-width='6.5' stroke-linecap='round'/><circle cx='-22' cy='-21' r='6.5' fill='url(#m)' stroke='#34445b' stroke-width='1.5'/><path d='M-26-30H26L23-5Q0 5-23-5Z' fill='url(#m)' stroke='#2a4154' stroke-width='2'/><path d='M-19-26H19V-8H-19Z' fill='url(#d)' stroke='#91a6b2' stroke-width='1'/><path d='M-10-17h20' stroke='#f2ba86' stroke-width='2.2' stroke-linecap='round'/><circle cx='15' cy='-17' r='2.4' fill='#f2ba86'/><path d='M-13-60V-69h26v9' fill='#b9a9a3' stroke='#4b536b' stroke-width='1.4'/><path d='M-7-70h14' stroke='#f2ba86' stroke-width='2.2' stroke-linecap='round'/><rect x='-31' y='-61' width='62' height='32' rx='8' fill='url(#m)' stroke='#2c4158' stroke-width='2'/><path d='M-26-53Q-26-56-21-56H21Q26-56 26-51V-38Q26-34 20-34H-20Q-26-34-26-39Z' fill='url(#s)' stroke='#6e8b99' stroke-width='1.2'/><rect x='-15' y='-50' width='10' height='7' rx='3' fill='#f2ba86'/><rect x='5' y='-50' width='10' height='7' rx='3' fill='#f2ba86'/><path d='M-5-39H5' stroke='#adcbd0' stroke-opacity='.68' stroke-width='1.4' stroke-linecap='round'/><rect x='-34' y='-49' width='4' height='10' rx='2' fill='#f2ba86'/><rect x='30' y='-49' width='4' height='10' rx='2' fill='#f2ba86'/><path d='M26-24l21 8 13-12' fill='none' stroke='#283c51' stroke-width='9.5' stroke-linecap='round' stroke-linejoin='round'/><path d='M26-24l21 8 13-12' fill='none' stroke='url(#m)' stroke-width='6.5' stroke-linecap='round' stroke-linejoin='round'/><circle cx='47' cy='-16' r='4.8' fill='#41566a' stroke='#c1c9c6'/><path d='M54-28l10-7 4 6-8 6Z' fill='#63758a' stroke='#263c52'/><path d='M66-33l10-7' stroke='#f2ba86' stroke-width='3' stroke-linecap='round'/><circle cx='26' cy='-24' r='6.8' fill='url(#m)' stroke='#34445b' stroke-width='2'/><circle cx='26' cy='-24' r='2.5' fill='#f2ba86'/></svg>"};
+        const art = Object.create(null);
+        const load = (name, url) => loadImage(url).then(image => { art[name] = image; }).catch(() => {});
+        load('blueprint', `/assets/world/loader/blueprint_${suffix}.webp`);
+        load('map', `/assets/world/loader/map_${suffix}.webp`);
         const BOT_COLORS = {
           wren:   { hex: '#99d9cc', rgb: '153,217,204', label: 'WREN' },
           google: { hex: '#d9badf', rgb: '217,186,223', label: 'GOOGLE' },
           claude: { hex: '#f2ba86', rgb: '242,186,134', label: 'CLAUDE' },
         };
-        const botSprites = {};
-        let spritesLoaded = 0;
-        for (const name of ['wren', 'google', 'claude']) {
-          const im = new Image();
-          im.onload = () => { spritesLoaded++; };
-          im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(BOT_SVGS[name]);
-          botSprites[name] = im;
-        }
-
+        for (const name of ['wren', 'google', 'claude']) load(name, `/assets/world/loader/bot_${name}.webp`);
         // Fixed starry twilight backdrop gradient & star seeds
         const STARS = [
           [0.07,0.11,1.4],[0.19,0.16,1.0],[0.30,0.08,1.2],[0.45,0.12,1.5],[0.58,0.08,1.0],
@@ -296,21 +291,6 @@
           };
         }
 
-        let lastCaption = '', lastPct = -1;
-        function setCaption(label, pct) {
-          const v = Math.min(100, Math.max(0, Math.round(pct)));
-          if (v !== lastPct) {
-            lastPct = v;
-            bar.setAttribute('aria-valuenow', String(v));
-            fill.style.width = v + '%';
-            pctEl.textContent = ' · ' + v + '%';
-          }
-          if (label !== lastCaption) {
-            lastCaption = label;
-            if (txt && txt.firstChild) txt.firstChild.nodeValue = label;
-          }
-        }
-
         function drawJetFlame(c, x, y, rgb, len) {
           const g = c.createLinearGradient(x, y, x, y + len);
           g.addColorStop(0, 'rgba(255,248,220,1)');
@@ -353,13 +333,13 @@
           const sweepX = bpProg * W;
           const fullReveal = smooth((elapsedSec - 3.95) / 0.65);
 
-          if (imgBP.complete && imgBP.naturalWidth > 0 && sweepX > 1 && fullReveal < 0.99) {
+          if (art.blueprint && sweepX > 1 && fullReveal < 0.99) {
             ctx.save();
             ctx.globalAlpha = 1 - fullReveal * 0.92;
             ctx.beginPath();
             ctx.rect(0, 0, sweepX, H);
             ctx.clip();
-            ctx.drawImage(imgBP, 0, 0, W, H);
+            ctx.drawImage(art.blueprint, 0, 0, W, H);
             ctx.restore();
           }
 
@@ -380,9 +360,9 @@
           }
 
           // 2. Real 3D Twilight Map revealed island-by-island via fast quarter-res offscreen mask!
-          if (imgMap.complete && imgMap.naturalWidth > 0) {
+          if (art.map) {
             if (fullReveal >= 0.995) {
-              ctx.drawImage(imgMap, 0, 0, W, H);
+              ctx.drawImage(art.map, 0, 0, W, H);
             } else if (elapsedSec > 1.95) {
               mCtx.globalCompositeOperation = 'source-over';
               mCtx.clearRect(0, 0, maskC.width, maskC.height);
@@ -404,7 +384,7 @@
                 mCtx.beginPath(); mCtx.arc(cx, cy, rad, 0, Math.PI * 2); mCtx.fill();
               }
               mCtx.globalCompositeOperation = 'source-in';
-              mCtx.drawImage(imgMap, 0, 0, maskC.width, maskC.height);
+              mCtx.drawImage(art.map, 0, 0, maskC.width, maskC.height);
               ctx.drawImage(maskC, 0, 0, W, H);
             }
           }
@@ -555,8 +535,8 @@
               drawJetFlame(ctx, 34, 5, col.rgb, 36 * flick2);
 
               // Pre-rasterized 2x crisp robot sprite (viewBox: -56 -82 140 106)
-              const spr = botSprites[name];
-              if (spr && spr.complete && spr.naturalWidth > 0) {
+              const spr = art[name];
+              if (spr) {
                 ctx.drawImage(spr, -56, -82, 140, 106);
               }
               ctx.restore();
@@ -593,27 +573,43 @@
 
           ctx.restore();
 
-          // Status caption & progress bar
-          if (exitP !== null) {
-            setCaption('Islands ready — clearing the sky', 100);
-          } else if (inFiller) {
-            const fillerPct = Math.min(99, 95 + Math.round((received.size / expected.size) * 4));
-            setCaption('Tuning twilight lights & shaders', fillerPct);
-          } else if (elapsedSec < T_SCOUT_IN) {
-            setCaption('Incoming scout drone', (elapsedSec / T_SCOUT_IN) * 14);
-          } else if (elapsedSec < T_BLUEPRINT) {
-            setCaption('Projecting the 3D map blueprint', 14 + ((elapsedSec - T_SCOUT_IN) / (T_BLUEPRINT - T_SCOUT_IN)) * 16);
-          } else if (elapsedSec < 3.4) {
-            setCaption('AI crew roaming & building the islands', 30 + ((elapsedSec - T_BLUEPRINT) / (3.4 - T_BLUEPRINT)) * 42);
-          } else {
-            setCaption('Linking sky bridges & lighting landmarks', 72 + ((elapsedSec - 3.4) / (T_REQUIRED - 3.4)) * 24);
-          }
           return poses;
         }
 
-        let worldReady = false, exitStartT = null, exitStartPoses = null, doneFired = false;
-        const t0 = performance.now();
+          return { renderFrame, T_REQUIRED, T_EXIT_DUR, clamp01,
+            assetsReady: () => ['blueprint','map','wren','google','claude'].every(n => !!art[n]),
+            resetTrails: () => { for (const trail of Object.values(trails)) trail.length = 0; } };
+        }
 
+        // Independent elapsed-time choreography. World readiness only starts the departure beat.
+        function runCrewTimeline(painter, startEpoch, finish, frame, schedule) {
+          let ready = false, exitStart = null, exitPoses = null, lastPoses = null, stopped = false;
+          const {renderFrame, T_REQUIRED, T_EXIT_DUR, clamp01} = painter;
+          function tick(now) {
+            if (stopped) return;
+            const elapsed = Math.max(0, (performance.timeOrigin + now - startEpoch) / 1000);
+            if (exitStart === null && elapsed >= T_REQUIRED && ready) {
+              exitStart = now;
+              exitPoses = lastPoses || renderFrame(elapsed, true, null, null);
+            }
+            const exiting = exitStart !== null;
+            const p = exiting ? clamp01((now - exitStart) / 1000 / T_EXIT_DUR) : null;
+            lastPoses = renderFrame(elapsed, !exiting && elapsed >= T_REQUIRED, p, exitPoses);
+            frame(now, exiting ? 'departing' : elapsed >= T_REQUIRED ? 'patrol' : 'building');
+            if (p === 1) { stopped = true; finish(); }
+            else schedule(tick);
+          }
+          schedule(tick);
+          return { ready: () => { ready = true; }, stop: () => { stopped = true; } };
+        }
+
+        const startEpoch = performance.timeOrigin + performance.now();
+        const isPhone = matchMedia('(max-width: 520px)').matches;
+        const DPR = Math.min(devicePixelRatio || 1, (isPhone || isTouchPhone) ? 1.25 : 1.5);
+        const W = isPhone ? 440 : 960, H = isPhone ? 480 : 440;
+        canvas.style.aspectRatio = `${W} / ${H}`;
+        let activeCanvas = canvas, worldReady = false, doneFired = false, worker = null, timeline = null;
+        let probeTimeout, lastHeartbeat = performance.now(), lastUI = -Infinity;
         const expected = new Set(['world.min.js','owl.glb','city.glb','props.glb','trees.glb','nature.glb','critters.glb']);
         const received = new Set();
         function seen(entry) {
@@ -632,90 +628,139 @@
           observer.observe({ type: 'resource', buffered: true });
         } catch (_) {}
 
+        // Resource count is real; shader preparation has no meaningful percentage.
+        let lastStatus = '';
+        function updateStatus() {
+          const n = received.size, total = expected.size;
+          const ready = worldReady || doneFired;
+          const preparing = n === total && !ready;
+          const label = ready ? 'Islands ready — clearing the sky' : preparing ? 'Preparing the 3D world' : 'Loading world assets';
+          const key = `${label}:${n}`;
+          if (key === lastStatus) return;
+          lastStatus = key;
+          txt.firstChild.nodeValue = label;
+          pctEl.textContent = ready ? ' · Ready' : preparing ? ' · Final checks' : ` · ${n}/${total} fetched`;
+          bar.setAttribute('aria-label', preparing ? 'Preparing the 3D world' : ready ? 'World ready' : 'World asset files fetched');
+          bar.setAttribute('aria-valuemax', String(total));
+          bar.classList.toggle('crew-preparing', preparing);
+          if (preparing) bar.removeAttribute('aria-valuenow');
+          else bar.setAttribute('aria-valuenow', String(ready ? total : n));
+          fill.style.width = preparing ? '28%' : `${(ready ? 1 : n/total) * 100}%`;
+        }
+        function finish() {
+          if (doneFired) return;
+          doneFired = true;
+          clearTimeout(slowTimer); clearTimeout(probeTimeout); observer?.disconnect();
+          document.removeEventListener('visibilitychange', resetHeartbeatOnVisibility);
+          window.__twFinishLoad = () => {};
+          worker?.terminate(); worker = null; timeline?.stop();
+          updateStatus(); root.classList.add('done');
+          setTimeout(() => { root.remove(); window.__twLoaderOpaque = false; window.__twWakeWorld?.(); }, reduced ? 20 : isDebug ? 120 : 460);
+        }
         const slowTimer = setTimeout(() => {
           if (!doneFired && root.isConnected) {
             root.classList.add('slow');
             root.querySelector('.tw-loading__alt').textContent = 'Taking a while? Open Classic';
           }
         }, 14000);
-
-        // Deterministic single-frame preview mode (?loader_t=2.4 or ?loader_t=5.55&loader_filler=1)
+        const mainLoad = url => new Promise((resolve, reject) => {
+          const image = new Image(); image.decoding = 'async'; image.onload = () => resolve(image); image.onerror = reject; image.src = url;
+        });
+        const mainPainter = () => createCrewPainter(activeCanvas, isPhone, DPR, () => document.createElement('canvas'), mainLoad);
+        // Diagnostic snapshot mode remains deterministic, bypasses worker, and does not start the world.
         if (previewT !== null) {
           window.__twLoaderOpaque = true;
-          function drawPreview() {
-            trails.wren.length = trails.google.length = trails.claude.length = 0;
-            for (let k = 10; k >= 1; k--) {
-              const ts = Math.max(0, previewT - k * 0.04);
-              renderFrame(ts, previewFiller && ts > T_REQUIRED, null, null);
-            }
+          const painter = mainPainter();
+          const kick = () => {
+            const {renderFrame, T_REQUIRED, T_EXIT_DUR, clamp01} = painter;
+            painter.resetTrails();
+            for (let k = 10; k >= 1; k--) { const t = Math.max(0, previewT - k * 0.04); renderFrame(t, previewFiller && t > T_REQUIRED, null, null); }
             if (previewT > T_REQUIRED && !previewFiller) {
-              const startP = renderFrame(T_REQUIRED, false, null, null);
-              renderFrame(previewT, false, clamp01((previewT - T_REQUIRED) / T_EXIT_DUR), startP);
-            } else {
-              renderFrame(previewT, previewFiller && previewT > T_REQUIRED, null, null);
-            }
-          }
-          const kick = () => { drawPreview(); if (root.isConnected && (!imgBP.complete || !imgMap.complete || spritesLoaded < 3) && performance.now()-t0<5000) setTimeout(kick, 60); };
-          kick();
-          window.__twFinishLoad = () => {};
-          return;
+              const start = renderFrame(T_REQUIRED, false, null, null);
+              renderFrame(previewT, false, clamp01((previewT - T_REQUIRED) / T_EXIT_DUR), start);
+            } else renderFrame(previewT, previewFiller && previewT > T_REQUIRED, null, null);
+            if (!painter.assetsReady() && performance.timeOrigin + performance.now() - startEpoch < 5000) setTimeout(kick, 60);
+          };
+          kick(); window.__twFinishLoad = () => {}; return;
         }
-
-        // Instant static handoff for ?debug / ?stepped & prefers-reduced-motion
         if (isDebug || reduced) {
           window.__twLoaderOpaque = false;
-          const drawStatic = () => { renderFrame(T_REQUIRED, false, null, null); if (root.isConnected && (!imgMap.complete || spritesLoaded < 3) && performance.now()-t0<5000) setTimeout(drawStatic, 50); };
-          drawStatic();
-          setCaption('Building the islands', 95);
-          window.__twFinishLoad = () => {
-            if (doneFired) return;
-            doneFired = true;
-            clearTimeout(slowTimer);
-            observer?.disconnect();
-            setCaption('Islands ready', 100);
-            root.classList.add('done');
-            setTimeout(() => root.remove(), reduced ? 20 : 120);
-          };
-          return;
+          const painter = mainPainter();
+          const draw = () => { painter.renderFrame(painter.T_REQUIRED, false, null, null); if (root.isConnected && !painter.assetsReady() && performance.timeOrigin + performance.now() - startEpoch < 5000) setTimeout(draw, 50); };
+          draw(); updateStatus(); window.__twFinishLoad = () => { worldReady = true; finish(); }; return;
         }
 
-        // Locked 60fps canvas loop: Required build (0..4.65s) -> Optional filler patrol -> Blast-off exit (0.76s) -> Wake 3D world & cross-fade!
-        let lastPoses = null;
-        function tick(now) {
-          if (doneFired) return;
-          const elapsed = (now - t0) / 1000;
-
-          if (exitStartT === null) {
-            if (elapsed >= T_REQUIRED && worldReady) {
-              exitStartT = now;
-              exitStartPoses = lastPoses || renderFrame(elapsed, false, null, null);
-            } else {
-              const inFiller = elapsed >= T_REQUIRED && !worldReady;
-              lastPoses = renderFrame(elapsed, inFiller, null, null);
-              requestAnimationFrame(tick);
-              return;
-            }
-          }
-
-          const exitP = clamp01(((now - exitStartT) / 1000) / T_EXIT_DUR);
-          // The first rendered frame is already behind the loader; don't start
-          // the live loop until the crossfade ends, so GPU work never competes with the exit.
-          renderFrame(elapsed, false, exitP, exitStartPoses);
-          if (exitP < 1) {
-            requestAnimationFrame(tick);
-          } else {
-            doneFired = true;
-            clearTimeout(slowTimer);
-            observer?.disconnect();
-            root.classList.add('done');
-            setTimeout(() => { root.remove(); window.__twLoaderOpaque = false; window.__twWakeWorld?.(); }, 460);
-          }
+        function fallback(transferred = false) {
+          if (doneFired || timeline) return;
+          worker?.terminate(); worker = null; clearTimeout(probeTimeout);
+          if (transferred) { const replacement = activeCanvas.cloneNode(); activeCanvas.replaceWith(replacement); activeCanvas = replacement; }
+          root.dataset.crewRenderer = 'main';
+          const painter = mainPainter();
+          timeline = runCrewTimeline(painter, startEpoch, finish, () => {}, requestAnimationFrame);
+          if (worldReady) timeline.ready();
         }
-        requestAnimationFrame(tick);
-
-        window.__twFinishLoad = function () {
-          worldReady = true;
+        function startWorker() {
+          if (params.has('loader_main') || !window.Worker || !window.OffscreenCanvas || !canvas.transferControlToOffscreen) { fallback(); return; }
+          let transferred = false, blobURL;
+          try {
+            // Keep the worker source identical to the fallback painter; no extra script fetch.
+            const workerCode = `${createCrewPainter.toString()}\n${runCrewTimeline.toString()}\n` + `
+              let timeline, frames=0, gaps=[], last=0, lastPost=0;
+              self.onmessage = ({data}) => {
+                if (data.type === 'ready') { timeline?.ready(); return; }
+                if (data.type !== 'start') return;
+                try {
+                  const load = async path => {
+                    const response = await fetch(new URL(path, data.origin));
+                    if (!response.ok) throw Error('Failed intro image');
+                    return createImageBitmap(await response.blob());
+                  };
+                  const painter = createCrewPainter(data.canvas, data.isPhone, data.DPR, () => new OffscreenCanvas(1,1), load);
+                  const schedule = typeof self.requestAnimationFrame === 'function' ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), 33);
+                  timeline = runCrewTimeline(painter, data.startEpoch, () => self.postMessage({type:'finish'}), (now,phase) => {
+                    frames++; if(last) gaps.push(now-last); last=now;
+                    if (!lastPost || now-lastPost >= 250) {
+                      self.postMessage({type:'heartbeat',frames,phase,at:performance.timeOrigin+now,gaps:data.stats?gaps:undefined}); gaps=[];lastPost=now;
+                    }
+                  }, schedule);
+                } catch (error) { self.postMessage({type:'error'}); }
+              };
+            `;
+            blobURL = URL.createObjectURL(new Blob([workerCode],{type:'application/javascript'}));
+            worker = new Worker(blobURL);
+            worker.onmessage = ({data}) => {
+              if (doneFired || !worker) return;
+              if (data.type === 'heartbeat') {
+                lastHeartbeat = performance.now(); clearTimeout(probeTimeout); root.dataset.crewRenderer = 'worker';
+                root.dataset.crewPhase = data.phase;
+                if (params.has('loader_stats')) (window.__crewWorkerStats ||= []).push(data);
+              } else if (data.type === 'finish') finish();
+              else if (data.type === 'error') fallback(true);
+            };
+            worker.onerror = () => fallback(transferred);
+            const offscreen = canvas.transferControlToOffscreen(); transferred = true;
+            worker.postMessage({type:'start',canvas:offscreen,isPhone,DPR,origin:location.origin,startEpoch,stats:params.has('loader_stats')},[offscreen]);
+            probeTimeout = setTimeout(() => fallback(true), 3000);
+            if (worldReady) worker.postMessage({type:'ready'});
+          } catch (_) { fallback(transferred); }
+          finally { if (blobURL) URL.revokeObjectURL(blobURL); }
+        }
+        window.__twFinishLoad = () => {
+          worldReady = true; updateStatus();
+          if (worker) worker.postMessage({type:'ready'});
+          timeline?.ready();
         };
+        startWorker();
+        // Main only updates status; work on the map may block this thread but not the worker clock.
+        function statusTick(now) {
+          if (doneFired) return;
+          if (now-lastUI >= 250) { lastUI=now; updateStatus(); }
+          if (worker && !document.hidden && now-lastHeartbeat > 4000) fallback(true);
+          requestAnimationFrame(statusTick);
+        }
+        function resetHeartbeatOnVisibility() { if (!document.hidden) lastHeartbeat = performance.now(); }
+        document.addEventListener('visibilitychange', resetHeartbeatOnVisibility);
+        requestAnimationFrame(statusTick);
       })();
     </script>
     <script type="module" src="/assets/world/world.min.js"></script>
