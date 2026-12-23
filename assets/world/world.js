@@ -437,14 +437,16 @@ export function init(root) {
   addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
   addEventListener('keydown', unlockAudio, { once: true, passive: true });
 
+  const phone = innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
+  let curDpr = Math.min(devicePixelRatio, phone ? 1.35 : 1.5);
+  renderer.setPixelRatio(curDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   // Phones skip the live shadow map (style bible: baked light plus the owl's blob
-  // shadow on phones). It redrew every mesh a second time each frame, and the
-  // baked ground doesn't take live shadows anyway. Desktop keeps it for props.
-  const phone = innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
+  // shadow on phones). Desktop uses a tight 1024 shadow frustum focused on the
+  // active island in walk mode (and disables it in aerial map view).
   renderer.shadowMap.enabled = !phone; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !phone;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(TW.fog, 26, 70);
   const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
@@ -488,10 +490,10 @@ export function init(root) {
 
   scene.add(new THREE.HemisphereLight('#9fb2e8', '#2a2440', 1.1));
   const fill = new THREE.DirectionalLight('#a9b8ff', .55); fill.position.set(6, 10, 14); scene.add(fill);
-  const sun = new THREE.DirectionalLight('#ffb685', 1.6); sun.position.set(-14, 9, -10); sun.castShadow = true;
-  const sm = innerWidth < 700 ? 1024 : 2048; sun.shadow.mapSize.set(sm, sm);
-  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 2, far: 60 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
-  scene.add(sun);
+  const sun = new THREE.DirectionalLight('#ffb685', 1.6); sun.position.set(-14, 9, -10); sun.castShadow = !phone;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5, near: 4, far: 36 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
+  scene.add(sun); scene.add(sun.target);
 
   // Islands.
   const islets = [], bridges = [];
@@ -1239,8 +1241,10 @@ export function init(root) {
     }
     camera.position.copy(camPos);
   }
+  let viewW = innerWidth, viewH = innerHeight;
   function size() {
     const w = wrap.clientWidth, h = wrap.clientHeight;
+    viewW = w; viewH = h;
     renderer.setSize(w, h, false); if (fx) fx.setSize(w, h); camera.aspect = w / h;
     // Tall phone screens: keep at least about 30 degrees across, so the far
     // rings of an island are in view from where the owl lands (Evaluator r2:
@@ -1729,37 +1733,64 @@ export function init(root) {
     { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if (reduce.matches) { syncStatic(); ex.update(.016, 0, owl.position, mode === 'walk' ? cur : -1, mode === 'walk' && fly >= 1 && !airborne); }
-    // Labels follow their islands on screen.
-    const w = wrap.clientWidth, h = wrap.clientHeight;
+    // Focus desktop shadow frustum tightly on the active island (and update only on island switch or every 3rd moving frame).
+    if (!phone) {
+      const wantShadow = mode === 'walk' && cur >= 0;
+      if (sun.castShadow !== wantShadow) { sun.castShadow = wantShadow; renderer.shadowMap.enabled = wantShadow; if (wantShadow) renderer.shadowMap.needsUpdate = true; }
+      if (wantShadow) {
+        const ip = isles[cur].position;
+        const switched = sun._lastCur !== cur;
+        sun._lastCur = cur;
+        sun.target.position.set(ip.x, ip.y, ip.z);
+        sun.position.set(ip.x - 14, ip.y + 9, ip.z - 10);
+        sun.target.updateMatrixWorld();
+        const owlMoved = owl.position.distanceToSquared(sun._lastOwl || (sun._lastOwl = new THREE.Vector3(999, 0, 0))) > 1e-4;
+        if (switched || (owlMoved && ((sun._sTick = (sun._sTick || 0) + 1) % 3 === 0))) {
+          sun._lastOwl.copy(owl.position);
+          renderer.shadowMap.needsUpdate = true;
+        }
+      }
+    }
+    // Labels follow their islands on screen (skip DOM writes for hidden labels).
+    const w = viewW, h = viewH;
     isles.forEach((g, i) => {
+      const mayShow = mode === 'map' || (i !== cur && (mode !== 'walk' || i === hover || i === bridgeTo));
+      const lbl = labels[i];
+      if (!mayShow) {
+        if (lbl._op !== 0) { lbl._op = 0; lbl.style.opacity = '0'; }
+        return;
+      }
       v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? 4.6 : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
-      // Walking, only the island you're heading to gets its name over the scene (the one a sky bridge you're
-      // on leads to, or the one under the pointer); the map still names every island (Cell B, Dec 22,
-      // Wren's brief: labels for the active context, not neighbours through the scene).
-      const show = v.z < 1 && (mode === 'map' || (i !== cur && (mode !== 'walk' || i === hover || i === bridgeTo)));
-      labels[i].style.opacity = show ? (i === hover ? 1 : .85) : 0;
-      labels[i].style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
+      const show = v.z < 1;
+      const op = show ? (i === hover ? 1 : .85) : 0;
+      if (lbl._op !== op) { lbl._op = op; lbl.style.opacity = String(op); }
+      if (show) lbl.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
     if (fx) fx.render(); else renderer.render(scene, camera);
   }
+  const _prevV = new THREE.Vector3();
   function frame(dtO, skipDraw) {
     const fT0 = performance.now(); if (STATS && !skipDraw) renderer.info.reset();
     const dt = dtO !== undefined ? dtO : Math.min(clock.getDelta(), .05); if (dtO !== undefined) clock.elapsedTime += dtO;
     const t = clock.elapsedTime, k = 1 - Math.pow(.02, dt);
     focus.lerp(focusTo, k); dist += (distTo - dist) * k;
     let dy = yawTo - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * k;
+    const screenDue = t - lastScreen > .1;
     isles.forEach((g, i) => {
       const lift = i === hover && i !== cur ? .25 : 0;
       g.position.y += (g.userData.base + Math.sin(t * .6 + g.userData.phase) * .12 + lift - g.position.y) * (1 - Math.pow(.05, dt));
+      const activeIsle = mode === 'map' || i === cur;
       tick(g.userData.dress, t);
       const u = g.userData.dress.userData;
       if (u.gate) tick(u.gate, t);
       if (u.plant) tick(u.plant, t); if (u.fc) tick(u.fc, t); if (u.dp) tick(u.dp, t); if (u.pb) tick(u.pb, t);
-      if (u.ws) u.ws.userData.rings.forEach((r, j) => { const p = ((t * .6 + j / 3) % 1); r.scale.setScalar(.5 + p * 1.6); r.material.opacity = 1 - p; });
-      if (u.screens && t - lastScreen > .1) u.screens.forEach(s => s.userData.draw(t));
-      if (u.oak) u.oak.userData.arcade.material.emissiveIntensity = .6 + Math.sin(t * 6) * .25;
-      if (u.orb) { u.orb.rotation.y = t; u.orb.position.y = 1.85 + Math.sin(t * 2) * .05; }
-      if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
+      if (activeIsle) {
+        if (u.ws) u.ws.userData.rings.forEach((r, j) => { const p = ((t * .6 + j / 3) % 1); r.scale.setScalar(.5 + p * 1.6); r.material.opacity = 1 - p; });
+        if (u.screens && screenDue) u.screens.forEach(s => s.userData.draw(t));
+        if (u.oak) u.oak.userData.arcade.material.emissiveIntensity = .6 + Math.sin(t * 6) * .25;
+        if (u.orb) { u.orb.rotation.y = t; u.orb.position.y = 1.85 + Math.sin(t * 2) * .05; }
+        if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
+      }
     });
     tickProps(t); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
     farInterior();
@@ -1772,14 +1803,14 @@ export function init(root) {
       if (m.state === 1) {
         if (k2 < CR) st = { onGround: true };
         else { const f = k2 - CR, a = f * 2.0 + m.seed, r = 1.6 * Math.min(1, f);
-          const prev = m.o.position.clone();
+          _prevV.copy(m.o.position);
           m.o.position.set(m.home.x + Math.sin(a) * r, m.home.y + Math.min(f, 1.2) * 1.4, m.home.z + Math.cos(a) * r);
-          const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
+          const dx = m.o.position.x - _prevV.x, dz = m.o.position.z - _prevV.z; if (dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
           st = { onGround: false, flapping: f < 1.3 || (f % 1.7) < .55 };
           if (f > 4.5) { m.state = 2; m.t0 = t; m.from = m.o.position.clone(); } }
       } else if (m.state === 2) {
-        const e = Math.min(1, k2 / 1.4), prev = m.o.position.clone(); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
-        const dx = m.o.position.x - prev.x, dz = m.o.position.z - prev.z; if (e < .85 && dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
+        const e = Math.min(1, k2 / 1.4); _prevV.copy(m.o.position); m.o.position.lerpVectors(m.from, m.home, e * (2 - e));
+        const dx = m.o.position.x - _prevV.x, dz = m.o.position.z - _prevV.z; if (e < .85 && dx * dx + dz * dz > 1e-8) turnTo(m.o, Math.atan2(dx, dz), dt * 7);
         st = e >= 1 ? { onGround: true } : { onGround: false, flapping: e < .25, flare: e > .7 };
         if (e >= 1) { m.state = 0; m.landT = t; m.o.rotation.set(0, m.o.rotation.y, 0); }
       } else if (m.landT !== undefined && t - m.landT > .45) {
@@ -1803,8 +1834,8 @@ export function init(root) {
         cu.tail.rotation.z = cu.tail0.z + Math.cos(cu.tailPh * .5) * .08 * cu.w;
         cu.tail.rotation.x = cu.tail0.x + Math.sin(t * 1.3) * .12 * (1 - cu.w) + .06 * cu.w;
       } }
-    // Waterfall drops (skip when detached or hidden).
-    if (fall.parent && fall.visible) {
+    // Waterfall drops (skip off-island updates in walk mode when far from Oak/Workshop).
+    if (fall.parent && fall.visible && (mode === 'map' || cur === oakIdx || cur === wsI)) {
       fallSeeds.forEach(([s, ox, oz], j) => { const k2 = (s + t * .35) % 1; m4.compose(v.set(fallFrom.x + ox * .3 + k2 * .5, fallFrom.y - k2 * 5, fallFrom.z + oz), q.identity(), s1.set(1, 1 + k2 * 2, 1)); fall.setMatrixAt(j, m4); });
       fall.instanceMatrix.needsUpdate = true;
     }
@@ -1813,8 +1844,8 @@ export function init(root) {
     // (Animator r5: the comment above used to run on and comment out the rest of this line since merge 8942d16: tinker(), so no ring pickup, crow or geese; blobTick; flies; stream levels; lastScreen, so screens redrew every frame)
     for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; }
     if (ws && ws.shedGlow) { ws.shedGlow.visible = !wasInShed && cur === wsI; if (ws.shedGlow.visible) ws.shedGlow.material.opacity = .56 + Math.sin(t * 1.9) * .12; }
-    if (ws && ws.shedIn && cur === wsI && t - lastScreen > .1) ws.shedIn.userData.drawScope(t);
-    if (t - lastScreen > .1) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    if (ws && ws.shedIn && cur === wsI && screenDue) ws.shedIn.userData.drawScope(t);
+    if (screenDue) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
     owlPush.value.copy(owl.position);
     if (catIsle) catPush.value.copy(catV);
     tickPuffs(dt); audio.setInterior(wasInOak || wasInShed); audio.setFlying(fly < 1 || airborne); audio.tick(t);
@@ -1931,21 +1962,42 @@ export function init(root) {
       if (L.length > 600) L.shift(); }
   }
   // Test hook for the studio's QA scripts (?debug only).
-  if (/[?&]debug\b/.test(location.search)) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  const DEBUG_MODE = /[?&]debug\b/.test(location.search);
+  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
-  let visible = true, raf = 0;
+  let visible = true, raf = 0, warmed = false;
+  let perfN = 0, perfSum = 0, perfLast = performance.now();
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(wrap);
   // ?debug&warp: QA on slow software-rendered browsers runs the simulation in
   // real time with several small steps per drawn frame.
   const WARP = /[?&]warp\b/.test(location.search); let lastNow = performance.now();
-  // ?animlog&fixed (Evaluator r2): the world advances in fixed 1/30 s steps,
-  // as many as the real time that passed (at most 1 s a frame), and every step
-  // is logged, so timings read in world seconds at 30 log frames a second
-  // however slow the renderer is.
-  // ?debug&stepped: the world stands still until a test calls __world.step(n), so frame strips show every beat however slow the screenshots are.
-  const STEPPED = /[?&]debug\b/.test(location.search) && /[?&]stepped\b/.test(location.search);
-  const loop = () => { if (visible && !document.hidden && !STEPPED) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
+  const STEPPED = DEBUG_MODE && /[?&]stepped\b/.test(location.search);
+  window.__twWakeWorld = () => { lastNow = performance.now(); clock.getDelta(); if (!STEPPED && !reduce.matches) frame(1 / 60, false); };
+  const loop = () => {
+    if (visible && !document.hidden && !STEPPED) {
+      // While the opaque loading screen is playing on top, warm shaders asynchronously without blocking the 60fps loader canvas!
+      if (window.__twLoaderOpaque && !FIXED) {
+        if (!warmed) { warmed = true; if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); }
+      } else if (FIXED) {
+        const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1);
+      } else if (WARP) {
+        const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1);
+      } else {
+        const now = performance.now(), frameGap = now - perfLast; perfLast = now;
+        frame();
+        // Gentle adaptive DPR governor in live mode: if sustained frame gap exceeds 28ms (<36fps) over 45 frames, step DPR down toward 1.0
+        if (!DEBUG_MODE && curDpr > 1 && frameGap < 250) {
+          perfSum += frameGap; perfN++;
+          if (perfN >= 45) {
+            if (perfSum / perfN > 28) { curDpr = Math.max(1, +(curDpr - .2).toFixed(2)); renderer.setPixelRatio(curDpr); size(); }
+            perfN = 0; perfSum = 0;
+          }
+        }
+      }
+    }
+    raf = requestAnimationFrame(loop);
+  };
   if (reduce.matches) draw(); else loop();
   reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
 }
