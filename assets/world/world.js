@@ -15,7 +15,8 @@ import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp
 import { createOwlAnim, turnstiles, turnstileAngle } from './anim.js';
 import { heroPose } from './owl.js'; // hero pose at the data arrival spot (C&P 09:45)
 import { createExhibits, EXHIBITS } from './exhibits.js';
-import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META, triggerAiSwarm, cycleRokuChannel } from './props.js';
+import { RELAY_STEP, RELAY_LEAD, RELAY_DURATION } from './ai-arrival.js';
+import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META, triggerAiSwarm, wakeSignalLoom, cycleRokuChannel } from './props.js';
 import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, owlPush, catPush, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths, twCloud, twShed, cityTree, cityLanes, buildSkyBridges, buildSunShafts, buildShedInterior, buildFocalPlinths, featherShadowTex } from './twilight.js';
 import { createAudio } from './audio.js';
@@ -334,14 +335,12 @@ function dress(def) {
   } else if (id === 'ai') {
     const aiS = LAYOUT2 ? FOOTPRINT_SPREAD.ai : 1;
     g.userData.aiScale = aiS;
-    const lanes = cityLanes(r * .85, [.65, 2.49, -2.49, -.65]);
-    lanes.position.y = .004;
-    g.add(lanes);
-    for (const [tx, tz] of [[0, -1.68 * aiS], [-1.62 * aiS, 1.15 * aiS]]) {
+    // The Signal Loom courtyard supplies its own quiet mineral paths.
+    for (const [tx, tz] of [[0.28 * aiS, -1.78 * aiS], [-1.70 * aiS, 1.25 * aiS]]) {
       const tr = cityTree(.44); tr.position.set(tx, 0, tz); tr.traverse(o => { if (o.isMesh) o.castShadow = false; }); g.add(tr);
     }
     const l = twLantern(true); l.position.set(1.48 * aiS, 0, 1.18 * aiS); g.add(l);
-    perch.set(0, 0, 1.32);
+    perch.set(-1.62 * aiS, 0, -.10 * aiS);
   } else if (id === 'oak') {
     const o = oak(); o.position.set(0, 0, -.2); g.add(o); g.userData.oak = o;
     perch.set(0, 0, 1.95); // outside the hollow oak's door
@@ -504,7 +503,17 @@ export function init(root) {
       : def.id === 'workshop' ? { clear: [...clearings('workshop').map(([x, z]) => [x, z, .5]), [-.6, -.5, .82], [.45 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .2 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .75], [-1.52 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), -.02 * (LAYOUT2 ? FOOTPRINT_SPREAD.workshop : 1), .5], [-.45, .6, .45]], lawn: 'half' } // tinker island: grass off the shed interior, project rings, desk and perch
       : def.id === 'data' ? { lanes: ISLANDS.filter(d => d !== def && d.id !== 'oak').map(d => Math.atan2(d.pos[2] - def.pos[2], d.pos[0] - def.pos[0])) } : {}; // cyan light lanes toward the next stops (AI, tinkering, career); the oak lane ran into the towers (review 13)
     const base = islandBase(def.r, i, def.id === 'data' ? 'city' : 'grass', LAYOUT2 ? { ...opts, footprint: a => outlineAt(def, a) } : opts); grp.add(base); // Env a2ca6c1: turf, lip, soil band, underside, grass and plaza follow the footprint
-    if (def.id !== 'data') { const gf = grassField(def.r * .9, def.id === 'about' ? 260 : def.id === 'ai' ? 280 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, 0, def.r, def.id === 'about' ? .35 : def.id === 'ai' || def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0); gf.userData.grass = true; grp.add(gf); } // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
+    if (def.id !== 'data') { const gf = grassField(def.r * .9, def.id === 'about' ? 260 : def.id === 'ai' ? 280 : def.id === 'workshop' ? 420 : 650, base.userData.grassAvoid, 0, def.r, def.id === 'about' ? .35 : def.id === 'ai' || def.id === 'workshop' ? .65 : 1, def.id === 'about' ? 1.6 : 0); if(def.id==='ai'){
+      // Preserve the original seeded grass generation (and therefore
+      // every later island's random sequence). Thin only this instance
+      // buffer, leaving its dirt and gravel bedding intact.
+      const m=new THREE.Matrix4(),c=new THREE.Color(),pos=new THREE.Vector3();let keep=0;const S=LAYOUT2?FOOTPRINT_SPREAD.ai:1;
+      for(let j=0;j<gf.count;j++){gf.getMatrixAt(j,m);pos.setFromMatrixPosition(m);
+        if(Math.hypot(pos.x,pos.z)<1.48*S||Math.hypot(pos.x+1.62*S,pos.z+.1*S)<.42||j%2===0)continue;
+        if(gf.instanceColor){gf.getColorAt(j,c);gf.setColorAt(keep,c);}gf.setMatrixAt(keep++,m);
+      }
+      gf.count=keep;gf.instanceMatrix.needsUpdate=true;if(gf.instanceColor)gf.instanceColor.needsUpdate=true;
+    } gf.userData.grass = true; grp.add(gf); } // career clumps lifted further (Tech Art 05:18: career should lead in brightness) // career island: a short open lawn (review 14)
     const { g, perch } = dress(def); grp.add(g);
     grp.userData = { def, i, dress: g, perch, base: def.pos[1], phase: i * 1.3 };
     scene.add(grp);
@@ -863,12 +872,15 @@ export function init(root) {
   };
   function renderCard(i) {
     const d = ISLANDS[i];
+    wrap.classList.toggle('ai-island',d.id==='ai');
     where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on'); fillWhere(d);
-    card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span><span class="tw-card__teaser">${guideTeaser[d.id] || ''}</span><span class="tw-card__label">Show project overview</span></button><div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
+    card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span><span class="tw-card__teaser">${guideTeaser[d.id] || ''}</span><span class="tw-card__label">Show project overview</span></button>${d.id === 'ai' ? '<div class="tw-relay"><button class="tw-relay__button" type="button">Send a signal <span aria-hidden="true">↗</span></button><span class="tw-relay__caption" aria-live="polite">Four projects, one illustrated signal path.</span></div>' : ''}<div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
     card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
+    const relayButton = card.querySelector('.tw-relay__button');
+    if(relayButton) relayButton.addEventListener('click', () => dispatchRelay());
     card.scrollTop = 0;
     list.querySelectorAll('button').forEach((b, j) => b.toggleAttribute('aria-current', j === i));
     list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
@@ -1008,10 +1020,11 @@ export function init(root) {
       // On the data island, a slightly wider lens position shows the actual skyline
       // and leaves breathing room around the owl. Other close/interior views unchanged.
       const dataView = cur >= 0 && ISLANDS[cur].id === 'data';
+      const aiView = cur >= 0 && ISLANDS[cur].id === 'ai';
       const inRoom = inOak || inShed;
-      const baseD = inShed ? 2.55 : inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : 7) : (dataView ? 8.15 : 6.2));
+      const baseD = inShed ? 2.55 : inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : 7) : (dataView ? 8.15 : 6.2));
       const d = baseD * (1 + arrEase * .46) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = inShed ? .38 : dataView ? 1.04 : .45;
+      const eyeY = inShed ? .38 : dataView ? 1.04 : aiView ? .80 : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1260,7 +1273,7 @@ export function init(root) {
     if (i === cur) return;
     const prev = cur; cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
-    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; }
+    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} }
     else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .02; anim.crouch(); launchT = -1; audio.playTravel(); }
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
@@ -1574,7 +1587,7 @@ export function init(root) {
     } else if (!now && onBridge && here.isle >= 0) {
       onBridge = false; audio.playBridge(false);
       emit('bridge-exit', { to: ISLANDS[here.isle].id, back: here.isle === bridgeFrom });
-      if (here.isle !== bridgeFrom) { if (ISLANDS[here.isle].id === 'about') careerArrival(); else toastSay(`Welcome to ${ISLANDS[here.isle].label}`); }
+      if (here.isle !== bridgeFrom) { if (ISLANDS[here.isle].id === 'about') careerArrival(); else toastSay(`Welcome to ${ISLANDS[here.isle].label}`); if(ISLANDS[here.isle].id==='ai')wakeSignalLoom(t,reduce.matches); }
       bridgeTo = -1; bridgeFrom = -1;
     }
   }
@@ -1626,7 +1639,32 @@ export function init(root) {
     const xh = pickExhibit();
     canvas.style.cursor = xh || (hover >= 0 && hover !== cur) ? 'pointer' : 'grab';
   });
-  let swarmBusy = -1;
+  const relayStops = ['software-factory','learning-labs','lighthouse','quack-query'];
+  const relayNames = ['Software Factory','Learning-X labs','Lighthouse','Quack Query'];
+  const relayDetails = ['AI crews build software','Hands-on engineering labs','Local answers with citations','Plain English to read-only SQL'];
+  let relayStart=-100, relayPhase=-2;
+  function updateRelayGuide(t) {
+    const b=card.querySelector('.tw-relay__button'),caption=card.querySelector('.tw-relay__caption');
+    if(!b||!caption)return;
+    const age=t-relayStart,active=age>=0&&age<RELAY_DURATION;
+    const phase=active?(reduce.matches?4:Math.min(4,Math.max(0,Math.floor((age-RELAY_LEAD)/RELAY_STEP)+1))):age>=RELAY_DURATION&&relayStart>=0?5:-1;
+    b.disabled=(active&&!reduce.matches)||fly<1;
+    if(phase===relayPhase&&caption.dataset.phase===String(phase))return;
+    relayPhase=phase;caption.dataset.phase=String(phase);
+    const activeStop=phase>0&&phase<=4&&!reduce.matches?ex.list.find(e=>e.id===relayStops[phase-1]):null;
+    if(activeStop){ex.cue(activeStop,RELAY_STEP);const title=document.createElement('b');title.textContent=phase+'/4 · '+relayNames[phase-1];const detail=document.createElement('span');detail.textContent=relayDetails[phase-1];caption.replaceChildren(title,detail);}
+    else if(active&&reduce.matches)caption.textContent='All four stations illuminated.';
+    else if(active)caption.textContent='The loom is sending a signal…';
+    else if(phase===5)caption.textContent='Four stations lit. Explore any project.';
+    else caption.textContent='Four projects, one illustrated signal path.';
+    b.firstChild.nodeValue=phase===5?'Send again ':'Send a signal ';
+  }
+  function dispatchRelay() {
+    if(cur<0 || ISLANDS[cur].id!=='ai' || fly<1 || (!reduce.matches&&clock.elapsedTime-relayStart<RELAY_DURATION))return;
+    relayStart=clock.elapsedTime;relayPhase=-2;triggerAiSwarm(relayStart,reduce.matches);
+    audio.playToy('swarm');emit('toy',{id:'ai-swarm'});updateRelayGuide(relayStart);
+    if(reduce.matches){tickProps(relayStart,true);draw();}
+  }
   let lastDrag = 0; canvas.addEventListener('pointercancel', () => { dragNow = false; });
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
@@ -1663,7 +1701,7 @@ export function init(root) {
     if (o && o.userData.oakEgg) { const oakG = isles.find(g => g.userData.def.id === 'oak').userData.dress.userData.oak; if (oakG.userData.egg && !oakG.userData.egg.parent) oakG.add(oakG.userData.egg); oakG.userData.egg.visible = true; audio.playPickup(); say('An egg in the oak! On the real site, the egg hunt starts in a SQL source.'); if (reduce.matches) draw(); return; }
     if (o && o.userData.toy) {
       const toy = o.userData.toy;
-      if (toy === 'swarm') { if (clock.elapsedTime < swarmBusy) return; swarmBusy = clock.elapsedTime + 3.5; triggerAiSwarm(clock.elapsedTime); /* one dispatch at a time, so the payoff reads (Cell B, Dec 22) */ audio.playToy('swarm'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone().add(new THREE.Vector3(0, .35, 0)), '#7fd6ef', 32)); emit('toy', { id: 'ai-swarm' }); say('Agent swarm dispatched across AI & agents!'); return; }
+      if (toy === 'swarm') { dispatchRelay(); return; }
       if (toy === 'roku') { const cmd = cycleRokuChannel(); audio.playToy('roku'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone().add(new THREE.Vector3(0, .25, 0)), '#9fe6f7', 24)); emit('toy', { id: 'roku-ecp', cmd }); say(cmd ? `Roku ECP: ${cmd}` : 'Roku ECP command sent!'); return; }
       if (toy === 'scope' && ws && ws.shedIn && ws.shedIn.userData.cycleScope) { const modeLbl = ws.shedIn.userData.cycleScope(); ws.shedIn.userData.drawScope(clock.elapsedTime); audio.playToy('roku'); if (!reduce.matches) bursts.push(burst(scene, h.point.clone(), '#7fd6ef', 20)); emit('toy', { id: 'shed-scope', mode: modeLbl }); say(`Oscilloscope channel: ${modeLbl}`); return; }
     }
@@ -1761,7 +1799,7 @@ export function init(root) {
       if (u.orb) { u.orb.rotation.y = t; u.orb.position.y = 1.85 + Math.sin(t * 2) * .05; }
       if (u.flag) { const p = u.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j); p.setZ(j, Math.sin(x * 9 - t * 5) * .04 * (x + .23)); } p.needsUpdate = true; }
     });
-    tickProps(t); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
+    tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
     farInterior();
     turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
@@ -1840,6 +1878,7 @@ export function init(root) {
       if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
         if (Math.hypot(owl.position.x - cx, owl.position.z - cz) > .4) camSwing = Math.atan2(owl.position.x - cx, owl.position.z - cz); } }
       if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'about') careerArrival();
+      if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'ai') {wakeSignalLoom(t,reduce.matches);if(!keys.size&&!dragNow)camSwing = -Math.PI*.52;}
       if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
       walk(dt, t);
@@ -1858,6 +1897,7 @@ export function init(root) {
       if (!target && route.length) target = route.shift();
       else if (d < .12 || !target || (d < .45 && catAt.i === cur && Math.hypot(pendingEx.world.x - catAt.x, pendingEx.world.z - catAt.z) < .32)) { const e = pendingEx; /* the cat can stop on a ring (it pauses for the owl): next to it counts as there */ route = []; pendingEx = null; target = null; emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
     }
+    if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(t);
     ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
     let lookEx = ex.nearest;
     if (!lookEx && mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {
@@ -1947,5 +1987,5 @@ export function init(root) {
   const STEPPED = /[?&]debug\b/.test(location.search) && /[?&]stepped\b/.test(location.search);
   const loop = () => { if (visible && !document.hidden && !STEPPED) { if (FIXED) { const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); } else if (WARP) { const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1); } else frame(); } raf = requestAnimationFrame(loop); };
   if (reduce.matches) draw(); else loop();
-  reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else draw(); });
+  reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else {tickProps(clock.elapsedTime,true);if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(clock.elapsedTime);draw();} });
 }

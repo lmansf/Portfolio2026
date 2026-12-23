@@ -14,6 +14,7 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
 import { model } from './models.js';
 import { LOOK } from './look.js';
+import { signalLoom, relayGateway, signalCourtyard, makeRelay, RELAY_DURATION, RELAY_LEAD, RELAY_STEP, RELAY_TRAVEL } from './ai-arrival.js';
 import { addLighthouseBeacon } from './model-detail-ai-lighthouse.js';
 import { EXHIBITS } from './exhibits.js';
 import { reinforceBillboard } from './city-billboard-detail.js';
@@ -599,9 +600,29 @@ export function drone() {
 }
 const AI_ANIM = { orb: null, ringA: null, ringB: null, beacon: null, holo: null, swarmUntil: 0, swarmDrones: [] };
 let rokuCycle = null;
-export function triggerAiSwarm(now = 0) { AI_ANIM.swarmUntil = Math.max(AI_ANIM.swarmUntil, now + 6.5); }
+export function triggerAiSwarm(now = 0, reduced = false) { AI_ANIM.swarmUntil = now + RELAY_DURATION;AI_ANIM.relayStart=now; AI_ANIM.relay?.run(now,reduced); }
+export function wakeSignalLoom(t,reduced=false) { if(!reduced)AI_ANIM.wakeAt=t; }
 export function cycleRokuChannel() { return rokuCycle ? rokuCycle() : null; }
-export function tickProps(t) {
+export function tickProps(t, reduced = false) {
+  AI_ANIM.relay?.update(t,reduced);
+  const relayAge=t-(AI_ANIM.relayStart??-100);
+  const stationEnergy=i=>{
+    if(relayAge<0||relayAge>=RELAY_DURATION)return 0;
+    if(reduced)return .30;
+    const elapsed=relayAge-RELAY_LEAD-i*RELAY_STEP-RELAY_TRAVEL;
+    return elapsed<0?0:.19+.72*Math.exp(-elapsed*3.6);
+  };
+  for(const [i,scr,base] of AI_ANIM.relayScreens||[])scr.material.color.setScalar(base+stationEnergy(i)*.62);
+
+  const wakeAge=t-(AI_ANIM.wakeAt??-100),waking=!reduced&&wakeAge>=0&&wakeAge<1.55,wakeP=waking?wakeAge/1.55:1;
+  if(AI_ANIM.wake){const w=AI_ANIM.wake;w.visible=waking;w.scale.setScalar(.34+.30*(1-Math.pow(1-wakeP,2)));w.material.opacity=waking?.52*Math.sin(wakeP*Math.PI):0;}
+  if(AI_ANIM.lens){
+    const active=t<AI_ANIM.swarmUntil, energy=waking?Math.sin(wakeP*Math.PI):0;
+    AI_ANIM.lens.material.emissiveIntensity=active?.90:.38+.38*energy;
+    AI_ANIM.lens.position.y=.74+.035*energy;AI_ANIM.orbit.position.y=AI_ANIM.lens.position.y;
+    if(!reduced){AI_ANIM.lens.rotation.y=t*.25;AI_ANIM.orbit.rotation.z=.35+Math.sin(t*.55)*.18+.3*energy;}
+    else{AI_ANIM.lens.rotation.y=0;AI_ANIM.orbit.rotation.z=.35;}
+  }
   const boost = t < AI_ANIM.swarmUntil ? Math.min(1, (AI_ANIM.swarmUntil - t) / 1.2) : 0;
   for (const d of DRONES) {
     const f = d.userData.flight, isAi = d.name === 'AiAgentDrone';
@@ -632,7 +653,7 @@ export function tickProps(t) {
   if (AI_ANIM.ringA) { AI_ANIM.ringA.rotation.y = t * .95 * (1 + boost * 2.2); AI_ANIM.ringA.rotation.z = Math.sin(t * .7) * .25; }
   if (AI_ANIM.ringB) { AI_ANIM.ringB.rotation.y = -t * .68 * (1 + boost * 2.0); AI_ANIM.ringB.rotation.x = -.58 + Math.cos(t * .6) * .22; }
   if (AI_ANIM.beacon) {
-    const p = .86 + Math.sin(t * 2.2) * .14 + boost * .18;
+    const p = .86 + (reduced?0:Math.sin(t * 2.2) * .14) + stationEnergy(2) * .45;
     AI_ANIM.beacon.scale.set(p, 1, p);
   }
   // Research hub table: the little five-island plan turns slowly; a swarm lifts and spins it (restrained, no new lights).
@@ -929,17 +950,17 @@ export function dressProps(id, g) {
     // + 4 bespoke sculpted stations (Software Factory, Educational Material, Quack Query, Lighthouse) + agent drone.
     const S = u.aiScale || 1;
     const screens = [];
+    AI_ANIM.relayScreens=[];
     const BG = '#1d1424', DEEP = '#2c2844', SLATE = '#3d3858', CYAN = '#7fd6ef', ICE = '#c9f4ff', AMBER = '#ffb347', CREAM = '#ffe2a3', SAGE = '#6fb39a';
     const face = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 
     // 0. Centerpiece Neural Orrery Archway at back-center [0, 0, -1.58] facing arrival perch (+Z)
-    const arch = prop('AiCoreArch');
+    const arch = relayGateway();
     if (arch) {
       arch.position.set(0, 0, -1.58 * S);
       arch.rotation.y = 0;
       arch.scale.setScalar(.96);
       arch.name = 'AiCoreArch';
-      arch.userData.colliders = [[-.44, 0, .24], [.44, 0, .24], [0, -.05, .36]];
       arch.userData.toy = 'swarm';
       AI_ANIM.orb = find(arch, 'AiCoreOrb');
       AI_ANIM.ringA = find(arch, 'AiCoreRingA');
@@ -954,8 +975,8 @@ export function dressProps(id, g) {
     // 1. Software Factory (bespoke triple-monitor command desk + glowing orchestrator server spire behind [-.85, -.62])
     const fac = prop('AiFactoryStation') || posCorner();
     if (fac) {
-      const fx = -1.36 * S, fz = -1.04 * S;
-      fac.position.set(fx, 0, fz); fac.rotation.y = face(fx, fz, -.85 * S, -.62 * S); fac.scale.setScalar(.78);
+      const fx = -1.05 * S, fz = -1.42 * S;
+      fac.position.set(fx, 0, fz); fac.rotation.y = -.56; fac.scale.setScalar(.78);
       fac.name = 'AiFactoryStation';
       fac.userData.colliders = [[-.28, 0, .18], [.16, 0, .18], [.44, -.06, .16]];
       fac.userData.toy = 'swarm';
@@ -974,7 +995,7 @@ export function dressProps(id, g) {
             x.fillStyle = BG; x.font = '700 9px "JetBrains Mono", monospace'; x.fillText(nm, 16, y + 11);
           });
         });
-        setScreen(fScr, tex); fScr.material.color.setScalar(.9);
+        setScreen(fScr, tex); fScr.material.color.setScalar(.9); AI_ANIM.relayScreens.push([0,fScr,.9]);
       }
       if (!ROOTS.AiFactoryStation) addSoftwareFactoryGantry(fac);
       g.add(fac);
@@ -1000,7 +1021,7 @@ export function dressProps(id, g) {
             x.fillStyle = '#efe4cc'; x.font = '600 10px "JetBrains Mono", monospace'; x.fillText(nm, 28, y + 11);
           });
         });
-        setScreen(eScr, tex); eScr.material.color.setScalar(.9);
+        setScreen(eScr, tex); eScr.material.color.setScalar(.9); AI_ANIM.relayScreens.push([1,eScr,.9]);
       }
       g.add(edu);
     }
@@ -1008,14 +1029,14 @@ export function dressProps(id, g) {
     // 3. Quack Query (bespoke DuckDB SQL analytics console + golden duck figurine behind [-.92, .62])
     const quack = prop('AiQuackStation') || esportsCorner();
     if (quack) {
-      const qx = -1.48 * S, qz = .42 * S;
-      quack.position.set(qx, 0, qz); quack.rotation.y = face(qx, qz, -.92 * S, .62 * S); quack.scale.setScalar(.84);
+      const qx = -1.01 * S, qz = 1.43 * S;
+      quack.position.set(qx, 0, qz); quack.rotation.y = -2.53; quack.scale.setScalar(.84);
       quack.name = 'AiQuackStation';
       quack.userData.colliders = [[-.28, 0, .18], [.24, 0, .18]];
       const sqlTex = twScreen('sql', 256, 160);
       screens.push(sqlTex);
       const qScr = find(quack, 'AiQuackScreen') || (quack.userData.screens && quack.userData.screens.find(m => /EsportsCornerScreen$/.test(m.name)));
-      if (qScr) { setScreen(qScr, sqlTex); qScr.material.color.setScalar(.92); }
+      if (qScr) { setScreen(qScr, sqlTex); qScr.material.color.setScalar(.92); AI_ANIM.relayScreens.push([3,qScr,.92]); }
       g.add(quack);
     }
 
@@ -1046,27 +1067,17 @@ export function dressProps(id, g) {
           x.fillStyle = ICE; x.font = '700 12px "Schibsted Grotesk", sans-serif'; x.fillText('LIGHTHOUSE', 12, 24);
           x.fillStyle = CYAN; x.font = '600 9px "JetBrains Mono", monospace'; x.fillText('LOCAL CITATIONS', 12, h2 - 12);
         });
-        setScreen(lScr, tex); lScr.material.color.setScalar(.9);
+        setScreen(lScr, tex); lScr.material.color.setScalar(.9); AI_ANIM.relayScreens.push([2,lScr,.9]);
       }
       if (!ROOTS.AiLighthouseStation) addLighthouseBeacon(lh);
       g.add(lh);
     }
 
-    // 5. Research hub at the dais centre (stands on the dais top, y .103; twilight.js makeAiDais).
-    const hub = aiResearchHub(); hub.position.set(0, .103, 0); g.add(hub); u.aiHub = hub;
-
-    // Circling autonomous agent drone above the AI courtyard (+ 2 swarm scouts shown when Arch toy is triggered!)
-    const dr = drone();
-    if (dr) {
-      dr.name = 'AiAgentDrone';
-      dr.userData.flight = { cx: 0, cz: -.08, rx: .95 * S, rz: .62 * S, y: 1.48, lap: 11 };
-      g.add(dr); u.aiDrone = dr; DRONES.push(dr);
-    }
-    AI_ANIM.swarmDrones = [];
-    for (let k = 0; k < 2; k++) {
-      const sd = drone();
-      if (sd) { sd.name = 'AiSwarmScout' + k; sd.visible = false; sd.scale.setScalar(.82); g.add(sd); AI_ANIM.swarmDrones.push(sd); }
-    }
+    // The signal loom replaces the decorative swarm with a legible relay.
+    const hub=signalLoom();hub.position.set(0,.103,0);g.add(hub);u.aiHub=hub;
+    const courtyard=signalCourtyard(S);g.add(courtyard);
+    AI_ANIM.lens=hub.userData.lens;AI_ANIM.orbit=hub.userData.orbit;AI_ANIM.wake=hub.userData.wake;
+    AI_ANIM.relay=makeRelay(S);g.add(AI_ANIM.relay.group);
     tickProps(0);
     if (screens.length) u.screens = screens;
     mergeAcross(g, [arch, fac, edu, quack, lh], 'AiIslandStatic');
