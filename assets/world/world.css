@@ -267,3 +267,23 @@ body.world{margin:0;overflow:hidden}
 }
 /* Career arrival cue (Cell B, Dec 22): the first stop's name tag gets an accent outline; no motion. */
 .tw-extag.cue{outline:2px solid #ffd27a;outline-offset:2px}
+
+/* Signal Loom: single, quiet control within the existing AI island guide. */
+.tw-relay{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px;margin-top:10px;padding-top:9px;border-top:1px solid #73678566}
+.tw .tw-relay__button{color:#29253a;background:#ead2a3;border:1px solid #fbebcc;border-radius:9px;padding:8px 11px;min-height:44px;font:700 12px/1.2 "Schibsted Grotesk",sans-serif;cursor:pointer;text-align:left;white-space:nowrap}
+.tw .tw-relay__button span{padding-left:3px}
+.tw .tw-relay__button:hover{background:#fff0cb}
+.tw-relay__caption{font:500 12px/1.35 "Schibsted Grotesk",sans-serif;color:#dfd5e5}
+@media(max-width:760px){.tw-relay{margin-top:7px;padding-top:7px;gap:8px}.tw-relay__caption{font-size:11px}}
+
+.tw .tw-relay__button:disabled{cursor:default;opacity:.76}
+
+.tw-relay__caption b,.tw-relay__caption span{display:block}
+.tw-relay__caption b{color:#f6ead4;font-weight:700}
+.tw-relay__caption span{margin-top:2px;color:#d3c7da}
+@media(max-width:760px){
+  .tw.ai-island .tw-id span{display:none}
+  .tw.ai-island .tw-where,.tw.ai-island .tw-where.on{top:80px}
+  .tw.ai-island .tw-coach,.tw.ai-island .tw-coach.ex{top:132px}
+  .tw.ai-island .tw-card:not(.open) .tw-card__teaser{display:none}
+}

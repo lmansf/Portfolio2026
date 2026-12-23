@@ -103,7 +103,7 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   // Off with ?nobloom (QA before/after) or without float render targets.
   if (/[?&]nobloom\b/.test(location.search) || !renderer.capabilities.isWebGL2) return null;
   const size = renderer.getSize(new THREE.Vector2());
-  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: phone ? 0 : 4 });
+  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: phone ? 0 : 2 });
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   // The glow is drawn at half (phone: a third) resolution; it's a blur anyway.
@@ -113,19 +113,24 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   let grade = null;
   if (!/[?&]nograde\b/.test(location.search)) { grade = new ShaderPass(GradeShader); composer.addPass(grade); }
   const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, edge: .12, knee: 0, fog: 1, sky: [1, 1, 1], tint: [1, 1, 1], glow: 1 }, glow0 = bloom.strength, kit = { sky: undefined, lamp: /[?&]nolamp\b/.test(location.search), owl: /[?&]noowlrim\b/.test(location.search) ? false : undefined }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
-  let halo = null; if (grade && !/[?&]nohalo\b/.test(location.search)) { halo = new ShaderPass(HaloShader); halo.enabled = false; composer.addPass(halo); }
+  let halo = null; if (grade && !phone && !/[?&]nohalo\b/.test(location.search)) { halo = new ShaderPass(HaloShader); halo.enabled = false; composer.addPass(halo); }
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
+  let economy = false;
+  const _t = { gain: [0, 0, 0], mix: 0, sat: 0, edge: 0, knee: 0, fog: 0, sky: [0, 0, 0], tint: [0, 0, 0], glow: 0 };
   return {
     bloom,
+    prepare() { if (mood) { if (kit.sky === undefined) kit.sky = skyPatch(scene); if (!kit.lamp) kit.lamp = lampKit(scene); if (kit.owl === undefined || kit.owl === null) kit.owl = owlKit(scene); } },
+    setEconomy(value) { economy = value; },
     render() {
       if (!kit.wrap) kit.wrap = (renderer.domElement && renderer.domElement.closest('.tw')) || document.querySelector('.tw');
       const inMap = kit.wrap && kit.wrap.dataset.mode ? kit.wrap.dataset.mode === 'map' : (() => { if (!kit.mapBtn) kit.mapBtn = document.querySelector('.tw [aria-pressed]'); return !!(kit.mapBtn && kit.mapBtn.getAttribute('aria-pressed') === 'true'); })();
       if (mood) {
-        const { w, sum } = moodWeights(scene, camera, isles), t = { gain: [0, 0, 0], mix: 0, sat: 0, edge: 0, knee: 0, fog: 0, sky: [0, 0, 0], tint: [0, 0, 0], glow: 0 };
-        const base = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat }, tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
-        for (const [id, k] of Object.entries(w)) { const m = MOODS[id], a = k / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.edge += (m.edge || .12) * a; t.knee += (m.knee || 0) * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; for (let i = 0; i < 3; i++) t.tint[i] += (m.tint ? m.tint[i] : 1) * a; t.glow += (m.glow || 1) * a; }
+        const { w, sum } = moodWeights(scene, camera, isles), t = _t;
+        t.gain[0] = t.gain[1] = t.gain[2] = t.mix = t.sat = t.edge = t.knee = t.fog = t.sky[0] = t.sky[1] = t.sky[2] = t.tint[0] = t.tint[1] = t.tint[2] = t.glow = 0;
+        const tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
+        for (const id in w) { const m = MOODS[id], a = w[id] / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.edge += (m.edge || .12) * a; t.knee += (m.knee || 0) * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; for (let i = 0; i < 3; i++) t.tint[i] += (m.tint ? m.tint[i] : 1) * a; t.glow += (m.glow || 1) * a; }
         const now = performance.now(), e = 1 - Math.exp(-Math.min(.25, (now - (cur.t || now)) / 1000) * 2.5); cur.t = now; // eases over about a second, whatever the frame rate
-        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += base.gain[i] * b; t.mix += base.mix * b; t.sat += base.sat * b; t.edge += .12 * b; t.fog += b; for (let i = 0; i < 3; i++) t.sky[i] += b; for (let i = 0; i < 3; i++) t.tint[i] += b; t.glow += b;
+        const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += b; t.mix += GRADE.mix * b; t.sat += GRADE.sat * b; t.edge += .12 * b; t.fog += b; for (let i = 0; i < 3; i++) t.sky[i] += b; for (let i = 0; i < 3; i++) t.tint[i] += b; t.glow += b;
         for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.edge += (t.edge - cur.edge) * e; cur.knee += (t.knee - cur.knee) * e; cur.fog += (t.fog - cur.fog) * e; for (let i = 0; i < 3; i++) cur.sky[i] += (t.sky[i] - cur.sky[i]) * e; for (let i = 0; i < 3; i++) cur.tint[i] += (t.tint[i] - cur.tint[i]) * e; cur.glow += (t.glow - cur.glow) * e;
         for (const v of bloom.bloomTintColors) v.set(...cur.tint); bloom.strength = glow0 * cur.glow;
         if (kit.sky === undefined) kit.sky = skyPatch(scene); if (kit.sky) kit.sky.value.set(...cur.sky);
@@ -133,13 +138,15 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         if ((kit.owl === undefined || kit.owl === null) && (kit.n = (kit.n || 0) + 1) % 30 === 1) kit.owl = owlKit(scene);
         if (kit.owl) { const d = (w.data || 0) / tot * (1 - rest); cur.owl = (cur.owl || 0) + (d - (cur.owl || 0)) * e; kit.owl.uRim.value.setRGB(.21, .67, .86).multiplyScalar(.55 * cur.owl); kit.owl.uFill.value.setRGB(1, .58, .27).multiplyScalar(.14 * cur.owl); }
         if (!inMap && fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser; map mode keeps world.js's extended fog
-        if (halo) { const d = /halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
+        if (halo) { const d = inMap ? 0 : (/halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest)); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = !economy && !inMap && cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
         const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat; u.uEdge.value = cur.edge; u.uKnee.value = cur.knee;
       }
-      if (phone) bloom.enabled = !inMap; // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap
+      bloom.enabled = !economy && (!phone || !inMap); // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap
       composer.render();
     },
-    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); bloom.resolution.set(w * scale, h * scale); },
+    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); // UnrealBloomPass internally halves the supplied size. Reapply the intended
+      // mobile third-resolution buffers after EffectComposer resizes every pass.
+      if (phone) bloom.setSize(Math.max(2, w * renderer.getPixelRatio() * 2 / 3), Math.max(2, h * renderer.getPixelRatio() * 2 / 3)); },
   };
 }
 

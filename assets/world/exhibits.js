@@ -354,7 +354,7 @@ export function createExhibits(opts) {
       lastUiSig = uiSig;
       const wr = wrap.getBoundingClientRect();
       barTop = 56; barBot = h - 40; chromeRects = [];
-      for (const el of wrap.querySelectorAll('.tw-top .tw-id, .tw-top nav, .tw-where.on .tw-where__btn, .tw-where__list:not([hidden]), .tw-card, .tw-stops ol, .tw-stops .tw-arrow')) {
+      for (const el of wrap.querySelectorAll('.tw-top .tw-id, .tw-top nav, .tw-where.on .tw-where__btn, .tw-where__list:not([hidden]), .tw-card, .tw-stops ol, .tw-stops .tw-arrow, .tw.ai-island .tw-coach:not(.gone)')) {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < .1) continue;
         const r = el.getBoundingClientRect();
@@ -369,7 +369,7 @@ export function createExhibits(opts) {
     const cxView = w >= 760 ? w * .62 : w * .5;
     for (const e of list) {
       e.d = e.world.distanceTo(owlPos);
-      v.set(e.world.x, e.world.y + 1.02, e.world.z).project(camera);
+      v.set(e.world.x, e.world.y + (e.isle==='ai'?.76:1.02), e.world.z).project(camera);
       e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
       const th = e.tagEl.offsetHeight || 34;
       v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
@@ -384,7 +384,9 @@ export function createExhibits(opts) {
       const x = Math.min(w - hw0, Math.max(hw0, e._sx)), y = e._sy; // kept whole on screen (QA-37)
       const lx = x - tw / 2, rx = x + tw / 2, ty = y - th, by = y;
       const cued = cueEx === e && cueUntil > t;
-      let show = onIsle && e._sz < 1 && (e._on || e === nearest || cued) && (d < TAG_RANGE || cued) && e !== openEx && (e === nearest || cued || placed.length < 3);
+      const relayCue = e.isle==='ai' && cueEx?.isle==='ai' && cueUntil>t;
+      let show = onIsle && e._sz < 1 && (e._on || e === nearest || cued) && (d < TAG_RANGE || cued) && e !== openEx && (e === nearest || cued || placed.length < (e.isle==='ai' ? (w<760?1:2) : 3));
+      if(relayCue && !cued && e!==nearest)show=false;
       // A ring hidden behind a building or tree on this island keeps its tag hidden too, so names don't
       // float through the scene (Cell B, Dec 22, Wren's brief). The one in reach is never hidden.
       if (show && e !== nearest && e.isle !== 'oak' && occluded(e, frameN)) show = false; // the oak's rings sit inside the hollow tree: its tags name what's inside
