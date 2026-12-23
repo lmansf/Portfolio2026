@@ -287,3 +287,22 @@ body.world{margin:0;overflow:hidden}
   .tw.ai-island .tw-coach,.tw.ai-island .tw-coach.ex{top:132px}
   .tw.ai-island .tw-card:not(.open) .tw-card__teaser{display:none}
 }
+
+/* Hollow Oak vertical-slice: reserve the phone screen for the playable world. */
+@media(max-width:760px){
+ .tw.oak-slice .tw-id span{display:none}
+ .tw.oak-slice .tw-where,.tw.oak-slice .tw-where.on{top:80px;left:12px;right:12px;max-width:calc(100% - 24px)}
+ .tw.oak-slice .tw-where__btn{max-width:100%;width:100%;min-height:44px;gap:7px;padding:7px 10px}
+ .tw.oak-slice .tw-where__btn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;flex:1;text-align:left}
+ .tw.oak-slice .tw-where__more{flex:none}
+ .tw.oak-slice .tw-coach,.tw.oak-slice .tw-coach.ex{top:132px}
+ .tw.oak-slice .tw-card:not(.open) .tw-card__teaser{display:none}
+ .tw.oak-slice .tw-card:not(.open){max-height:100px}
+}
+
+.tw.oak-slice .oak-trail-guide {border-top:1px solid #c5a67138;margin-top:12px;padding-top:10px;display:grid;gap:5px}
+.tw.oak-slice .oak-trail-guide p{font-size:12px;color:#e5d3a1;margin:0 0 3px;font-weight:700}
+.tw.oak-slice .oak-trail-guide button{min-height:44px;text-align:left;border:1px solid #bfa46e44;background:#373148;color:#f8ebd1;padding:8px 11px;border-radius:8px;font:inherit;cursor:pointer}
+.tw.oak-slice .oak-trail-guide button:hover,.tw.oak-slice .oak-trail-guide button:focus-visible{background:#675444;outline:2px solid #d1b478;outline-offset:2px}
+
+@media(max-width:760px){.tw.oak-slice .tw-prompt{bottom:235px;min-height:46px;font-size:15px;background:#fff5df;box-shadow:0 0 0 2px #e7bd80,0 8px 24px #1a172b88}.tw.oak-slice .tw-prompt__orb{background:#ffca82;box-shadow:0 0 9px 2px #ffc08e90}.tw.oak-slice .tw-card.open~.tw-prompt{visibility:hidden}}
