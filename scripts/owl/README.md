@@ -7,7 +7,11 @@
    paints the feathers in numpy (`paint_barn.py`, helpers in `paint.py`), bakes the height into a
    tangent-space normal map and exports `owl.glb` with:
    - `OwlSkin`: body, head and wings in one mesh, bone weights in the `_bw` attribute
-     (head, wingL, wingR, chest; the rig bone takes the rest) and a `Spread` shape key (wings unfold);
+     (head, wingL, wingR, chest; the rig bone takes the rest; the body round each shoulder follows its wing a
+     little) and a `Spread` shape key that tucks the folded wings into the shoulders for flight;
+   - `WingSpreadL` / `WingSpreadR`: the flight wings, modelled spread (leading edge, scalloped trailing edge,
+     rounded hand, five fanned primaries, pale underside) in the folded wing's frame, so the wing bone swings
+     them out; `owl.js` hangs them from the wing bones and grows them along the span as the owl takes off;
    - rigid parts: `Beak`, `FootL`, `FootR`, `EyeL`, `EyeR`, `Tail`, `OwlEyeLid`, `OwlGlint`, `OwlGlintSmall`;
    - pivots as empties: `PivotNeck`, `PivotHead`, `PivotWingL/R`, `PivotEyeL/R`; and `OwlLod` (far model).
 2. `node strip.mjs <out_dir>/owl.glb assets/world/models/owl.glb` drops unused colour attributes and the

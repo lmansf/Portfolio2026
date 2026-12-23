@@ -147,7 +147,7 @@ function prepV4(root) {
   m.onBeforeCompile = (sh, r) => { if (prevC) prevC(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
     '#include <emissivemap_fragment>\nfloat owlFr4 = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.95, 0.62, 0.40) * owlFr4 * 0.30;'); };
   m.customProgramCacheKey = () => 'owlV4'; m.needsUpdate = true;
-  const parts = {}; for (const k of ['Beak', 'FootL', 'FootR', 'EyeL', 'EyeR', 'Tail', 'OwlEyeLid', 'OwlGlint', 'OwlGlintSmall']) parts[k] = mesh(k);
+  const parts = {}; for (const k of ['Beak', 'FootL', 'FootR', 'EyeL', 'EyeR', 'Tail', 'OwlEyeLid', 'OwlGlint', 'OwlGlintSmall', 'WingSpreadL', 'WingSpreadR']) parts[k] = mesh(k);
   const lod = get('OwlLod'); if (lod) lod.removeFromParent();
   return { skin, parts, lod, piv: { neck: pos('PivotNeck'), head: pos('PivotHead'), wingL: pos('PivotWingL'), wingR: pos('PivotWingR'), eyeL: pos('PivotEyeL'), eyeR: pos('PivotEyeR') } };
 }
@@ -185,6 +185,13 @@ function buildV4() {
     const lid = new THREE.Mesh(parts.OwlEyeLid.g, parts.OwlEyeLid.mat); lid.name = 'Lid'; lid.scale.set(1.04, ED / ER * .95, 1.04); lid.position.z = .002; lidPivot.add(lid);
     lidPivot.rotation.x = -1.5; lids.push(lidPivot); eyes.push(eye);
   }
+  // Flight wings: modelled spread, hung from each wing bone at the shoulder. In the air they grow out
+  // along the span while the folded wings tuck into the shoulders (the skin's 'Spread' key).
+  const spreadW = [];
+  for (const [k, b, at] of [['WingSpreadL', wingL, piv.wingL], ['WingSpreadR', wingR, piv.wingR]]) {
+    if (!parts[k]) continue; const g = parts[k].g.clone().translate(-at.x, -at.y, -at.z);
+    const w = new THREE.Mesh(g, skin.mat); w.name = k; w.visible = false; w.scale.set(1, .2, .6); b.add(w); spreadW.push(w);
+  }
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
   if (V4.lod) {
     owl.remove(near);
@@ -198,9 +205,12 @@ function buildV4() {
       const d = cp.distanceTo(op) / (camera.zoom || 1) * (.17 / Math.max(.01, ws.x)), far = d > 11;
       this.levels[0].object.visible = !far; this.levels[1].object.visible = far; this._currentLevel = far ? 1 : 0; };
   }
-  // Wings unfold in the air: the 'Spread' shape key (longer span, fanned primaries) on the skin.
+  // Wings unfold in the air: the skin's 'Spread' key tucks the folded wings away as the flight wings grow out.
   const si = sk.morphTargetInfluences && sk.morphTargetInfluences.length ? (sk.morphTargetDictionary.Spread ?? 0) : undefined;
-  const spread = si === undefined ? null : v => { sk.morphTargetInfluences[si] = v; };
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const spread = si === undefined ? null : v => {
+    sk.morphTargetInfluences[si] = spreadW.length ? ss(.15, .5, v) : v;
+    const g = ss(.1, .55, v); for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .2 + .8 * g, .6 + .4 * g); } };
   // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
   const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.12; for (const g of glints) g.visible = closed < .55; };

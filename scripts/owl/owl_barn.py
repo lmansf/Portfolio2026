@@ -1,7 +1,7 @@
 # Owl v4 (Claude, Dec 23): barn owlet, built from signed-distance shapes,
 # painted with procedural feather textures baked to UV images, exported as one
 # skinned-ready mesh (bone weights in a custom attribute) plus rigid parts.
-# Budget: about 5,800 triangles with the far model, a 512 px feather map, about 100 KB gzip.
+# Budget: about 5,900 triangles with the far model, a 512 px feather map, about 115 KB gzip.
 # usage: python owl_barn.py <out_dir>
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
@@ -28,7 +28,8 @@ FY = -HR[1] + .02
 SHOULDER = (.36, .26, 1.04)
 
 def skin(g):
-    head = smin(ell(g, (-.3, .02, 1.5), (.42, .54, .47)), ell(g, (.3, .02, 1.5), (.42, .54, .47)), .07)   # two crown lobes: a heart-topped head, dip in the middle
+    LX, LB = float(os.environ.get('OWL_LOBEX', '.27')), float(os.environ.get('OWL_LOBEB', '.13'))
+    head = smin(ell(g, (-LX, .02, 1.5), (.42, .54, .47)), ell(g, (LX, .02, 1.5), (.42, .54, .47)), LB)   # two crown lobes: a heart-topped head, dip in the middle
     head = smin(head, ell(g, (0, 0, 1.36), (.64, .54, .4)), .1)
     d = smin(ell(g, BC, BR), head, .16)                                               # a visible neck: tighter blend than the owlet
     d = smin(d, ell(g, (0, -.2, .62), (.44, .38, .48)), .16)                          # breast
@@ -44,7 +45,36 @@ def wing(s):
         # primaries cross above the tail, the barn owl's back-view signature
         d = ell(g, (s * .34, .3, .78), (.24, .16, .46), rot=(-.2, 0, s * .28))
         for k, (x, yt, zt) in enumerate([(-.07, .5, .22), (.04, .5, .24), (.14, .48, .28)]):
-            d = smin(d, rcone(g, (s * .3, .36, .62), (s * x, yt, zt), .11 - k * .012, .03, squash=((0, 1, .15), .4)), .06)
+            d = smin(d, rcone(g, (s * .3, .36, .62), (s * x, yt, zt), .11 - k * .012, float(os.environ.get('OWL_PTIP', '.05')), squash=((0, 1, .15), .4)), .06)
+        return d
+    return f
+
+class Warp:
+    """Grid stand-in with bent coordinates, so the helpers model a flat wing that comes out cambered."""
+    def __init__(self, g, fn): self.g, self.fn = g, fn
+    def p(self): return self.fn(*self.g.p())
+
+def swing(s):
+    # The wing as it is spread in flight, modelled on its own: a leading-edge arm, a broad inner
+    # sheet with a scalloped trailing edge, a rounded hand and five fanned primaries. It hangs from the
+    # shoulder in the folded wing's frame (span down -z, chord back +y, top surface outward), so the
+    # wing bone swings it out exactly as it swings the folded wing.
+    S = np.array([s * SHOULDER[0], SHOULDER[1], SHOULDER[2]])
+    def bend(X, Y, Z):
+        lx, ly, lz = (X - S[0]) * s, Y - S[1], Z - S[2]
+        lx = lx + .07 * np.clip(ly / .62, 0, 1.4) ** 2 - .1 * np.clip(-lz / 1.35, 0, 1) ** 1.5   # trailing edge droops, tips lift
+        return S[0] + s * lx, Y, Z
+    def f(g):
+        w = Warp(g, bend); P = lambda lx, ly, lz: (S[0] + s * lx, S[1] + ly, S[2] + lz)
+        fl = ((1, 0, 0), .5)
+        d = rcone(w, P(0, -.02, .02), P(0, .06, -.82), .09, .058, squash=fl)                     # leading edge (the arm)
+        d = smin(d, ell(w, P(0, .3, -.4), (.05, .34, .46)), .07)                                  # inner sheet
+        d = smin(d, ell(w, P(0, .22, -.92), (.042, .27, .3)), .07)                                # hand
+        for i in range(4):                                                                         # scalloped trailing edge (secondaries)
+            d = smin(d, ell(w, P(0, .6, -.18 - .19 * i), (.036, .1, .11)), .04)
+        for i in range(5):                                                                         # five fanned primaries, rounded tips: the hand's fingers
+            a0 = P(0, .02 + .1 * i, -.84); tip = P(0, .0 + .155 * i, -1.5 + .1 * i)
+            d = smin(d, rcone(w, a0, tip, .1, .082, squash=((1, 0, 0), .22)), .05)
         return d
     return f
 
@@ -77,19 +107,21 @@ def build(name, lo, hi, f, step, faces):
     bpy.ops.object.shade_smooth(); return ob
 
 STEP = float(os.environ.get('OWL_STEP', '.012'))
-body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2900')))
-wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '440')))
-wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '440')))
+body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2600')))
+wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '420')))
+wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '420')))
+swl = build('WingSpreadL', (-.95, -.35, -.7), (.25, 1.05, 1.25), swing(-1), STEP, int(os.environ.get('OWL_SPRF', '330')))
+swr = build('WingSpreadR', (-.25, -.35, -.7), (.95, 1.05, 1.25), swing(1), STEP, int(os.environ.get('OWL_SPRF', '330')))
 tl = build('Tail', (-.4, .1, -.2), (.4, 1, .6), tail, .009, 260)
 bk = build('Beak', (-.15, FY - .25, .95), (.15, FY + .15, 1.5), beak, .005, 130)
 fl = build('FootL', (-.5, -.4, -.05), (0, .1, .18), toes(-1), .007, 110)
 fr = build('FootR', (0, -.4, -.05), (.5, .1, .18), toes(1), .007, 110)
 
 # part id per vertex (0 body, 1 wingL, 2 wingR, 3 tail) for weights and paint
-for o, pid in ((body, 0), (wl, 1), (wr, 2), (tl, 3)):
+for o, pid in ((body, 0), (wl, 1), (wr, 2), (tl, 3), (swl, 4), (swr, 5)):
     a = o.data.attributes.new('pid', 'FLOAT', 'POINT')
     for i in range(len(o.data.vertices)): a.data[i].value = pid
-sel(body); body.select_set(True); wl.select_set(True); wr.select_set(True); tl.select_set(True)
+sel(body); body.select_set(True); wl.select_set(True); wr.select_set(True); tl.select_set(True); swl.select_set(True); swr.select_set(True)
 bpy.ops.object.join(); skinobj = bpy.context.view_layer.objects.active; skinobj.name = 'OwlSkin'; skinobj.data.name = 'OwlSkin'
 
 # ── UVs ──
@@ -220,38 +252,45 @@ for i, v in enumerate(me.vertices):
         wing = 1 - .65 * ss(.98, 1.14, c.z)
         rest = 1 - wing
         w = (0, wing if p == 1 else 0, wing if p == 2 else 0, rest)
-    elif p == 3:
-        w = (0, 0, 0, 0)   # tail is cut out below and stays rigid
+    elif p >= 3:
+        w = (0, 0, 0, 0)   # tail and spread wings are cut out below and stay rigid
     else:
         chest = (1 - head) * ss(.18, .42, c.z)
-        w = (head, 0, 0, chest)
+        # shoulder fairing: the body skin round each shoulder follows that wing a little, so a spread
+        # wing grows out of the body instead of leaving a gap and a square end
+        sd = c.x / max(1e-6, abs(c.x)) if abs(c.x) > 1e-6 else 0
+        dsh = (Vector((c.x, c.y, c.z)) - Vector((sd * SHOULDER[0], SHOULDER[1], SHOULDER[2]))).length
+        fw = float(os.environ.get('OWL_FAIR', '.7')) * (1 - ss(.06, .3, dsh)) * ss(.12, .3, abs(c.x)) * (1 - head)
+        w = (head, fw if sd < 0 else 0, fw if sd > 0 else 0, chest * (1 - fw))
     bw.data[i].color = w
-# wing "Spread" shape key: the folded wing unfolds (longer span, fanned primaries, thinner)
+# "Spread" shape key: in flight the folded wings tuck into the shoulders (the runtime grows the
+# separately modelled spread wings out over them), so a spread wing is a real wing, not a stretched fold.
 sel(skinobj); skinobj.shape_key_add(name='Basis'); sk = skinobj.shape_key_add(name='Spread')
 for i, v in enumerate(me.vertices):
     p = int(round(pid.data[i].value))
     if p not in (1, 2): continue
-    sx = -1 if p == 1 else 1
-    d = v.co - Vector((sx * SHOULDER[0], SHOULDER[1], SHOULDER[2])); span = max(0.0, -d.z)
-    k = ss(0, .15, span)
-    CH = float(os.environ.get('OWL_CHORD', '3.4')); DI = float(os.environ.get('OWL_DIH', '.08'))
-    nz = SHOULDER[2] + d.z * (1 + .75 * k)                                    # longer span
-    ny = SHOULDER[1] + d.y * (1 + CH * k) + span * .16 * k                    # broad chord, swept back a little
-    camber = float(os.environ.get('OWL_CAMB', '.28')) * ss(0, .3, d.y) * k                                          # trailing edge droops: a curved wing, not a plank
-    nx = sx * SHOULDER[0] + d.x * (1 - .15 * k) + sx * span * DI * k - sx * camber   # keeps its thickness; tips lift (dihedral)
-    sk.data[i].co = Vector((nx, ny, nz))
+    sx = -1 if p == 1 else 1; S = Vector((sx * SHOULDER[0], SHOULDER[1], SHOULDER[2])); d = v.co - S
+    sk.data[i].co = S + Vector((d.x * .35 - sx * .05, d.y * .35, d.z * .3))
 # split the tail back out as its own rigid mesh (anim.js moves it)
 sel(skinobj); bpy.ops.object.mode_set(mode='EDIT'); bm = bmesh.from_edit_mesh(me)
 pl = bm.verts.layers.float.get('pid')
 for v in bm.verts: v.select = abs(v[pl] - 3) < .5
 bm.select_flush_mode(); bmesh.update_edit_mesh(me); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
 tailobj = [o for o in scn.objects if o.name.startswith('OwlSkin') and o != skinobj][0]; tailobj.name = 'Tail'
+spreads = []
+for pv, nm in ((4, 'WingSpreadL'), (5, 'WingSpreadR')):
+    sel(skinobj); bpy.ops.object.mode_set(mode='EDIT'); bm = bmesh.from_edit_mesh(me); pl = bm.verts.layers.float.get('pid')
+    for v in bm.verts: v.select = abs(v[pl] - pv) < .5
+    bm.select_flush_mode(); bmesh.update_edit_mesh(me); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
+    o = [x for x in scn.objects if x.name.startswith('OwlSkin') and x != skinobj and x not in spreads][0]; o.name = nm; o.data.name = nm; spreads.append(o)
+    if o.data.shape_keys: sel(o); o.shape_key_clear()
 if tailobj.data.shape_keys: sel(tailobj); tailobj.shape_key_clear()
-for o in (skinobj, tailobj):
+for o in (skinobj, tailobj, *spreads):
     for a in ('pid',):
         if a in o.data.attributes: o.data.attributes.remove(o.data.attributes[a])
-if '_bw' in tailobj.data.attributes: tailobj.data.attributes.remove(tailobj.data.attributes['_bw'])
-for o in (skinobj, tailobj):
+for o in (tailobj, *spreads):
+    if '_bw' in o.data.attributes: o.data.attributes.remove(o.data.attributes['_bw'])
+for o in (skinobj, tailobj, *spreads):
     for ca in [c for c in o.data.color_attributes if c.name != '_bw']: o.data.color_attributes.remove(ca)
 
 # pivots the runtime reads (empties)
@@ -268,7 +307,7 @@ sel(copies[0])
 for c in copies: c.select_set(True)
 bpy.ops.object.join(); lodo = bpy.context.view_layer.objects.active; lodo.name = 'OwlLod'
 if '_bw' in lodo.data.attributes: lodo.data.attributes.remove(lodo.data.attributes['_bw'])
-d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 700 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
+d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 560 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
 
 tris = {}
 for o in scn.objects:
