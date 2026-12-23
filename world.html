@@ -46,6 +46,8 @@
 
 @media(max-width:520px){.crew-header{padding:0 2px 10px}.crew-index{display:none}.crew-kicker{font-size:9px;letter-spacing:.17em}.crew-strip{padding:10px 2px;gap:6px}.crew-strip li{font-size:11px}.crew-strip small{display:none}.crew-foot{margin:10px 2px 0;grid-template-columns:1fr}.crew .tw-loading__alt{grid-column:1;grid-row:auto;justify-self:start;padding:0;min-height:44px}.crew.slow .tw-loading__alt{padding:0 10px}.crew-scene{border-radius:12px}}
 @media(max-height:660px) and (min-width:521px){.crew .tw-loading__card{max-width:min(960px,calc(215svh - 320px))}}
+@media(max-height:480px) and (min-width:521px){.tw-loading.crew{padding:8px 16px}.crew .tw-loading__card{max-width:min(580px,calc(215svh - 210px))}.crew-header{padding:0 2px 6px}.crew-kicker,.crew-strip{display:none}.crew-title{font-size:21px}.crew-index{padding:2px 0;font-size:9px}.crew-scene{border-radius:10px}.crew-foot{margin:6px 2px 0;gap:4px 12px}.crew .tw-loading__alt{min-height:36px}}
+.crew.crew-lite .crew-scene{display:none}.crew.crew-lite .tw-loading__card{max-width:420px}
 @media(prefers-reduced-motion:reduce){.crew{transition:none!important}}
     </style>
     <link rel="modulepreload" href="/assets/world/world.min.js">
@@ -104,13 +106,34 @@
         const previewT = params.has('loader_t') ? Number(params.get('loader_t')) : null;
         const previewFiller = params.has('loader_filler');
 
+        // Hide heavy canvas animation automatically on severely constrained mobile devices (Data-Saver, 2G, or <=2 GB RAM)
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const isTouchPhone = matchMedia('(pointer: coarse)').matches && (matchMedia('(max-width: 760px)').matches || matchMedia('(max-height: 480px)').matches);
+        const lowEndMobile = previewT === null && !isDebug && isTouchPhone && (
+          Boolean(conn && (conn.saveData || /(^|-)2g$/i.test(conn.effectiveType || ''))) ||
+          (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2)
+        );
+        if (lowEndMobile) {
+          root.classList.add('crew-lite');
+          window.__twLoaderOpaque = false;
+          if (txt && txt.firstChild) txt.firstChild.nodeValue = 'Loading the 3D islands';
+          pctEl.textContent = '';
+          fill.style.width = '45%';
+          window.__twFinishLoad = () => {
+            fill.style.width = '100%';
+            root.classList.add('done');
+            setTimeout(() => root.remove(), 220);
+          };
+          return;
+        }
+
         // Pause hidden 3D WebGL loop while opaque loader plays so our 60fps canvas gets 100% GPU/CPU!
         window.__twLoaderOpaque = !(isDebug || reduced);
 
         const isPhone = matchMedia('(max-width: 520px)').matches;
         const W = isPhone ? 440 : 960;
         const H = isPhone ? 480 : 440;
-        const DPR = Math.min(devicePixelRatio || 1, 2);
+        const DPR = Math.min(devicePixelRatio || 1, (isPhone || isTouchPhone) ? 1.5 : 2);
         const BASE_SCALE = isPhone ? 0.56 : 0.72;
 
         canvas.width = Math.round(W * DPR);
