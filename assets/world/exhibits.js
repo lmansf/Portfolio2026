@@ -283,7 +283,20 @@ export function createExhibits(opts) {
 
   // ── Per frame ──
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), v = new THREE.Vector3();
+  // Occlusion for name tags: a ray from the camera to the ring's marker, against this island's solid,
+  // visible meshes (fireflies, lines, fading cutaway walls and the ring meshes themselves don't count).
+  // Re-checked every sixth frame per ring.
+  const occRay = new THREE.Raycaster(), occDir = new THREE.Vector3(), occP = new THREE.Vector3();
+  function occluded(e, n) {
+    if (e._occN !== undefined && n - e._occN < 6) return e._occ;
+    e._occN = n; occP.copy(e.world); occP.y += .45; occDir.copy(occP).sub(camera.position); const L = occDir.length(); occDir.divideScalar(L);
+    occRay.set(camera.position, occDir); occRay.camera = camera; occRay.far = L - .25; // camera set: island sprites (halos) need it to raycast
+    const hit = occRay.intersectObject(e.group, true).find(h => h.object.isMesh && !h.object.isInstancedMesh && h.object.visible && !(h.object.userData && h.object.userData.cutFading) && !h.object.material.transparent);
+    return (e._occ = !!hit);
+  }
+  let cueEx = null, cueUntil = -1, lastT = 0;
   function update(dt, t, owlPos, cur, canPrompt) {
+    lastT = t;
     // Place markers on their (bobbing) islands.
     let best = null, bestD = 1e9;
     for (const e of list) {
@@ -295,10 +308,13 @@ export function createExhibits(opts) {
       const pulse = reduce && reduce.matches ? 1 : 1 + Math.sin(t * 2.4 + e.i) * .06;
       const s = pulse * (1 + e.near * .25);
       // A doorway becomes the focal light in reach, rather than every marker shouting at once.
-      disc.setColorAt(e.i, cc.copy(e.tint).multiplyScalar(.6 + e.near * .55));
-      ring.setColorAt(e.i, cc.copy(e.tint).multiplyScalar(.82 + e.near * .28));
+      // Idle rings sit back; the one in reach is the focal light. Rings on other islands are quieter still
+      // (Cell B, Dec 22, Wren's brief: subordinate idle rings). In reach: 1.15 and 1.10, as before.
+      const away = cur >= 0 && e.group.userData.i !== cur;
+      disc.setColorAt(e.i, cc.copy(e.tint).multiplyScalar((away ? .3 : .42) + e.near * .73));
+      ring.setColorAt(e.i, cc.copy(e.tint).multiplyScalar((away ? .45 : .6) + e.near * .5));
       m4.compose(e.world, q.identity(), sc.setScalar(s)); disc.setMatrixAt(e.i, m4); ring.setMatrixAt(e.i, m4); hit.setMatrixAt(e.i, m4);
-      m4.compose(e.world, q.identity(), HERO.has(e.id) ? sc.set(1, 1 + e.near * .2, 1) : sc.setScalar(0)); beam.setMatrixAt(e.i, m4);
+      m4.compose(e.world, q.identity(), HERO.has(e.id) ? sc.set(1, (away ? .55 : 1) + e.near * .2, 1) : sc.setScalar(0)); beam.setMatrixAt(e.i, m4);
       const bob = reduce && reduce.matches ? 0 : Math.sin(t * 1.8 + e.i * 1.7) * .06;
       p.set(e.world.x, e.world.y + .62 + bob + e.near * .12, e.world.z);
       const wispy = WISP.has(e.id);
@@ -367,7 +383,11 @@ export function createExhibits(opts) {
       const onIsle = cur >= 0 && e.group.userData.i === cur, d = e.d;
       const x = Math.min(w - hw0, Math.max(hw0, e._sx)), y = e._sy; // kept whole on screen (QA-37)
       const lx = x - tw / 2, rx = x + tw / 2, ty = y - th, by = y;
-      let show = onIsle && e._sz < 1 && (e._on || e === nearest) && d < TAG_RANGE && e !== openEx && (e === nearest || placed.length < 3);
+      const cued = cueEx === e && cueUntil > t;
+      let show = onIsle && e._sz < 1 && (e._on || e === nearest || cued) && (d < TAG_RANGE || cued) && e !== openEx && (e === nearest || cued || placed.length < 3);
+      // A ring hidden behind a building or tree on this island keeps its tag hidden too, so names don't
+      // float through the scene (Cell B, Dec 22, Wren's brief). The one in reach is never hidden.
+      if (show && e !== nearest && e.isle !== 'oak' && occluded(e, frameN)) show = false; // the oak's rings sit inside the hollow tree: its tags name what's inside
       // Never overlap visible HUD chrome (.tw-top, .tw-where, .tw-card, .tw-stops).
       if (show && chromeRects.some(([cl, ct, cr, cb]) => lx - 4 < cr && cl < rx + 4 && ty - 4 < cb && ct < by + 4)) show = false;
       // Never overlap another placed tag (measured bounding box + 6px breathing room).
@@ -378,7 +398,7 @@ export function createExhibits(opts) {
       if (show) placed.push([lx, ty, rx, by]);
       const op = show ? Math.max(.75, Math.min(1, (TAG_RANGE - d) / 1.5)) : 0, far = false;
       e.tagEl.style.opacity = op.toFixed(2); e.tagEl.style.pointerEvents = op > .3 ? 'auto' : 'none';
-      e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('far', far); e.tagEl.classList.toggle('seen', e.seen);
+      e.tagEl.classList.toggle('near', e === nearest); e.tagEl.classList.toggle('cue', show && cued); e.tagEl.classList.toggle('far', far); e.tagEl.classList.toggle('seen', e.seen);
       if (op > 0) e.tagEl.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
     }
 
@@ -394,6 +414,7 @@ export function createExhibits(opts) {
 
   return {
     list, update, open, close, burst,
+    cue(e, secs = 6) { cueEx = e; cueUntil = lastT + secs; },
     setCompact(on) { if (on === compact) return; compact = on; halo.material.size = on ? .2 : .4; },
     get nearest() { return nearest; }, get openEx() { return openEx; },
     hitMesh: hit,

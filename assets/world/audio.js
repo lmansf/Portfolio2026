@@ -226,7 +226,10 @@ export function createAudio({ reduce } = {}) {
     if (!ready()) return;
     stepSide = 1 - stepSide;
     const pitch = stepSide ? 1.07 : .94;
-    if (surface === 'stone') {
+    if (surface === 'plank') { // sky bridge deck: a hollow wooden knock (Cell B, Dec 22)
+      tone(180 * pitch, .07, { type: 'triangle', gain: .04, freqEnd: 120, cut: 1100 });
+      noiseBurst(.035, { freq: 1100 * pitch, freqEnd: 520, q: 2.4, gain: .03, attack: .002 });
+    } else if (surface === 'stone') {
       noiseBurst(.04, { freq: 1400 * pitch, freqEnd: 620, q: 1.8, gain: .048, attack: .003 });
       tone(210 * pitch, .045, { type: 'triangle', gain: .032, freqEnd: 110, cut: 900 });
     } else {
@@ -298,6 +301,13 @@ export function createAudio({ reduce } = {}) {
     if (on) tone(740, .24, { type: 'sine', gain: .045, attack: .015, delay: .02, cut: 2200 });
   }
 
+  // Stepping onto a sky bridge (rising pair) and off it onto the far island (settling pair).
+  function playBridge(on = true) {
+    if (!ready()) return;
+    const n = on ? [392, 587.33] : [587.33, 440];
+    n.forEach((f, i) => tone(f, .22, { type: 'sine', gain: .038, attack: .012, delay: i * .08, cut: 2600 }));
+  }
+
   function playTravel() {
     if (!ready()) return;
     playFlap(true);
@@ -352,6 +362,7 @@ export function createAudio({ reduce } = {}) {
     playGeese,
     playLantern,
     playTravel,
+    playBridge,
     playToy,
   };
 }
