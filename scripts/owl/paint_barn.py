@@ -51,10 +51,18 @@ def paint_skin(P, N, PID, cover, p):
     streakc = ss(.13, .03, np.abs(x)) * crown * (.6 + .4 * vnoise(z * 20, x * 4))  # a soft grey streak down the back of the head, between the lobes
     c = lerp(c, C['greyd'], .6 * streakc)
     dd = np.hypot(xc * w, (v - .28) * h)
-    dth = .35 - .17 * crown                                            # more dots on the back of the head
-    dot = (1 - ss(.006, .011, dd)) * (cid > dth) * back
-    ring = np.clip((1 - ss(.011, .016, dd)) * (cid > dth) * back - dot, 0, 1)
-    c = lerp(c, C['speck'], .8 * ring); c = lerp(c, C['white'], .95 * dot)
+    # markings that read at play distance: big soft grey veil patches over the crown and mantle, a darker
+    # nape, and fewer but larger white spots, each with a dark speck above it (as on a real barn owl)
+    big = ss(.34, .62, .6 * vnoise(x * 4 + 3, z * 4 + y * 2) + .4 * vnoise(x * 9 + 7, z * 9))
+    c = lerp(c, C['grey'] * .95, .75 * big * back)
+    nape = ss(.25, .05, np.abs(x)) * ss(.9, 1.15, z) * (1 - ss(1.3, 1.55, z)) * back
+    c = lerp(c, C['greyd'], .35 * nape)
+    dth = .5 - .12 * crown
+    dd = np.hypot(xc * w, (v - .3) * h)
+    dot = (1 - ss(.011, .017, dd)) * (cid > dth) * back
+    ring = np.clip((1 - ss(.017, .022, dd)) * (cid > dth) * back - dot, 0, 1)
+    spk = (1 - ss(.006, .01, np.hypot(xc * w, (v - .55) * h))) * (cid > dth) * back
+    c = lerp(c, C['speck'], .8 * ring); c = lerp(c, C['speck'] * .7, .9 * spk); c = lerp(c, C['white'], .97 * dot)
     # white breast and legs, fine dark specks
     front = 1 - back
     br = lerp(np.broadcast_to(C['breast'], (H, W, 3)).copy(), C['breast'] * .9, .5 * occ)

@@ -28,11 +28,11 @@ FY = -HR[1] + .02
 SHOULDER = (.36, .26, 1.04)
 
 def skin(g):
-    LX, LB = float(os.environ.get('OWL_LOBEX', '.27')), float(os.environ.get('OWL_LOBEB', '.13'))
-    head = smin(ell(g, (-LX, .02, 1.5), (.42, .54, .47)), ell(g, (LX, .02, 1.5), (.42, .54, .47)), LB)   # two crown lobes: a heart-topped head, dip in the middle
+    head = ell(g, (0, .03, 1.47), (.65, .56, .5))                                     # one rounded dome, as a real barn owl's: the heart is only the facial disc
     head = smin(head, ell(g, (0, 0, 1.36), (.64, .54, .4)), .1)
-    d = smin(ell(g, BC, BR), head, .16)                                               # a visible neck: tighter blend than the owlet
+    d = smin(ell(g, BC, BR), head, float(os.environ.get('OWL_NECK', '.3')))                                               # a visible neck: tighter blend than the owlet
     d = smin(d, ell(g, (0, -.2, .62), (.44, .38, .48)), .16)                          # breast
+    d = smin(d, ell(g, (0, .1, 1.06), (.55, .45, .3)), .14)                           # mantle: shoulders as wide as the head, so no neck shows from behind
     for s in (-1, 1):
         d = smin(d, rcone(g, (s * .17, -.02, .4), (s * .2, -.07, .07), .11, .075), .1)  # long feathered legs
         d = ssub(d, ell(g, (s * .2, FY - .26, 1.42), (.3, .3, .38)), .08)             # heart-shaped facial dish (two lobes)
