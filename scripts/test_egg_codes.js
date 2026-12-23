@@ -111,7 +111,10 @@ test('claim and verify: signed when EGG_SIGNING_KEY is set', () => withEnv({ EGG
     assert.deepEqual(Object.keys(ok.body).sort(), ['id', 'kind', 'valid']);
     assert.equal(ok.body.valid, true);
     assert.equal(ok.body.kind, 'signed');
-    const no = await call(verify, { body: { code: got.body.code.slice(0, -2) + 'AA' } });
+    // Tamper with one signature byte, not the last characters: an Ed25519 signature's final byte is small, so
+    // its last base64url characters are often already 'AA' and overwriting them changed nothing (flaky CI).
+    const raw = Buffer.from(got.body.code.slice(4), 'base64url'); raw[raw.length - 20] ^= 0x01;
+    const no = await call(verify, { body: { code: 'EGG-' + raw.toString('base64url') } });
     assert.deepEqual(no.body, { valid: false });
 }));
 
