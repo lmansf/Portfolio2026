@@ -12,7 +12,7 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 // each hand-painted (procedural brushwork and occlusion baked to textures).
 // The eyes, lids and cheeks stay live here so the owl can blink and look.
 // If the file can't load, the code-built owl below is used instead.
-let PARTS = null, OWL_LOD = null;
+let PARTS = null, OWL_LOD = null, V4 = null;
 if (!/[?&]codeowl\b/.test(location.search)) {
   try {
     const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
@@ -28,15 +28,17 @@ if (!/[?&]codeowl\b/.test(location.search)) {
       };
       m.customProgramCacheKey = () => 'owlSunsetRim';
     };
-    const lodNode = g.scene.getObjectByName('OwlLod');
+    const lodNode = g.scene.getObjectByName('OwlSkin') ? null : g.scene.getObjectByName('OwlLod');
     if (lodNode) {
       lodNode.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) { o.material.roughness = .8; addRim(o.material); } o.material.metalness = 0; o.castShadow = true; } });
       if (lodNode.parent) lodNode.parent.remove(lodNode);
       OWL_LOD = lodNode;
     }
+    if (g.scene.getObjectByName('OwlSkin')) { V4 = prepV4(g.scene); }
+    else {
     PARTS = {}; g.scene.traverse(o => { if (o.isMesh) { if (!/^Eye/.test(o.name)) { o.material.roughness = .8; addRim(o.material); } o.material.metalness = 0; PARTS[o.name] = o; } });
-    if (!PARTS.Body || !PARTS.Head) PARTS = null;
-  } catch (e) { PARTS = null; OWL_LOD = null; }
+    if (!PARTS.Body || !PARTS.Head) PARTS = null; }
+  } catch (e) { console.error("owl.glb " + (e && e.stack || e)); PARTS = null; OWL_LOD = null; V4 = null; }
 }
 const part = (name, parent, origin) => { const m = PARTS[name].clone(); m.position.sub(origin); m.castShadow = true; parent.add(m); return m; };
 
@@ -49,6 +51,7 @@ export function buildOwl() {
   const orange = mat('#f2a23a', { roughness: .5 }), blush = mat('#ff9e94', { roughness: .9, transparent: true, opacity: .85 });
   const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); parent.add(o); return o; };
 
+  if (V4) return buildV4();
   if (PARTS) return sculpted(owl, rig, { fluff, dark, blush, add });
   // Body: a round pear with a cream belly.
   const body = add(rig, new THREE.SphereGeometry(.72, 40, 28), fluff, 0, .72, 0, 1, .98, .92);
@@ -97,6 +100,103 @@ export function buildOwl() {
 
   owl.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig });
+  return owl;
+}
+
+// ── Owl v4 (Claude, Dec 23): the cinnamon owlet. One skinned mesh (body, head, tufts and
+// wings, with painted feather colour, normal and roughness maps) on a small skeleton whose
+// bones are the same handles anim.js already drives: rig (squash, waddle), body (a chest bone
+// that breathes), neck and head, wingL and wingR. The neck and shoulders bend smoothly instead
+// of hinging rigid parts. Eyes, lids, glints, beak, tail and feet stay rigid children.
+// Bone weights come from Blender in a custom vertex attribute (_bw: head, wingL, wingR, chest;
+// the rig bone takes the rest), and every pivot is an empty in the file.
+function prepV4(root) {
+  const get = n => root.getObjectByName(n), pos = n => get(n).getWorldPosition(new THREE.Vector3());
+  root.updateMatrixWorld(true);
+  // MeshStandardMaterial everywhere (the file's specular extension made them physical, a heavier shader on phones)
+  const std = new Map(), toStd = src => { if (!src.isMeshPhysicalMaterial) return src; if (!std.has(src)) { const m2 = new THREE.MeshStandardMaterial();
+    for (const k of ['name', 'map', 'normalMap', 'normalScale', 'roughnessMap', 'roughness', 'metalness', 'color', 'emissive', 'emissiveMap', 'emissiveIntensity', 'vertexColors', 'side', 'transparent', 'opacity']) if (src[k] !== undefined) m2[k] = src[k] && src[k].clone && !src[k].isTexture ? src[k].clone() : src[k];
+    std.set(src, m2); } return std.get(src); };
+  root.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material); });
+  const mesh = n => { const m = get(n); if (!m) return null; const g = m.geometry.clone(); m.updateWorldMatrix(true, false); if (!m.matrixWorld.equals(new THREE.Matrix4())) g.applyMatrix4(m.matrixWorld); return { g, mat: m.material }; };
+  const skin = mesh('OwlSkin'), bw = skin.g.getAttribute('_bw'), n = skin.g.attributes.position.count;
+  // bones: 0 rig, 1 chest, 2 neck, 3 head, 4 wingL, 5 wingR
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const h = bw.getX(i), wl = bw.getY(i), wr = bw.getZ(i), ch = bw.getW(i), rest = Math.max(0, 1 - h - wl - wr - ch);
+    const ws = [[3, h], [4, wl], [5, wr], [1, ch], [0, rest]].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = ws.reduce((a, b) => a + b[1], 0) || 1;
+    ws.forEach(([b, w], k) => { si[i * 4 + k] = b; sw[i * 4 + k] = w / tot; });
+  }
+  skin.g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); skin.g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  for (const a of ['_bw', 'color', 'color_1']) skin.g.deleteAttribute(a);
+  skin.g.computeBoundingSphere();
+  const m = skin.mat; m.metalness = 0; m.vertexColors = false;
+  // Character light: a soft warm fill (as if light passes through the down) and a warm sunset rim,
+  // so the owl stays the warmest, most readable thing on every island, front or back.
+  m.emissive = new THREE.Color('#ffcf9e'); m.emissiveMap = m.map; m.emissiveIntensity = .14;
+  const prevC = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prevC) prevC(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+    '#include <emissivemap_fragment>\nfloat owlFr4 = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.95, 0.62, 0.40) * owlFr4 * 0.30;'); };
+  m.customProgramCacheKey = () => 'owlV4'; m.needsUpdate = true;
+  const parts = {}; for (const k of ['Beak', 'FootL', 'FootR', 'EyeL', 'EyeR', 'Tail', 'OwlEyeLid', 'OwlGlint', 'OwlGlintSmall']) parts[k] = mesh(k);
+  const lod = get('OwlLod'); if (lod) lod.removeFromParent();
+  return { skin, parts, lod, piv: { neck: pos('PivotNeck'), head: pos('PivotHead'), wingL: pos('PivotWingL'), wingR: pos('PivotWingR'), eyeL: pos('PivotEyeL'), eyeR: pos('PivotEyeR') } };
+}
+function buildV4() {
+  const { skin, parts, piv } = V4, owl = new THREE.Group(), near = new THREE.Group(); near.name = 'OwlNear';
+  const bone = (name, parent, at, from) => { const b = new THREE.Bone(); b.name = name; if (at) b.position.copy(at).sub(from || new THREE.Vector3()); parent.add(b); return b; };
+  const rig = new THREE.Bone(); rig.name = 'OwlRig'; near.add(rig);
+  const body = bone('OwlChest', rig);
+  const neck = bone('OwlNeck', rig, piv.neck), head = bone('Head', neck, piv.head, piv.neck);
+  const wingL = bone('OwlWingL', rig, piv.wingL), wingR = bone('OwlWingR', rig, piv.wingR);
+  const sk = new THREE.SkinnedMesh(skin.g, skin.mat); sk.name = 'Body'; sk.castShadow = true; sk.frustumCulled = false;
+  near.add(sk); owl.add(near); owl.updateMatrixWorld(true);
+  sk.bind(new THREE.Skeleton([rig, body, neck, head, wingL, wingR]));
+  // rigid parts, re-centred on their pivots so they turn about the right point
+  const rigid = (k, parent, origin, name = k) => { const p = parts[k]; if (!p) return null; const g = p.g.clone(); g.translate(-origin.x, -origin.y, -origin.z);
+    const o = new THREE.Mesh(g, p.mat); o.name = name; o.position.copy(origin); o.castShadow = true; parent.add(o); return o; };
+  const headW = piv.head;
+  const beak = rigid('Beak', head, new THREE.Vector3()); beak.position.set(0, 0, 0); beak.geometry.translate(-headW.x, -headW.y, -headW.z); beak.geometry.translate(0, 0, 0);
+  // the tail swings about its root
+  parts.Tail.g.computeBoundingBox(); const tb = parts.Tail.g.boundingBox, tailRoot = new THREE.Vector3(0, tb.max.y - .04, tb.max.z - .04), tail = rigid('Tail', rig, tailRoot);
+  // feet: anim.js splits one 'Feet' mesh at x = 0 into two stepping pivots
+  const fg = mergeGeometries([parts.FootL.g, parts.FootR.g].map(g => { const c = g.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal', 'color'].includes(a)) c.deleteAttribute(a); return c; }));
+  const feet = new THREE.Mesh(fg, parts.FootL.mat); feet.name = 'Feet'; feet.castShadow = true; rig.add(feet);
+  // eyes, glints and lids on eye groups under the head bone
+  const eyes = [], lids = [];
+  parts.EyeL.g.computeBoundingBox(); const eb = parts.EyeL.g.boundingBox, ER = (eb.max.x - eb.min.x) / 2, ED = (eb.max.z - eb.min.z) / 2, gk = ER / .27;
+  const hl = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: .7, roughness: .2 }); hl.userData.unlit = true;
+  for (const [s, k, pk] of [[-1, 'EyeL', 'eyeL'], [1, 'EyeR', 'eyeR']]) {
+    const at = piv[pk], eye = new THREE.Group(); eye.name = k; eye.position.copy(at).sub(headW); head.add(eye);
+    const lens = new THREE.Mesh(parts[k].g.clone().translate(-at.x, -at.y, -at.z), parts[k].mat); lens.name = k + 'Lens'; eye.add(lens);
+    const g1 = new THREE.Mesh(parts.OwlGlint.g, hl); g1.position.set(-.09 * gk, .1 * gk, ED + .006); g1.scale.set(1, 1, .4); eye.add(g1);
+    const g2 = new THREE.Mesh(parts.OwlGlintSmall.g, hl); g2.position.set(.08 * gk, -.07 * gk, ED + .004); g2.scale.set(1, 1, .4); eye.add(g2);
+    const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
+    if (!parts.OwlEyeLid.mat.userData.warm) { const lm = parts.OwlEyeLid.mat; lm.userData.warm = true; lm.emissive = new THREE.Color('#f3dcc0'); lm.emissiveIntensity = .18; lm.roughness = .85; }
+    const lid = new THREE.Mesh(parts.OwlEyeLid.g, parts.OwlEyeLid.mat); lid.name = 'Lid'; lid.scale.set(1.04, ED / ER * .95, 1.04); lid.position.z = .002; lidPivot.add(lid);
+    lidPivot.rotation.x = -1.5; lids.push(lidPivot); eyes.push(eye);
+  }
+  owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  if (V4.lod) {
+    owl.remove(near);
+    const lod = new THREE.LOD(); lod.name = 'OwlLOD'; lod.autoUpdate = true;
+    const lo = V4.lod.clone(true); lo.visible = false; lo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.noCollide = true; } });
+    lod.addLevel(near, 0); lod.addLevel(lo, 11); owl.add(lod); owl.userData.lod = lod;
+    // Pick the level by how big the owl is on screen, not just how far: the small resident owls
+    // (scale .1) switch to the far model sooner than the visitor's owl (.17).
+    const cp = new THREE.Vector3(), op = new THREE.Vector3(), ws = new THREE.Vector3();
+    lod.update = function (camera) { cp.setFromMatrixPosition(camera.matrixWorld); op.setFromMatrixPosition(this.matrixWorld); this.getWorldScale(ws);
+      const d = cp.distanceTo(op) / (camera.zoom || 1) * (.17 / Math.max(.01, ws.x)), far = d > 11;
+      this.levels[0].object.visible = !far; this.levels[1].object.visible = far; this._currentLevel = far ? 1 : 0; };
+  }
+  // Wings unfold in the air: the 'Spread' shape key (longer span, fanned primaries) on the skin.
+  const si = sk.morphTargetInfluences && sk.morphTargetInfluences.length ? (sk.morphTargetDictionary.Spread ?? 0) : undefined;
+  const spread = si === undefined ? null : v => { sk.morphTargetInfluences[si] = v; };
+  // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
+  const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
+  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.12; for (const g of glints) g.visible = closed < .55; };
+  poseLids(0);
+  Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true, v4: true, tail, spread, poseLids });
   return owl;
 }
 

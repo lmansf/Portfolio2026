@@ -82,7 +82,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
-  function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
+  function poseLids(closed) { if (u.poseLids) return u.poseLids(closed); for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
   let lookT = 0;
@@ -90,7 +90,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (!dt) return;
     if (reduce && reduce.matches) {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
-      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
+      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0); if (u.spread) u.spread(0);
       feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
       last.copy(owl.position); return;
@@ -221,6 +221,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
     st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
+    if (u.spread) { st.spread = damp(st.spread || 0, clamp(st.air * 1.15 + cheer * .7, 0, 1), onGround ? 10 : 7, dt); u.spread(st.spread); } // owl v4: wings unfold in the air
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
@@ -240,7 +241,16 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
     st.headYaw = angDamp(st.headYaw, st.headYawTo, 12, dt);   // quick snap, then hold
     st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
-    neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt);
+    // Preen (owl v4): now and then, standing still, the owl turns its head over one shoulder, dips
+    // and nibbles at its wing for about a second and a half, lifting that wing a touch.
+    if (st.preenT === undefined) { st.preenT = 9 + Math.random() * 6; st.preen = 0; st.preenSide = 1; }
+    st.preenT -= dt; if (st.preenT < 0 && !walking && onGround && !st.look && u.v4) { st.preenK = 1.6; st.preenSide = -st.preenSide; st.preenT = 14 + Math.random() * 10; }
+    if (walking || !onGround) st.preenK = 0;
+    st.preenK = Math.max(0, (st.preenK || 0) - dt);
+    st.preen = damp(st.preen, st.preenK > .15 ? 1 : 0, 9, dt);
+    const nib = st.preen * Math.sin(t * 26) * .06;
+    neck.rotation.set(-st.pitch * .7 + st.preen * .42 + nib, st.headYaw * (1 - st.preen) + st.preenSide * 1.15 * st.preen, -(st.waddle + st.roll) * .8 + st.headTilt * (1 - st.preen));
+    if (st.preen > .01) { const wp = st.preenSide > 0 ? wingR : wingL; wp.rotation.x += st.preen * .18; wp.rotation.z += -st.preenSide * st.preen * .22; }
 
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;
