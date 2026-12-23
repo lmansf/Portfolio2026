@@ -20,6 +20,11 @@ import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver
 import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, owlPush, catPush, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths, twCloud, twShed, cityTree, cityLanes, buildSkyBridges, buildSunShafts, buildShedInterior, buildFocalPlinths, featherShadowTex } from './twilight.js';
 import { createAudio } from './audio.js';
+import { withTwilightSeed } from './twilight.js';
+import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, buildOakSlice, oakRouteNodes, oakTerrainMaterial } from './oak-slice.js';
+// Isolated vertical slice. ?oak=classic is a comparison escape hatch; other island layouts remain unchanged.
+const OAK_SLICE = !/[?&]oak=classic\b/.test(location.search);
+let oakExpanded = false;
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -63,7 +68,7 @@ const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the i
   about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .4, pb: -2.2, bw: .35 }, // r5: a real concave inlet (AD 15:05)
 };
 // outlineAt: named so it can't clash with the collider footprint(obj, isle) inside the world function.
-export function outlineAt(def, a) { const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
+export function outlineAt(def, a) { if (oakExpanded && def.id === 'oak') return oakShape(a); const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
   let e = 0; if (f.tip) { e = a - f.pt; e = Math.atan2(Math.sin(e), Math.cos(e)); e = f.tip * Math.exp(-(e * e) / (f.tw * f.tw)); } // a1/p1: one end narrower; tip/pt/tw: a soft leaf tip
   return 1 + (f.a1 || 0) * Math.cos(a - (f.p1 || 0)) + e + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
@@ -528,6 +533,31 @@ export async function init(root) {
     isles.push(grp);
     if (coveredBoot) await breathe();
   }
+  // Preserve the original seeded construction of every island, then replace
+  // only Oak's terrain and scatter; its exact existing hollow and egg still work.
+  if (OAK_SLICE) {
+    const def = ISLANDS.find(d=>d.id==='oak'), workshopDef = ISLANDS.find(d=>d.id==='workshop');
+    const grp=isles[ISLANDS.indexOf(def)], dress=grp.userData.dress, hero=dress.userData.oak;
+    hero?.traverse(o=>{if(o.isPointLight)o.intensity*=.72;});
+    const dir=new THREE.Vector2(def.pos[0]-workshopDef.pos[0],def.pos[2]-workshopDef.pos[2]).normalize();
+    const gap=LAYOUT2?12.4:10.4;
+    def.r=OAK_RADIUS;def.pos=[workshopDef.pos[0]+dir.x*gap,def.pos[1],workshopDef.pos[2]+dir.y*gap];grp.position.set(...def.pos);oakExpanded=true;
+    const entranceAngle=Math.atan2(-dir.y,-dir.x);
+    for(const c of [...dress.children])if(c!==hero)dress.remove(c);
+    for(const c of [...grp.children])grp.remove(c);
+    const clear=oakClearings(entranceAngle);
+    const {base,grass}=withTwilightSeed(89342,()=>{
+      const b=islandBase(def.r,3,'grass',{footprint:oakShape,clear,lawn:true,meadow:false});oakTerrainMaterial(b);
+      b.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots)$/.test(m.name))m.name='OakMapDetail'+m.name;});
+      const gf=grassField(def.r*.9,440,b.userData.grassAvoid,0,def.r,.58,.15);gf.userData.grass=true;gf.name='OakGrass';const sage=m=>{m.material.color.set('#a1ac81');m.material.emissiveIntensity*=.58;};sage(gf);b.traverse(m=>{if(m.isInstancedMesh&&m.userData.grass)sage(m);});return {base:b,grass:gf};
+    });
+    dress.add(buildOakSlice(entranceAngle));grp.add(base,grass,dress);
+    grp.userData.perch.set(OAK_PERCH[0],0,OAK_PERCH[1]);
+    for(const e of EXHIBITS)if(e.isle==='oak'&&OAK_SPOTS[e.id])e.at=OAK_SPOTS[e.id].slice();
+    // Only the scenery islet that would intersect the enlarged Oak moves out of the way.
+    ISLETS[2][0]=def.pos[0]+6.9;ISLETS[2][2]=def.pos[2]-3.7;
+    if(coveredBoot)await breathe();
+  }
   const byId = Object.fromEntries(ISLANDS.map(d => [d.id, d]));
   // Content islands are marked so they can't be mistaken for scenery: a
   // glowing landing ring where the owl touches down, a name label, and the
@@ -639,6 +669,13 @@ export async function init(root) {
     const o = e.isle === 'oak' && isles[ISLANDS.findIndex(d => d.id === 'oak')].userData.dress.userData.oak; if (!o || !o.userData.hollow) return [];
     const h = o.userData.hollow, l = o.worldToLocal(e.world.clone()), op0 = o.worldToLocal(owl.position.clone());
     const exIn = Math.hypot(l.x - h.x, l.z - h.z) < h.r, owlIn = Math.hypot(op0.x - h.x, op0.z - h.z) < h.r * .92;
+    if (OAK_SLICE && !exIn) {
+      const idx=ISLANDS.findIndex(d=>d.id==='oak'),g=isles[idx];const here=g.worldToLocal(owl.position.clone());
+      const egress=owlIn?[o.localToWorld(new THREE.Vector3(0,0,.5)),o.localToWorld(new THREE.Vector3(0,0,1.98))]:[];
+      const from=egress.length?g.worldToLocal(egress[egress.length-1].clone()):here;
+      const nodes=oakRouteNodes([from.x,from.z],e.at,colliders[idx],(x,z)=>Math.hypot(x,z)<edgeR(ISLANDS[idx],x,z,.89));
+      return [...egress,...nodes.map(([x,z])=>g.localToWorld(new THREE.Vector3(x,0,z)))];
+    }
     if (!exIn && owlIn && cur === ISLANDS.findIndex(d => d.id === 'oak')) return [o.localToWorld(new THREE.Vector3(0, 0, .5)), o.localToWorld(new THREE.Vector3(0, 0, 1.75))];
     if (!exIn) return [];
     const op = o.worldToLocal(owl.position.clone()); if (Math.hypot(op.x - h.x, op.z - h.z) < h.r * .92) return [];
@@ -877,20 +914,22 @@ export async function init(root) {
     data: 'Fraud model (retired) · 110 of 111 fraudulent orders caught in its first 24 hours live.',
     ai: 'Quack Query · DuckDB runs SQL right in your browser.',
     workshop: 'Owl OS · a custom Hyprland look over BlackArch Linux.',
-    oak: 'Owl Park · an online owl park with its own shop.',
+    oak: OAK_SLICE ? 'Follow the lantern trail · three places, three projects.' : 'Owl Park · an online owl park with its own shop.',
     about: 'ZooTampa IT · two POS platforms and about 90 terminals.'
   };
   function renderCard(i) {
     const d = ISLANDS[i];
-    wrap.classList.toggle('ai-island',d.id==='ai');
+    wrap.classList.toggle('ai-island',d.id==='ai');wrap.classList.toggle('oak-slice',OAK_SLICE&&d.id==='oak');
     where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on'); fillWhere(d);
     card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span><span class="tw-card__teaser">${guideTeaser[d.id] || ''}</span><span class="tw-card__label">Show project overview</span></button>${d.id === 'ai' ? '<div class="tw-relay"><button class="tw-relay__button" type="button">Send a signal <span aria-hidden="true">↗</span></button><span class="tw-relay__caption" aria-live="polite">Four projects, one illustrated signal path.</span></div>' : ''}<div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
+      ${OAK_SLICE&&d.id==='oak'?'<div class="oak-trail-guide"><p>Follow the lantern trail</p><button type="button" data-oak-stop="owl-park">01 · Owl Park</button><button type="button" data-oak-stop="crow-game">02 · Crow Game</button><button type="button" data-oak-stop="patch-board">03 · Patch Board</button></div>':''}
       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
     card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
     const relayButton = card.querySelector('.tw-relay__button');
     if(relayButton) relayButton.addEventListener('click', () => dispatchRelay());
+    for(const btn of card.querySelectorAll('[data-oak-stop]'))btn.addEventListener('click',()=>{const e=ex.list.find(x=>x.id===btn.dataset.oakStop);if(!e)return;card.classList.remove('open');card.querySelector('.tw-card__head').setAttribute('aria-expanded','false');walkToExhibit(e);});
     card.scrollTop = 0;
     list.querySelectorAll('button').forEach((b, j) => b.toggleAttribute('aria-current', j === i));
     list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
@@ -915,6 +954,7 @@ export async function init(root) {
     if (on === !!mapHid) return;
     if (!on) { for (const [o, m] of mapHid) if (o.layers.mask === 1 << 30) o.layers.mask = m; mapHid = null; return; } // skip any the oak-interior switch moved meanwhile
     mapHid = []; scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible) return;
+      if (OAK_SLICE && /^(OakTrailStones|OakTrailFurniture|OakTrailSign|OakWayfindingPlaque|OakBridgeGateGlow|OakArchiveDetail|OakMapDetail)/.test(o.name)) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
       if (o.isInstancedMesh) { if (o.userData.grass && dist > 18) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } return; }
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < .15) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
@@ -1031,10 +1071,11 @@ export async function init(root) {
       // and leaves breathing room around the owl. Other close/interior views unchanged.
       const dataView = cur >= 0 && ISLANDS[cur].id === 'data';
       const aiView = cur >= 0 && ISLANDS[cur].id === 'ai';
+      const oakView = OAK_SLICE && cur >= 0 && ISLANDS[cur].id === 'oak';
       const inRoom = inOak || inShed;
       const baseD = inShed ? 2.55 : inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : 7) : (dataView ? 8.15 : 6.2));
       const d = baseD * (1 + arrEase * .46) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = inShed ? .38 : dataView ? 1.04 : aiView ? .80 : .45;
+      const eyeY = inShed ? .38 : inOak ? .45 : dataView ? 1.04 : aiView ? .80 : oakView ? .76 : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1152,6 +1193,7 @@ export async function init(root) {
     setSub(dataIdx, /^(CityDrone|CityMotes|CityConduit|CityConduitNode|CityFloorRing|CityFloorRingOuter|CityKerb|CityKerbInlay|Crow(Wing|Static))/);
     setSub(aiIdx, /^(AiAgentDrone|AiSwarmScout|AiMotes|AiFactoryScreen|AiLearningScreen|AiLighthouseScreen|AiQuackScreen|AiQuackGlow|AiCoreHalo|AiLighthouseHalo|CredBoardCert\d|PosCorner(Screen|ReaderScreen)|EsportsCorner.*Screen|CityFloorRing|CityFloorRingOuter)/);
     setSub(aboutIdx, /^(CredBoardCert\d|PosCorner(Led\d|Screen|ReaderScreen)|EsportsCorner.*Screen|ZooGate(Globe.*Halo|Spinner)|PostboxFlag|NestBox|PathStones)/);
+    if(OAK_SLICE)setSub(oakIdx,/^(OakWayfindingPlaque|OakTrailStones|OakTrailFurnitureGlow|OakArchiveDetail|OakMapDetail)/);
     setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|RokuTvScreen|RokuGlow|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static)|ShedInteriorStatic|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|WorkshopShedRoofJoinery|WorkshopWindowMullion|ShedDoorPlanks)/);
   }
   function cloneMatKeep(m) {
@@ -1285,7 +1327,7 @@ export async function init(root) {
     if (i === cur) return;
     const prev = cur; cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
-    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} }
+    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=.12;camSwing=null;} }
     else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .02; anim.crouch(); launchT = -1; audio.playTravel(); }
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
@@ -1917,6 +1959,7 @@ export async function init(root) {
       if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
         if (Math.hypot(owl.position.x - cx, owl.position.z - cz) > .4) camSwing = Math.atan2(owl.position.x - cx, owl.position.z - cz); } }
       if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'about') careerArrival();
+      if (fly >= 1 && !pendingEx && OAK_SLICE && cur >= 0 && ISLANDS[cur].id === 'oak' && !keys.size && !dragNow) {camSwing=.12;toastSay('Hollow Oak — follow the lantern trail');}
       if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'ai') {wakeSignalLoom(t,reduce.matches);if(!keys.size&&!dragNow)camSwing = -Math.PI*.52;}
       if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
     } else if (mode === 'walk') {
@@ -1965,10 +2008,10 @@ export async function init(root) {
     await Promise.all(owners.map(async ([id, g, r]) => {
       // ?layout=v2: every content island's map baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp, studio/techart-qa-r5 9ae98c1).
       // Falls back to the plain map if the v2 file isn't there yet, so v2 never loses its bake.
-      const v2 = LAYOUT2 && id in V2_BAKE_R; let tex, isV2 = false;
-      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (!v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
+      const v2 = LAYOUT2 && id in V2_BAKE_R, oakBake = OAK_SLICE && id==='oak'; let tex, isV2 = false;
+      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${oakBake ? '-slice' : v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (oakBake || !v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
-      const R = isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
+      const R = oakBake ? OAK_BAKE_R : isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
       g.traverse(o => {
         if (!o.isMesh || !o.userData.ground) return;
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
