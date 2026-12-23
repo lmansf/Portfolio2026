@@ -194,8 +194,8 @@ export function createExhibits(opts) {
     if (closedEx && closedEx.tagEl && isUsableFocus(closedEx.tagEl)) { closedEx.tagEl.focus({ preventScroll: true }); return; }
     const visTag = list.find(x => x.tagEl && isUsableFocus(x.tagEl));
     if (visTag) { visTag.tagEl.focus({ preventScroll: true }); return; }
-    const fallback = wrap.querySelector('.tw-stops button[aria-current]')
-      || wrap.querySelector('.tw-where.on .tw-where__btn')
+    const fallback = wrap.querySelector('.tw-where.on .tw-where__btn')
+      || wrap.querySelector('.tw-stops button[aria-current]')
       || wrap.querySelector('.tw-stops button')
       || wrap.querySelector('.tw-mapbtn');
     if (fallback && typeof fallback.focus === 'function') fallback.focus({ preventScroll: true });
@@ -354,7 +354,7 @@ export function createExhibits(opts) {
       lastUiSig = uiSig;
       const wr = wrap.getBoundingClientRect();
       barTop = 56; barBot = h - 40; chromeRects = [];
-      for (const el of wrap.querySelectorAll('.tw-top .tw-id, .tw-top nav, .tw-where.on .tw-where__btn, .tw-where__list:not([hidden]), .tw-card, .tw-stops ol, .tw-stops .tw-arrow, .tw.ai-island .tw-coach:not(.gone)')) {
+      for (const el of wrap.querySelectorAll('.tw-top .tw-id, .tw-top nav, .tw-where.on .tw-where__btn, .tw-where__list:not([hidden]), .tw-card, .tw-stops ol, .tw-stops .tw-arrow, .tw-coach:not(.gone), .tw-prompt.on, .tw-ringhud.on, .tw-toast.on')) {
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < .1) continue;
         const r = el.getBoundingClientRect();
