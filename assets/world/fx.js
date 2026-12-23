@@ -13,6 +13,8 @@ import { ShaderPass } from './vendor/jsm/postprocessing/ShaderPass.js';
 // Colour grade (style bible sections 3 and 7): shadows lean blue-violet, never
 // grey or teal; highlights keep their warmth. Done in linear light before tone
 // mapping. ?grade=shadowMix,sat tunes it for QA; ?nograde turns it off.
+// Light & lens round: the violet shadow grade is eased off now that real light shapes the islands (?rig=off: as before).
+const GRADE_K = /[?&]rig=off\b/.test(location.search) ? 1 : +((location.search.match(/[?&]gradek=([\d.]+)/) || [0, .5])[1]);
 export const GRADE = { shadow: [.046, .040, .098], mix: .35, sat: 1.06 };
 const gt = location.search.match(/[?&]grade=([\d.]+),([\d.]+)/); if (gt) { GRADE.mix = +gt[1]; GRADE.sat = +gt[2]; }
 const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: GRADE.shadow }, uMix: { value: GRADE.mix }, uSat: { value: GRADE.sat }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uEdge: { value: .12 }, uKnee: { value: 0 } },
@@ -21,6 +23,17 @@ const GradeShader = { uniforms: { tDiffuse: { value: null }, uShadow: { value: G
     'void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb *= uGain; float l = dot(c.rgb, vec3(.2126, .7152, .0722));\n' +
     ' float w = uMix * (1. - smoothstep(uEdge * uKnee, uEdge, l)); vec3 tint = uShadow / max(dot(uShadow, vec3(.2126, .7152, .0722)), 1e-4) * l;\n' +
     ' vec3 g = mix(c.rgb, tint, w); g = mix(vec3(dot(g, vec3(.2126, .7152, .0722))), g, uSat); gl_FragColor = vec4(g, c.a); }' };
+
+// Light & lens round: a gentle miniature (tilt-shift) blur on desktop. Sharp in a band around
+// the owl, softening toward the top and bottom of the frame, so the islands read as a hand-made
+// diorama. 12 taps in one pass, after the grade. ?notilt turns it off; phones skip it.
+const TiltShader = { uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uFocus: { value: .55 }, uBand: { value: .2 }, uAmt: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uFocus, uBand, uAmt; varying vec2 vUv;\n' +
+    'void main(){ float d = max(0., abs(vUv.y - uFocus) - uBand); float r = clamp(d * 2.6, 0., 1.) * 5.5 * uAmt; vec4 c = texture2D(tDiffuse, vUv);\n' +
+    ' if (r < .05) { gl_FragColor = c; return; } vec4 acc = c; float wsum = 1.;\n' +
+    ' for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996; float rr = sqrt((float(i) + .5) / 12.) * r; vec2 o = vec2(cos(a), sin(a)) * rr / uRes; acc += texture2D(tDiffuse, vUv + o); wsum += 1.; }\n' +
+    ' gl_FragColor = acc / wsum; }' };
 
 // Per-island mood (style bible sec. 7): the grade eases toward the island the camera looks at.
 // gain = linear RGB multiplier before tone mapping; mix / sat as GRADE. Off with ?nomood.
@@ -114,13 +127,16 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
   if (!/[?&]nograde\b/.test(location.search)) { grade = new ShaderPass(GradeShader); composer.addPass(grade); }
   const mood = grade && !/[?&]nomood\b/.test(location.search), isles = [], cur = { gain: [1, 1, 1], mix: GRADE.mix, sat: GRADE.sat, edge: .12, knee: 0, fog: 1, sky: [1, 1, 1], tint: [1, 1, 1], glow: 1 }, glow0 = bloom.strength, kit = { sky: undefined, lamp: /[?&]nolamp\b/.test(location.search), owl: /[?&]noowlrim\b/.test(location.search) ? false : undefined }, fog0 = scene.fog ? [scene.fog.near, scene.fog.far] : null;
   let halo = null; if (grade && !phone && !/[?&]nohalo\b/.test(location.search)) { halo = new ShaderPass(HaloShader); halo.enabled = false; composer.addPass(halo); }
+  let tilt = null; if (!phone && !/[?&](notilt|rig=off)\b/.test(location.search)) { tilt = new ShaderPass(TiltShader); composer.addPass(tilt); }
   composer.addPass(new OutputPass()); // tone mapping and colour space, as the plain render had
   let economy = false;
   const _t = { gain: [0, 0, 0], mix: 0, sat: 0, edge: 0, knee: 0, fog: 0, sky: [0, 0, 0], tint: [0, 0, 0], glow: 0 };
   return {
     bloom,
     prepare() { if (mood) { if (kit.sky === undefined) kit.sky = skyPatch(scene); if (!kit.lamp) kit.lamp = lampKit(scene); if (kit.owl === undefined || kit.owl === null) kit.owl = owlKit(scene); } },
-    setEconomy(value) { economy = value; },
+    setEconomy(value) { economy = value; if (tilt) tilt.enabled = !value; },
+    // Light & lens round: where the sharp band sits (0 bottom, 1 top of the frame) and how strong the blur is.
+    setFocus(y, amt = 1, band = .2) { if (!tilt) return; const u = tilt.uniforms; u.uFocus.value += (y - u.uFocus.value) * .15; u.uAmt.value += (amt - u.uAmt.value) * .1; u.uBand.value = band; },
     render() {
       if (!kit.wrap) kit.wrap = (renderer.domElement && renderer.domElement.closest('.tw')) || document.querySelector('.tw');
       const inMap = kit.wrap && kit.wrap.dataset.mode ? kit.wrap.dataset.mode === 'map' : (() => { if (!kit.mapBtn) kit.mapBtn = document.querySelector('.tw [aria-pressed]'); return !!(kit.mapBtn && kit.mapBtn.getAttribute('aria-pressed') === 'true'); })();
@@ -139,12 +155,12 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         if (kit.owl) { const d = (w.data || 0) / tot * (1 - rest); cur.owl = (cur.owl || 0) + (d - (cur.owl || 0)) * e; kit.owl.uRim.value.setRGB(.21, .67, .86).multiplyScalar(.55 * cur.owl); kit.owl.uFill.value.setRGB(1, .58, .27).multiplyScalar(.14 * cur.owl); }
         if (!inMap && fog0 && scene.fog && scene.fog.isFog) { scene.fog.near = fog0[0] / cur.fog; scene.fog.far = fog0[1] / cur.fog; } // fog > 1 is denser; map mode keeps world.js's extended fog
         if (halo) { const d = inMap ? 0 : (/halotest/.test(location.search) ? 1 : (w.data || 0) / tot * (1 - rest)); cur.halo = (cur.halo || 0) + (d - (cur.halo || 0)) * e; halo.enabled = !economy && !inMap && cur.halo > .02; const hu = halo.uniforms; hu.uAmt.value = cur.halo; hu.uR.value.set(2.2 / Math.max(1, innerWidth), 2.2 / Math.max(1, innerHeight)); if (halo.enabled) hqRect(scene, camera, kit, hu.uRect.value); } // about 2 CSS px, so phones get the same thin rim
-        const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix; u.uSat.value = cur.sat; u.uEdge.value = cur.edge; u.uKnee.value = cur.knee;
+        const u = grade.uniforms; u.uGain.value.set(...cur.gain); u.uMix.value = cur.mix * GRADE_K; u.uSat.value = cur.sat; u.uEdge.value = cur.edge; u.uKnee.value = cur.knee;
       }
       bloom.enabled = !economy && (!phone || !inMap); // phone map view: skip the bloom passes (about 13 draw calls) to keep the map under the 300 cap
       composer.render();
     },
-    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); // UnrealBloomPass internally halves the supplied size. Reapply the intended
+    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); if (tilt) tilt.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); // UnrealBloomPass internally halves the supplied size. Reapply the intended
       // mobile third-resolution buffers after EffectComposer resizes every pass.
       if (phone) bloom.setSize(Math.max(2, w * renderer.getPixelRatio() * 2 / 3), Math.max(2, h * renderer.getPixelRatio() * 2 / 3)); },
   };

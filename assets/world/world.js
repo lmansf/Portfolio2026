@@ -11,6 +11,7 @@ import { THREE, buildOwl, reduce, M, C, mesh, rnd, tree, rock, bush, lamp, fence
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { model } from './models.js';
 import { makeBloom, burst } from './fx.js';
+import { applyRig, addCloudSea, RIG_OFF } from './rig.js';
 import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp hook when it lands
 import { createOwlAnim, turnstiles, turnstileAngle } from './anim.js';
 import { heroPose } from './owl.js'; // hero pose at the data arrival spot (C&P 09:45)
@@ -492,9 +493,13 @@ export async function init(root) {
         #include <colorspace_fragment>
       }` })));
 
-  scene.add(new THREE.HemisphereLight('#9fb2e8', '#2a2440', 1.1));
-  const fill = new THREE.DirectionalLight('#a9b8ff', .55); fill.position.set(6, 10, 14); scene.add(fill);
-  const sun = new THREE.DirectionalLight('#ffb685', 1.6); sun.position.set(-14, 9, -10); sun.castShadow = !phone;
+  // Light & lens round: the sun is the key light and the sky a softer fill, so shapes read
+  // (the rig in rig.js takes down the self-glow that used to stand in for light). ?rig=off: old balance.
+  const LT = RIG_OFF ? [1.1, .55, 1.6] : (location.search.match(/[?&]light=([\d.]+),([\d.]+),([\d.]+)/) || [0, .62, .3, 2.7]).slice(1).map(Number);
+  addCloudSea(scene, sway);
+  scene.add(new THREE.HemisphereLight('#9fb2e8', RIG_OFF ? '#2a2440' : '#4a3048', LT[0]));
+  const fill = new THREE.DirectionalLight('#a9b8ff', LT[1]); fill.position.set(6, 10, 14); scene.add(fill);
+  const sun = new THREE.DirectionalLight('#ffb685', LT[2]); sun.position.set(-14, 9, -10); sun.castShadow = !phone;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -7.5, right: 7.5, top: 7.5, bottom: -7.5, near: 4, far: 36 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
   scene.add(sun); scene.add(sun.target);
@@ -1009,7 +1014,7 @@ export async function init(root) {
     c.position.y = hqc.y0 + (hqc.hop && k < 1 ? Math.sin(k * Math.PI) * .035 : 0);
     const w = c.userData.wings; if (w) { const f = k < 1 ? Math.sin(k * Math.PI * 2) * .5 : 0; if (w[0]) w[0].rotation.z = f; if (w[1]) w[1].rotation.z = -f; }
   }
-  let snapCam = 0, camYaw = .25, camPitch = .5, target = null, camZoom = 1, dragNow = false, pickupAt = -9;
+  let snapCam = 0, camYaw = .25, camPitch = RIG_OFF ? .5 : (innerWidth < 760 ? .46 : .4), target = null, camZoom = 1, dragNow = false, pickupAt = -9;
   let arrivalT = (reduce.matches || /[?&](debug|stepped)\b/.test(location.search)) ? 1 : 0;
   const camPos = new THREE.Vector3(), camAt = new THREE.Vector3();
   function placeCamera(dt = 1) {
@@ -1032,7 +1037,7 @@ export async function init(root) {
       const dataView = cur >= 0 && ISLANDS[cur].id === 'data';
       const aiView = cur >= 0 && ISLANDS[cur].id === 'ai';
       const inRoom = inOak || inShed;
-      const baseD = inShed ? 2.55 : inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : 7) : (dataView ? 8.15 : 6.2));
+      const baseD = inShed ? 2.55 : inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : 7) : RIG_OFF ? (dataView ? 8.15 : 6.2) : (dataView ? 7.4 : 5.6));
       const d = baseD * (1 + arrEase * .46) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
       const eyeY = inShed ? .38 : dataView ? 1.04 : aiView ? .80 : .45;
       const effYaw = camYaw - arrEase * .34;
@@ -1812,6 +1817,10 @@ export async function init(root) {
       if (lbl._op !== op) { lbl._op = op; lbl.style.opacity = String(op); }
       if (show) lbl.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h).toFixed(1)}px) translate(-50%,-100%)`;
     });
+    if (fx && fx.setFocus) { // Light & lens round: keep the sharp band of the miniature blur on the owl
+      if (mode === 'map') fx.setFocus(.5, 1.2, .16);
+      else { v.copy(owl.position); v.y += .3; v.project(camera); fx.setFocus(THREE.MathUtils.clamp((v.y + 1) / 2, .25, .8), wasInOak || wasInShed ? 0 : .85, .2); }
+    }
     if (fx) fx.render(); else renderer.render(scene, camera);
   }
   const _prevV = new THREE.Vector3();
@@ -2069,6 +2078,7 @@ export async function init(root) {
     // during the first visible visit. Bound waiting so a failed asset cannot trap visitors.
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await Promise.race([bakedReady, delay(2200)]);
+    applyRig(scene);
     if (fx) fx.prepare();
     await breathe();
     if (renderer.compileAsync) {
@@ -2079,6 +2089,7 @@ export async function init(root) {
     frame(1 / 60, false); // upload buffers/targets and compile the actual post-process path before reveal
     await breathe();
   }
+  applyRig(scene); Promise.resolve(bakedReady).then(() => applyRig(scene)); setTimeout(() => applyRig(scene), 4000);
   if (reduce.matches) draw(); else loop();
   reduce.addEventListener('change', () => { cancelAnimationFrame(raf); if (!reduce.matches) loop(); else {tickProps(clock.elapsedTime,true);if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(clock.elapsedTime);draw();} });
 }
