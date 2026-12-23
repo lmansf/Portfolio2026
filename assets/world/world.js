@@ -86,10 +86,20 @@ export const html = `
   <canvas tabindex="-1" aria-hidden="true"></canvas>
   <div class="tw-labels" aria-hidden="true"></div>
   <header class="tw-top">
-    <a class="tw-id" href="/world"><b>Logan Mansfield</b><span>IT analyst moving into data analytics</span></a>
-    <nav><button class="tw-mapbtn" type="button" aria-pressed="false">Map</button><a class="tw-classic" href="/?view=classic" title="The same content as a regular page. Your choice is remembered.">Classic view</a><a href="/resume">Résumé</a><a href="https://github.com/lmansf" rel="noopener">GitHub</a></nav>
+    <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span><b class="tw-where__more" aria-hidden="true"></b></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
+    <nav aria-label="World controls">
+      <button class="tw-mapbtn" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span></button>
+      <button class="tw-menubtn" type="button" aria-haspopup="dialog" aria-controls="tw-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+    </nav>
   </header>
-  <div class="tw-where"><button class="tw-where__btn" type="button" aria-expanded="false" aria-controls="tw-isle-list"><i></i><span></span><b class="tw-where__more">List</b></button><ul class="tw-where__list" id="tw-isle-list" hidden></ul></div>
+  <dialog class="tw-menu" id="tw-menu" aria-labelledby="tw-menu-title">
+    <header class="tw-menu__header"><div><small>THE FIELD GUIDE</small><h2 id="tw-menu-title">Logan Mansfield</h2><p>IT analyst moving into data analytics</p></div><button class="tw-menu__close" type="button" aria-label="Close menu" autofocus>×</button></header>
+    <div class="tw-menu__group"><h3>Portfolio</h3>
+      <a href="/resume">Résumé <span>↗</span></a><a href="/projects">All projects <span>↗</span></a><a class="tw-classic" href="/?view=classic">Classic website <span>↗</span></a>
+    </div>
+    <div class="tw-menu__group"><h3>Connect</h3><a href="https://github.com/lmansf" rel="noopener">GitHub <span>↗</span></a><a href="https://www.linkedin.com/in/lmansf96" rel="noopener">LinkedIn <span>↗</span></a><a href="mailto:lmansf96@gmail.com">Email <span>↗</span></a></div>
+    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · E to inspect · M for map.</p></div>
+  </dialog>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
     <button class="tw-arrow" type="button" data-step="-1" aria-label="Previous island">‹</button>
@@ -99,7 +109,7 @@ export const html = `
   <p class="tw-hint">WASD or arrows to walk · Space to fly · E to open a project · M for the map</p>
   <p class="tw-ringhud" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg><span><b>Ring</b> Bring it to the computer</span></p>
   <p class="tw-toast" role="status"></p>
-  <div class="tw-coach" aria-hidden="true"><span class="tw-coach__hand"></span><b class="tw-coach__touch">Tap the ground to walk · tap an island to fly there</b><b class="tw-coach__keys">WASD to walk · Space to fly · click an island to fly there</b><b class="tw-coach__ex">Walk into a glowing ring to open a project</b></div>
+  <div class="tw-coach" aria-hidden="true"><span class="tw-coach__hand"></span><b class="tw-coach__touch">Tap to walk · drag to look</b><b class="tw-coach__keys">WASD to walk · drag to look</b><b class="tw-coach__ex">Tap a project ring to explore</b></div>
 </div>`;
 
 function glowTex() {
@@ -405,13 +415,19 @@ export async function init(root) {
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
   const whereBtn = where.querySelector('.tw-where__btn'), whereList = where.querySelector('.tw-where__list');
-  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); whereBtn.querySelector('.tw-where__more').textContent = o ? 'Hide' : 'List'; };
-  function fillWhere(d) { whereOpen(false); whereList.innerHTML = '';
+  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); if(o) closeGuide(); };
+  function closeGuide(restore=false) { card.classList.remove('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','false'); if(restore)whereBtn.focus({preventScroll:true}); }
+  function fillWhere(d) { whereOpen(false); whereList.innerHTML = `<li class="tw-where__heading">Explore this island</li><li class="tw-where__teaser">${guideTeaser[d.id] || ''}</li><li><button type="button" class="tw-guidebtn">Island overview <span>↗</span></button></li>`;
     for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; b.dataset.id = x.id; li.append(b); whereList.append(li); } }
   whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
-  whereList.addEventListener('click', ev => { const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) walkToExhibit(e); });
-  wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !whereList.hidden) { whereOpen(false); whereBtn.focus(); } });
+  whereList.addEventListener('click', ev => { if(ev.target.closest('.tw-guidebtn')) { whereOpen(false); if(mode==='map')setMode('walk'); card.classList.add('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','true'); card.querySelector('.tw-card__head')?.focus({preventScroll:true}); return; } const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) { whereBtn.focus({preventScroll:true}); walkToExhibit(e); } });
+  wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if(!whereList.hidden) { whereOpen(false); whereBtn.focus(); } else if(card.classList.contains('open')) closeGuide(true); } });
   wrap.addEventListener('pointerdown', ev => { if (!whereList.hidden && !where.contains(ev.target)) whereOpen(false); });
+  const menu = wrap.querySelector('.tw-menu'), menuBtn = wrap.querySelector('.tw-menubtn');
+  menuBtn.addEventListener('click', () => { whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; menu.showModal(); });
+  menu.querySelector('.tw-menu__close').addEventListener('click', () => menu.close());
+  menu.addEventListener('click', e => { if(e.target===menu) { const r=menu.getBoundingClientRect(); if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)menu.close(); } });
+  menu.addEventListener('close', () => menuBtn.focus({preventScroll:true}));
   const toastSay = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(toastSay.t); toastSay.t = setTimeout(() => toast.classList.remove('on'), 4500); };
   // Classic view: the current site, one tap away. The real site remembers the
   // choice (localStorage, plus ?view=classic in links), so return visits open
@@ -420,7 +436,7 @@ export async function init(root) {
 
   // Procedural Web Audio soundscape & foley (lazy-unlocked on first gesture, zero external audio assets).
   const audio = createAudio({ reduce });
-  const topNav = wrap.querySelector('.tw-top nav');
+  const topNav = wrap.querySelector('.tw-menu__settings');
   let audioBtn = null;
   if (topNav) {
     audioBtn = document.createElement('button');
@@ -433,7 +449,7 @@ export async function init(root) {
     };
     syncAudioBtn();
     audioBtn.addEventListener('click', () => { audio.unlock(); audio.toggleMuted(); syncAudioBtn(); if (!audio.isMuted()) audio.playLantern(true); });
-    topNav.insertBefore(audioBtn, topNav.firstChild);
+    topNav.append(audioBtn);
   }
   const unlockAudio = () => audio.unlock();
   addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
@@ -836,20 +852,23 @@ export async function init(root) {
 
 
   // Labels over each island.
-  const labels = isles.map(g => { const el = document.createElement('span'); el.className = 'tw-label'; el.textContent = g.userData.def.label; labelBox.append(el); return el; });
+  const shortNames = {data:'Data',ai:'AI',workshop:'Tinkering',oak:'Games',about:'About'};
+  const labels = isles.map(g => { const el = document.createElement('span'), d=g.userData.def; el.className = 'tw-label';
+    el.innerHTML = `<i style="background:${COLORS[d.id]}"></i><span class="tw-label__full">${d.label}</span><span class="tw-label__short">${shortNames[d.id]}</span>`;
+    labelBox.append(el); return el; });
 
   // ── Card and list ──
   ISLANDS.forEach((d, i) => {
     const li = document.createElement('li');
     li.innerHTML = `<button type="button"><i style="background:${COLORS[d.id]}"></i>${d.label}</button>`;
-    li.firstChild.addEventListener('click', () => go(i));
+    li.firstChild.addEventListener('click', ev => { go(i); if (mode === 'walk') { if(ev.detail===0) whereBtn.focus({preventScroll:true}); else li.firstChild.blur(); } });
     list.append(li);
   });
   for (const b of wrap.querySelectorAll('.tw-arrow')) b.addEventListener('click', () => go((cur + +b.dataset.step + isles.length) % isles.length));
   // Keys: WASD or arrows walk; N and P (or ] and [) jump islands; M opens the map.
   const keys = new Set(), WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
   addEventListener('keydown', e => {
-    if (e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (menu.open || e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; }
     if ((k === 'e' || (k === 'enter' && !e.target.closest('button,a'))) && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); } // E works even with focus on a name tag; Enter keeps its button meaning
@@ -864,10 +883,10 @@ export async function init(root) {
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
-    mode = m; wrap.dataset.mode = m; mapBtn.textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
+    mode = m; wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
-    if (m === 'map') { card.classList.remove('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded', 'false'); }
+    whereOpen(false); closeGuide();
     size(); if (m === 'map') aimFor(Math.max(cur, 0));
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
@@ -882,19 +901,19 @@ export async function init(root) {
   };
   function renderCard(i) {
     const d = ISLANDS[i];
-    wrap.classList.toggle('ai-island',d.id==='ai');
-    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('span').textContent = `You're on ${d.label}` + (n ? ` · ${n} project${n > 1 ? 's' : ''} here` : ''); } where.classList.add('on'); fillWhere(d);
-    card.innerHTML = `<button class="tw-card__head" type="button" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span><span class="tw-card__teaser">${guideTeaser[d.id] || ''}</span><span class="tw-card__label">Show project overview</span></button>${d.id === 'ai' ? '<div class="tw-relay"><button class="tw-relay__button" type="button">Send a signal <span aria-hidden="true">↗</span></button><span class="tw-relay__caption" aria-live="polite">Four projects, one illustrated signal path.</span></div>' : ''}<div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
+    closeGuide(); wrap.classList.toggle('ai-island',d.id==='ai');
+    where.querySelector('i').style.background = COLORS[d.id]; { const n = EXHIBITS.filter(x => x.isle === d.id).length; where.querySelector('.tw-where__btn > span').innerHTML = `<strong>${d.label}</strong><small>${n} project${n === 1 ? '' : 's'} · Explore</small>`; whereBtn.setAttribute('aria-label',`${d.label}, ${n} projects, explore this island`); } where.classList.add('on'); fillWhere(d);
+    card.innerHTML = `<button class="tw-card__head" type="button" aria-label="Close island overview" aria-expanded="${card.classList.contains('open')}"><small>${d.kicker}</small><h2>${d.title}</h2><span class="tw-card__more" aria-hidden="true"></span><span class="tw-card__teaser">${guideTeaser[d.id] || ''}</span><span class="tw-card__label">Show project overview</span></button>${d.id === 'ai' ? '<div class="tw-relay"><button class="tw-relay__button" type="button">Send a signal <span aria-hidden="true">↗</span></button><span class="tw-relay__caption" aria-live="polite">Four projects, one illustrated signal path.</span></div>' : ''}<div class="tw-card__body">${d.lead ? `<p>${d.lead}</p>` : ''}
       ${d.items ? `<ul class="tw-items">${d.items.map(([t, m, s, href]) => `<li><a href="${href || '/projects'}"><b>${t}</b><em>${m}</em>${s ? `<span>${s}</span>` : ''}</a></li>`).join('')}</ul>` : ''}
       ${d.body ? `<p>${d.body}</p>` : ''}
       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
-    card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; const o = card.classList.toggle('open'); card.querySelector('.tw-card__head').setAttribute('aria-expanded', String(o)); });
+    card.querySelector('.tw-card__head').addEventListener('click', () => { delete card.dataset.ducked; closeGuide(true); });
     const relayButton = card.querySelector('.tw-relay__button');
     if(relayButton) relayButton.addEventListener('click', () => dispatchRelay());
     card.scrollTop = 0;
     list.querySelectorAll('button').forEach((b, j) => b.toggleAttribute('aria-current', j === i));
-    list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
-    if (window.gsap && !reduce.matches) window.gsap.fromTo(card, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .5, ease: 'power3.out' });
+    if(mode==='map') list.children[i].scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' });
+
   }
 
   // ── Camera: orbit the focused island; drag to look around ──
@@ -910,6 +929,7 @@ export async function init(root) {
   }
   // Map detail budget: every mesh smaller than .15 across in radius (pebbles, flowers, mini owls, LEDs)
   // plus far grass fields leave the camera layer while the map is out, and come back as the camera returns.
+  // On phones and the more spread-out layout the map is an index, not a close-up: also omit the next tier of tiny details. Walk mode is unchanged.
   let mapHid = null; const mapSp = new THREE.Sphere();
   function mapDetail(on) {
     if (on === !!mapHid) return;
@@ -917,7 +937,7 @@ export async function init(root) {
     mapHid = []; scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible) return;
       if (o.isInstancedMesh) { if (o.userData.grass && dist > 18) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } return; }
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < .15) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
+      mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < (phone || LAYOUT2 ? .22 : .15)) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
   }
   // Map view: use the same whole-chain fit for both layouts, not one island.
   // Sample points: each island's rim at 16 angles (its real outline) and its name tag's anchor. For a set of yaws
@@ -946,13 +966,14 @@ export async function init(root) {
     const cardHits = (x,y,padx=0,pady=0) => !!(card && !tall &&
       x + padx >= card.left-wr.left-8 && x-padx <= card.right-wr.left+8 &&
       y + pady >= card.top-wr.top-8 && y-pady <= card.bottom-wr.top+8);
-    const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot), tx = 140 / W; // tx: 70 px in NDC
+    const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot);
+    const tagDims=labels.map(el=>[el.offsetWidth || 130, el.offsetHeight || 28]);
     mapCam.fov = camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = 400; mapCam.updateProjectionMatrix();
     const mapPitch = tall ? .56 : pitch;
     const fits = (yw, dd) => { mapCam.position.set(focusTo.x + Math.sin(yw) * Math.cos(mapPitch) * dd, focusTo.y + Math.sin(mapPitch) * dd, focusTo.z + Math.cos(yw) * Math.cos(mapPitch) * dd);
       mapCam.lookAt(focusTo); mapCam.updateMatrixWorld();
       for (const q of pts) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 || mv.x > X1 || mv.y > Yt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2,6,6)) return false; }
-      for (const q of tags) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2-14,70,14)) return false; } return true; };
+      for (let i=0;i<tags.length;i++) { mv.copy(tags[i]).project(mapCam); const tx=(tagDims[i][0]+8)/W; if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2-tagDims[i][1]/2,tagDims[i][0]/2,tagDims[i][1]/2)) return false; } return true; };
     // The fit is off-centre when the safe box is (card on the left): shift the look-at point after the search.
     // For each yaw, the shortest fitting distance and how far apart the closest pair of islands sits on screen (px).
     // End-on views fit closest but stack the islands; side-on views spread them but shrink them.
@@ -963,10 +984,10 @@ export async function init(root) {
       fits(yw, hi); const P = ctr.map(q => mv.copy(q).project(mapCam).clone()); let sep = 1e9;
       for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) sep = Math.min(sep, Math.hypot((P[i].x - P[j].x) * W / 2, (P[i].y - P[j].y) * H / 2));
       // Name tags (centred on their point, standing on it) must not overlap each other (Art Director review 39).
-      const T = tags.map((q, i) => { mv.copy(q).project(mapCam); const x = (mv.x + 1) / 2 * W, y = (1 - mv.y) / 2 * H, tw = (labels[i] && labels[i].offsetWidth) || 130, th = (labels[i] && labels[i].offsetHeight) || 28; return [x - tw / 2 - 4, x + tw / 2 + 4, y - th - 4, y]; });
+      const T = tags.map((q, i) => { mv.copy(q).project(mapCam); const x = (mv.x + 1) / 2 * W, y = (1 - mv.y) / 2 * H, tw = tagDims[i][0], th = tagDims[i][1]; return [x - tw / 2 - 4, x + tw / 2 + 4, y - th - 4, y]; });
       let clash = false; for (let i = 0; i < T.length && !clash; i++) for (let j = i + 1; j < T.length; j++) if (T[i][0] < T[j][1] && T[j][0] < T[i][1] && T[i][2] < T[j][3] && T[j][2] < T[i][3]) { clash = true; break; }
       // Every name tag whole on screen and below the top bar (Cell B, Dec 22: phone map labels fit).
-      const out = T.some(([l, r, t, b]) => l < 4 || r > W - 4 || t < 52 || b > H - 4);
+      const out = T.some(([l, r, t, b]) => l < 4 || r > W - 4 || t < top || b > bot);
       cand.push({ d: hi, yo, yw, sep, clash, out }); }
     // Rule: stay inside the sky dome and clear of the fog (distance under 80), with no two name tags overlapping; among those, islands at least 44 px apart
     // (centre to centre), take the closest view. With none that far apart, the widest spread.
@@ -1624,8 +1645,8 @@ export async function init(root) {
   // Two hints, each until you act on it: how to move, then how to open a
   // project. Return visitors who have opened one before skip both.
   let coachStep = 0; let tipsDone = false; try { tipsDone = localStorage.getItem('lm-world-tips') === 'done'; } catch (err) {}
-  function coachTo(n) { if (n <= coachStep) return; coachStep = n; coach.classList.toggle('ex', n === 1); coach.classList.toggle('gone', n >= 2); if (n === 1) setTimeout(() => coachTo(2), 20000); }
-  if (tipsDone) coachTo(2);
+  function coachTo(n) { if (n <= coachStep) return; coachStep = n; coach.classList.toggle('ex', n === 1); coach.classList.toggle('gone', n >= 2); if (n === 1) setTimeout(() => coachTo(2), 7000); }
+  if (tipsDone) coachTo(2); else setTimeout(() => coachTo(2), 10000);
   const doneCoach = () => coachTo(1);
   addEventListener('keydown', e => { if (WALK[e.key.toLowerCase()] || e.key === ' ') doneCoach(); });
   // Leave the world unobstructed on arrival; the clearly labelled card is
@@ -1634,7 +1655,7 @@ export async function init(root) {
   // the clipped world box sideways, so the canvas sat 50 px off and taps
   // landed beside their ring (Evaluator r2, phone). Keep it pinned.
   wrap.addEventListener('scroll', () => { if (wrap.scrollLeft || wrap.scrollTop) { wrap.scrollLeft = 0; wrap.scrollTop = 0; } });
-  canvas.addEventListener('pointerdown', () => { if (innerWidth < 760) card.classList.remove('open'); });
+  canvas.addEventListener('pointerdown', () => { if (card.classList.contains('open')) closeGuide(); });
   canvas.addEventListener('pointerdown', e => { dragNow = true; down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (down) {
