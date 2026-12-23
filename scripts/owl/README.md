@@ -10,8 +10,11 @@
      (head, wingL, wingR, chest; the rig bone takes the rest) and a `Spread` shape key (wings unfold);
    - rigid parts: `Beak`, `FootL`, `FootR`, `EyeL`, `EyeR`, `Tail`, `OwlEyeLid`, `OwlGlint`, `OwlGlintSmall`;
    - pivots as empties: `PivotNeck`, `PivotHead`, `PivotWingL/R`, `PivotEyeL/R`; and `OwlLod` (far model).
-2. `node strip.mjs <out_dir>/owl.glb assets/world/models/owl.glb` drops unused colour attributes and
-   meshopt-compresses it (needs @gltf-transform/core, extensions, functions and meshoptimizer).
+2. `node strip.mjs <out_dir>/owl.glb assets/world/models/owl.glb` drops unused colour attributes and the
+   wing morph's normals, stores the bone weights as bytes, quantizes the geometry and meshopt-compresses it
+   (needs @gltf-transform/core, extensions, functions and meshoptimizer). Quantizing puts each mesh's scale
+   on its node, so `prepV4` turns the attributes back into floats before it bakes that transform in, and
+   scales the morph deltas by it; anything else that reads the owl's vertices must do the same.
 
 `assets/world/owl.js` (`prepV4` / `buildV4`) turns the file into a skinned owl whose bones are the
 handles `anim.js` drives (rig, body, neck, head, wingL, wingR), so the existing animation runs on it.

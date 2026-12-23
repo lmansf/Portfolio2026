@@ -1,7 +1,8 @@
-# Owl v4 (Claude, Dec 23): cinnamon owlet, built from signed-distance shapes,
+# Owl v4 (Claude, Dec 23): barn owlet, built from signed-distance shapes,
 # painted with procedural feather textures baked to UV images, exported as one
 # skinned-ready mesh (bone weights in a custom attribute) plus rigid parts.
-# usage: python owl_final.py <out_dir>
+# Budget: about 5,800 triangles with the far model, a 512 px feather map, about 100 KB gzip.
+# usage: python owl_barn.py <out_dir>
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
 import numpy as np, bpy, bmesh
@@ -76,13 +77,13 @@ def build(name, lo, hi, f, step, faces):
     bpy.ops.object.shade_smooth(); return ob
 
 STEP = float(os.environ.get('OWL_STEP', '.012'))
-body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, 3600)
-wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, 560)
-wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, 560)
-tl = build('Tail', (-.4, .1, -.2), (.4, 1, .6), tail, .009, 360)
-bk = build('Beak', (-.15, FY - .25, .95), (.15, FY + .15, 1.5), beak, .005, 220)
-fl = build('FootL', (-.5, -.4, -.05), (0, .1, .18), toes(-1), .007, 200)
-fr = build('FootR', (0, -.4, -.05), (.5, .1, .18), toes(1), .007, 200)
+body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2900')))
+wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '440')))
+wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '440')))
+tl = build('Tail', (-.4, .1, -.2), (.4, 1, .6), tail, .009, 260)
+bk = build('Beak', (-.15, FY - .25, .95), (.15, FY + .15, 1.5), beak, .005, 130)
+fl = build('FootL', (-.5, -.4, -.05), (0, .1, .18), toes(-1), .007, 110)
+fr = build('FootR', (0, -.4, -.05), (.5, .1, .18), toes(1), .007, 110)
 
 # part id per vertex (0 body, 1 wingL, 2 wingR, 3 tail) for weights and paint
 for o, pid in ((body, 0), (wl, 1), (wr, 2), (tl, 3)):
@@ -185,7 +186,7 @@ def eye_mat():
 EM = eye_mat()
 eyes = []
 for s, nm in ((-1, 'EyeL'), (1, 'EyeR')):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=11, radius=ER, location=(s * EX, FY + .05, EZ))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=ER, location=(s * EX, FY + .05, EZ))
     e = bpy.context.active_object; e.name = nm; e.scale = (1, .42, 1); bpy.ops.object.transform_apply(scale=True)
     bpy.ops.object.shade_smooth()
     # planar UV: x,z across the lens front
@@ -193,10 +194,10 @@ for s, nm in ((-1, 'EyeL'), (1, 'EyeR')):
     for poly in me.polygons:
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
-            uv[li].uv = ((co.x - s * EX) / (2 * ER) + .5, (co.z - EZ) / (2 * ER) + .5)
+            uv[li].uv = (min(1, max(0, (co.x - s * EX) / (2 * ER) + .5)), min(1, max(0, (co.z - EZ) / (2 * ER) + .5)))
     e.data.materials.append(EM); eyes.append(e)
 # lid: a cap that rolls down over the lens (rest: open, rotated up out of view by the runtime)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=10, radius=ER * 1.04, location=(0, 0, 0))
+bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=8, radius=ER * 1.04, location=(0, 0, 0))
 lid = bpy.context.active_object; lid.name = 'OwlEyeLid'
 bmL = bmesh.new(); bmL.from_mesh(lid.data)
 for v in [v for v in bmL.verts if v.co.z < -1e-4]: bmL.verts.remove(v)
@@ -204,8 +205,8 @@ bmL.to_mesh(lid.data); bmL.free(); bpy.ops.object.shade_smooth()
 vgrad(lid, lambda c: tuple(lin('#f6ead8') * min(1, c.z / (ER * .25)) + lin('#d9b48e') * max(0, 1 - c.z / (ER * .25))))
 lid.data.materials.append(solid('Lid', '#c98d5c', .8, True))
 # glints
-bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=ER * .2); g1 = bpy.context.active_object; g1.name = 'OwlGlint'
-bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=4, radius=ER * .09); g2 = bpy.context.active_object; g2.name = 'OwlGlintSmall'
+bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=4, radius=ER * .2); g1 = bpy.context.active_object; g1.name = 'OwlGlint'
+bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=3, radius=ER * .09); g2 = bpy.context.active_object; g2.name = 'OwlGlintSmall'
 for g in (g1, g2): g.data.materials.append(solid('Glint', '#ffffff', .1)); bpy.ops.object.shade_smooth()
 
 # ── bone weights in a custom attribute: _bw = (head, wingL, wingR, chest); rig gets the rest ──
@@ -233,9 +234,11 @@ for i, v in enumerate(me.vertices):
     sx = -1 if p == 1 else 1
     d = v.co - Vector((sx * SHOULDER[0], SHOULDER[1], SHOULDER[2])); span = max(0.0, -d.z)
     k = ss(0, .15, span)
-    nz = SHOULDER[2] + d.z * (1 + .75 * k)
-    ny = SHOULDER[1] + d.y * (1 + 1.25 * k) + span * .18 * k
-    nx = sx * SHOULDER[0] + d.x * (1 - .45 * k)
+    CH = float(os.environ.get('OWL_CHORD', '3.4')); DI = float(os.environ.get('OWL_DIH', '.08'))
+    nz = SHOULDER[2] + d.z * (1 + .75 * k)                                    # longer span
+    ny = SHOULDER[1] + d.y * (1 + CH * k) + span * .16 * k                    # broad chord, swept back a little
+    camber = float(os.environ.get('OWL_CAMB', '.28')) * ss(0, .3, d.y) * k                                          # trailing edge droops: a curved wing, not a plank
+    nx = sx * SHOULDER[0] + d.x * (1 - .15 * k) + sx * span * DI * k - sx * camber   # keeps its thickness; tips lift (dihedral)
     sk.data[i].co = Vector((nx, ny, nz))
 # split the tail back out as its own rigid mesh (anim.js moves it)
 sel(skinobj); bpy.ops.object.mode_set(mode='EDIT'); bm = bmesh.from_edit_mesh(me)
@@ -265,16 +268,16 @@ sel(copies[0])
 for c in copies: c.select_set(True)
 bpy.ops.object.join(); lodo = bpy.context.view_layer.objects.active; lodo.name = 'OwlLod'
 if '_bw' in lodo.data.attributes: lodo.data.attributes.remove(lodo.data.attributes['_bw'])
-d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 900 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
+d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 700 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
 
 tris = {}
 for o in scn.objects:
     if o.type == 'MESH': o.data.calc_loop_triangles(); tris[o.name] = len(o.data.loop_triangles)
 print('TRIS', tris, 'near', sum(v for k, v in tris.items() if k != 'OwlLod'))
-img_rgh.scale(256, 256); img_nrm.scale(512, 512); img_iris.scale(256, 256)
+CT = int(os.environ.get('OWL_COLT', '512')); img_col.scale(CT, CT); img_rgh.scale(128, 128); img_nrm.scale(int(os.environ.get('OWL_NRMT', '256')), int(os.environ.get('OWL_NRMT', '256'))); img_iris.scale(128, 128)
 for mm in bpy.data.materials: mm.use_backface_culling = True
 for im in (img_col, img_nrm, img_rgh, img_iris):
     im.filepath_raw = os.path.join(OUT, im.name + '.png'); im.file_format = 'PNG'; im.save()
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'owl.glb'), export_format='GLB', export_apply=True, export_attributes=True,
-                          export_image_format='WEBP', export_image_quality=76, export_extras=True)
+                          export_image_format='WEBP', export_image_quality=int(os.environ.get('OWL_Q', '70')), export_extras=True)
 print('DONE')

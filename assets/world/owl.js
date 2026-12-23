@@ -118,7 +118,16 @@ function prepV4(root) {
     for (const k of ['name', 'map', 'normalMap', 'normalScale', 'roughnessMap', 'roughness', 'metalness', 'color', 'emissive', 'emissiveMap', 'emissiveIntensity', 'vertexColors', 'side', 'transparent', 'opacity']) if (src[k] !== undefined) m2[k] = src[k] && src[k].clone && !src[k].isTexture ? src[k].clone() : src[k];
     std.set(src, m2); } return std.get(src); };
   root.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material); });
-  const mesh = n => { const m = get(n); if (!m) return null; const g = m.geometry.clone(); m.updateWorldMatrix(true, false); if (!m.matrixWorld.equals(new THREE.Matrix4())) g.applyMatrix4(m.matrixWorld); return { g, mat: m.material }; };
+  // The file stores quantized geometry (int16 positions, int8 normals) with the scale on the node, so
+  // turn it back into floats before baking the node's transform in (a normalized attribute would clamp).
+  const toF = a => { if (!a || (a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute)) return a;
+    const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); return new THREE.BufferAttribute(f, a.itemSize); };
+  const mesh = n => { const m = get(n); if (!m) return null; const g = m.geometry.clone();
+    for (const k of ['position', 'normal', 'uv']) if (g.attributes[k]) g.setAttribute(k, toF(g.attributes[k]));
+    for (const k of Object.keys(g.morphAttributes)) g.morphAttributes[k] = g.morphAttributes[k].map(toF);
+    m.updateWorldMatrix(true, false); if (!m.matrixWorld.equals(new THREE.Matrix4())) { g.applyMatrix4(m.matrixWorld);
+      const l3 = new THREE.Matrix3().setFromMatrix4(m.matrixWorld); for (const d of g.morphAttributes.position || []) d.applyMatrix3(l3); } // morph deltas take the scale, not the offset
+    return { g, mat: m.material }; };
   const skin = mesh('OwlSkin'), bw = skin.g.getAttribute('_bw'), n = skin.g.attributes.position.count;
   // bones: 0 rig, 1 chest, 2 neck, 3 head, 4 wingL, 5 wingR
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
