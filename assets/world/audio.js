@@ -8,6 +8,10 @@ export function createAudio({ reduce } = {}) {
   try { muted = localStorage.getItem('lm-world-mute') === '1'; } catch (e) {}
   let curIsle = 'data', stepSide = 0, nextAmbientEvent = 0, nextMusicNote = 0, musicStep = 0;
   let inInterior = false, isFlying = false;
+  // Telemetry for the studio's audio check (R2-B1): what the mix is doing, readable from
+  // window.__world.audio() under ?debug. Cue log is the last 60 one-shots, with whether they sounded.
+  const DEBUG = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
+  const tel = { cues: [], voices: 0, peakVoices: 0, dropped: 0 }; let analyser = null, anaBuf = null;
 
   // Ambient voice nodes (one shared filtered wind noise + two soft harmonic beds)
   let amb = null;
@@ -52,6 +56,7 @@ export function createAudio({ reduce } = {}) {
       master.gain.value = muted ? 0 : .78;
       comp.connect(master);
       master.connect(ctx.destination);
+      if (DEBUG && ctx.createAnalyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 2048; master.connect(analyser); anaBuf = new Float32Array(analyser.fftSize); }
       noiseBuf = makeNoiseBuffer(ctx);
       startAmbient();
       applyIsland(curIsle, true);
@@ -121,6 +126,14 @@ export function createAudio({ reduce } = {}) {
     return muted;
   }
 
+  function voiceOn(node) { tel.voices++; tel.peakVoices = Math.max(tel.peakVoices, tel.voices); node.onended = () => { tel.voices = Math.max(0, tel.voices - 1); }; }
+  function rms() { if (!analyser) return null; analyser.getFloatTimeDomainData(anaBuf); let s = 0; for (let i = 0; i < anaBuf.length; i++) s += anaBuf[i] * anaBuf[i]; return +Math.sqrt(s / anaBuf.length).toFixed(5); }
+  function telemetry() {
+    return { state: ctx ? ctx.state : 'none', unlocked, muted, island: curIsle, interior: inInterior, flying: isFlying,
+      master: master ? +master.gain.value.toFixed(3) : null,
+      beds: amb ? { wind: +amb.windGain.gain.value.toFixed(4), pad: +amb.padGain.gain.value.toFixed(4), windHz: Math.round(amb.windFilt.frequency.value) } : null,
+      voices: tel.voices, peakVoices: tel.peakVoices, dropped: tel.dropped, rms: rms(), cues: tel.cues.slice(-60) };
+  }
   function ready() { return !!(unlocked && !muted && ctx && ctx.state === 'running'); }
 
   // Small synthesis helpers
@@ -135,7 +148,7 @@ export function createAudio({ reduce } = {}) {
     g.gain.linearRampToValueAtTime(gain, t0 + attack);
     g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
     osc.connect(flt); flt.connect(g); g.connect(comp);
-    osc.start(t0); osc.stop(t0 + dur + .02);
+    osc.start(t0); osc.stop(t0 + dur + .02); voiceOn(osc);
   }
 
   // Warm felt-piano / harp / marimba musical voice for the generative twilight score
@@ -170,7 +183,7 @@ export function createAudio({ reduce } = {}) {
     g.gain.linearRampToValueAtTime(gain, t0 + attack);
     g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
     src.connect(flt); flt.connect(g); g.connect(comp);
-    src.start(t0, Math.random() * 2.2, dur + .03);
+    src.start(t0, Math.random() * 2.2, dur + .03); voiceOn(src);
   }
 
   function setIsland(id) {
@@ -342,7 +355,9 @@ export function createAudio({ reduce } = {}) {
     }
   }
 
+  const logged = (name, fn) => (...a) => { const ok = ready(); if (!ok) tel.dropped++; tel.cues.push({ cue: name, arg: a[0] === undefined ? undefined : a[0], t: ctx ? +ctx.currentTime.toFixed(2) : 0, sounded: ok }); if (tel.cues.length > 200) tel.cues.splice(0, 100); return fn(...a); };
   return {
+    telemetry,
     unlock,
     setMuted,
     toggleMuted: () => setMuted(!muted),
@@ -351,18 +366,18 @@ export function createAudio({ reduce } = {}) {
     setInterior,
     setFlying,
     tick,
-    playStep,
-    playFlap,
-    playLand,
-    playOpen,
-    playClose,
-    playPickup,
-    playOwlOS,
-    playCrow,
-    playGeese,
-    playLantern,
-    playTravel,
-    playBridge,
-    playToy,
+    playStep: logged('playStep', playStep),
+    playFlap: logged('playFlap', playFlap),
+    playLand: logged('playLand', playLand),
+    playOpen: logged('playOpen', playOpen),
+    playClose: logged('playClose', playClose),
+    playPickup: logged('playPickup', playPickup),
+    playOwlOS: logged('playOwlOS', playOwlOS),
+    playCrow: logged('playCrow', playCrow),
+    playGeese: logged('playGeese', playGeese),
+    playLantern: logged('playLantern', playLantern),
+    playTravel: logged('playTravel', playTravel),
+    playBridge: logged('playBridge', playBridge),
+    playToy: logged('playToy', playToy),
   };
 }
