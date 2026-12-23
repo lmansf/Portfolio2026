@@ -16,6 +16,8 @@ export const TW = {
 };
 
 let seed = 3; const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// A single-island slice may generate a new territory without altering the seeded appearance of other islands.
+export function withTwilightSeed(local, fn) { const prior=seed; seed=local; try { return fn(); } finally { seed=prior; } }
 function canvasTex(w, h, paint, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
