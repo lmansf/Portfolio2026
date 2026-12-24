@@ -189,6 +189,7 @@ function prepV4(root) {
   const lod = get('OwlLod'); if (lod) lod.removeFromParent();
   return { skin, parts, lod, piv: { neck: pos('PivotNeck'), head: pos('PivotHead'), wingL: pos('PivotWingL'), wingR: pos('PivotWingR'), eyeL: pos('PivotEyeL'), eyeR: pos('PivotEyeR') } };
 }
+const WING_POSE = [.18, .7, 0];   // flight wings: sweep back, pitch the upper surface back towards the follow camera, roll
 function buildV4() {
   const { skin, parts, piv } = V4, owl = new THREE.Group(), near = new THREE.Group(); near.name = 'OwlNear';
   const bone = (name, parent, at, from) => { const b = new THREE.Bone(); b.name = name; if (at) b.position.copy(at).sub(from || new THREE.Vector3()); parent.add(b); return b; };
@@ -286,7 +287,10 @@ function buildV4() {
     const out = Math.min(Math.abs(wingL.rotation.z), Math.abs(wingR.rotation.z)), g = ss(.4, .8, v) * ss(.25, .5, out);
     const m = spreadW.length ? ss(.25, .6, v) * ss(.2, .45, out) : v; sk.morphTargetInfluences[si] = m;
     if (flightRig) for (const [p, b] of [[skinWL, wingL], [skinWR, wingR]]) p.rotation.set(b.rotation.x * (1 - m), b.rotation.y * (1 - m), b.rotation.z * (1 - m));
-    for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .3 + .7 * g, .2 + .8 * g); }
+    // the open wing pitches its upper surface back and up and sweeps its tip back a little, so the
+    // feather rows face the follow camera behind the owl instead of meeting it edge-on
+    const wp = flightRig ? ((typeof window !== 'undefined' && window.__owlWP) || WING_POSE) : [0, 0, 0];
+    for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .3 + .7 * g, .2 + .8 * g); const sd = w.name.endsWith('L') ? -1 : 1; w.rotation.set(wp[0] * g, sd * wp[1] * g, sd * (wp[2] || 0) * g); }
     if (mantle) { const mg = ss(.3, .7, v) * ss(.2, .45, out); mantle.visible = mg > .02; mantle.scale.setScalar(.9 + .1 * mg); } };
   // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
