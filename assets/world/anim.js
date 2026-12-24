@@ -66,9 +66,52 @@ function rigFeet(rig) {
   return feet.sort((a, b) => a.userData.side - b.userData.side); // [left, right]
 }
 
+// Lantern Scout's ankle feathers share the existing Foot mesh draw. The
+// contact solver and ankle pivot are unchanged: append these vertices only
+// AFTER rigFeet computes each ankle's original bounding box and pivot.
+const SHIN_N = 6, SHIN_R = 3;
+function attachBarnShin(foot){
+ const mesh=foot.children.find(o=>o.isMesh),g=mesh?.geometry;if(!g||g.index)return null;
+ const pos=g.attributes.position,norm=g.attributes.normal,start=pos.count,count=SHIN_N*SHIN_R*6;
+ const order=[];for(let j=0;j<SHIN_R;j++)for(let k=0;k<SHIN_N;k++){
+  const a=[j,k],b=[j,(k+1)%SHIN_N],c=[j+1,k],d=[j+1,(k+1)%SHIN_N];order.push(a,b,c,b,d,c);
+ }
+ for(const name of Object.keys(g.attributes)){
+  const old=g.attributes[name],size=old.itemSize,arr=new old.array.constructor((start+count)*size);arr.set(old.array);
+  for(let i=0;i<count;i++){
+   const at=(start+i)*size,t=order[i][0]/SHIN_R;
+   if(name==='uv'){arr[at]=.75;arr[at+1]=.25;}
+   else if(name==='color'){const c=new THREE.Color('#9a826d').lerp(new THREE.Color('#e0cdb2'),Math.min(1,t*1.1));c.toArray(arr,at);}
+  }
+  const attr=new THREE.BufferAttribute(arr,size,old.normalized);
+  if(name==='position'||name==='normal')attr.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute(name,attr);
+ }
+ // Palm coordinates are the original rigid mesh's model space. Anchor B
+ // is always within the softly tapered belly, in the common animated rig.
+ const side=foot.userData.side,link={foot,mesh,geometry:g,start,count,order,A:new THREE.Vector3(side*.225,.10,.052),
+  anchor:new THREE.Vector3(side*.18,.40,.015),B:new THREE.Vector3(),D:new THREE.Vector3(),U:new THREE.Vector3(),V:new THREE.Vector3(),M:new THREE.Matrix4()};
+ updateBarnShin(link);g.computeBoundingSphere();g.boundingSphere.radius+=.42;return link;
+}
+function updateBarnShin(link){
+ const {foot,mesh,geometry:g,start,count,order,A,anchor,B,D,U,V,M}=link;
+ // The existing procedural gait/hero foot transform determines both ends;
+ // using the inverse local matrices avoids changing lock or collision state.
+ foot.updateMatrix();mesh.updateMatrix();M.multiplyMatrices(foot.matrix,mesh.matrix).invert();B.copy(anchor).applyMatrix4(M);D.copy(B).sub(A);
+ if(D.lengthSq()<1e-6)D.set(0,.001,0);U.set(1,0,0).addScaledVector(D,-D.x/D.lengthSq()).normalize();V.crossVectors(D,U).normalize();
+ const p=g.attributes.position,n=g.attributes.normal;
+ for(let i=0;i<count;i++){
+  const [j,k]=order[i],t=j/SHIN_R,a=k*6.283185307/SHIN_N,co=Math.cos(a),si=Math.sin(a),r=[.028,.032,.063,.075][j],
+    x=U.x*co+V.x*si,y=U.y*co+V.y*si,z=U.z*co+V.z*si;
+  p.setXYZ(start+i,A.x+D.x*t+x*r,A.y+D.y*t+y*r,A.z+D.z*t+z*r);
+  n.setXYZ(start+i,x,y,z);
+ }
+ p.clearUpdateRanges();n.clearUpdateRanges();p.addUpdateRange(start*3,count*3);n.addUpdateRange(start*3,count*3);p.needsUpdate=true;n.needsUpdate=true;
+}
 export function createOwlAnim(owl, { reduce } = {}) {
   const u = owl.userData, { rig, neck, head, lids, wingL, wingR, body } = u;
   const feet = rigFeet(rig);
+  const barnShins = u.barnOwl ? feet.map(attachBarnShin).filter(Boolean) : [];
   const tail = rig.children.find(o => o.isMesh && o.name === 'Tail');
   const scale = owl.scale.x || 1;
   const last = new THREE.Vector3().copy(owl.position);
@@ -82,7 +125,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
-  function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
+  function poseLids(closed) { for (const l of lids) { l.rotation.x = u.barnOwl ? -1.60 + Math.min(1,closed*1.20) * 3.20 : -1.5 + closed * 1.85; if(u.barnOwl&&l.userData.glints)l.userData.glints.visible=closed<.78; } }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
   let lookT = 0;
@@ -90,8 +133,9 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (!dt) return;
     if (reduce && reduce.matches) {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
-      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
+      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); if(u.barnOwl){wingL.scale.setScalar(1);wingR.scale.setScalar(1);} neck.rotation.set(0, 0, 0); poseLids(0);
       feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
+      barnShins.forEach(updateBarnShin);
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
       last.copy(owl.position); return;
     }
@@ -204,6 +248,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const lockd = feet.find(f => f.userData.plant.on);
     if (lockd) { const ly = lockd.userData.plant.w.y, sy = Math.max(1e-3, owl.scale.y * rig.scale.y);
       for (const f of feet) if (f !== lockd && !f.userData.plant.on) { tmp.copy(f.position).applyMatrix4(rig.matrixWorld); if (tmp.y < ly + .004) f.position.y += (ly + .004 - tmp.y) / sy; } }
+    barnShins.forEach(updateBarnShin);
     if (tail) {
       tail.rotation.set(st.air * -.22 + st.glide * .08 + st.flare * .44, 0, -st.waddle * 1.4);
       tail.scale.set(1 + st.glide * .18 + st.flare * .28, 1, 1);
@@ -219,8 +264,9 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const airA = flapA * st.flap + glideA * (1 - st.flap);
     const wingTo = ground * (1 - st.air) + airA * st.air;
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
-    st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
+    st.wingX = damp(st.wingX, st.air * (u.barnOwl?.43:.15) + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
+    if(u.barnOwl){wingL.scale.set(1,1+.35*st.air,1+.25*st.air);wingR.scale.copy(wingL.scale);}
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
@@ -240,7 +286,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
     st.headYaw = angDamp(st.headYaw, st.headYawTo, 12, dt);   // quick snap, then hold
     st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
-    neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt);
+    neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt*(u.barnOwl?.55:1));
 
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;
