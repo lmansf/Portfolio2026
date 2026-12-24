@@ -6,6 +6,7 @@ export function makeWren(){
  const root=new T.Group(), hull=new T.Group();root.add(hull);
  const ceramic=new T.MeshStandardMaterial({color:0xc4cdc0,metalness:.36,roughness:.28});
  const underside=new T.MeshStandardMaterial({color:0x788780,metalness:.55,roughness:.39});
+ const wingShell=new T.MeshStandardMaterial({vertexColors:true,metalness:.36,roughness:.31});
  const glass=new T.MeshStandardMaterial({color:0x08171b,metalness:.35,roughness:.15});
  const silver=new T.MeshStandardMaterial({color:0x9faea8,metalness:.70,roughness:.29});
  const mint=new T.MeshBasicMaterial({color:0xb9fff0,toneMapped:false}),blue=new T.MeshBasicMaterial({color:0x9bd6fb,toneMapped:false});
@@ -28,10 +29,13 @@ export function makeWren(){
  }
  push(loft([[0,-.035,-.69,.006,.006],[0,.00,-.46,.20,.12],[0,-.015,-.18,.31,.23],[0,.025,.14,.30,.25],[0,-.065,.40,.20,.13],[0,-.23,.49,.008,.012]],'z'),ceramic);
  for(const s of [-1,1]){
-  push(loft([[.12,.04,-.08,.44,.15],[.34,-.01,-.02,.38,.115],[.62,-.045,-.15,.26,.075],[.86,-.13,-.32,.12,.035],[1.10,-.22,-.51,.003,.003]],'x',s),ceramic);
+  // One actual continuous wing shell. The former second underside loft
+  // intersected and then separated at the tapered tips, producing a dark
+  // clipping seam. Paint the two finishes onto the existing single mesh.
+  const wing=loft([[.12,.04,-.08,.44,.15],[.34,-.01,-.02,.38,.115],[.62,-.045,-.15,.26,.075],[.86,-.13,-.32,.12,.035],[1.10,-.22,-.51,.003,.003]],'x',s),top=new T.Color(0xc4cdc0),bottom=new T.Color(0x788780),col=new T.Color(),colors=new Float32Array(wing.attributes.position.count*3);
+  for(let i=0;i<wing.attributes.position.count;i++){const v=Math.sin((i%24)/24*Math.PI*2),f=T.MathUtils.smoothstep(v,-.34,.25);col.copy(bottom).lerp(top,f).toArray(colors,i*3);}wing.setAttribute('color',new T.BufferAttribute(colors,3));push(wing,wingShell);
   // A delicate contrasting seam completes the avian silhouette.
   push(loft([[.29,.105,.08,.02,.007],[.52,.029,-.01,.026,.009],[.76,-.075,-.26,.016,.007],[.99,-.198,-.45,.002,.002]],'x',s,12),silver);
-  push(loft([[.24,-.095,-.14,.26,.067],[.50,-.13,-.17,.23,.053],[.79,-.19,-.37,.06,.018],[.97,-.225,-.49,.001,.002]],'x',s,18),underside);
   // Separate brushed nacelles nestled into the lower wings, blue down-firing ports.
   push(new T.SphereGeometry(1,20,12),silver,s*.43,-.145,-.05,.19,.16,.245);
   push(new T.CylinderGeometry(.116,.13,.038,20),glass,s*.43,-.280,.005);
@@ -47,7 +51,7 @@ export function makeWren(){
  const eyes=new T.Group();hull.add(eyes);
  for(const s of [-1,1]){
   const geo=new T.TorusGeometry(.052,.009,6,16,Math.PI*.83);
-  const eye=new T.Mesh(geo,mint);eye.position.set(s*.125,.036,.447);eye.rotation.y=s*.20;eye.rotation.z=.30;eyes.add(eye)
+  const eye=new T.Mesh(geo,mint);eye.position.set(s*.125,.036,.460);eye.rotation.y=s*.20;eye.rotation.z=.30;eyes.add(eye)
  }
  for(const [m,gs] of all){const merged=mergeGeometries(gs,false);gs.forEach(g=>g.dispose());hull.add(new T.Mesh(merged,m))}
  root.userData={hull,eyes};return root

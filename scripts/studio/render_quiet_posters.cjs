@@ -1,0 +1,8 @@
+// Regenerate the Classic static poster from the exact playable scene, not a
+// separate illustration. Only the two selected local WebPs ship to Classic.
+const {chromium}=require('playwright'),{spawn,execFileSync}=require('child_process'),fs=require('fs'),path=require('path');
+const root=path.resolve(__dirname,'../..'),out=process.env.QUIET_POSTER_OUT||'/tmp/wren-quiet-posters';fs.mkdirSync(out,{recursive:true});
+(async()=>{const srv=spawn('python3',['-m','http.server','18977','--bind','127.0.0.1','--directory',root],{stdio:'ignore'});let b;
+try{await new Promise(r=>setTimeout(r,400));b=await chromium.launch({executablePath:process.env.CHROME||'/opt/google/chrome/chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox']});
+for(const [name,w,h] of [['phone',624,710],['desktop',1000,460]]){const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:1,reducedMotion:'reduce'});await p.goto('http://127.0.0.1:18977/quiet-signal.html?debug');await p.waitForFunction(()=>window.__quiet&&__quiet.state.stage===0);await p.addStyleTag({content:'#experience{height:100vh;grid-template-rows:1fr}.top,.bottom{display:none!important}.sky-label,#nameplate,#hint{visibility:hidden!important}.view{height:100vh}'});await p.waitForTimeout(800);const png=path.join(out,name+'.png'),webp=path.join(root,'assets/exhibits/quiet-signal/gateway-'+name+'.webp');await p.locator('#scene').screenshot({path:png});execFileSync('convert',[png,'-strip','-quality','84',webp]);console.log(name,w,h,fs.statSync(webp).size,'bytes');await p.close()}
+}finally{await b?.close();srv.kill()}})().catch(e=>{console.error(e);process.exitCode=1});

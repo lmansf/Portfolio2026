@@ -16,8 +16,9 @@ optional, with a direct Skip to 3D world link and the existing navigation.
   No WebGL/Three.js or world loader is fetched while someone just browses
   Classic. A click activates the same-origin playable tile. The scene is
   paused in idle states and does not mount a second world renderer.
-- Three actual in-world proximity actions: approach Wren; wake the relay;
-  follow lanterns and discover the tiny map. The player retains their own
+- Three actual in-world proximity actions: approach Wren; reach the clear beacon
+  mark and see its pulse travel to the dormant map; follow the illuminated
+  path and discover the tiny, distinct architectural map. The player retains their own
   controls, plus an optional movement assist. Standalone Quiet Signal stays as
   a discovery+choice instead of an automatic navigation.
 - Embedded-only final phase zooms the real camera onto the little map. One
@@ -36,6 +37,7 @@ optional, with a direct Skip to 3D world link and the existing navigation.
   A local HTTP server performs the same route rewrites as production. Browser
   tests set stored lm-view=world before navigation and assert Classic still
   loads, no old hero, no eager Three.js fetch, actual pointer/touch navigation
-  through all three steps to the parent curtain and existing loader, no page
+  through all three steps to the parent curtain and existing loader, check marker
+  crop and actual collision clearance, Back after the real curtain, no page
   errors, reduced motion, legacy explicit world route. No physical phone FPS
   claim. Existing world assets and intro renderer are unchanged.
