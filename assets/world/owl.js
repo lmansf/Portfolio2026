@@ -211,7 +211,7 @@ function buildV4() {
   // the tail swings about its root
   let tail = null; if (parts.Tail) { parts.Tail.g.computeBoundingBox(); const tb = parts.Tail.g.boundingBox, tailRoot = new THREE.Vector3(0, tb.max.y - .04, tb.max.z - .04); tail = rigid('Tail', rig, tailRoot); }
   // feet: anim.js splits one 'Feet' mesh at x = 0 into two stepping pivots
-  const fg = mergeGeometries([parts.FootL.g, parts.FootR.g].map(g => { const c = g.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal', 'color'].includes(a)) c.deleteAttribute(a); return c; }));
+  const fg = mergeGeometries([parts.FootL.g, parts.FootR.g].map(g => { const c = g.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal', 'color', ...(skin.blink ? ['uv'] : [])].includes(a)) c.deleteAttribute(a); return c; }));
   const feet = new THREE.Mesh(fg, parts.FootL.mat); feet.name = 'Feet'; feet.castShadow = true; rig.add(feet);
   // eyes, glints and lids on eye groups under the head bone
   const eyes = [], lids = [];
