@@ -24,13 +24,24 @@ const precincts=[
  {id:'roll-call',c:[4.67,-5.38],radius:1.00,title:'BLUE SPRING',subtitle:'ROLL CALL',kind:'spring'},
  {id:'owl-park-pipeline',c:[-3.97,-5.27],radius:.97,title:'DATA ARCHITECTURE',subtitle:'OWL PARK · MEDALLION',kind:'medallion'}
 ];
-const loop=[
- [0.20,4.94], [-1.84,4.74], spots.rfm, [-4.57,1.75], spots.nowcast,
- [-4.48,-2.04], spots['owl-park-pipeline'],[-1.31,-4.42],[.89,-4.56],
- spots['roll-call'],[4.78,-2.12],[4.84,-.10],spots.attendance,
- [4.20,2.96],spots.usl,[1.75,4.67],[.20,4.94]
+// A civic network rather than a perimeter promenade: the principal north
+// boulevard terminates at HQ. A generous cross-court branches west through
+// the market and east toward the arena; service alleys lead to the two rear
+// precincts and the HQ signal cut joins the forecast district. No closed
+// circumferential street, and the bypass is a short intentional city block.
+const court=[.18,2.76],westJ=[-2.85,3.10],westFork=[-3.80,.75],
+      eastJ=[2.95,2.85],signalJ=[3.65,.62];
+const streets=[
+ {kind:'boulevard',line:[perch,[.20,4.94],[.14,3.82],court,[.35,1.52],spots.fraud]},
+ {kind:'court',line:[court,[-1.20,2.92],westJ,spots.rfm]},
+ {kind:'court',line:[court,[1.48,2.76],eastJ,spots.usl]},
+ {kind:'promenade',line:[eastJ,[3.95,2.15],spots.attendance]},
+ {kind:'market',line:[westJ,[-3.70,2.10],westFork,spots.nowcast]},
+ {kind:'alley',line:[westFork,[-3.90,-1.50],[-3.90,-2.60],spots['owl-park-pipeline']]},
+ {kind:'signal',line:[spots.fraud,[1.25,.38],[2.35,.48],signalJ,spots.attendance]},
+ {kind:'garden',line:[signalJ,[4.25,-.65],[4.10,-2.05],spots['roll-call']]}
 ];
-const spine=[perch,loop[0],[.14,3.82],[.18,2.76],[.35,1.52],spots.fraud];
+const civicNodes=streets.flatMap(s=>s.line).filter((p,i,all)=>all.findIndex(q=>q[0]===p[0]&&q[1]===p[1])===i);
 const stationCircles=precincts.map(p=>[...p.c,p.radius]);
 const norm=(x,z)=>Math.hypot(x,z);
 const distanceSeg=(p,a,b)=>{const x=b[0]-a[0],z=b[1]-a[1],k=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/Math.max(1e-8,x*x+z*z)));return norm(p[0]-a[0]-x*k,p[1]-a[1]-z*k)};
@@ -44,17 +55,18 @@ const safe=(a,b)=>{
 function linkEntrance(a){
  const r=R*shape(a)*.93,ent=[Math.cos(a)*r,Math.sin(a)*r];
  let best=null,len=Infinity;
- for(const b of loop.slice(0,-1)){if(safe(ent,b)){const L=norm(ent[0]-b[0],ent[1]-b[1]);if(L<len){best=[ent,b];len=L}}}
+ for(const b of civicNodes){if(safe(ent,b)){const L=norm(ent[0]-b[0],ent[1]-b[1]);if(L<len){best=[ent,b];len=L}}}
  for(const delta of [-.26,.26,-.43,.43,-.58,.58,-.78,.78]){
   const k=a+delta,rr=R*shape(k)*.83,v=[Math.cos(k)*rr,Math.sin(k)*rr];
   if(!safe(ent,v)) continue;
-  for(const b of loop.slice(0,-1))if(safe(v,b)){
+  for(const b of civicNodes)if(safe(v,b)){
    const L=norm(ent[0]-v[0],ent[1]-v[1])+norm(v[0]-b[0],v[1]-b[1]);if(L<len){best=[ent,v,b];len=L}
   }
  }
- return best||[ent,loop.slice(0,-1).sort((b,c)=>norm(ent[0]-b[0],ent[1]-b[1])-norm(ent[0]-c[0],ent[1]-c[1]))[0]];
+ return best||[ent,[...civicNodes].sort((b,c)=>norm(ent[0]-b[0],ent[1]-b[1])-norm(ent[0]-c[0],ent[1]-c[1]))[0]];
 }
-function paths(angles=[]){return [loop,spine,...angles.map(linkEntrance)]}
+function streetSpecs(angles=[]){return [...streets,...angles.map(a=>({kind:'bridge',line:linkEntrance(a)}))]}
+function paths(angles=[]){return streetSpecs(angles).map(s=>s.line)}
 function clearings(angles=[]){
  const out=[[0,-.38,3.7],[...perch,.68],...stationCircles.map(c=>[c[0],c[1],c[2]+.28])];
  for(const line of paths(angles))for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(norm(b[0]-a[0],b[1]-a[1])/.28);for(let k=0;k<=n;k++){const t=k/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.72])}}
@@ -171,17 +183,46 @@ function strip(batch,line,width,color,y,offset=0){
 function flatDisk(b,r,c,x,z,y=.033,n=24){
  const g=new THREE.CircleGeometry(r,n);g.rotateX(-Math.PI/2);b.geo(g,c,[x,y,z]);
 }
+// Polygon, not a disc, so the former core ring reads as a district of
+// contiguous civic city blocks. Angled corners align to the older towers.
+function flatPoly(B,pts,c,y){
+ const sh=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));sh.closePath();
+ const g=new THREE.ShapeGeometry(sh,1);g.rotateX(-Math.PI/2);B.geo(g,c,[0,y,0]);
+}
+function outset(pts,k,c=[0,0]){return pts.map(([x,z])=>[c[0]+(x-c[0])*k,c[1]+(z-c[1])*k])}
+function clipCourt(x,z,rx,rz,yaw=0){
+ let a=[[-rx*.73,-rz],[rx*.73,-rz],[rx,-rz*.66],[rx,rz*.66],[rx*.73,rz],[-rx*.73,rz],[-rx,rz*.66],[-rx,-rz*.66]];
+ const C=Math.cos(yaw),S=Math.sin(yaw);return a.map(([u,v])=>[x+u*C-v*S,z+u*S+v*C]);
+}
+const STREET_STYLE={
+ // Outer margin, deck, shoulders. Only the principal axis and signal cut
+ // have brass/cyan inlay; courtyards and side alleys are quieter stone.
+ boulevard:{w:1.48,edge:'#b4b7a7',deck:'#70818e',rail:'brass',joint:.72},
+ court:{w:1.19,edge:'#a9aa9f',deck:'#7a8182',joint:.63},
+ promenade:{w:1.05,edge:'#9eaaa4',deck:'#596f7a',joint:.61},
+ market:{w:.94,edge:'#b0ad99',deck:'#6d7775',joint:.56},
+ alley:{w:.80,edge:'#929a91',deck:'#637875',joint:.70},
+ signal:{w:.83,edge:'#8a98a1',deck:'#526a7d',rail:'cyan',joint:.59},
+ garden:{w:.88,edge:'#9ca79a',deck:'#6a7f79',joint:.72},
+ bridge:{w:1.08,edge:'#a4ada4',deck:'#5b727a',joint:.62}
+};
 function paving(B,ang){
- flatDisk(B,3.58,'#505768',0,-.18,.029,48);
- flatDisk(B,3.43,'#7e8790',0,-.18,.030,48);
- flatDisk(B,3.35,'#596879',0,-.18,.031,48);
- paths(ang).forEach((line,i)=>{
-   const y=.032+i*.0006;
-   strip(B,line,1.15,i===1?'#b6bba8':'#9ba7a5',y);
-   strip(B,line,.98,i===1?'#74838c':i===0?'#61717d':'#566f77',y+.002);
-   for(const side of [-1,1]){
-      strip(B,line,.024,'#c5af80',y+.004,side*.47);
-      strip(B,line,.036,'#3a7882',y+.004,side*.37);
+ const block=[[-3.46,-.76],[-3.15,-2.41],[-1.72,-3.08],[1.79,-3.10],[2.52,-2.72],[3.46,-.98],[3.38,.80],[2.76,2.44],[1.61,2.54],[-1.42,2.55],[-2.80,1.91],[-3.45,.85]];
+ flatPoly(B,block,'#535a66',.029);
+ flatPoly(B,outset(block,.978),'#8a9390',.030);
+ flatPoly(B,outset(block,.955),'#657582',.031);
+ // The central civic court is an octagonal square, not a radial ring.
+ const courtPad=clipCourt(court[0],court[1],1.52,.78,-.035);
+ flatPoly(B,courtPad,'#a5aaa0',.035);
+ flatPoly(B,outset(courtPad,.90,court),'#7f8889',.036);
+ const specs=streetSpecs(ang);
+ specs.forEach(({line,kind},i)=>{
+   const style=STREET_STYLE[kind],w=style.w,y=.038+i*.00032,deck=w-.14;
+   strip(B,line,w,style.edge,y);
+   strip(B,line,deck,style.deck,y+.002);
+   if(style.rail){
+    const tint=style.rail==='brass'?'#c6b481':'#508d97';
+    for(const side of [-1,1])strip(B,line,.023,tint,y+.004,side*(deck*.48-.02));
    }
  });
  precincts.forEach(p=>{
@@ -194,10 +235,22 @@ function paving(B,ang){
    B.geo(g,'#697782',[0,.036,0],[0,0,0],[.91,1,.91],T);
    strip(B,[at,v],.92,'#697782',.040);
  });
- // Intersections are widened into rounded cobbled courts, eliminating the
- // jogged overlapping hard ribbon ends at a crossroads.
- const join=[loop[0],...ang.map(a=>linkEntrance(a).at(-1))];
- for(const p of join){flatDisk(B,.61,'#94a09c',p[0],p[1],.043,16);flatDisk(B,.53,'#637381',p[0],p[1],.045,16)}
+ // Small clipped-stone crossings, with broader courts near the gateway,
+ // markets and arena. These are asymmetric civic blocks, never circular
+ // waiting pads that repeat the landing medallion.
+ const joins=[
+   {p:court,x:1.48,z:.72,yaw:-.035},
+   {p:westJ,x:.66,z:.51,yaw:.20},
+   {p:eastJ,x:.65,z:.53,yaw:-.30},
+   {p:westFork,x:.47,z:.53,yaw:.10},
+   {p:signalJ,x:.44,z:.48,yaw:-.16},
+   ...ang.map(a=>({p:linkEntrance(a).at(-1),x:.46,z:.47,yaw:a}))
+ ];
+ for(const {p,x,z,yaw} of joins){
+   const pad=clipCourt(p[0],p[1],x,z,yaw);
+   flatPoly(B,pad,'#a0a79a',.048);
+   flatPoly(B,outset(pad,.86,p),'#788685',.049);
+ }
  // Bronze-and-slate landing medallion. Its inner lines don't compete with
  // the true landing/project rings; they are just crafted civic paving.
  flatDisk(B,1.28,'#a2aaa5',...perch,.037,32);
@@ -207,6 +260,12 @@ function paving(B,ang){
  const compass=new THREE.RingGeometry(.78,.80,36);compass.rotateX(-Math.PI/2);B.geo(compass,'#bca477',[perch[0],.043,perch[1]]);
  flatDisk(B,.72,'#a18f79',...perch,.044,24);flatDisk(B,.61,'#657688',...perch,.045,24);flatDisk(B,.46,'#3f5263',...perch,.046,24);
  for(let k=0;k<12;k++){const a=k*TAU/12,dx=Math.sin(a),dz=Math.cos(a);const q=new THREE.PlaneGeometry(.028,.16);q.rotateX(-Math.PI/2);q.rotateY(a);B.geo(q,k%3===0?'#ba9d6b':'#849b9d',[perch[0]+dx*1.00,.047,perch[1]+dz*1.00])}
+ // Three quieter bronze stone inserts frame the junction's axial sightline.
+ for(const x of [-1.02,1.02]){
+   const bar=new THREE.PlaneGeometry(.10,1.10);bar.rotateX(-Math.PI/2);
+   B.geo(bar,'#b8a67c',[court[0]+x,.051,court[1]]);
+ }
+
 }
 // Shared custom-sign atlas (one draw for six labels plus main gateway).
 const signDefs=[];
@@ -287,6 +346,26 @@ function mosaic(A,D,G){
  D.box(.86,.045,.64,'silver',0,.105,.70);
  D.box(.62,.16,.04,'shade',0,.41,.45);
 }
+// True pitched stadium canopy shell. Independent outward top, bottom,
+// radial faces and end caps. Unlike RingGeometry, this overhead roof is
+// closed and opaque from every visitor direction, including under/behind.
+function arenaRoof(n=18){
+ const P=[],I=[],inner=.64,outer=.90,ellipse=.82;
+ function p(r,y,a){return [r*Math.cos(a),y,-r*Math.sin(a)*ellipse]}
+ function quad(a,b,c,d){const k=P.length/3;P.push(...a,...b,...c,...d);I.push(k,k+1,k+2,k,k+2,k+3)}
+ for(let i=0;i<n;i++){
+   const a=i*Math.PI/n,b=(i+1)*Math.PI/n;
+   const it=p(inner,.958,a),iu=p(inner,.958,b),ot=p(outer,.892,a),ou=p(outer,.892,b),
+         ib=p(inner,.913,a),iv=p(inner,.913,b),ob=p(outer,.843,a),ov=p(outer,.843,b);
+   quad(it,ot,ou,iu); // top points above the roof
+   quad(ib,iv,ov,ob); // bottom points into the arena
+   quad(ot,ob,ov,ou); // outer fascia
+   quad(it,iu,iv,ib); // inner fascia, facing the pitch
+   if(i===0)quad(it,ib,ob,ot);
+   if(i===n-1)quad(iu,ou,ov,iv);
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setIndex(I);geo.computeVertexNormals();return geo;
+}
 function arena(A,D,G){
  platform(A,.91,.06,'stadium');
  // An elliptical, stepped bowl, open toward the ring so the pitch reads
@@ -296,8 +375,10 @@ function arena(A,D,G){
  for(let j=0;j<3;j++){
   const rt=.61+j*.085,Y=.31+j*.105;
   const g=new THREE.RingGeometry(rt-.065,rt,12,1,.17*Math.PI,1.44*Math.PI);g.scale(1,.78,1);
-  // ring xy -> xz, leave the +Z visitor side open by rotating it pi
+  // Seat treads face upward with an opening toward the visitor; risers are real geometry.
   g.rotateX(-Math.PI/2);D.geo(g,'stone',[0,Y,0],[0,0,0]);
+  const riser=new THREE.CylinderGeometry(rt-.065,rt-.065,.055,12,1,true,.17*Math.PI,1.44*Math.PI);
+  D.geo(riser,'shade',[0,Y-.025,0],[0,Math.PI/2,0],[1,1,.78]);
   for(let k=0;k<9;k++){const a=.18*Math.PI+k*1.44*Math.PI/8;const X=Math.cos(a)*rt,Z=-Math.sin(a)*rt*.78;D.box(.11,.058,.09,k%3===0?'brass':'edge',X,Y+.025,Z,-a)}
  }
  const pitchY=.337;
@@ -306,8 +387,14 @@ function arena(A,D,G){
  for(const x of [-.285,.285,0])G.box(.012,.012,.37,'silver',x,pitchY+.008,0);
  G.torus(.061,.008,'silver',0,pitchY+.012,0,Math.PI/2,0,0,TAU,12);
  // Sculpted stadium roof canopy/corner floodlights; strong ring silhouette.
- for(let i=0;i<7;i++){const a=Math.PI+i*Math.PI/6,xx=.78*Math.cos(a),zz=.64*Math.sin(a);D.beam([xx,.39,zz],[xx,.78,zz],.045,'bronze');D.beam([xx,.78,zz],[xx*.78,.91,zz*.78],.050,'silver')}
- let roof=new THREE.RingGeometry(.66,.90,16,1,0,Math.PI);roof.scale(1,.82,1);roof.rotateX(-Math.PI/2);D.geo(roof,'dark',[0,.93,0]);
+ for(let i=0;i<7;i++){
+   const a=i*Math.PI/6,xx=.79*Math.cos(a),zz=-.79*Math.sin(a)*.82;
+   D.beam([xx,.39,zz],[xx,.871,zz],.047,'bronze');
+   D.beam([xx,.871,zz],[.65*Math.cos(a),.914,-.65*Math.sin(a)*.82],.051,'silver');
+ }
+ D.geo(arenaRoof(18),'dark');
+ const fascia=Array.from({length:19},(_,i)=>{const a=i*Math.PI/18;return [.904*Math.cos(a),.867,-.904*Math.sin(a)*.82]});
+ D.tube(fascia,.016,'bronze',18,5);
  A.box(.77,.30,.15,'stone',0,.66,-.74);
  D.box(.67,.22,.025,'shade',0,.66,-.651);
  D.torus(.83,.016,'bronze',0,.40,0,Math.PI/2,0,0,TAU,24);
@@ -442,27 +529,27 @@ function parkDressing(legacy,mass,D,G,ang,cs){
  // Warm lamps illuminate junctions without adding live lights. Place adjacent
  // to the promenade, always outside the walking width.
  const lamps=[];
- for(let j=0;j<loop.length-1;j+=2){const [x,z]=loop[j],l=norm(x,z),xx=x+(x/l)*.76,zz=z+(z/l)*.76;
+ for(let j=0;j<civicNodes.length;j+=2){const [x,z]=civicNodes[j],l=norm(x,z),xx=x+(x/l)*.76,zz=z+(z/l)*.76;
   if(!ok(xx,zz,.13))continue;centers.push([xx,zz,.14]);cs.push([xx,zz,.12]);lamp(D,xx,zz,.57);G.cyl(.058,.058,.095,'warm',xx,.645,zz,6);lamps.push([xx,zz])
  }
  return treeSites;
 }
 function pavementJoints(parent,ang){
  const B=new Batch('DataSliceDetailPavingJoints',pavement(),true),G=new Batch('DataSliceDetailPathInlays',glow);
- for(const line of paths(ang)){
-   let segCursor=0;
+ for(const {line,kind} of streetSpecs(ang)){
+   const style=STREET_STYLE[kind],spacing=style.joint,deck=style.w-.14;let segCursor=0;
    for(let i=1;i<line.length;i++){
      const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],L=norm(dx,dz),yaw=Math.atan2(dx,dz);
-     for(let k=1;k<Math.ceil(L/.60);k++){
-       const t=k/(Math.ceil(L/.60)),x=a[0]+dx*t,z=a[1]+dz*t;
+     for(let k=1;k<Math.ceil(L/spacing);k++){
+       const t=k/(Math.ceil(L/spacing)),x=a[0]+dx*t,z=a[1]+dz*t;
        if(t*L<.32||(1-t)*L<.32)continue;
        // The pavement itself stays one perfectly flat collision-free ribbon.
-       const g=new THREE.PlaneGeometry(.84,.024);g.rotateX(-Math.PI/2);g.rotateY(yaw);
+       const g=new THREE.PlaneGeometry(Math.max(.35,deck-.09),.022);g.rotateX(-Math.PI/2);g.rotateY(yaw);
        B.geo(g,'#4c5864',[x,.051,z]);
-       if((segCursor+k)%3===0){const nx=dz/L,nz=-dx/L;for(const side of [-1,1]){
-         G.box(.043,.008,.10,'#67a1a7',x+nx*side*.35,.054,z+nz*side*.35,yaw);
+       if(style.rail&&(segCursor+k)%3===0){const nx=dz/L,nz=-dx/L,o=deck*.37;for(const side of [-1,1]){
+         G.box(.036,.008,.079,'#67a1a7',x+nx*side*o,.054,z+nz*side*o,yaw);
        }}
-     }segCursor+=Math.ceil(L/.60);
+     }segCursor+=Math.ceil(L/spacing);
    }
  }
  B.finish(parent);G.finish(parent);
@@ -507,7 +594,7 @@ function farArchitecture(parent,trees=[]){
   const c=p.kind;
   if(c==='observatory'){q.cyl(.82,.92,.19,'stone',0,.13,0,8);q.cyl(.58,.67,.65,'stone',0,.51,0,8);q.lathe([[.59,0],[.57,.14],[.44,.33],[.15,.48],[0,.50]],8,'patina',0,.845,0);q.cyl(.024,.024,.47,'bronze',0,1.67,0,5);q.torus(.35,.052,'bronze',0,1.80,0,0,0,-.34,TAU,9);}
   else if(c==='mosaic'){q.box(1.65,.19,1.10,'stone',0,.13,0);for(let i=0;i<3;i++){let x=(i-1)*.45,h=[.72,1.16,.91][i];q.box(.40,h+.23,.77,['patina','plum','#89735c'][i],x,.36+h/2,-.14);q.box(.46,.1,.80,'stone',x,.49+h,-.14)}}
-  else if(c==='arena'){q.geo(new THREE.CylinderGeometry(.85,.9,.16,10),'stone',[0,.13,0],[0,0,0],[1,1,.82]);q.geo(new THREE.CylinderGeometry(.69,.73,.12,10),'patina',[0,.27,0],[0,0,0],[1,1,.78]);q.box(.77,.30,.18,'stone',0,.66,-.74);q.box(.77,.11,.34,'dark',0,.93,-.56);for(const x of [-.65,.65]){q.box(.06,.9,.06,'bronze',x,.64,-.45);q.box(.18,.10,.11,'warm',x,1.1,-.42)}}
+  else if(c==='arena'){q.geo(new THREE.CylinderGeometry(.85,.9,.16,10),'stone',[0,.13,0],[0,0,0],[1,1,.82]);q.geo(new THREE.CylinderGeometry(.69,.73,.12,10),'patina',[0,.27,0],[0,0,0],[1,1,.78]);q.box(.77,.30,.18,'stone',0,.66,-.74);q.geo(arenaRoof(8),'dark');for(const x of [-.65,.65]){q.box(.06,.9,.06,'bronze',x,.64,-.45);q.box(.18,.10,.11,'warm',x,1.1,-.42)}}
   else if(c==='gauge'){q.cyl(.7,.82,.20,'stone',0,.125,0,8);q.cyl(.27,.42,.80,'stone',0,.79,0,6);q.torus(.51,.075,'bronze',0,1.29,0,0,0,0,TAU,10);q.cyl(.44,.44,.07,'glass',0,1.29,-.042,9,Math.PI/2)}
   else if(c==='spring'){q.geo(new THREE.CylinderGeometry(.79,.83,.18,12),'stone',[0,.18,0],[0,0,0],[1,1,.8]);q.geo(new THREE.CylinderGeometry(.68,.68,.026,12),'water',[0,.282,0],[0,0,0],[1,1,.8]);q.sphere(.44,'#a4b6b4',0,.42,0,[1.2,.50,.70],0);q.sphere(.20,'#aebeba',.36,.44,.04,[1,.8,.92],0);q.box(.16,.78,.18,'stone',-.68,.50,-.45);q.box(.16,.78,.18,'stone',.68,.50,-.45);q.torus(.68,.075,'stone',0,.90,-.45,0,0,0,Math.PI,7)}
   else{q.box(1.64,.19,1.08,'stone',0,.13,0);for(let i=0;i<3;i++){let x=(i-1)*.48,h=.55+i*.28,z=-.13-i*.09,co=['#957050','#a4b4bb','#caa866'][i];q.box(.38,h,.60,co,x,.25+h/2,z);q.box(.45,.075,.68,'stone',x,.28+h,z);q.cyl(.15,.15,.07,co,x,.39+h,z,6,Math.PI/2)}}

@@ -7,7 +7,18 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 const R=7.3, PERCH=[4.4,-.55], TREE=[0,-.05];
 const SPOTS={esports:[2.5,3.0],zootampa:[-1.2,3.6],itpos:[-4.0,1.15],resume:[-2.8,-3.35],contact:[2,-3.65]};
-const LOOP=[PERCH,[4.25,1.4],SPOTS.esports,[.5,3.45],SPOTS.zootampa,[-2.7,2.85],SPOTS.itpos,[-4.15,-.8],SPOTS.resume,[-.2,-3.65],SPOTS.contact,[3.7,-2.2],PERCH];
+// The civic promenade is a deliberate sequence of discoveries through the
+// garden, not a circuit around the cliff edge. These are the actual navigation
+// centerlines, with shared vertices at each fork; topology is a tree.
+const CROSS=[2.85,-.55], LOOKOUT=[2.35,1.75], GALLERY=[.35,2.45], SOUTH=[1.15,-2.15];
+const PROMENADE=[PERCH,CROSS,[2.65,.70],LOOKOUT,GALLERY,[-1.3,2.22],[-2.3,1.8],SPOTS.itpos];
+const CAREER_WALKS=[
+ PROMENADE, // wide stone civic boulevard, reaches systems gallery
+ [LOOKOUT,[2.48,2.36],SPOTS.esports],
+ [GALLERY,[-.55,2.85],SPOTS.zootampa],
+ [CROSS,[2.55,-1.5],SOUTH,[-.70,-2.20],[-2.02,-2.54],SPOTS.resume], // quiet archive lane
+ [SOUTH,[1.46,-2.89],SPOTS.contact]
+];
 const STATIONS=[
  {id:'esports', pos:[3.38,4.03], title:'01 · EXCEL ESPORTS', sub:'DATA ANALYST  /  2019–2022', ref:'esports',scale:1.05},
  {id:'zootampa', pos:[-1.30,5.01], title:'02 · ZOOTAMPA', sub:'GUEST ENGAGEMENT  /  2022–2024',ref:'zoo',scale: .99},
@@ -18,14 +29,16 @@ const STATIONS=[
 const C={ivory:'#cfbd9e',stone:'#a6a28a',shade:'#626a5d',base:'#536b59',bronze:'#a37049',gold:'#ce955c',charcoal:'#384a4c',roof:'#995d58',tile:'#b8806c',rust:'#925647',warm:'#ffe1ad',sage:'#79967d',leaves:'#547961',darkleaf:'#345644',lime:'#b8c291',water:'#609d9f',ink:'#333943',amber:'#f7bc86',cyan:'#8dd3ca',pale:'#f4e7d4'};
 const SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
 const entrance=a=>[Math.cos(a)*R*SHAPE(a)*.93,Math.sin(a)*R*SHAPE(a)*.93];
-function paths(angles=[]){const p=[LOOP];for(const a of angles){const e=entrance(a);let nearest=LOOP[0],dist=Infinity;for(const q of LOOP){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
- // The eastern arrival is the intended entry; keep the branch outside all five station precincts.
+function paths(angles=[]){const p=CAREER_WALKS.slice();for(const a of angles){const e=entrance(a);let nearest=PROMENADE[0],dist=Infinity;for(const q of CAREER_WALKS.flat()){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
+ // This is the existing bridge entry point; it alone joins the landing.
  if(Math.cos(a)>.55&&Math.sin(a)<.48&&Math.sin(a)>-.82){p.push([e,[5.15,-.76],PERCH]);}
  else p.push([e,nearest]);}
  return p;
 }
 const cypresses=[[.97,5.75],[5.43,3.38],[-5.88,-1.18],[-.42,-5.68],[4.25,-4.22]];
-const bushes=[[-5.25,-1.85],[-1.05,-5.62],[4.73,-2.15],[4.72,2.18],[-.08,5.77],[-3.60,3.42],[-.95,1.40],[1.48,1.02],[1.45,-.70],[-1.35,-1.52]];
+// Framed lawns and intimate garden rooms flank lanes, not the island edge.
+const bushes=[[-5.25,-1.85],[-1.05,-5.62],[4.73,-2.15],[4.02,1.45],[.08,5.38],[-3.63,3.25],[-2.90,-.06],[.92,1.02],[1.52,-.40],[-.92,-.88]];
+const laneWidth=i=>i===0?1.22:i===3?.94:i>=CAREER_WALKS.length?1.08:.88;
 function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}return out;}
 const solid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03,emissive:0x263c3a,emissiveIntensity:.13});
 paintLit(solid,.24);coolShadow(solid,.015,.08,.28,.7);
@@ -95,15 +108,40 @@ function ribbon(B,pts,w,c,y=.025){
  for(let i=1;i<P.length;i++){const n=i*2;tri.push(n-2,n-1,n,n-1,n+1,n);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(tri);g.computeVertexNormals();B.geom(g,c);
 }
-function pave(F,D,angles){for(const P of paths(angles)){ribbon(F,P,1.08,'shade',.024);ribbon(F,P,.96,'stone',.026);
+function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){const W=laneWidth(pi),inner=W-.10;ribbon(F,P,W,'shade',.024);ribbon(F,P,inner,pi===3?'#9d927b':'stone',.026);
   for(let i=1;i<P.length;i++){const A=P[i-1],B=P[i],dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz),a=Math.atan2(dz,dx);if(L<.1)continue;
-   const N=Math.ceil(L/.39);for(let j=0;j<N;j++){const t=(j+.5)/N,x=A[0]+dx*t,z=A[1]+dz*t;if(Object.values(SPOTS).some(q=>Math.hypot(q[0]-x,q[1]-z)<.84)||Math.hypot(PERCH[0]-x,PERCH[1]-z)<.52)continue;for(let k=0;k<3;k++){const w=.237,off=(k-1)*.26,l=Math.min(.345,L/N*.93),v=(j+k*2)%5;const X=x-dz/L*off,Z=z+dx/L*off;
+   const N=Math.ceil(L/(pi===3?.43:.39));for(let j=0;j<N;j++){const t=(j+.5)/N,x=A[0]+dx*t,z=A[1]+dz*t;if(Object.values(SPOTS).some(q=>Math.hypot(q[0]-x,q[1]-z)<.84)||Math.hypot(PERCH[0]-x,PERCH[1]-z)<.52)continue;for(let k=0;k<3;k++){const w=(inner-.04)/3,off=(k-1)*(inner/3),l=Math.min(.355,L/N*.93),v=(j+k*2)%5;const X=x-dz/L*off,Z=z+dx/L*off;
  const sh=new THREE.Shape();const dx0=l/2,dz0=w/2,b=.026;[[-dx0+b,-dz0],[dx0-b,-dz0],[dx0,-dz0+b],[dx0,dz0-b],[dx0-b,dz0],[-dx0+b,dz0],[-dx0,dz0-b],[-dx0,-dz0+b]].forEach(([u,v],i)=>i?sh.lineTo(u,v):sh.moveTo(u,v));sh.closePath();
  D.geom(new THREE.ShapeGeometry(sh),['ivory','#b9ad91','stone','#9c9b81','#beac8d'][v],X,.028,Z,-Math.PI/2,-a,0);}
 }
-   for(let side of [-1,1]){const off=.46*side;D.box(L+.035,.004,.025,'bronze',(A[0]+B[0])/2-dz/L*off,.028,(A[1]+B[1])/2+dx/L*off,0,-a,0);}
  }}
- for(const s of STATIONS){const q=SPOTS[s.id],tr={pos:[q[0],0,q[1]],yaw:0}; F.geom(new THREE.RingGeometry(.42,.78,24),'shade',0,.028,0,-Math.PI/2,0,0,[1,1,1],tr);D.geom(new THREE.RingGeometry(.45,.70,24),'ivory',0,.029,0,-Math.PI/2,0,0,[1,1,1],tr);D.torus(.72,.01,'bronze',0,.030,0,tr,-Math.PI/2,Math.PI*2,24);}
+ // Stonework is continuous, including the fork: no long metal strips cross
+ // it. Lay a geometric field of hand-cut pavers, clipped to the octagonal
+ // court. Its raised inset is just high enough to mask the ribbon overlaps.
+ function courtyard(q,r,angle,station=false){
+   const tr={pos:[q[0],0,q[1]],yaw:angle};
+   const polygon=Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4;return [Math.cos(a)*r,Math.sin(a)*r];});
+   const outline=(b,c,y)=>{const sh=new THREE.Shape();polygon.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();b.geom(new THREE.ShapeGeometry(sh),c,0,y,0,-Math.PI/2,0,0,[1,1,1],tr);};
+   outline(F,'#958e76',.031);
+   // Convex clipping gives real fitted edge pieces rather than overlapping
+   // diagonal trim, with a quiet .008-unit mortar seam throughout.
+   function clip(pts){for(let i=0;i<polygon.length&&pts.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],ex=b[0]-a[0],ez=b[1]-a[1],dist=p=>ex*(p[1]-a[1])-ez*(p[0]-a[0])-.025*Math.hypot(ex,ez),out=[];for(let k=0;k<pts.length;k++){const u=pts[k],v=pts[(k+1)%pts.length],A=dist(u),B=dist(v);if(A>=0)out.push(u);if((A>=0)!==(B>=0)){const t=A/(A-B);out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]);}}pts=out;}return pts;}
+   const cell=station?.25:.30,gap=.009,colors=['#d5c5a6','#c1b393','#d0bda0','#b7ae95','#d5c5a6'];
+   for(let iz=-3;iz<=3;iz++)for(let ix=-3;ix<=3;ix++){
+     const x=ix*cell+(iz%2)*cell*.25,z=iz*cell,h=cell*.5-gap;
+     let pts=clip([[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z+h]]);
+     if(pts.length<3)continue;
+     // Keep degenerate clipping fragments out of the mesh.
+     let area=0;for(let i=0;i<pts.length;i++)area+=pts[i][0]*pts[(i+1)%pts.length][1]-pts[(i+1)%pts.length][0]*pts[i][1];if(area<.001)continue;
+     const sh=new THREE.Shape();pts.forEach(([u,v],i)=>i?sh.lineTo(u,v):sh.moveTo(u,v));sh.closePath();
+     D.geom(new THREE.ShapeGeometry(sh),colors[(ix*3+iz*7+40)%5],0,.034,0,-Math.PI/2,0,0,[1,1,1],tr);
+   }
+ }
+ for(const [n,q] of [CROSS,LOOKOUT,GALLERY,SOUTH].entries())courtyard(q,n===0?.88:.73,n%2?.35:-.12);
+ // Station approaches use the same fitted paving rather than duplicate
+ // octagonal outlines under the real interactive ring.
+ for(const s of STATIONS)courtyard(SPOTS[s.id],.70,yawFor(s),true);
+
 }
 function amphitheater(B,D,G,F,tr){
  // A stepped, open broadcast amphitheatre: bronze ribs frame the real workstation.
@@ -175,13 +213,26 @@ function systems(B,D,G,F,tr){
  for(const s of [-1,1])for(let k=0;k<5;k++)D.box(.18,.022,.036,'bronze',s*.94,.31+k*.16,-.35,0,0,0,tr);
  lamp(B,D,G,-1.12,.48,tr,.65);
 }
+// Build a copper dome with explicit world-outward winding; LatheGeometry
+// depends on profile vertex order and hid/inside-out faces in some views.
+// The ring list goes from the eaves upwards, the surface normal faces out
+// and up. Both near and silhouette derive from the same profile.
+function domeRoof(B,tr,n=20){
+ const rim=[[1.22,1.42],[1.16,1.51],[1.01,1.67],[.76,1.89],[.46,2.04],[.17,2.14],[.035,2.17]];
+ const P=[],I=[];for(const [r,y] of rim)for(let i=0;i<n;i++){const a=i*Math.PI*2/n;P.push(r*Math.cos(a),y,r*Math.sin(a));}
+ for(let j=0;j<rim.length-1;j++)for(let i=0;i<n;i++){const h=(i+1)%n,b=j*n+i,c=j*n+h,x=(j+1)*n+i,z=(j+1)*n+h; I.push(b,x,c,c,x,z);}
+ const top=P.length/3;P.push(0,2.18,0);for(let i=0;i<n;i++){const b=(rim.length-1)*n+i,c=(rim.length-1)*n+(i+1)%n;I.push(top,c,b);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();B.geom(g,'roof',0,0,0,0,0,0,[1,1,1],tr);
+ // Separate dark soffit and copper lip: a full roof reads from underneath,
+ // with no giant open/untextured placeholder across the rotunda.
+ B.cyl(1.22,1.22,.065,'charcoal',0,1.39,0,n,0,0,0,tr);
+}
 function archive(B,D,G,F,tr){
  // A semicircular archive rotunda, book-shaped frieze and copper roof.
  groundDisc(F,1.42,'shade',tr,[1,1,.88]);groundDisc(F,1.29,'ivory',tr,[1,1,.87],.037);
  for(let i=0;i<5;i++){const a=Math.PI+(i)*Math.PI/4;pillar(B,D,1.03*Math.cos(a),1.03*Math.sin(a),1.30,tr);}
  // Entire lid is a strong map silhouette; visitor's side remains open.
- const profile=[new THREE.Vector2(0,2.17),new THREE.Vector2(.17,2.14),new THREE.Vector2(.46,2.04),new THREE.Vector2(.76,1.89),new THREE.Vector2(1.01,1.61),new THREE.Vector2(1.22,1.48),new THREE.Vector2(1.22,1.36),new THREE.Vector2(0,1.36)];
- B.geom(new THREE.LatheGeometry(profile.reverse(),16),'roof',0,0,0,0,0,0,[1,1,1],tr);
+ domeRoof(B,tr,20);
  D.cyl(1.24,1.24,.049,'gold',0,1.43,0,20,0,0,0,tr).cyl(.16,.22,.09,'bronze',0,2.17,0,8,0,0,0,tr).ico(.085,'gold',0,2.28,0,[.8,1.4,.8],0,tr);
  for(let i=0;i<10;i++){const a=i*Math.PI/5,points=[[.18*Math.cos(a),2.15,.18*Math.sin(a)],[.69*Math.cos(a),1.96,.69*Math.sin(a)],[1.19*Math.cos(a),1.48,1.19*Math.sin(a)]];for(let j=1;j<points.length;j++)D.beam(points[j-1],points[j],.034,'bronze',tr,true);}
  // Each archive column is capped with a carved book-panel frieze. Inlaid concentric
@@ -194,34 +245,48 @@ function archive(B,D,G,F,tr){
  // Open face deliberately signaled by a pair of warm reading lamps.
  for(const s of [-1,1])lamp(B,D,G,s*1.20,.66,tr,.71);
 }
+// Folded-letter roof uses ridge/eave endpoints, not independent guessed
+// tile heights. Ridge is always higher than both eaves, and both near/far
+// silhouettes share this same closed gable geometry.
+const POST_ROOF={half:.96,eave:1.235,ridge:1.73,z0:-.88,z1:.65};
+function postRoof(B,tr,D=null){const {half,eave,ridge,z0,z1}=POST_ROOF,pitch=Math.atan2(ridge-eave,half),L=Math.hypot(half,ridge-eave),depth=z1-z0,zMid=(z0+z1)/2;
+ for(const s of [-1,1]){
+  B.box(L,.10,depth,'roof',s*half*.50,(ridge+eave)/2,zMid,0,0,-s*pitch,tr);
+  // Edge fascia front, rear, and eave. Their centerline follows the same
+  // exact triangle, including roof thickness, so no disconnected bands.
+  if(D){for(const z of [z0,z1])D.box(L+.03,.055,.045,'bronze',s*half*.5,(ridge+eave)/2-.003,z,0,0,-s*pitch,tr);D.box(.075,.07,depth+.045,'gold',s*half,eave-.018,zMid,0,0,0,tr);
+   for(let i=0;i<4;i++)for(let j=0;j<4;j++){const f=(i+.5)/4,t=half*f,x=s*(t+Math.sin(pitch)*.067),y=ridge-(ridge-eave)*f+Math.cos(pitch)*.067,z=z0+(j+.5)*depth/4;D.box(L/4-.013,.024,depth/4-.014,(i+j)%4===0?'tile':'roof',x,y,z,0,0,-s*pitch,tr);}}
+ }
+ // Solid front and rear pediments, explicitly outward-extruded. The triangular
+ // mass closes the roof without closing the walkable veranda underneath.
+ for(const z of [z0+.045,z1-.045]){const g=new THREE.Shape();g.moveTo(-half+.03,eave-.03);g.lineTo(0,ridge-.04);g.lineTo(half-.03,eave-.03);g.closePath();const e=new THREE.ExtrudeGeometry(g,{depth:.08,bevelEnabled:false});e.translate(0,0,-.04);B.geom(e,'ivory',0,0,z,0,0,0,[1,1,1],tr);}
+ B.box(.11,.06,depth+.025,'bronze',0,ridge+.045,zMid,0,0,0,tr);
+}
 function posthouse(B,D,G,F,tr){
  // Folded-letter canopy, veranda, and real postbox beneath it.
  groundDisc(F,1.16,'shade',tr,[1.08,1,.83]);groundDisc(F,1.04,'stone',tr,[1.08,1,.83],.04);
- B.box(1.48,.77,.18,'ivory',0,.42,-.64,0,0,0,tr);
+ B.box(1.48,1.20,.18,'ivory',0,.62,-.73,0,0,0,tr);
  for(const s of [-1,1]){
   pillar(B,D,s*.80,.32,1.13,tr);
-  B.box(1.02,.10,1.35,'roof',s*.43,1.43,-.10,0,0,s*-.48,tr);
-  D.box(.99,.025,.036,'gold',s*.44,1.39,.59,0,0,s*-.48,tr);
+
   D.box(.27,.42,.03,'shade',s*.45,.55,-.535,0,0,0,tr);
   G.box(.17,.28,.02,'warm',s*.45,.57,-.510,0,0,0,tr);
  }
- B.box(.12,.06,1.36,'bronze',0,1.70,-.10,0,0,0,tr);
- for(const side of [-1,1])for(let row=0;row<4;row++){const x=side*(.11+row*.21),y=1.66-row*.098;for(let j=0;j<4;j++){const z=-.57+j*.31; D.box(.22,.024,.29,((row+j)%3===0?'tile':'roof'),x,y,z,0,0,side*-.45,tr);}}
+ postRoof(B,tr,D);
  for(const side of [-1,1])for(let k=0;k<3;k++)D.box(.30,.025,.022,'stone',side*.50,.24+k*.16,-.519,0,0,0,tr);
  // Carved letter over the warm porch entry.
- D.box(.67,.37,.045,'ivory',0,1.10,-.50,0,0,0,tr);
- for(const s of [-1,1])D.beam([s*.31,1.26,-.468],[0,1.06,-.468],.026,'bronze',tr);
- D.beam([-.31,.95,-.468],[0,1.06,-.468],.018,'bronze',tr).beam([.31,.95,-.468],[0,1.06,-.468],.018,'bronze',tr);
+ D.box(.42,.19,.045,'ivory',0,1.385,.647,0,0,0,tr);
+ for(const s of [-1,1])D.beam([s*.195,1.467,.676],[0,1.357,.676],.022,'bronze',tr);
+ D.beam([-.195,1.303,.676],[0,1.357,.676],.016,'bronze',tr).beam([.195,1.303,.676],[0,1.357,.676],.016,'bronze',tr);
  lamp(B,D,G,1.04,.56,tr,.69);
 }
 function garden(B,D,G,F,dress,flora){
  const tr={pos:[0,0,-.05],yaw:0};
  // A terraced rose garden about the existing tree. The tall sculptural tree
  // remains a landmark, the circular beds are not usable as bridges.
- for(let j=0;j<16;j++){
- const a=(j+.5)*Math.PI/8,x=Math.cos(a)*1.05,z=Math.sin(a)*1.05-.05;
- D.box(.33,.11,.18,j%2?'stone':'ivory',x,.075,z,0,-a+Math.PI/2,0);
- if(j%2===0){flora.ico(.24,'leaves',x,.29,z,[1.05,.85,1.05],0);flora.ico(.19,'sage',x,.43,z,[.75,.7,.75],0);}
+ const rim=[[-.78,-.75],[.78,-.75],[1.00,-.53],[1.00,.49],[.78,.73],[-.78,.73],[-1.00,.49],[-1.00,-.53],[-.78,-.75]];
+ for(let j=1;j<rim.length;j++){const a=rim[j-1],b=rim[j],L=Math.hypot(b[0]-a[0],b[1]-a[1]),theta=Math.atan2(b[1]-a[1],b[0]-a[0]),N=Math.ceil(L/.26);
+ for(let i=0;i<N;i++){const t=(i+.5)/N,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t-.05;D.box(L/N-.009,.14,.16,i%2?'stone':'ivory',x,.085,z,0,-theta,0);if(i%2===0){flora.ico(.18,'leaves',x,.26,z,[1,.85,1.02],0);flora.ico(.14,'sage',x,.38,z,[.8,.80,.78],0);}}
  }
  for(let k=0;k<bushes.length;k++){let [x,z]=bushes[k];const tr={pos:[x,0,z],yaw:k*.79};groundDisc(F,.49,'shade',tr,[1.3,1,.78]);D.box(.73,.10,.055,'ivory',0,.07,.33,0,0,0,tr).box(.73,.10,.055,'stone',0,.07,-.33,0,0,0,tr);
  for(let i=0;i<3;i++){const X=(i-1)*.25;flora.ico(.25,i%2?'sage':'leaves',x+X,.25,z,[.88,1.15,.9],0);flora.ico(.14,'lime',x+X,.42,z-.04,[.65,.85,.73],0);for(let j=0;j<2;j++)flora.ico(.044,j?'tile':'warm',x+X+(j-.5)*.09,.48+(j%2)*.05,z+.02,[1,1,1],0);}
@@ -230,14 +295,14 @@ function garden(B,D,G,F,dress,flora){
  for(let k=0;k<bushes.length;k++){const [x,z]=bushes[k],T={pos:[x,0,z],yaw:k*.79};for(let j=0;j<8;j++){const a=j*Math.PI/4,ax=.48*Math.cos(a),az=.34*Math.sin(a);D.box(.22,.13,.11,j%2?'ivory':'stone',ax,.074,az,0,-a+Math.PI/2,0,T);}
   for(let j=0;j<5;j++){const a=j*2.399,rx=.27*Math.cos(a),rz=.23*Math.sin(a),h=.24+(j%3)*.045;flora.geom(new THREE.ConeGeometry(.105,.27,5),'darkleaf',rx,.16,rz,.48*Math.sin(a),0,.48*Math.cos(a),[.6,1,.8],T);
    flora.ico(.056,j%2?'#bf7567':'#e0ad90',rx,h+.06,rz,[1,.62,1],0,T);
-   for(let i=0;i<4;i++){const a=i*Math.PI/2;flora.geom(new THREE.OctahedronGeometry(.042,0),j%2?'#dd9380':'#ead3aa',rx+.035*Math.cos(a),h+.04,rz+.035*Math.sin(a),0,0,0,[.9,.58,.9],T);}
+   for(let i=0;i<3;i++){const a=i*Math.PI*2/3;flora.geom(new THREE.OctahedronGeometry(.044,0),j%2?'#dd9380':'#ead3aa',rx+.035*Math.cos(a),h+.04,rz+.035*Math.sin(a),0,0,0,[.9,.58,.9],T);}
   }}
  for(let k=0;k<cypresses.length;k++){const [x,z]=cypresses[k];const h=1.35+(k%3)*.20;B.cyl(.047,.09,h*.67,'bronze',x,h*.34,z,7);
   for(let j=0;j<3;j++){const y=.52+j*h*.27,r=.34-j*.06;flora.ico(r,j===0?'#355e36':'#4f7942',x,y,z,[.77,1.8,.77],1);flora.ico(r*.82,j===0?'#85a657':'#6e964d',x+.04,y+.08,z-.04,[.74,1.3,.86],0);}
   D.cyl(.26,.31,.105,'stone',x,.065,z,10);}
  // Thin seats and lantern edging signal resting places between career precincts.
- for(const [x,z,yaw] of [[2.6,1.05,.5],[-2.2,-1.1,2.45],[.30,-4.9,0],[-3.1,2.9,-.65]]){
- const T={pos:[x,0,z],yaw};D.box(.65,.075,.26,'bronze',0,.27,0,0,0,0,T).box(.64,.18,.06,'shade',0,.42,-.11,0,0,0,T);
+ for(const [x,z,yaw] of [[3.55,.72,-1.05],[-2.55,-.45,2.45],[.30,-4.9,0],[-3.22,2.77,-.65]]){
+ const T={pos:[x,0,z],yaw};D.box(.65,.075,.26,'bronze',0,.27,0,0,0,0,T).box(.64,.14,.045,'bronze',0,.41,-.11,0,0,0,T).box(.66,.042,.07,'ivory',0,.50,-.11,0,0,0,T);
  for(let s of [-1,1])D.box(.07,.24,.20,'stone',s*.245,.13,0,0,0,0,T);
  }
  // Explicit physical collider points on the garden wall and planted beds.
@@ -269,13 +334,13 @@ function farSilhouettes(dress,angles){
   if(s.id==='esports'){for(const p of [-1,1])B.box(.22,1.38,.28,'charcoal',p*1.07,.69,-.38,0,0,0,T);B.box(2.22,.18,.65,'roof',0,1.51,-.56,0,0,0,T);}
   if(s.id==='zootampa'){for(const p of [-1,1])for(const z of [-.32,.42])B.box(.24,1.43,.25,'ivory',p*1.20,.72,z,0,0,0,T);arch(B,1.11,.67,.15,.17,1.43,.42,'ivory',T,6);arch(B,1.11,.67,.12,.17,1.43,-.34,'shade',T,6);}
   if(s.id==='itpos'){for(const p of [-1,1])B.box(.24,1.47,.26,'charcoal',p*1.0,.76,-.50,0,0,0,T);B.box(2.52,.15,1.08,'charcoal',0,1.54,-.29,0,0,0,T).box(2.14,.10,.80,'roof',.10,1.65,-.34,0,0,0,T).cyl(.055,.12,.42,'charcoal',.75,1.91,-.52,6,0,0,0,T);}
-  if(s.id==='resume'){for(let i=0;i<5;i++){const a=Math.PI+i*Math.PI/4;B.box(.23,1.30,.23,'ivory',1.03*Math.cos(a),.66,1.03*Math.sin(a),0,0,0,T);}B.geom(new THREE.LatheGeometry([[0,1.36],[1.22,1.36],[1.22,1.48],[.78,1.89],[.17,2.14],[0,2.17]].map(v=>new THREE.Vector2(...v)),10),'roof',0,0,0,0,0,0,[1,1,1],T);}
-  if(s.id==='contact'){B.box(1.48,.77,.18,'ivory',0,.42,-.64,0,0,0,T);for(const p of [-1,1])B.box(.21,1.14,.21,'ivory',p*.8,.57,.32,0,0,0,T).box(1.02,.10,1.35,'roof',p*.43,1.43,-.10,0,0,p*-.48,T);}
+  if(s.id==='resume'){for(let i=0;i<5;i++){const a=Math.PI+i*Math.PI/4;B.box(.23,1.30,.23,'ivory',1.03*Math.cos(a),.66,1.03*Math.sin(a),0,0,0,T);}domeRoof(B,T,10);}
+  if(s.id==='contact'){B.box(1.48,1.20,.18,'ivory',0,.62,-.73,0,0,0,T);for(const p of [-1,1])B.box(.21,1.14,.21,'ivory',p*.8,.57,.32,0,0,0,T);postRoof(B,T);}
   F.geom(new THREE.CircleGeometry(1.23,12),'stone',0,.024,0,-Math.PI/2,0,0,[1.10,.9,1],T);
  }
  const T={pos:[5.45,0,-1.0],yaw:-1.48};for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*.89,.532,0,0,0,0,T);
  for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);
- for(const p of paths(angles))ribbon(F,p,1.04,'stone',.025);
+ for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);
  B.finish(dress,'AboutSliceFarLandmarks');
  F.finish(dress,'AboutSliceFarWalks',groundMat,true);
 }
@@ -306,7 +371,7 @@ function build(dress,angles=[]){
  for(const s of STATIONS){
   const tr=localTransform(s),legacy=career[s.ref];if(legacy){legacy.position.set(s.pos[0],.04,s.pos[1]);legacy.rotation.y=tr.yaw;legacy.scale.setScalar(s.scale);}
   const near=new Batch();({esports:amphitheater,zootampa:arboretum,itpos:systems,resume:archive,contact:posthouse}[s.id])(B,near,G,F,tr);// Wayfinding plaque is physically mounted beside the entrance.
-  near.box(.07,.55,.07,'bronze',-.77,.24,.77,0,0,0,tr).box(.22,.045,.18,'stone',-.77,.045,.77,0,0,0,tr).box(1.37,.29,.035,'bronze',-.77,.57,.746,0,0,0,tr);
+  near.box(.07,.55,.07,'bronze',-.77,.24,.77,0,0,0,tr).box(.22,.045,.18,'stone',-.77,.045,.77,0,0,0,tr).box(1.37,.29,.035,'bronze',-.77,.57,.746,0,0,0,tr).box(1.37,.035,.05,'ivory',-.77,.715,.743,0,0,0,tr);
   near.finish(dress,'AboutSliceDetail_'+s.id);
   // All decorative static art is non-colliding; protect the actual physical
   // pillars separately so the existing turnstile/booth and legacy props work.

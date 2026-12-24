@@ -18,14 +18,22 @@ const stations = [
  {id:'lighthouse', pos:[4.40,2.40], ring:[3.0,1.62], title:'LIGHTHOUSE', sub:'04 · LOCAL KNOWLEDGE', angle:.51},
 ];
 const spots = Object.fromEntries(stations.map(s=>[s.id,s.ring]));
-const loop=[[-.25,-3.3],[2.13,-3.02],[3.12,-1.8],[3.45,-.2],[3.0,1.62],[1.72,3.1],[-.1,3.7],[-1.68,3.2],[-2.95,2.37],[-3.48,.50],[-3.42,-.87],[-3.20,-2.28],[-1.78,-3.14]];
-const gates=[[-.25,-3.3],[3.45,-.2],[-.1,3.7],[-3.48,.50]];
+// Open campus tree: arrival turns into a longitudinal research promenade.
+// Four separate discovery arms terminate at the project precincts. No rim lap.
+const spine=[[-1.78,-3.14],[-.25,-3.3],[0,-2.12],[0,-1.58],[0,-.80],[-.63,-.32],[-.62,.58],[0,1.45],[0,2.4],[-.1,3.7]];
+const branches=[
+ [[-1.78,-3.14],[-2.38,-2.90],spots['software-factory']],
+ [[-.25,-3.3],[.84,-3.40],spots['learning-labs']],
+ [[0,2.4],[1.44,2.55],[2.3,2.14],spots.lighthouse],
+ [[0,2.4],[-1.52,2.65],spots['quack-query']]
+];
+const gates=[[-1.78,-3.14],[-.25,-3.3],[0,2.4],perch];
 const entry = a => [Math.cos(a)*radius*shape(a)*.93,Math.sin(a)*radius*shape(a)*.93];
 function entryPath(a){
  const p=entry(a),r=radius*shape(a),via0=[Math.cos(a)*r*.84-Math.sin(a)*.68,Math.sin(a)*r*.84+Math.cos(a)*.68],gatesSorted=gates.slice().sort((s,t)=>Math.abs(wrap(Math.atan2(s[1],s[0])-a))-Math.abs(wrap(Math.atan2(t[1],t[0])-a)));
  // The Data bridge enters NW. First follow the deck inward to .895 (the
  // physical ground starts at .90), then turn west of the stream receiver.
- // A second lane curves around the planters to the rim walk.
+ // A second lane curves around the planters to the north discovery junction.
  if(Math.abs(wrap(a+2.02))<.35){
    const u=[Math.cos(a),Math.sin(a)],v=[-u[1],u[0]];
    return [p,u.map(x=>x*r*.895),u.map((x,i)=>x*r*.87-v[i]*.50),[-1.78,-3.14]];
@@ -41,7 +49,7 @@ function entryPath(a){
  const mid=a+turn*.62, rr=.91*radius*shape(mid), via=[Math.cos(mid)*rr,Math.sin(mid)*rr];
  return [p,via0,via,q];
 }
-const paths = angles => [loop.concat([loop[0]]),[[0,2.3],[-.1,3.7]],[[0,-2.12],[-.25,-3.3]],[[2.15,.62],[3.45,-.2]],[[-2.22,.58],[-3.48,.50]],...angles.map(entryPath)];
+const paths = angles => [spine,...branches,...angles.map(entryPath)];
 function clearings(angles){
  const out=[[0,0,2.38],...stations.map(s=>[...s.pos,1.40]),[...perch,.7]];
  for(const line of paths(angles))for(let i=1;i<line.length;i++){
@@ -57,15 +65,15 @@ function surfaceTexture(){
  if(grainMap)return grainMap;
  const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d');let seed=1938;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- q.fillStyle='#d9d7d0';q.fillRect(0,0,128,128);
- for(let i=0;i<270;i++){const x=rand()*128,y=rand()*128,r=2+rand()*9,sh=i%2?'rgba(103,117,119,.095)':'rgba(255,248,224,.11)';
+ q.fillStyle='#e3e1d9';q.fillRect(0,0,128,128);
+ for(let i=0;i<270;i++){const x=rand()*128,y=rand()*128,r=2+rand()*9,sh=i%2?'rgba(103,117,119,.13)':'rgba(255,248,224,.15)';
   for(const dx of [-128,0,128])for(const dz of [-128,0,128]){const X=x+dx,Y=y+dz;if(X+r<0||X-r>128||Y+r<0||Y-r>128)continue;const g=q.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,sh);g.addColorStop(1,'rgba(100,110,112,0)');q.fillStyle=g;q.fillRect(X-r,Y-r,r*2,r*2);}}
  for(let i=0;i<2400;i++){let x=rand()*128,y=rand()*128;q.fillStyle=i%3?'rgba(92,105,101,.14)':'rgba(255,250,232,.22)';q.fillRect(x,y,.5+rand()*1.3,.5+rand()*.9);}
  for(let i=0;i<35;i++){const x=rand()*128,y=rand()*128;q.strokeStyle=i%2?'rgba(98,108,111,.19)':'rgba(252,247,222,.28)';q.lineWidth=.45;q.beginPath();q.moveTo(x,y);q.lineTo(x+4+rand()*18,y+(rand()-.5)*2);q.stroke();}
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;return grainMap=tex;
 }
 const opaque=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.10,roughness:.80,emissive:'#263943',emissiveIntensity:.12});paintLit(opaque,.33);
-function setupSurface(){if(!opaque.map){opaque.map=surfaceTexture();opaque.bumpMap=grainMap;opaque.bumpScale=.017;opaque.needsUpdate=true;}}
+function setupSurface(phone){if(!opaque.map){opaque.map=surfaceTexture();if(!phone){opaque.bumpMap=grainMap;opaque.bumpScale=.011;}opaque.needsUpdate=true;}}
 
 const emission=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 const paving=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:.02});paintLit(paving,.25);
@@ -87,8 +95,8 @@ class Batch{
  b(w,h,d,c,x,y,z,kind='solid',rot=[0,0,0]){return this.geom(new THREE.BoxGeometry(w,h,d),c,x,y,z,rot,[1,1,1],kind)}
  cy(rt,rb,h,c,x,y,z,n=10,kind='solid',rot=[0,0,0]){return this.geom(new THREE.CylinderGeometry(rt,rb,h,n),c,x,y,z,rot,[1,1,1],kind)}
  ico(r,c,x,y,z,sc=[1,1,1],kind='solid',n=1,rot=[0,0,0]){return this.geom(new THREE.IcosahedronGeometry(r,n),c,x,y,z,rot,sc,kind)}
- sp(r,c,x,y,z,sc=[1,1,1],kind='solid',n=10,rot=[0,0,0]){return this.geom(new THREE.SphereGeometry(r,n,7),c,x,y,z,rot,sc,kind)}
- tor(r,t,c,x,y,z,rot=[0,0,0],kind='detail',segments=24){return this.geom(new THREE.TorusGeometry(r,t,5,segments),c,x,y,z,rot,[1,1,1],kind)}
+ sp(r,c,x,y,z,sc=[1,1,1],kind='solid',n=10,rot=[0,0,0]){return this.geom(new THREE.SphereGeometry(r,n,kind==='detail'?6:7),c,x,y,z,rot,sc,kind)}
+ tor(r,t,c,x,y,z,rot=[0,0,0],kind='detail',segments=24){return this.geom(new THREE.TorusGeometry(r,t,kind==='solid'?5:4,segments),c,x,y,z,rot,[1,1,1],kind)}
  beam(a,b,w,c,kind='solid',round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize()),g=round?new THREE.CylinderGeometry(w*.5,w*.5,d.length(),6):new THREE.BoxGeometry(w,d.length(),w);g.applyQuaternion(q);const p=A.add(B).multiplyScalar(.5);return this.geom(g,c,p.x,p.y,p.z,[0,0,0],[1,1,1],kind);}
  arch(cx,cy,rx,ry,z,depth,c,kind='solid',seg=8,thick=.16){ // arched masonry ring; outward faces curve, open interior stays legible.
    const sh=new THREE.Shape();for(let i=0;i<=seg;i++){const a=i*Math.PI/seg,x=cx+(rx+thick)*Math.cos(a),y=cy+(ry+thick)*Math.sin(a);if(!i)sh.moveTo(x,y);else sh.lineTo(x,y);}
@@ -168,17 +176,50 @@ function library(){
  }
  b.b(1.72,1.08,.11,'ink',0,.78,-.68);
  b.b(.17,1.04,1.18,'slate',-.85,.77,-.02).b(.17,.75,1.18,'slate',.85,.64,-.02);
- // Tall roof with a shallow second overhang on the front.
- for(const s of [-1,1]){
-   b.b(1.16,.12,1.78,'teal',s*.50,1.63,-.02,'solid',[0,0,-s*.48]);
-   b.b(1.24,.065,1.80,'bronze',s*.56,1.67,-.02,'detail',[0,0,-s*.48]);
-   const angle=-s*.48;
-   for(let j=0;j<7;j++)for(let k=0;k<5;k++){
-      const xx=s*(.105+j*.147),y=1.93-Math.abs(xx)*.52;
-      b.b(.157,.045,.33,['slate','#4d7177','#627a7b'][((j+k)%3)],xx,y,-.72+k*.35,'detail',[0,0,angle]);
+ // Roof elevation is derived from a single positive rake, never from
+ // independently offset triangles: ridge y=2.035, eaves y=1.375. Two
+ // continuous hipped gable sheets, real soffit and supported rear pediment.
+ const ridge=2.035,eave=1.375,run=1.20,rake=Math.atan2(ridge-eave,run),slope=Math.hypot(run,ridge-eave),roofY=(ridge+eave)/2;
+ for(const side of [-1,1]){
+   const rot=[0,0,-side*rake];
+   b.b(slope,.090,1.94,'teal',side*run/2,roofY,-.02,'solid',rot);
+   // Continuous standing seams sit on actual top normal of roof and align
+   // with the edge, rather than repeating dozens of intersecting boxes.
+   for(let k=0;k<7;k++){
+     const z=-.84+k*.275,dx=side*Math.sin(rake)*.051,dy=Math.cos(rake)*.051;
+     b.b(slope-.06,.023,.019,k%3?'#718f8b':'#a0aa92',side*run/2+dx,roofY+dy,z,'detail',rot);
    }
+   // Brass fascia at front/back edge, timber eave soffit beneath both sheets.
+   for(const z of [-.99,.95]){
+      b.b(slope+.025,.075,.055,'bronze',side*run/2,roofY,z,'detail',rot);
+      b.b(slope+.02,.018,.058,'brass',side*run/2,roofY+.043,z+.003,'detail',rot);
+   }
+   b.b(.12,.105,1.95,'ink',side*(run-.055),eave-.019,-.02,'solid');
+   b.b(.16,.026,1.98,'brass',side*(run-.055),eave+.043,-.02,'detail');
  }
- b.b(.13,.14,1.89,'bronze',0,1.965,-.02).b(.10,.04,1.90,'brass',0,2.06,-.02,'detail');
+ // The far pediment is closed and correctly rooted into the wall. The front
+ // remains open under a high arched opening, framed by two bracing struts.
+ const rear=new THREE.Shape();rear.moveTo(-1.06,1.315);rear.lineTo(1.06,1.315);rear.lineTo(0,1.95);rear.closePath();
+ b.geom(new THREE.ExtrudeGeometry(rear,{depth:.12,bevelEnabled:false,steps:1}),'slate',0,0,-.77);
+ b.b(2.08,.09,.18,'ink',0,1.34,-.73);
+ // A real front pediment follows the arched aperture; the dark void between
+ // fanlight and roof is clad, while the book hall stays open below.
+ const front=new THREE.Shape(),base=1.315,theta=Math.asin((base-1.25)/.47);
+ front.moveTo(-1.06,base);front.lineTo(0,1.95);front.lineTo(1.06,base);
+ for(let i=0;i<=16;i++){const a=theta+(Math.PI-2*theta)*i/16;front.lineTo(.66*Math.cos(a),1.25+.47*Math.sin(a));}
+ front.closePath();
+ b.geom(new THREE.ExtrudeGeometry(front,{depth:.10,bevelEnabled:false,steps:1}),'#7d9691',0,0,.46);
+ // Set back side closures and narrow cornices under eaves, not extra roofs.
+ for(const side of [-1,1]){
+   b.b(.16,.30,1.39,'#718783',side*.86,1.27,-.08,'solid');
+   b.b(.19,.06,1.51,'bronze',side*.86,1.43,-.08,'detail');
+   b.b(.095,.055,1.52,'limestone',side*.978,1.37,-.08,'detail');
+ }
+ b.b(1.64,.66,.11,'#617e7f',0,.98,-.746,'solid');
+
+ b.beam([-1.03,1.37,.71],[0,1.95,.71],.055,'bronze','solid');
+ b.beam([1.03,1.37,.71],[0,1.95,.71],.055,'bronze','solid');
+ b.b(.15,.09,2.02,'bronze',0,ridge+.015,-.02).b(.10,.036,2.03,'brass',0,ridge+.08,-.02,'detail');
  // Aperture over the front opens around a fanlight, no one-note box buildings.
  b.arch(0,1.25,.66,.47,.57,.10,'limestone','solid',10,.12);
  b.arch(0,1.25,.61,.42,.67,.04,'brass','detail',11,.035);
@@ -188,9 +229,9 @@ function library(){
   for(let row=0;row<3;row++){
     const Y=.36+row*.23;
     b.b(.62,.052,.29,'bronze',side*.43,Y,-.31,'detail');
-    for(let i=0;i<6;i++){
+    for(let i=0;i<5;i++){
       const ht=.11+((i+row)%3)*.036;
-      b.b(.075,ht,.20,['maroon','teal','ivory','lavender','gold'][((i+row*2)%5)],side*.43-.25+i*.093,Y+.045+ht/2,-.28,'detail');
+      b.b(.095,ht,.20,['maroon','teal','ivory','lavender','gold'][((i+row*2)%5)],side*.43-.25+i*.124,Y+.045+ht/2,-.28,'detail');
     }
   }
  }
@@ -221,8 +262,8 @@ function quarry(){
  for(const [r,col] of [[.39,'brass'],[.55,'brass'],[.69,'cyan']])b.tor(r,.022,col,0,.385,0,[Math.PI/2,0,0],col==='cyan'?'light':'detail',24);
  // Duck-shaped cast-metal query engine with faceted, softly lit surface and
  // slightly raised wings. Broad beak + poised neck create a proud silhouette.
- b.sp(.54,'bronze',0,.82,-.09,[1.12,.75,1.10],'solid',10);
- b.sp(.29,'bronze',0,1.17,.18,[.92,1.35,.88],'solid',10);
+ b.sp(.54,'#9b7046',0,.82,-.09,[1.12,.75,1.10],'solid',10);
+ b.sp(.29,'#a27d48',0,1.17,.18,[.92,1.35,.88],'solid',10);
  b.sp(.28,'brass',0,1.44,.27,[1,.94,1.10],'solid',10);
  b.sp(.22,'gold',0,1.38,.50,[.94,.30,1.20],'solid',10);
  b.ico(.22,'gold',0,.86,-.57,[.80,.70,1.3],'solid',0,[.38,0,0]);
@@ -230,8 +271,8 @@ function quarry(){
   b.sp(.32,'brass',s*.43,.84,-.12,[.46,.72,1.12],'detail',14,[.05,s*.14,0]);
   b.ico(.062,'ink',s*.225,1.48,.41,[.45,1,1],'detail',1);
   b.ico(.058,'aqua',s*.247,1.48,.415,[.32,.47,.48],'light',0);
-  for(let j=0;j<5;j++){
-   b.sp(.11,j%2?'gold':'bronze',s*.545,.89-j*.036,-.23+j*.073,[.22,.62,1.08],'detail',8,[.25,s*.12,0]);
+  for(let j=0;j<3;j++){
+   b.sp(.13,j%2?'gold':'bronze',s*.545,.89-j*.052,-.23+j*.11,[.22,.62,1.08],'detail',7,[.25,s*.12,0]);
  }
  }
  b.cy(.24,.30,.23,'bronze',0,.48,-.08,8).cy(.33,.27,.045,'brass',0,.61,-.08,10,'detail');
@@ -255,7 +296,7 @@ function light(){
  b.cy(.35,.39,.23,'maroon',0,1.44,-.25,12);
  b.cy(.37,.29,.11,'stone',0,2.50,-.25,12).cy(.48,.42,.085,'bronze',0,2.60,-.25,12);
  b.cy(.40,.47,.07,'slate',0,2.68,-.25,12);
- b.cy(.23,.23,.50,'warm',0,2.97,-.25,8,'light');
+ b.cy(.22,.22,.47,'#ceaf78',0,2.97,-.25,8,'solid').cy(.23,.23,.38,'warm',0,2.98,-.25,8,'light');
  // Four structural uprights silhouette the lens, secondary glazing mullions.
  for(let i=0;i<6;i++){
   const a=i*Math.PI/3,X=Math.sin(a)*.34,Z=Math.cos(a)*.34-.25;
@@ -308,73 +349,84 @@ function observatory(){
 // same mineral palette. Deliberately grouped into negative spaces, never
 // filling a route or hiding a station face.
 function gardens(){
- const b=new Batch('AiResearchGardens');
- const plants=[[-1.12,5.15],[1.55,4.65],[-2.30,4.58],[.60,-4.66],[-1.70,-4.32],[4.70,-1.85],[-5.0,.95],[4.75,.05],[5.22,-.54]];
- const cols=[];
- for(const [x,z] of plants){
-   b.cy(.31,.35,.09,'ink',x,.05,z,8,'detail').cy(.29,.33,.10,'stone',x,.13,z,8,'detail').cy(.26,.26,.035,'reed',x,.195,z,8,'detail');
-   b.cy(.03,.045,.51,'bronze',x,.43,z,6,'detail');
-   // Olive/cypress clipped foliage with overlapping lobes and subtly
-   // lighter top clusters. Masses read as vegetation, not dark cylinders.
-   b.ico(.26,'#587a66',x,.61,z,[.88,1.22,.88],'detail',1);
-   b.ico(.24,'#739779',x-.052,.83,z+.034,[.82,1.15,.77],'detail',1);
-   b.ico(.20,'#8ca482',x+.035,.97,z-.018,[.73,1.12,.71],'detail',1);
-   b.ico(.19,'#608d75',x+.115,.72,z-.03,[.78,1.12,.85],'detail',1);
-   b.ico(.17,'#7f9a7b',x-.10,.72,z+.065,[.79,1.16,.85],'detail',1);
-   b.cy(.26,.28,.025,'brass',x,.18,z,8,'detail');cols.push([x,z,.31]);
+ const b=new Batch('AiResearchGardens'),cols=[];
+ // Small cultivated groves frame the two discovery crossroads and bridge,
+ // leaving broad natural meadow pockets. Mixed foliage, not an evenly spaced ring.
+ const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[4.71,-1.87],[-4.91,.70]];
+ for(const [i,[x,z]] of plants.entries()){
+   const s=i%3===1?1.14:.9;
+   b.cy(.30*s,.34*s,.08,'ink',x,.04,z,7,'detail').cy(.28*s,.31*s,.10,'stone',x,.13,z,7,'detail').cy(.25*s,.25*s,.025,'reed',x,.19,z,7,'detail');
+   b.cy(.034,.047,.47*s,'bronze',x,.43*s,z,6,'detail');
+   b.ico(.30*s,'#628a6f',x,.60*s,z,[.93,1.06,.90],'detail',1);
+   b.ico(.24*s,'#8ba985',x-.08*s,.88*s,z+.035,[.83,1.02,.82],'detail',1);
+   b.ico(.19*s,'#729d7f',x+.12*s,.73*s,z-.06,[.83,1.05,.85],'detail',0);
+   b.cy(.25*s,.27*s,.023,'brass',x,.18,z,7,'detail');cols.push([x,z,.32*s]);
  }
- // Brass-edged reading benches set back from the primary network.
- for(const [x,z] of [[.85,5.3],[-2.1,-4.78],[5.15,-1.45],[-4.65,1.35]]){
-   b.b(.85,.10,.28,'slate',x,.35,z,'detail');b.b(.88,.025,.30,'stone',x,.418,z,'detail');for(const s of [-1,1])b.b(.095,.29,.25,'ink',x+s*.31,.185,z,'detail');
+ // A reading court and low granite rain-bed off the southern promenade.
+ // No colliders across the stone path. The beds are flat, not miniature walls.
+ for(const [x,z,R] of [[2.30,4.48,.52],[-3.95,.72,.58],[3.15,-1.52,.55]]){
+   b.cy(R,R*.94,.047,'#809088',x,.025,z,8,'detail').cy(R*.85,R*.85,.032,'#465a4c',x,.053,z,8,'detail');
+   for(let j=0;j<5;j++){const a=j*2.4,R0=R*.55,xx=x+Math.cos(a)*R0,zz=z+Math.sin(a)*R0;
+     b.ico(.12,'#83a586',xx,.11,zz,[1,.62,1],'detail',0);
+     if(j%2===0)b.ico(.055,'#d3b67b',xx,.19,zz,[.90,1,.90],'detail',0);
+   }
+   cols.push([x,z,R*.80]);
+ }
+ for(const [x,z,yaw] of [[.85,5.3,0],[-2.15,-4.78,.25],[5.14,-1.45,-.55]]){
+   b.b(.86,.10,.30,'slate',x,.35,z,'detail',[0,yaw,0]);b.b(.88,.025,.32,'limestone',x,.418,z,'detail',[0,yaw,0]);
+   for(const s of [-1,1]){const dx=Math.cos(yaw)*s*.31,dz=-Math.sin(yaw)*s*.31;b.b(.095,.29,.25,'ink',x+dx,.185,z+dz,'detail',[0,yaw,0]);}
+   cols.push([x,z,.27]);
  }
  return b.finish(cols);
 }
+// Wide meandering main spine, narrower branch walks; a fan-shaped arrival
+// court and rectangular observatory reading terrace replace the repeated halo.
 function pathMesh(angles){
- // Flagstones follow the actual walkable network. Thin, uneven joints make
- // the surface read as hand-laid mineral slabs rather than painted roads.
- // One batch has all paving; a second has only a few brass wayfinding inlays.
- const b=new Batch('AiResearchTrail'),slate=['#7a8a88','#667e80','#71888a','#82928d','#65777a','#88988d'];
- const tri=(verts,color,kind='solid')=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();b.geom(geo,color,0,0,0,[0,0,0],[1,1,1],kind);};
- for(const line of paths(angles)){
-  const closed=line.length>3&&line[0][0]===line[line.length-1][0]&&line[0][1]===line[line.length-1][1],
-  pts=(closed?line.slice(0,-1):line).map(([x,z])=>new THREE.Vector3(x,0,z));
-  const curve=pts.length>2?new THREE.CatmullRomCurve3(pts,closed,'catmullrom',.12):new THREE.LineCurve3(pts[0],pts[1]);
-  const len=curve.getLength(),N=Math.ceil(len/.32);
-  // Avoid wrap on end of open segments.
-  const point=(u,s,w)=>{const f=Math.max(0,Math.min(1,u)),p=curve.getPointAt(f),d=curve.getTangentAt(f).normalize();return[p.x+d.z*s*w,.039,p.z-d.x*s*w];};
+ const b=new Batch('AiResearchTrail'),slate=['#adb6a0','#a0ad9b','#bdbea5','#c4bda4','#94a69e','#b0b59f'],branchPal=['#96ab9f','#adaf98','#9aa9a8','#a6b3a0'];
+ const tri=(verts,color,kind='solid')=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();const n=geo.attributes.normal;if(n.getY(0)<0){for(let i=0;i<verts.length;i+=3)[verts[i+1],verts[i+2]]=[verts[i+2],verts[i+1]];geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();}b.geom(geo,color,0,0,0,[0,0,0],[1,1,1],kind);};
+ const lines=paths(angles);
+ for(let h=0;h<lines.length;h++){
+  const line=lines[h],pts=line.map(([x,z])=>new THREE.Vector3(x,0,z));
+  const curve=pts.length>2?new THREE.CatmullRomCurve3(pts,false,'catmullrom',.06):new THREE.LineCurve3(pts[0],pts[1]);
+  const len=curve.getLength(),N=Math.max(1,Math.ceil(len/(h===0?.40:.34)));
+  // Deliberate wide paver spine and small discovery arms. Narrow at actual
+  // central collider throat; bridge tapers so paving cannot overhang the deck.
+  const width=(p,u)=>{if(h===0)return .27+.30*Math.min(1,Math.max(0,(Math.abs(p.z)-1.25)/1.38));
+     if(h>=5)return .25+.20*Math.min(1,u*3);return .41+.055*Math.sin(u*Math.PI);};
+  const point=(u,side)=>{const f=Math.max(0,Math.min(1,u)),p=curve.getPointAt(f),d=curve.getTangentAt(f).normalize(),w=width(p,f);return[p.x+d.z*side*w,.039,p.z-d.x*side*w];};
   for(let i=0;i<N;i++){
-    const A=(i+.022)/N,B=(i+.978)/N,wa=.43+(i%3)*.035,wb=.43+((i+1)%3)*.035;
-    const l0=point(A,1,wa),r0=point(A,-1,wa),l1=point(B,1,wb),r1=point(B,-1,wb);
-    const m0=point(A,(i%2?.20:-.12),wa),m1=point(B,(i%2?.11:-.24),wb);
-    tri([l0,m0,l1,m0,m1,l1],slate[i%slate.length]);
-    tri([m0,r0,m1,r0,r1,m1],slate[(i+2)%slate.length]);
-    if(i%7===0){
-      const p0=curve.getPointAt((i+.5)/N),d=curve.getTangentAt((i+.5)/N).normalize();
-      // A restrained lozenge of brass and turquoise mineral marks only
-      // occasional wayfinding positions.
-      b.b(.07,.012,.14,'bronze',p0.x,.053,p0.z,'detail',[0,Math.atan2(d.x,d.z),0]);
-      b.b(.028,.009,.10,'aqua',p0.x,.065,p0.z,'light',[0,Math.atan2(d.x,d.z),0]);
+    const A=(i+.016)/N,B=(i+.984)/N, l0=point(A,1),r0=point(A,-1),l1=point(B,1),r1=point(B,-1),M=i%2?.18:-.15;
+    const m0=point(A,M),m1=point(B,M+(i%3-.5)*.065),pal=h===0?slate:branchPal;
+    tri([l0,m0,l1,m0,m1,l1],pal[(i+h)%pal.length]);tri([m0,r0,m1,r0,r1,m1],pal[(i+2+h)%pal.length]);
+    if(i%6===0){const p0=curve.getPointAt((i+.5)/N),d=curve.getTangentAt((i+.5)/N).normalize(),yaw=Math.atan2(d.x,d.z);
+      // Inlaid directional index marks are sparse and tactile, not continuous road markings.
+      b.b(.075,.012,.15,'bronze',p0.x,.053,p0.z,'detail',[0,yaw,0]);
+      b.b(.027,.009,.09,'aqua',p0.x,.065,p0.z,'light',[0,yaw,0]);
     }
   }
  }
- // Broken, two-tone stone ring around the existing Signal Loom dais; the old
- // working mini-labs remain, but the new architecture has an intentional court.
- const N=36,pt=(r,a,y=.024)=>[Math.sin(a)*r,y,Math.cos(a)*r];
- for(let j=0;j<N;j++){
-  const a=(j+.035)*Math.PI*2/N,v=(j+.965)*Math.PI*2/N,R=[1.53,2.02,2.46];
-  for(let k=0;k<2;k++){
-    const A=pt(R[k],a),B=pt(R[k+1],a),C=pt(R[k],v),D=pt(R[k+1],v);
-    tri([A,B,C,B,D,C],slate[(j+k*2)%slate.length]);
-  }
+ // Arrival fan: a small, many-sided masonry apron, with broken fragments
+ // of a sky chart picked out in brass. A walk passes THROUGH this court.
+ const fan=[[-1.35,3.52],[-.86,2.65],[.76,2.65],[1.38,3.53],[.98,4.07],[-.95,4.12]],center=[-.06,.031,3.34];
+ for(let i=0;i<fan.length;i++){const A=[fan[i][0],.031,fan[i][1]],B=[fan[(i+1)%fan.length][0],.031,fan[(i+1)%fan.length][1]];tri([A,B,center],slate[(i+2)%slate.length]);}
+ // Square-in-diamond chart inset, no circular ring. Individual inlays carry
+ // a distinctive scientific motif without filling the screen with decals.
+ const pts=[[-.43,-.38],[.04,-.75],[.50,-.35],[.67,.05],[.19,.53],[-.42,.38]];
+ for(let i=0;i<pts.length-1;i++){const a=pts[i],c=pts[i+1];b.beam([center[0]+a[0],.057,center[2]+a[1]],[center[0]+c[0],.057,center[2]+c[1]],.018,'brass','detail');}
+ for(let i=0;i<pts.length;i++){const p=pts[i];b.ico(.038,i%2?'warm':'aqua',center[0]+p[0],.061,center[2]+p[1],[1,.45,1],'light',0);}
+ // Narrow rectilinear stone seats flank the existing circular Signal Loom
+ // base; these are not another concentric paved halo.
+ for(const [x,z,w,d] of [[-1.1,-.28,.87,1.22],[.94,-.18,.84,1.02]]){
+   for(let j=0;j<4;j++){const xx=x-w/2+j*w/4+.005,xr=xx+w/4-.01, a=[xx,.027,z-d/2],c=[xr,.027,z-d/2],d0=[xx,.027,z+d/2],e=[xr,.027,z+d/2];tri([a,d0,c,c,d0,e],slate[(j+1)%slate.length]);}
  }
  const g=b.finish([]);g.userData.noCollide=true;
  for(const c of g.children){c.userData.noCollide=true;c.castShadow=false;c.receiveShadow=false;if(c.name.endsWith('Silhouette')){c.name='AiSliceDetailResearchTrailPavers';c.userData.ground=true;}}
  return g;
 }
 function farPath(angles){
- const b=new Batch('AiTrailMap');for(const line of paths(angles))for(let i=1;i<line.length;i++){
+ const b=new Batch('AiTrailMap');for(const [j,line] of paths(angles).entries())for(let i=1;i<line.length;i++){
  const [a,z]=line[i-1],[x,y]=line[i],len=Math.hypot(x-a,y-z);
- b.geom(new THREE.PlaneGeometry(.87,len+.1).rotateX(-Math.PI/2),'#74898b',(a+x)/2,.035,(z+y)/2,[0,Math.atan2(x-a,y-z),0]);
+ b.geom(new THREE.PlaneGeometry(j===0?1.02:.82,len+.1).rotateX(-Math.PI/2),'#74898b',(a+x)/2,.035,(z+y)/2,[0,Math.atan2(x-a,y-z),0]);
  }
  const g=b.finish([]);g.userData.noCollide=true;
  for(const c of g.children){c.name='AiSliceFarTrail';c.userData.noCollide=true;c.userData.ground=true;c.layers.set(31);}
@@ -415,13 +467,17 @@ function signs(legacy){
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));m.name='AiSliceDetailWayfinding';m.userData.noCollide=true;legacy.add(m);
 }
-function build(legacy,entranceAngles){
+function build(legacy,entranceAngles,{phone=false}={}){
  // The historical relay reaches four original docks near the loom; the new
  // stations form the full-size exploration around it, not fake live executions.
  // Preserve the existing central objects together (mergeAcross statics and AI_ANIM refs).
- setupSurface();
+ setupSurface(phone);
+ // Move only the old decorative city tree away from north gate; all live
+ // relay screens, animations, core and station transforms remain untouched.
+ const oldTree=legacy.children.find(o=>Math.abs(o.position.x-.28)<.015&&Math.abs(o.position.z+1.78)<.015);
+ if(oldTree&&!oldTree.userData.live&&!oldTree.userData.toy)oldTree.position.set(.86,0,-2.0);
  const fns=[factory,library,quarry,light];
- for(let i=0;i<stations.length;i++){const s=stations[i],g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ for(let i=0;i<stations.length;i++){const s=stations[i],g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);if(s.id==='lighthouse')g.scale.y=.80;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
  legacy.add(observatory(),gardens(),bridgeGate(entranceAngles),pathMesh(entranceAngles),farPath(entranceAngles));signs(legacy);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.
@@ -439,5 +495,5 @@ function build(legacy,entranceAngles){
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
 
 }
-const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.45,-.45,-.45,.45][i]]));
+const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.45,-.45,-.45,.30][i]]));
 export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths,clearings,build,stations,views};
