@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#182a2b">
+<title>The Quiet Signal · Logan Mansfield</title><meta name="description" content="A brief encounter with Wren, the scout who helped build the world.">
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/assets/exhibits/quiet-signal/scene.css"></head>
+<body><main id="experience">
+<header class="top"><a class="home" href="/world" aria-label="Return to the world">‹ <span>World</span></a><div class="title"><span>FIELD NOTES / 01</span><h1>The Quiet Signal</h1></div><button id="restart" title="Restart encounter" aria-label="Restart encounter">↻</button></header>
+<section class="view" id="view" aria-label="Interactive woodland overlook">
+<canvas id="scene" tabindex="0" aria-label="Walk by tapping the ground or using arrow keys. Follow Wren's signals."></canvas>
+<div class="sky-label" aria-hidden="true">DUSK &nbsp;·&nbsp; THE OUTLOOK</div>
+<div id="nameplate" aria-hidden="true"><i></i> WREN <span>SCOUT</span></div>
+<div id="target" aria-hidden="true"></div>
+<div id="load" role="status"><img src="/assets/world/loader/bot_wren_future.webp" alt=""><p>Wren is scouting ahead…</p></div>
+<div id="fallback" hidden><img src="/assets/world/loader/bot_wren_future.webp" alt="Wren, a pale sage scout with swept wings"><div id="fallback-content"></div><button id="fallback-next">Approach Wren</button></div>
+<div id="hint" class="hint"><span id="hintDot"></span><p id="hintText">Tap the clearing to walk.</p></div>
+<div id="discovery" class="discovery" hidden><span>DISCOVERY 01 / 01</span><h2>The makers' constellation</h2><p>Five islands. Three builders. One world to explore.</p><a href="/world">Explore the world <b>↗</b></a><button id="stay" class="stay">Stay at the outlook</button></div>
+</section>
+<footer class="bottom"><span id="progress"><i></i><i></i><i></i></span><span class="control-text">Tap ground to move <em>·</em> Arrow keys on desktop</span><button id="assist" aria-label="Move toward Wren or the next discovery">Follow Wren <span>→</span></button></footer>
+<p id="status" class="sr" aria-live="polite"></p>
+</main><script type="module" src="/assets/exhibits/quiet-signal/encounter.js"></script></body></html>
