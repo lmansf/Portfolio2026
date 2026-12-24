@@ -405,7 +405,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
   const solid=glb.scene.getObjectByName('BeaconOpaque'),lens=glb.scene.getObjectByName('BeaconGlow');
   if(!solid?.isMesh||!lens?.isMesh||!lens.geometry.attributes.color)throw new Error('Missing beacon meshes');
   solid.material.side=THREE.FrontSide;solid.material.metalness=0;solid.material.roughness=.87;
-  solid.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .24;');};
+  solid.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .38;');};
   solid.material.customProgramCacheKey=()=> 'knowledgeBeaconPaintedFill';
   solid.castShadow=false;solid.receiveShadow=true;solid.userData.noCollide=true;
   solid.name='AiSliceKnowledgeBeaconArt';
