@@ -612,7 +612,7 @@ export async function init(root) {
       for(const line of paths)for(let n=1;n<line.length;n++){const a=line[n-1],b=line[n],k=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.30);
         for(let j=0;j<=k;j++)clear.push([a[0]+(b[0]-a[0])*j/Math.max(k,1),a[1]+(b[1]-a[1])*j/Math.max(k,1),.64]);}
       for(const child of [...grp.children])if(child!==g)grp.remove(child);
-      const base=withTwilightSeed(19091+i*827,()=>islandBase(def.r,i,'grass',{footprint:slice.shape,clear,lawn:true,meadow:false,nativeDetail:.40}));
+      const base=withTwilightSeed(19091+i*827,()=>islandBase(def.r,i,'grass',{footprint:slice.shape,clear,lawn:true,meadow:false,nativeDetail:.40,nativeFarSpacing:.44}));
       // Each author may replace the shared grass texture/vertex palette with a
       // local material. Preserve baked-light tag and world-aligned UVs.
       if(slice.terrainMaterial)slice.terrainMaterial(base);else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);

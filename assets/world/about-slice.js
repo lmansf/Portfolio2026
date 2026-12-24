@@ -328,4 +328,4 @@ function build(dress,angles=[]){
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
  plaqueAtlas(dress);farSilhouettes(dress,angles);
 }
-export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:2.82,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build};
+export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build};
