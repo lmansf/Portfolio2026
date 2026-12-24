@@ -593,10 +593,14 @@ function signs(legacy){
  const geos=[];
  for(let i=0;i<stations.length;i++){
   const s=stations[i],yaw=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]),dx=Math.sin(yaw),dz=Math.cos(yaw);
-  const geo=new THREE.PlaneGeometry(1.26,.315);const uv=geo.attributes.uv;
+  const recessed=s.id==='lighthouse'&&!!beaconArt;
+  const geo=new THREE.PlaneGeometry(recessed?1.20:1.26,recessed?.265:.315);const uv=geo.attributes.uv;
   for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/4);
   // Placed along the base edge, readable from the interaction ring.
-  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*.86,.37,s.pos[1]+dz*.86);geos.push(geo);
+  // Beacon plaque follows the lower foundation's front edge. Tilt it
+  // toward the visitor instead of placing a tall upright panel over the door and book.
+  if(recessed)geo.rotateX(-.43);
+  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*.86,recessed?.195:.37,s.pos[1]+dz*.86);geos.push(geo);
  }
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));m.name='AiSliceDetailWayfinding';m.userData.noCollide=true;legacy.add(m);
