@@ -215,13 +215,15 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.ruffle = damp(st.ruffle, 0, 5, dt);
     const ruff = Math.sin(t * 38) * .12 * st.ruffle;
     const ground = -.14 - step * .1 * g - st.crouch * .40 - cheer * 1.1 + ruff;
-    const flapA = -.85 - wave * .95, glideA = -1.32 + Math.sin(t * 3) * .05;
+    // owl v4 flies on modelled flight wings: a shallower stroke round the glide angle, so the downstroke
+    // ends below the shoulders instead of hanging the wing straight down
+    const flapA = u.v4 ? -1.28 - wave * .62 : -.85 - wave * .95, glideA = -1.32 + Math.sin(t * 3) * .05;
     const airA = flapA * st.flap + glideA * (1 - st.flap);
     const wingTo = ground * (1 - st.air) + airA * st.air;
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
     st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
-    if (u.spread) { st.spread = damp(st.spread || 0, clamp(st.air * 1.15 + cheer * .7, 0, 1), onGround ? 10 : 7, dt); u.spread(st.spread); } // owl v4: wings unfold in the air
+    if (u.spread) { st.spread = damp(st.spread || 0, clamp(st.air * 1.15 + cheer * .7, 0, 1), onGround ? 22 : 7, dt); u.spread(st.spread); } // owl v4: wings unfold in the air
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
@@ -249,8 +251,8 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.preenK = Math.max(0, (st.preenK || 0) - dt);
     st.preen = damp(st.preen, st.preenK > .15 ? 1 : 0, 9, dt);
     const nib = st.preen * Math.sin(t * 26) * .06;
-    neck.rotation.set(-st.pitch * .7 + st.preen * .42 + nib, st.headYaw * (1 - st.preen) + st.preenSide * 1.15 * st.preen, -(st.waddle + st.roll) * .8 + st.headTilt * (1 - st.preen));
-    if (st.preen > .01) { const wp = st.preenSide > 0 ? wingR : wingL; wp.rotation.x += st.preen * .18; wp.rotation.z += -st.preenSide * st.preen * .22; }
+    neck.rotation.set(-st.pitch * .7 + st.preen * .62 + nib, st.headYaw * (1 - st.preen) + st.preenSide * 1.5 * st.preen, -(st.waddle + st.roll) * .8 + st.headTilt * (1 - st.preen) + st.preenSide * st.preen * .25);
+    if (st.preen > .01) { const wp = st.preenSide > 0 ? wingR : wingL; wp.rotation.x += st.preen * .3; wp.rotation.z += -st.preenSide * st.preen * .34; }
 
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;

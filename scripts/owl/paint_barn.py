@@ -3,7 +3,7 @@
 import numpy as np
 from paint import hx, ss, hash2, vnoise, lerp, shingles
 
-C = {k: hx(v) for k, v in dict(gold='#d9a052', goldd='#b57c3c', grey='#a8a3a6', greyd='#7d7880', white='#fbf6ee', breast='#f7eee2',
+C = {k: hx(v) for k, v in dict(gold='#d6a462', goldd='#b07f45', grey='#a8a3a6', greyd='#7d7880', white='#fbf6ee', breast='#f7eee2',
      rim='#b4783a', rimd='#7a4a26', eyeshade='#cfae92', speck='#5a4436', bar='#8a6a4e').items()}
 
 def sd_heart(px, py):
@@ -46,7 +46,7 @@ def paint_skin(P, N, PID, cover, p):
     veil = (1 - ss(.0, .6, v)) * (.45 + .55 * ss(.35, .75, vnoise(ang * 5, z * 7)))
     c = lerp(c, C['grey'], .85 * veil * back)
     c = lerp(c, C['greyd'], .35 * crown * veil)                     # crown feathers carry more grey: rows read at game size
-    c = lerp(c, C['goldd'] * .8, (.3 + .4 * crown) * shade)
+    c = lerp(c, C['goldd'] * .62, (.5 + .3 * crown) * shade * back)          # a soft shadow under each overlapping feather: layered rows that read at a distance
     c = lerp(c, C['gold'] * 1.08, (.35 + .35 * crown) * tipedge * back)
     streakc = ss(.13, .03, np.abs(x)) * crown * (.6 + .4 * vnoise(z * 20, x * 4))  # a soft grey streak down the back of the head, between the lobes
     c = lerp(c, C['greyd'], .6 * streakc)
@@ -57,7 +57,7 @@ def paint_skin(P, N, PID, cover, p):
     c = lerp(c, C['grey'] * .95, .75 * big * back)
     nape = ss(.25, .05, np.abs(x)) * ss(.9, 1.15, z) * (1 - ss(1.3, 1.55, z)) * back
     c = lerp(c, C['greyd'], .35 * nape)
-    dth = .5 - .12 * crown
+    dth = .5 - .12 * crown - .1 * ss(1.1, .7, z) * back
     dd = np.hypot(xc * w, (v - .3) * h)
     dot = (1 - ss(.011, .017, dd)) * (cid > dth) * back
     ring = np.clip((1 - ss(.017, .022, dd)) * (cid > dth) * back - dot, 0, 1)
@@ -102,18 +102,32 @@ def paint_skin(P, N, PID, cover, p):
     cw = crown * (1 - disc) * (1 - rim) * ss(.45, .8, N[..., 2])         # only on the top of the head, where the rows would pinch
     c = lerp(c, cc, cw); fh = fh * (1 - cw) + ch * cw
     col = c; hgt = fh
-    # wings: golden coverts with grey veil and dots, barred buff primaries
-    v2, occ2, cid2, xc2 = shingles(y, z + .4 * y, .09, .07, dip=.6)
-    cov = ss(.5, .62, z + .25 * (.3 - y))
-    wc = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['goldd'], .45 * occ2)
+    # folded wings, in layers from the shoulder down: small coverts (golden, grey veil, paired black and
+    # white specks), a row of greater coverts with pale-edged tips, then the long flight feathers (plain buff,
+    # three dark bands, pale tips, a fine line between feathers) and the crossed primaries
+    v2, occ2, cid2, xc2 = shingles(y, z + .4 * y, .085, .065, dip=.6)
+    lesser = ss(.8, .92, z + .2 * (.3 - y))
+    greater = ss(.64, .74, z + .2 * (.3 - y)) * (1 - lesser)
+    wc = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['goldd'], .5 * occ2)
     wc = lerp(wc, C['grey'], .8 * (1 - ss(0, .45, v2)))
-    wd = np.hypot(xc2 * .09, (v2 - .3) * .07); wdot = (1 - ss(.006, .011, wd)) * (cid2 > .3)
-    wc = lerp(wc, C['speck'], .8 * np.clip((1 - ss(.011, .016, wd)) * (cid2 > .3) - wdot, 0, 1)); wc = lerp(wc, C['white'], .95 * wdot)
-    bars = .5 + .5 * np.sign(np.sin((z * .8 - y * .6) * 70))
-    pc = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['bar'], .65 * bars)
-    pc = pc + (C['grey'] - pc) * .35
-    wingc = lerp(pc, wc, cov)
-    wingh = cov * (ss(0, .12, v2) * (1 - .3 * np.clip(v2, 0, 1))) + (1 - cov) * (.5 + .15 * bars)
+    wd = np.hypot(xc2 * .085, (v2 - .3) * .065); wdot = (1 - ss(.008, .013, wd)) * (cid2 > .35)
+    wspk = (1 - ss(.005, .009, np.hypot(xc2 * .085, (v2 - .55) * .065))) * (cid2 > .35)
+    wc = lerp(wc, C['speck'] * .7, .9 * wspk); wc = lerp(wc, C['white'], .95 * wdot)
+    wang = np.arctan2(y - .33, np.abs(x) - .31) * .22                       # around the folded wing's long axis: a smooth across-the-wing coordinate
+    vg, occg, cidg, xcg = shingles(wang, z, .1, .1, dip=.7)               # greater coverts: bigger feathers, pale tips
+    gc = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['goldd'], .55 * occg)
+    gc = lerp(gc, C['grey'], .7 * ss(.25, .8, vg)); gc = lerp(gc, C['breast'], .55 * (1 - ss(.0, .1, vg)))
+    gd = np.hypot(xcg * .11, (vg - .25) * .1); gc = lerp(gc, C['white'], .9 * (1 - ss(.009, .014, gd)) * (cidg > .2))
+    # flight feathers: long, side by side across the wing, tips at the bottom
+    vf, occf, cidf, xcf = shingles(wang, z, .07, .24, dip=.35)
+    band = .5 + .5 * np.sign(np.sin(z * 26 + cidf * 2))
+    fcol = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['bar'], .6 * band)
+    fcol = fcol + (C['grey'] - fcol) * .22
+    fcol = lerp(fcol, C['goldd'] * .6, .7 * (1 - ss(.0, .09, .5 - np.abs(xcf))))        # the line between two feathers
+    fcol = lerp(fcol, C['breast'], .6 * (1 - ss(.0, .05, vf)))                          # pale tip
+    wingc = lerp(lerp(fcol, gc, greater), wc, lesser)
+    wingh = lesser * (ss(0, .12, v2) * (1 - .3 * np.clip(v2, 0, 1))) + greater * (.2 + .6 * ss(0, .14, vg) * (1 - .3 * np.clip(vg, 0, 1))) \
+        + (1 - lesser - greater) * (.35 + .45 * ss(0, .06, vf) * ss(.0, .1, .5 - np.abs(xcf)))
     col = np.where(wing[..., None], wingc, col); hgt = np.where(wing, wingh, hgt)
     # spread wings (pid 4, 5): coverts with the grey veil and dots along the leading edge, barred flight
     # feathers behind and out at the hand, white underneath (barn owls are pale below)
@@ -138,8 +152,15 @@ def paint_skin(P, N, PID, cover, p):
     col = np.where(spr[..., None], spc, col); hgt = np.where(spr, sph, hgt)
     tb = .5 + .5 * np.sign(np.sin(y * 60))
 
-    tcol = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['bar'], .6 * tb); tcol = tcol + (C['grey'] - tcol) * .3
-    col = np.where(tail[..., None], tcol, col); hgt = np.where(tail, .5 + .15 * tb, hgt)
+    # tail: six buff feathers with four dark bands, pale tips, a fine line between feathers
+    tb = .5 + .5 * np.sign(np.sin((y * 1.0 - z * .6) * 48))
+    tang = x / .03                                                     # feathers about .06 wide side by side
+    txc = np.mod(tang * .5, 1) - .5
+    tcol = lerp(np.broadcast_to(C['gold'], (H, W, 3)).copy(), C['bar'], .62 * tb); tcol = tcol + (C['grey'] - tcol) * .2
+    tcol = lerp(tcol, C['goldd'] * .6, .7 * (1 - ss(.0, .08, .5 - np.abs(txc))))
+    ttip = ss(.6, .66, y - z * .3)
+    tcol = lerp(tcol, C['breast'], .6 * ttip)
+    col = np.where(tail[..., None], tcol, col); hgt = np.where(tail, .35 + .4 * ss(.0, .08, .5 - np.abs(txc)), hgt)
     ao = ss(.2, -.8, N[..., 2]) * .2
     col = col * (1 - ao[..., None])
     rough = .8 + .12 * (1 - hgt)

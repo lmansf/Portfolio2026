@@ -209,11 +209,14 @@ function buildV4() {
   const si = sk.morphTargetInfluences && sk.morphTargetInfluences.length ? (sk.morphTargetDictionary.Spread ?? 0) : undefined;
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const spread = si === undefined ? null : v => {
-    sk.morphTargetInfluences[si] = spreadW.length ? ss(.15, .5, v) : v;
-    const g = ss(.1, .55, v); for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .2 + .8 * g, .6 + .4 * g); } };
+    // and only while the wing is swung out: as it folds back down at a landing, the folded wing returns
+    // and the flight wing shrinks away, so no flat flight wing hangs beside the body
+    const out = Math.min(Math.abs(wingL.rotation.z), Math.abs(wingR.rotation.z)), g = ss(.4, .8, v) * ss(.25, .5, out);
+    sk.morphTargetInfluences[si] = spreadW.length ? ss(.25, .6, v) * ss(.2, .45, out) : v;
+    for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .2 + .8 * g, .6 + .4 * g); } };
   // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
-  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.12; for (const g of glints) g.visible = closed < .55; };
+  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.35; for (const g of glints) g.visible = closed < .55; };
   poseLids(0);
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true, v4: true, tail, spread, poseLids });
   return owl;

@@ -1,7 +1,7 @@
 # Owl v4 (Claude, Dec 23): barn owlet, built from signed-distance shapes,
 # painted with procedural feather textures baked to UV images, exported as one
 # skinned-ready mesh (bone weights in a custom attribute) plus rigid parts.
-# Budget: about 5,900 triangles with the far model, a 512 px feather map, about 115 KB gzip.
+# Budget: about 6,000 triangles with the far model, a 640 px feather map, about 145 KB gzip.
 # usage: python owl_barn.py <out_dir>
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
@@ -43,9 +43,9 @@ def wing(s):
     def f(g):
         # folded on the back like a cape: the two wings meet over the spine and their long
         # primaries cross above the tail, the barn owl's back-view signature
-        d = ell(g, (s * .34, .3, .78), (.24, .16, .46), rot=(-.2, 0, s * .28))
+        d = ell(g, (s * .31, .33, .8), (.29, .19, .52), rot=(-.2, 0, s * .26))          # broad: from behind the folded wings cover the sides of the back like a cape
         for k, (x, yt, zt) in enumerate([(-.07, .5, .22), (.04, .5, .24), (.14, .48, .28)]):
-            d = smin(d, rcone(g, (s * .3, .36, .62), (s * x, yt, zt), .11 - k * .012, float(os.environ.get('OWL_PTIP', '.05')), squash=((0, 1, .15), .4)), .06)
+            d = smin(d, rcone(g, (s * .3, .36, .62), (s * x, yt, zt), .11 - k * .012, float(os.environ.get('OWL_PTIP', '.06')), squash=((0, 1, .15), .3)), .06)
         return d
     return f
 
@@ -80,8 +80,9 @@ def swing(s):
 
 def tail(g):
     d = None
-    for dx in (-.12, -.06, 0, .06, .12):
-        e = rcone(g, (dx * .4, .4, .34), (dx * 1.1, .6, .16 - abs(dx) * .2), .07, .04, squash=((0, .5, 1), .35))
+    # short, square, barred tail: six feathers in a slight fan, with rounded tips
+    for dx in (-.15, -.09, -.03, .03, .09, .15):
+        e = rcone(g, (dx * .4, .4, .36), (dx * 1.1, .66, .12 - abs(dx) * .12), .075, .062, squash=((0, .5, 1), .3))
         d = e if d is None else smin(d, e, .03)
     return d
 
@@ -107,12 +108,12 @@ def build(name, lo, hi, f, step, faces):
     bpy.ops.object.shade_smooth(); return ob
 
 STEP = float(os.environ.get('OWL_STEP', '.012'))
-body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2600')))
-wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '420')))
-wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '420')))
+body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2450')))
+wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '520')))
+wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '520')))
 swl = build('WingSpreadL', (-.95, -.35, -.7), (.25, 1.05, 1.25), swing(-1), STEP, int(os.environ.get('OWL_SPRF', '330')))
 swr = build('WingSpreadR', (-.25, -.35, -.7), (.95, 1.05, 1.25), swing(1), STEP, int(os.environ.get('OWL_SPRF', '330')))
-tl = build('Tail', (-.4, .1, -.2), (.4, 1, .6), tail, .009, 260)
+tl = build('Tail', (-.4, .1, -.2), (.4, 1, .6), tail, .009, 320)
 bk = build('Beak', (-.15, FY - .25, .95), (.15, FY + .15, 1.5), beak, .005, 130)
 fl = build('FootL', (-.5, -.4, -.05), (0, .1, .18), toes(-1), .007, 110)
 fr = build('FootR', (0, -.4, -.05), (.5, .1, .18), toes(1), .007, 110)
@@ -170,7 +171,7 @@ img_rgh = to_img('owl_rgh', ROUGH, True)
 # ── bake the height into a tangent-space normal map ──
 m = bpy.data.materials.new('bake_n'); m.use_nodes = True; nt = m.node_tree
 bs = nt.nodes['Principled BSDF']; th = nt.nodes.new('ShaderNodeTexImage'); th.image = img_hgt
-bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = float(os.environ.get('OWL_BUMP', '.55')); bump.inputs['Distance'].default_value = .012
+bump = nt.nodes.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = float(os.environ.get('OWL_BUMP', '.95')); bump.inputs['Distance'].default_value = float(os.environ.get('OWL_BUMPD', '.026'))
 nt.links.new(th.outputs['Color'], bump.inputs['Height']); nt.links.new(bump.outputs['Normal'], bs.inputs['Normal'])
 img_nrm = bpy.data.images.new('owl_nrm', TEX, TEX, alpha=False); img_nrm.colorspace_settings.name = 'Non-Color'
 tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = img_nrm; nt.nodes.active = tn
@@ -234,7 +235,12 @@ lid = bpy.context.active_object; lid.name = 'OwlEyeLid'
 bmL = bmesh.new(); bmL.from_mesh(lid.data)
 for v in [v for v in bmL.verts if v.co.z < -1e-4]: bmL.verts.remove(v)
 bmL.to_mesh(lid.data); bmL.free(); bpy.ops.object.shade_smooth()
-vgrad(lid, lambda c: tuple(lin('#f6ead8') * min(1, c.z / (ER * .25)) + lin('#d9b48e') * max(0, 1 - c.z / (ER * .25))))
+# cream lid, warm toward its edge, and a dark crease along the edge: a closed eye reads as a sleepy curve,
+# not a blank disc
+def lidcol(c):
+    t = min(1, c.z / (ER * .25)); base = lin('#f6ead8') * t + lin('#d9b48e') * (1 - t)
+    k = max(0, 1 - c.z / (ER * .07)); return tuple(base * (1 - .85 * k) + lin('#5a3a2c') * .85 * k)
+vgrad(lid, lidcol)
 lid.data.materials.append(solid('Lid', '#c98d5c', .8, True))
 # glints
 bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=4, radius=ER * .2); g1 = bpy.context.active_object; g1.name = 'OwlGlint'
@@ -307,16 +313,16 @@ sel(copies[0])
 for c in copies: c.select_set(True)
 bpy.ops.object.join(); lodo = bpy.context.view_layer.objects.active; lodo.name = 'OwlLod'
 if '_bw' in lodo.data.attributes: lodo.data.attributes.remove(lodo.data.attributes['_bw'])
-d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 560 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
+d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 500 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
 
 tris = {}
 for o in scn.objects:
     if o.type == 'MESH': o.data.calc_loop_triangles(); tris[o.name] = len(o.data.loop_triangles)
 print('TRIS', tris, 'near', sum(v for k, v in tris.items() if k != 'OwlLod'))
-CT = int(os.environ.get('OWL_COLT', '512')); img_col.scale(CT, CT); img_rgh.scale(128, 128); img_nrm.scale(int(os.environ.get('OWL_NRMT', '256')), int(os.environ.get('OWL_NRMT', '256'))); img_iris.scale(128, 128)
+CT = int(os.environ.get('OWL_COLT', '640')); img_col.scale(CT, CT); img_rgh.scale(128, 128);  img_nrm.scale(int(os.environ.get('OWL_NRMT', '384')), int(os.environ.get('OWL_NRMT', '384'))); img_iris.scale(128, 128)
 for mm in bpy.data.materials: mm.use_backface_culling = True
 for im in (img_col, img_nrm, img_rgh, img_iris):
     im.filepath_raw = os.path.join(OUT, im.name + '.png'); im.file_format = 'PNG'; im.save()
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'owl.glb'), export_format='GLB', export_apply=True, export_attributes=True,
-                          export_image_format='WEBP', export_image_quality=int(os.environ.get('OWL_Q', '70')), export_extras=True)
+                          export_image_format='WEBP', export_image_quality=int(os.environ.get('OWL_Q', '66')), export_extras=True)
 print('DONE')
