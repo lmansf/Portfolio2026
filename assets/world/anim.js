@@ -81,7 +81,7 @@ function attachBarnShin(foot){
   for(let i=0;i<count;i++){
    const at=(start+i)*size,t=order[i][0]/SHIN_R;
    if(name==='uv'){arr[at]=.75;arr[at+1]=.25;}
-   else if(name==='color'){const c=new THREE.Color('#a18c73').lerp(new THREE.Color('#d5c3a5'),Math.min(1,t*1.9));c.toArray(arr,at);}
+   else if(name==='color'){const c=new THREE.Color('#9a826d').lerp(new THREE.Color('#e0cdb2'),Math.min(1,t*1.1));c.toArray(arr,at);}
   }
   const attr=new THREE.BufferAttribute(arr,size,old.normalized);
   if(name==='position'||name==='normal')attr.setUsage(THREE.DynamicDrawUsage);
@@ -90,7 +90,7 @@ function attachBarnShin(foot){
  // Palm coordinates are the original rigid mesh's model space. Anchor B
  // is always within the softly tapered belly, in the common animated rig.
  const side=foot.userData.side,link={foot,mesh,geometry:g,start,count,order,A:new THREE.Vector3(side*.225,.10,.052),
-  anchor:new THREE.Vector3(side*.18,.325,.035),B:new THREE.Vector3(),D:new THREE.Vector3(),U:new THREE.Vector3(),V:new THREE.Vector3(),M:new THREE.Matrix4()};
+  anchor:new THREE.Vector3(side*.18,.40,.015),B:new THREE.Vector3(),D:new THREE.Vector3(),U:new THREE.Vector3(),V:new THREE.Vector3(),M:new THREE.Matrix4()};
  updateBarnShin(link);g.computeBoundingSphere();g.boundingSphere.radius+=.42;return link;
 }
 function updateBarnShin(link){
@@ -101,7 +101,7 @@ function updateBarnShin(link){
  if(D.lengthSq()<1e-6)D.set(0,.001,0);U.set(1,0,0).addScaledVector(D,-D.x/D.lengthSq()).normalize();V.crossVectors(D,U).normalize();
  const p=g.attributes.position,n=g.attributes.normal;
  for(let i=0;i<count;i++){
-  const [j,k]=order[i],t=j/SHIN_R,a=k*6.283185307/SHIN_N,co=Math.cos(a),si=Math.sin(a),r=[.044,.047,.069,.053][j],
+  const [j,k]=order[i],t=j/SHIN_R,a=k*6.283185307/SHIN_N,co=Math.cos(a),si=Math.sin(a),r=[.028,.032,.063,.075][j],
     x=U.x*co+V.x*si,y=U.y*co+V.y*si,z=U.z*co+V.z*si;
   p.setXYZ(start+i,A.x+D.x*t+x*r,A.y+D.y*t+y*r,A.z+D.z*t+z*r);
   n.setXYZ(start+i,x,y,z);
@@ -133,7 +133,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (!dt) return;
     if (reduce && reduce.matches) {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
-      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
+      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); if(u.barnOwl){wingL.scale.setScalar(1);wingR.scale.setScalar(1);} neck.rotation.set(0, 0, 0); poseLids(0);
       feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
       barnShins.forEach(updateBarnShin);
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
@@ -264,8 +264,9 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const airA = flapA * st.flap + glideA * (1 - st.flap);
     const wingTo = ground * (1 - st.air) + airA * st.air;
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
-    st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
+    st.wingX = damp(st.wingX, st.air * (u.barnOwl?.43:.15) + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
+    if(u.barnOwl){wingL.scale.set(1,1+.35*st.air,1+.25*st.air);wingR.scale.copy(wingL.scale);}
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
@@ -285,7 +286,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
     st.headYaw = angDamp(st.headYaw, st.headYawTo, 12, dt);   // quick snap, then hold
     st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
-    neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt);
+    neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt*(u.barnOwl?.55:1));
 
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;

@@ -20,7 +20,9 @@ function paintAtlas(){
  for(let slot=0;slot<4;slot++){
   const t=document.createElement('canvas');t.width=t.height=w;const g=t.getContext('2d'),r=rng(4601+slot*2781);
   g.fillStyle='#fffdf8';g.fillRect(0,0,w,w);
-  if(slot!==3){
+  if(slot===3){
+   for(let i=0;i<320;i++){const a=r()*Math.PI*2,d=.10+r()*.60,x=w*(.5+Math.cos(a)*d),y=w*(.5+Math.sin(a)*d);g.strokeStyle='rgba(134,112,91,'+(.025+r()*.060)+')';g.lineWidth=.6+r()*.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*(3+r()*8),y+Math.sin(a)*(3+r()*8));g.stroke();}
+  }else{
    // Barn owl mantle: irregular charcoal/buff flecks and silvery
    // streaks, sparse fine breast dots. Horizontal wrap is genuinely periodic.
    const wrapDraw=(x,y,draw)=>{for(const dx of [-w,0,w])draw(x+dx,y);};
@@ -41,7 +43,7 @@ function paintAtlas(){
     for(let j=0;j<7;j++){const y=12+j*34+(r()-.5)*9;g.beginPath();g.moveTo(0,y);
      for(let x=0;x<=w;x+=w/12)g.lineTo(x,y+Math.sin(x/w*Math.PI*2+j*.7)*2.5);
      g.lineTo(w,y+4.5);for(let x=w;x>=0;x-=w/12)g.lineTo(x,y+4.5+Math.sin(x/w*Math.PI*2+j*.7)*2.5);g.closePath();
-     g.fillStyle=j%2?'rgba(87,72,65,.19)':'rgba(102,87,72,.20)';g.fill();
+     g.fillStyle=j%2?'rgba(87,72,65,.07)':'rgba(102,87,72,.09)';g.fill();
     }
    }
    for(let i=0;i<20;i++){const x=r()*w,y=r()*w,rad=9+r()*19;wrapDraw(x,y,(X,Y)=>{const grad=g.createRadialGradient(X,Y,0,X,Y,rad);grad.addColorStop(0,'rgba(168,151,127,.16)');grad.addColorStop(1,'rgba(168,151,127,0)');g.fillStyle=grad;g.fillRect(X-rad,Y-rad,rad*2,rad*2);});}
@@ -94,54 +96,50 @@ function ellipsoid(rx,ry,rz,x,y,z,col,slot=3,N=24,M=16,shaper=null){
  return seamNormals(geometry(P,I,U,K),N,M,true);
 }
 function bodyGeo(low=false){
- return ellipsoid(.548,.745,.445,0,.845,-.047,(x,y,z,u,v)=>{
-  let back=mix(tawny,honey,smooth(-.7,.8,y));back=mix(back,C('#a3967c'),smooth(-.95,-.35,z)*(.16+.10*Math.sin(x*7+y*6)));let c=mix(back,cream,smooth(.05,.68,z));
-  // Asymmetric warm saddle and pale shoulder give recognizable rear view.
-  c=mix(c,milk,smooth(.55,.98,z)*smooth(-.45,.85,y)*.38);
-  const shade=.86+.125*smooth(-1,1,y)+.035*Math.sin(x*13+z*9+y*9);
-  return c.multiplyScalar(shade);
- },0,low?12:24,low?8:16,(p,x,y,z)=>{const a=Math.atan2(x,z),mantle=smooth(.28,.72,y)*(1-smooth(.85,1,y))*smooth(.08,.78,-z);
-  return [p[0]*(1+.25*smooth(-.20,.65,y)),p[1]+.022*mantle,p[2]*(1+.15*y)+.069*z*mantle];});
+ const rows=[[.17,.05,.08,-.12],[.21,.23,.19,-.13],[.34,.32,.30,-.12],[.56,.425,.365,-.075],[.76,.46,.40,-.034],[.96,.455,.425,.002],[1.15,.432,.345,-.035],[1.31,.402,.295,-.045],[1.43,.35,.257,-.045],[1.53,.25,.19,-.035],[1.62,.02,.025,.018]];
+ const P=[],I=[],U=[],K=[],N=low?12:32,M=rows.length-1;
+ for(let j=0;j<=M;j++){const [y,rx,rz,cz]=rows[j];for(let i=0;i<=N;i++){const t=i/N,a=(t-.5)*Math.PI*2,x=Math.sin(a),z=Math.cos(a);
+ P.push(x*rx,y,cz+z*rz);U.push(...uvTile(0,t,j/M));let b=mix(C('#8e795f'),honey,.45+.25*Math.sin(j*.39));b=mix(b,C('#a79a87'),smooth(.18,.87,-z)*.47);
+ let c=mix(b,C('#f3e7d0'),smooth(-.08,.64,z)*(1-.78*smooth(.72,.94,j/M)));c.multiplyScalar(.82+.17*smooth(0,.85,j/M)+.027*Math.sin(a*5+j*.31));K.push(c.r,c.g,c.b);}}
+ for(let j=0;j<M;j++)for(let i=0;i<N;i++){let a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;I.push(a,b,c,b,d,c);}
+ return seamNormals(geometry(P,I,U,K),N,M,true);
 }
-function headZ(x,y){return .505*Math.sqrt(Math.max(.0,1-(x/.598)**2-(y/.515)**2));}
-const heartPoints=[[0,.230],[-.14,.407],[-.31,.414],[-.46,.306],[-.539,.118],[-.465,-.135],[-.24,-.34],[-.07,-.447],[0,-.469],[.07,-.447],[.24,-.34],[.465,-.135],[.539,.118],[.46,.306],[.31,.414],[.14,.407]];
-function facialSurfaceZ(x,y,r){const near=Math.min(Math.hypot((x-.215)/.17,(y-.055)/.17),Math.hypot((x+.215)/.17,(y-.055)/.17)),orbital=Math.exp(-near*near*1.7);
- return headZ(x,y)-.030+.081*(1-r*r)+.009*(1-r)-.029*orbital;
-}
+const heartPoints=[[0,.342],[-.11,.418],[-.25,.429],[-.383,.339],[-.451,.17],[-.43,-.035],[-.329,-.233],[-.17,-.39],[0,-.469],[.17,-.39],[.329,-.233],[.43,-.035],[.451,.17],[.383,.339],[.25,.429],[.11,.418]];
+function facialSurfaceZ(x,y,r){const near=Math.min(Math.hypot((x-.177)/.12,(y-.092)/.13),Math.hypot((x+.177)/.12,(y-.092)/.13));return .394-.060*(1-r*r)-.014*Math.exp(-near*near*1.9)+.023*Math.exp(-((x/.10)**2))*Math.exp(-(((y+.08)/.29)**2))-.09*smooth(.2,.48,Math.abs(x))-.025*smooth(.23,.48,-y);}
 function faceDisc(low=false){
  const curve=new THREE.CatmullRomCurve3(heartPoints.map(([x,y])=>new THREE.Vector3(x,y,0)),true,'centripetal'),N=low?24:48,R=low?3:6,P=[],U=[],K=[],I=[];
- const warm=C('#be9a73'),edge=C('#92765d'),shadow=C('#a99b87');
+ const warm=C('#be9a73'),edge=C('#92765d'),shadow=C('#92816e');
  // Eye depressions are sculpted in the same radial disc, not black rings.
  for(let j=0;j<=R;j++){let r=j/R;
   for(let i=0;i<=N;i++){const pt=curve.getPoint(i/N),x=pt.x*r,y=pt.y*r-.012*(1-r);
-   const near=Math.min(Math.hypot((x-.215)/.17,(y-.055)/.17),Math.hypot((x+.215)/.17,(y-.055)/.17));
+   const near=Math.min(Math.hypot((x-.177)/.13,(y-.092)/.17),Math.hypot((x+.177)/.13,(y-.092)/.17));
    const orbital=Math.exp(-near*near*1.7),z=facialSurfaceZ(x,y,r);
-   P.push(x,y,z);U.push(...uvTile(3,.5,.5));
-   let c=mix(ivory,cream,r*.32);c=mix(c,shadow,orbital*.42);c=mix(c,warm,smooth(.79,.95,r)*.49);c=mix(c,edge,smooth(.86,1,r)*.64);
+   P.push(x,y,z);U.push(...uvTile(3,.5+x*.98,.5+y*.95));
+   let c=mix(ivory,cream,r*.32);c=mix(c,shadow,orbital*.74);c=mix(c,warm,smooth(.76,.94,r)*.64);c=mix(c,edge,smooth(.87,1,r)*.98);
    // Soft feather fluting along the heart rim, not an artificial outline.
-   c.multiplyScalar(1-.062*Math.sin(i*1.71+r*2)*smooth(.35,.92,r));
+   c.multiplyScalar(1-.118*(.55+.45*Math.sin(i*1.71+r*4))*smooth(.32,.92,r)-.024*Math.cos(i*.9-r*19));
    K.push(c.r,c.g,c.b);
   }
  }
  for(let j=0;j<R;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;if(j>0)I.push(a,c,b);I.push(b,c,d);}
- return geometry(P,I,U,K);
+ const g=geometry(P,I,U,K);const nn=g.attributes.normal;for(let i=0;i<=N;i++)nn.setXYZ(i,0,0,1);const v=new THREE.Vector3();for(let j=1;j<=R;j++){const a=j*(N+1),b=a+N;v.set(nn.getX(a)+nn.getX(b),nn.getY(a)+nn.getY(b),nn.getZ(a)+nn.getZ(b)).normalize();nn.setXYZ(a,v.x,v.y,v.z);nn.setXYZ(b,v.x,v.y,v.z);}return g;
 }
 // Continuous head sculpt. The face's outer heart ring is the exact first
 // ring of the rear hemisphere, rather than two ever-intersecting surfaces.
 // Front/back normals are shared at the boundary; the seam is painted plumage.
 function headShell(low=false){
  const curve=new THREE.CatmullRomCurve3(heartPoints.map(([x,y])=>new THREE.Vector3(x,y,0)),true,'centripetal'),N=low?24:48,M=low?4:8,P=[],U=[],K=[],I=[];
- for(let j=0;j<=M;j++){const t=j/M,blend=smooth(0,.42,t),sc=Math.cos(t*Math.PI*.5)*(1+.10*Math.sin(t*Math.PI));
-  for(let i=0;i<=N;i++){const pt=curve.getPoint(i/N),a=Math.atan2(pt.y,pt.x),ex=.598*Math.cos(a),ey=.515*Math.sin(a),x=(pt.x*(1-blend)+ex*blend)*sc,y=(pt.y*(1-blend)+ey*blend)*sc;
-   const front=facialSurfaceZ(pt.x,pt.y,1),z=front*(1-t)-.510*t-.115*Math.sin(Math.PI*t);
+ for(let j=0;j<=M;j++){const t=j/M,blend=smooth(0,.26,t),sc=Math.sqrt(Math.max(0,1-t*t))*(1+.055*Math.sin(t*Math.PI));
+  for(let i=0;i<=N;i++){const pt=curve.getPoint(i/N),a=Math.atan2(pt.y,pt.x),ex=.475*Math.cos(a),ey=(Math.sin(a)<0?.46:.50)*Math.sin(a),x=(pt.x*(1-blend)+ex*blend)*sc,y=(pt.y*(1-blend)+ey*blend)*sc;
+   const front=facialSurfaceZ(pt.x,pt.y,1),z=front*(1-t)-.395*t-.045*Math.sin(Math.PI*t);
    P.push(x,y,z);U.push(...uvTile(1,i/N,1-t));
-   let c=mix(tawny,honey,smooth(-.3,.55,y));c=mix(c,C('#a29986'),smooth(.10,.92,t)*(.14+.10*Math.sin(i*.76+j*.8)));
+   let c=mix(tawny,honey,smooth(-.3,.55,y));c=mix(c,C('#a29986'),smooth(.10,.92,t)*(.37+.15*Math.sin(i*.76+j*.8)));
    c=mix(c,C('#ab8b68'),(1-smooth(0,.23,t))*.55);c.multiplyScalar(.92+.075*smooth(-.35,.55,y));
    K.push(c.r,c.g,c.b);
   }
  }
  for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;I.push(a,c,b);if(j<M-1)I.push(b,c,d);}
- return seamNormals(geometry(P,I,U,K),N,M,false);
+ return seamNormals(geometry(P,I,U,K),N,M,true);
 }
 function sculptedHead(low=false){
  const face=faceDisc(low),shell=headShell(low),N=low?24:48,R=low?3:6,fn=face.attributes.normal,sn=shell.attributes.normal;
@@ -151,7 +149,7 @@ function sculptedHead(low=false){
 function beakGeo(){
  // A single small down-curved horn bill, root sunk into the facial disc.
  // Beak is smooth/tapered with shaded tip rather than an open mouth.
- return ellipsoid(.042,.073,.045,0,-.137,.519,(x,y,z)=>mix(C('#79695a'),C('#e0ceaa'),smooth(-.75,.5,y)*.85),3,12,8,
+ return ellipsoid(.035,.069,.054,0,-.128,.367,(x,y,z)=>mix(C('#79695a'),C('#e0ceaa'),smooth(-.75,.5,y)*.85),3,12,8,
  (p,x,y,z)=>[p[0]*(.12+.88*smooth(-.9,.4,y)),p[1],p[2]+.022*Math.exp(-(((y+.15)/.43)**2))-.013*smooth(.45,1,-y)]);
 }
 function feather(a,b,width,thickness,side,col,slot=2,N=8,M=5,axis=[0,0,1]){
@@ -169,44 +167,34 @@ function feather(a,b,width,thickness,side,col,slot=2,N=8,M=5,axis=[0,0,1]){
  return seamNormals(g,N,M,true);
 }
 function wingGeo(s,low=false){
- const p=[ellipsoid(.117,.450,.295,s*.025,-.355,-.069,(x,y,z)=>mix(C('#88745f'),honey,.40+.21*y+.11*z),0,low?8:12,low?5:9)];
- // A distinctive long tapered feather fan, with four distinct primary tips.
- const colors=['#ad905f','#977a58','#9b8568','#786657'];
- const feathers=low?2:4;
- for(let i=0;i<feathers;i++){const k=low?i*2:i;p.push(feather([s*.040,-.22-k*.038,.16-k*.107],[s*(.038+.017*k),-.86-k*.039,-.21-k*.085],.16-.012*k,.035,s,colors[k],2,6,low?3:4));}
- return merge(p);
+ const P=[],I=[],U=[],K=[],N=low?12:24,R=low?3:6;
+ const outline=[[.10,.24],[.24,.13],[.27,-.08],[.21,-.32],[.075,-.55],[-.075,-.77],[-.18,-.92],[-.24,-.88],[-.31,-.94],[-.37,-.85],[-.43,-.83],[-.49,-.62],[-.51,-.40],[-.46,-.19],[-.29,.005],[-.14,.145]];
+ const curve=new THREE.CatmullRomCurve3(outline.map(([z,y])=>new THREE.Vector3(z,y,0)),true,'centripetal');
+ for(const face of [1,-1])for(let j=0;j<=R;j++){const r=j/R;for(let i=0;i<=N;i++){const pt=curve.getPoint(i/N),y=-.35+(pt.y+.35)*r,z=-.10+(pt.x+.10)*r,x=s*(.016+face*.125*Math.sqrt(Math.max(0,1-r*r))-.05*smooth(.25,.88,-y));
+ P.push(x,y,z);U.push(...uvTile(0,i/N,1-smooth(-.94,.25,y)));let c=mix(C('#ad916a'),C('#796f61'),smooth(.22,.9,-y)*(.55+.12*Math.sin(i*.82)));c=mix(c,C('#a29a8d'),smooth(.14,.42,-z)*.3);if(face<0)c=mix(c,cream,.10);c.multiplyScalar(.9+.095*smooth(.1,.8,1-r));K.push(c.r,c.g,c.b);}}
+ let n=(R+1)*(N+1);
+ for(let f=0;f<2;f++)for(let j=0;j<R;j++)for(let i=0;i<N;i++){let a=f*n+j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;if(s*(f===0?1:-1)>0){if(j)I.push(a,c,b);I.push(b,c,d);}else{if(j)I.push(a,b,c);I.push(b,d,c);}}
+ const g=geometry(P,I,U,K);if(g.attributes.normal.getX((N+1)*2)*s<0){const ix=g.index.array;for(let i=0;i<ix.length;i+=3)[ix[i+1],ix[i+2]]=[ix[i+2],ix[i+1]];g.computeVertexNormals();}if(low)return g;
+ const p=[g];for(let i=0;i<4;i++)p.push(feather([s*.097,-.23-i*.063,.10-i*.092],[s*.045,-.72-i*.045,-.16-i*.057],.113,.012,s,['#b8a27c','#a89a80','#978a74','#8c8073'][i],2,8,5,[0,0,1]));return merge(p);
 }
-function tailGeo(low=false){
- const p=[];for(let i=-1;i<=1;i++)p.push(feather([i*.075,.39,-.33],[i*.105,.17,-.68],.112,.035,1,i===0?'#88715a':'#a48b64',2,6,low?3:4,[1,0,0]));return merge(p);
-}
-function feetGeo(low=false){
- const p=[];for(const s of [-1,1]){
-  const x=s*.225;
-  p.push(ellipsoid(.087,.070,low?.14:.105,x,.078,.05,'#91745c',3,low?6:10,low?4:5));
-  if(low)continue;
-  for(let j=-1;j<=1;j++){
-   p.push(ellipsoid(.024,.031,.101,x+j*.050,.034,.14-j*j*.013,'#b9a084',3,6,4,(v)=>[v[0]+v[2]*j*.18,v[1],v[2]]));
-   p.push(ellipsoid(.017,.018,.043,x+j*.066,.021,.229-j*j*.013,'#554941',3,6,3,(p,x,y,z)=>[p[0]*(1-.48*smooth(0,1,z)),p[1]-.007*smooth(.3,1,z),p[2]]));
-  }
- }
- return merge(p);
-}
+function tailGeo(low=false){const p=[];for(let i=-2;i<=2;i++)p.push(feather([i*.048,.48,-.30],[i*.064,.18,-.64],.081,.022,1,i===0?'#88715a':'#a48b74',2,6,low?3:4,[1,0,0]));return merge(p);}
+function feetGeo(low=false){const p=[];for(const s of [-1,1]){const x=s*.225,c='#9c846a';p.push(ellipsoid(.045,.059,.048,x,.079,.052,c,3,8,5));for(let j=-1;j<=1;j++){const a=[x+j*.016,.052,.055],b=[x+j*.073,.027,.172-j*j*.016],e=[x+j*.085,.017,.204-j*j*.019];p.push(feather(a,b,.017,.018,1,c,3,6,4,[1,0,0]));p.push(feather([b[0],b[1],b[2]-.018],e,.012,.012,1,'#51463e',3,6,3,[1,0,0]));}p.push(feather([x,.052,.055],[x+s*.028,.022,-.054],.014,.014,1,c,3,6,4,[1,0,0]));}return merge(p);}
 function eyesRig(head){
  const eyes=[],lids=[];
  if(!eyeMaterial)eyeMaterial=new THREE.MeshStandardMaterial({color:'#241d1a',roughness:.29,metalness:.02,emissive:'#201710',emissiveIntensity:.13});
  if(!glintMaterial){glintMaterial=new THREE.MeshBasicMaterial({color:'#fff4dd',toneMapped:false});glintMaterial.userData.unlit=true;}
  for(const s of [-1,1]){
-  const eye=new THREE.Group();eye.position.set(s*.215,.055,.470);eye.rotation.y=s*.27;head.add(eye);
-  const e=mesh(eye,shared('eye',()=>new THREE.SphereGeometry(.126,14,9)),eyeMaterial,'BarnEye');e.scale.set(1,.86,.27);
+  const eye=new THREE.Group();eye.position.set(s*.177,.092,.326);eye.rotation.y=s*.08;head.add(eye);
+  const e=mesh(eye,shared('eye',()=>new THREE.SphereGeometry(.089,14,9)),eyeMaterial,'BarnEye');e.scale.set(1,.84,.22);
   // Off-centred small catchlight and pin reflection, combined into one mesh.
-  const gl=mesh(eye,shared('glints',()=>{const a=new THREE.SphereGeometry(.013,8,4);a.scale(1,.84,.23);a.translate(-.030,.035,.029);
-   const b=new THREE.SphereGeometry(.0055,6,4);b.scale(1,1,.25);b.translate(.028,-.025,.030);return merge([a,b]);}),glintMaterial,'BarnEyeGlints');gl.castShadow=false;
+  const gl=mesh(eye,shared('glints',()=>{const a=new THREE.SphereGeometry(.007,8,4);a.scale(1,.84,.23);a.translate(-.017,.018,.022);
+   const b=new THREE.SphereGeometry(.0035,6,4);b.scale(1,1,.25);b.translate(.016,-.014,.022);return merge([a,b]);}),glintMaterial,'BarnEyeGlints');gl.castShadow=false;
   eyes.push(eye);
   // The lid rotates in a flattened orbital parent, so it closes fully
   // over the oval eye without white slivers in the open position.
-  const orbit=new THREE.Group();orbit.position.copy(eye.position);orbit.rotation.y=eye.rotation.y;orbit.scale.set(1,.86,.27);head.add(orbit);
+  const orbit=new THREE.Group();orbit.position.copy(eye.position);orbit.rotation.y=eye.rotation.y;orbit.scale.set(1,.84,.22);head.add(orbit);
   const lid=new THREE.Group();lid.userData.glints=gl;orbit.add(lid);
-  const lg=shared('lid',()=>{const g=new THREE.SphereGeometry(.136,14,7,0,Math.PI*2,0,Math.PI*.5);
+  const lg=shared('lid',()=>{const g=new THREE.SphereGeometry(.096,14,7,0,Math.PI*2,0,Math.PI*.5);
    const pp=g.attributes.position,cl=new Float32Array(pp.count*3),uv=new Float32Array(pp.count*2),p=uvTile(3,.5,.5);
    for(let i=0;i<pp.count;i++){mix(milk,cream,smooth(-.06,.18,pp.getY(i))).toArray(cl,i*3);uv.set(p,i*2);}
    g.setAttribute('color',new THREE.BufferAttribute(cl,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));return g;});
@@ -216,10 +204,10 @@ function eyesRig(head){
 }
 function farOwl(){
  const geom=shared('far',()=>{const p=[bodyGeo(true),tailGeo(true),feetGeo(true)];
- const h=sculptedHead(true);h.translate(0,1.555,.105);p.push(h);
+ const h=sculptedHead(true);h.translate(0,1.510,.115);p.push(h);
  for(const s of [-1,1]){
-  const w=wingGeo(s,true);w.rotateZ(s*.14).translate(s*.475,1.13,-.068);p.push(w);
-  p.push(ellipsoid(.126,.108,.034,s*.215,1.610,.575,'#291b19',3,8,5));
+  const w=wingGeo(s,true);w.rotateZ(s*.14).translate(s*.365,1.18,-.045);p.push(w);
+  p.push(ellipsoid(.089,.074,.018,s*.177,1.602,.441,'#291b19',3,8,5));
  }
  return merge(p);});return new THREE.Mesh(geom,material());
 }
@@ -227,8 +215,8 @@ export function buildBarnOwl(){
  const owl=new THREE.Group(),rig=new THREE.Group();
  const body=mesh(rig,shared('body',()=>bodyGeo()),material(),'BarnBody');
  mesh(rig,shared('tail',()=>tailGeo()),material(),'Tail');mesh(rig,shared('feet',()=>feetGeo()),material(),'Feet');
- const wing=s=>{const g=new THREE.Group();g.name=s<0?'WingL':'WingR';g.position.set(s*.475,1.13,-.068);rig.add(g);mesh(g,shared('wing'+s,()=>wingGeo(s)),material(),'BarnWing');g.rotation.z=s*.14;return g;};
- const wingL=wing(-1),wingR=wing(1),neck=new THREE.Group(),head=new THREE.Group();neck.position.y=1.34;head.position.set(0,.215,.105);rig.add(neck);neck.add(head);
+ const wing=s=>{const g=new THREE.Group();g.name=s<0?'WingL':'WingR';g.position.set(s*.365,1.18,-.045);rig.add(g);mesh(g,shared('wing'+s,()=>wingGeo(s)),material(),'BarnWing');g.rotation.z=s*.14;return g;};
+ const wingL=wing(-1),wingR=wing(1),neck=new THREE.Group(),head=new THREE.Group();neck.position.y=1.37;head.position.set(0,.140,.115);rig.add(neck);neck.add(head);
  mesh(head,shared('head',()=>sculptedHead()),material(),'BarnFaceAndHead');
  const {eyes,lids}=eyesRig(head);
  const lod=new THREE.LOD();lod.name='OwlLOD';lod.autoUpdate=true;
