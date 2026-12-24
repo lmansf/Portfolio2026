@@ -26,7 +26,7 @@ const STATIONS=[
  {id:'resume', pos:[-3.70,-4.51], title:'04 · THE ARCHIVE', sub:'RÉSUMÉ  /  CREDENTIALS',ref:'creds',scale:1.18},
  {id:'contact', pos:[2.52,-5.05], title:'05 · THE POST HOUSE', sub:'GET IN TOUCH',ref:'postbox',scale:1.30}
 ];
-const C={ivory:'#cfbd9e',stone:'#a6a28a',shade:'#626a5d',base:'#536b59',bronze:'#a37049',gold:'#ce955c',charcoal:'#384a4c',roof:'#995d58',tile:'#b8806c',rust:'#925647',warm:'#ffe1ad',sage:'#79967d',leaves:'#547961',darkleaf:'#345644',lime:'#b8c291',water:'#609d9f',ink:'#333943',amber:'#f7bc86',cyan:'#8dd3ca',pale:'#f4e7d4'};
+const C={wood:'#956744',warmwood:'#b48962',darkwood:'#644d3c',ivory:'#cfbd9e',stone:'#a6a28a',shade:'#626a5d',base:'#536b59',bronze:'#a37049',gold:'#ce955c',charcoal:'#384a4c',roof:'#a16355',tile:'#bf8267',rust:'#925647',warm:'#ffe1ad',sage:'#79967d',leaves:'#547961',darkleaf:'#345644',lime:'#b8c291',water:'#609d9f',ink:'#333943',amber:'#f7bc86',cyan:'#8dd3ca',pale:'#f4e7d4'};
 const SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
 const entrance=a=>[Math.cos(a)*R*SHAPE(a)*.93,Math.sin(a)*R*SHAPE(a)*.93];
 function paths(angles=[]){const p=CAREER_WALKS.slice();for(const a of angles){const e=entrance(a);let nearest=PROMENADE[0],dist=Infinity;for(const q of CAREER_WALKS.flat()){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
@@ -46,26 +46,82 @@ const glow=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 const plantMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,emissive:0x567248,emissiveIntensity:.31});paintLit(plantMat,.64);
 const groundMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:0,emissive:0x263a31,emissiveIntensity:.12});paintLit(groundMat,.30);
 const col=k=>new THREE.Color(C[k]||k);
+// A single padded material atlas shared by architecture, furniture and paving.
+// Each primitive is projected in its own unrotated local frame, so stone,
+ // fired ceramic, wood grain and metal finish stay aligned to their surfaces.
 let craftTex;
+const MAT={limestone:0,terracotta:1,wood:2,bronze:3,paver:4,slate:5,soil:6,plain:7};
+function materialKind(c,ground=false){
+ if(ground)return c==='shade'||c==='base'?'soil':'paver';
+ if(c==='ivory'||c==='stone'||c==='pale')return 'limestone';
+ if(c==='roof'||c==='tile'||c==='rust')return 'terracotta';
+ if(c==='wood'||c==='warmwood'||c==='darkwood')return 'wood';
+ if(c==='gold'||c==='bronze'||c==='amber')return 'bronze';
+ if(['charcoal','ink','shade','base'].includes(c))return 'slate';
+ if(c.startsWith('#')&&['#d5c5a6','#c1b393','#d0bda0','#b7ae95','#b9ad91','#9c9b81','#beac8d'].includes(c))return 'paver';
+ return 'plain';
+}
 function craftMap(){
  if(craftTex)return craftTex;let seed=27;const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.fillStyle='#e9e4d8';q.fillRect(0,0,256,256);
- for(let i=0;i<100;i++){const X=r()*256,Y=r()*256,L=6+r()*43;q.fillStyle=i%3?'#bbb6a444':'#faf4e866';q.save();q.translate(X,Y);q.rotate((r()-.5)*Math.PI);q.beginPath();q.ellipse(0,0,L,L*.18,0,0,Math.PI*2);q.fill();q.restore();}
- for(let i=0;i<2500;i++){const x=r()*256,y=r()*256;q.fillStyle=i%4?'#b0a79938':'#fff9e566';q.fillRect(x,y,.5+r()*1.4,.5+r()*1.4);}
- for(let i=0;i<25;i++){const x=r()*256,y=r()*256;q.strokeStyle='#928c7930';q.lineWidth=.45;q.beginPath();q.moveTo(x,y);q.quadraticCurveTo(x+12,y+2*(r()-.5),x+24+r()*19,y+3*(r()-.5));q.stroke();}
- craftTex=new THREE.CanvasTexture(c);craftTex.colorSpace=THREE.SRGBColorSpace;craftTex.wrapS=craftTex.wrapT=THREE.RepeatWrapping;craftTex.anisotropy=2;return craftTex;
+ const atlas=document.createElement('canvas');atlas.width=1024;atlas.height=512;const a=atlas.getContext('2d'),N=240,G=8;
+ // Distinct materials with restrained tonal contrast; vertex colors carry
+ // palette, texture contains material-shaped marks rather than generic grain.
+ for(let k=0;k<8;k++){
+  const c=document.createElement('canvas');c.width=c.height=N;const q=c.getContext('2d');
+  const grad=q.createLinearGradient(0,0,N,N);grad.addColorStop(0,'#fffefa');grad.addColorStop(.55,'#e8e5df');grad.addColorStop(1,'#fbf9f4');q.fillStyle=grad;q.fillRect(0,0,N,N);
+  if(k===0){ // dressed limestone, sediment bands + worn pores
+    for(let j=0;j<160;j++){const x=r()*N,y=r()*N,l=9+r()*38;q.strokeStyle=j%5?'#b4ae9e35':'#fffdf698';q.lineWidth=.3+r()*1.1;q.beginPath();q.moveTo(x,y);q.bezierCurveTo(x+l*.3,y+r()*5,x+l*.7,y-3+r()*4,x+l,y+1);q.stroke();}
+    for(let j=0;j<15;j++){const x=r()*N,y=r()*N;q.strokeStyle='#a39e9040';q.lineWidth=.55;q.beginPath();q.moveTo(x,y);q.lineTo(x+8,y+3);q.lineTo(x+14,y+1.5);q.stroke();}
+  }else if(k===1){ // individually fired terracotta, soft edges & kiln mottling
+    for(let j=0;j<72;j++){const x=r()*N,y=r()*N,rad=4+r()*31,g=q.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,j%3?'#a6a09b44':'#fff9ed65');g.addColorStop(1,'#c0b8ab00');q.fillStyle=g;q.fillRect(x-rad,y-rad,rad*2,rad*2);}
+    q.strokeStyle='#b4a99b55';q.lineWidth=7;q.strokeRect(4,4,N-8,N-8);q.strokeStyle='#fff9ed66';q.lineWidth=2;q.strokeRect(11,11,N-22,N-22);
+  }else if(k===2){ // oiled timber grain with long knots
+    q.fillStyle='#e2ded6';q.fillRect(0,0,N,N);
+    for(let j=0;j<112;j++){const y=r()*N,phi=r()*6.28;q.strokeStyle=j%4?'#928d8055':'#fffef8a0';q.lineWidth=.45+r()*1.4;q.beginPath();q.moveTo(0,y);for(let x=0;x<=N;x+=6)q.lineTo(x,y+Math.sin(x/28+phi)*(1+r()*.4)+Math.sin(x/67+phi)*4);q.stroke();}
+    for(let i=0;i<3;i++){const x=28+r()*184,y=26+r()*188;for(let j=0;j<6;j++){q.strokeStyle='#817c6d70';q.lineWidth=.7;q.beginPath();q.ellipse(x,y,7+j*5,1.5+j*1.1,0,0,Math.PI*2);q.stroke();}}
+  }else if(k===3){ // aged brushed bronze, diffuse patina rather than bright chrome
+    for(let j=0;j<60;j++){const x=r()*N,y=r()*N,rad=7+r()*27,g=q.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,j%4?'#b6b9af48':'#f9f9e28a');g.addColorStop(1,'#b6b9af00');q.fillStyle=g;q.fillRect(x-rad,y-rad,2*rad,2*rad);}
+    for(let j=0;j<110;j++){q.fillStyle=j%3?'#8c928b22':'#fffde632';q.fillRect(r()*N, r()*N,8+r()*55,.5);}
+  }else if(k===4){ // cut limestone paving microchips, slightly softened edges
+    for(let j=0;j<120;j++){const x=r()*N,y=r()*N,l=2+r()*9;q.fillStyle=j%3?'#a7a19834':'#fffdf480';q.beginPath();q.moveTo(x,y);q.lineTo(x+l,y+2);q.lineTo(x+2,y+l*.4);q.fill();}
+    q.strokeStyle='#ada79a70';q.lineWidth=4;q.strokeRect(3,3,N-6,N-6);q.strokeStyle='#fffcf3bb';q.lineWidth=2;q.strokeRect(9,9,N-18,N-18);
+    for(let j=0;j<12;j++){const x=r()*N,y=r()*N;q.strokeStyle='#a29c903e';q.lineWidth=1;q.beginPath();q.moveTo(x,y);q.lineTo(x+10,y-3);q.lineTo(x+14,y+2);q.stroke();}
+  }else if(k===5){ // slate and blue-black architectural iron
+    q.fillStyle='#d8d9d6';q.fillRect(0,0,N,N);
+    for(let j=0;j<36;j++){const y=r()*N;q.strokeStyle=j%3?'#878e8250':'#fbfff498';q.lineWidth=.8+r()*2;q.beginPath();q.moveTo(0,y);q.lineTo(N,y+(r()-.5)*24);q.stroke();}
+  }else if(k===6){ // soil / recessed mortar
+    q.fillStyle='#c0bfb7';q.fillRect(0,0,N,N);
+    for(let j=0;j<300;j++){q.fillStyle=j%3?'#77787055':'#f5f0dc44';q.fillRect(r()*N,r()*N,1+r()*3,1+r()*2);}
+  }else{q.fillStyle='#ffffff';q.fillRect(0,0,N,N);}
+  if(k<7)for(let j=0;j<900;j++){q.fillStyle=j%3?'#8e89801e':'#fffdfa40';q.fillRect(r()*N,r()*N,.8+r()*1.5,.6+r()*1.2);}
+  const X=(k%4)*256,Y=Math.floor(k/4)*256;a.drawImage(c,X+G,Y+G);
+  // Extrude exact edge pixels into the 8-pixel gutters to resist mip bleed.
+  a.drawImage(c,0,0,1,N,X,Y+G,G,N);a.drawImage(c,N-1,0,1,N,X+G+N,Y+G,G,N);
+  a.drawImage(c,0,0,N,1,X+G,Y,N,G);a.drawImage(c,0,N-1,N,1,X+G,Y+G+N,N,G);
+  for(const dx of [0,1])for(const dy of [0,1])a.drawImage(c,dx*(N-1),dy*(N-1),1,1,X+dx*(G+N),Y+dy*(G+N),G,G);
+ }
+ craftTex=new THREE.CanvasTexture(atlas);craftTex.colorSpace=THREE.SRGBColorSpace;craftTex.wrapS=craftTex.wrapT=THREE.ClampToEdgeWrapping;craftTex.anisotropy=3;return craftTex;
 }
 
 function yawFor(s){return Math.atan2(SPOTS[s.id][0]-s.pos[0],SPOTS[s.id][1]-s.pos[1]);}
 class Batch{
- constructor(){this.parts=[];}
+ constructor(ground=false){this.parts=[];this.ground=ground;}
  geom(g,c,x=0,y=0,z=0,rx=0,ry=0,rz=0,scale=[1,1,1],tr=null,shade=true){
-   const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();geo.scale(...scale);geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z);
+   const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();
+   geo.scale(...scale);geo.computeBoundingBox();const bb=geo.boundingBox,localP=geo.attributes.position,localN=geo.attributes.normal;
+   const dims=new THREE.Vector3().subVectors(bb.max,bb.min),mat=MAT[materialKind(c,this.ground)],mapped=new Float32Array(localP.count*2);
+   const norm=(a,min,size)=>size>.0001?(a-min)/size:.5;
+   for(let i=0;i<localP.count;i++){const nx=Math.abs(localN?.getX(i)||0),ny=Math.abs(localN?.getY(i)||0),nz=Math.abs(localN?.getZ(i)||0),x=norm(localP.getX(i),bb.min.x,dims.x),y=norm(localP.getY(i),bb.min.y,dims.y),z=norm(localP.getZ(i),bb.min.z,dims.z);
+     let u=nx>ny&&nx>nz?z:x,v=ny>nx&&ny>nz?z:y;
+     if(c==='wood'||c==='warmwood'||c==='darkwood'){if((nx>ny&&nx>nz?dims.z:dims.x)<(ny>nx&&ny>nz?dims.z:dims.y)){const t=u;u=v;v=t;}}
+     mapped[i*2]=((mat%4)*256+10+u*236)/1024;mapped[i*2+1]=1-(Math.floor(mat/4)*256+10+v*236)/512;
+   }
+   geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z);
    if(tr){geo.rotateY(tr.yaw);geo.translate(...tr.pos);}
    for(const a of Object.keys(geo.attributes))if(!['position','normal'].includes(a))geo.deleteAttribute(a);
    if(!geo.attributes.normal)geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,ar=new Float32Array(p.count*3),uv=new Float32Array(p.count*2),base=col(c),V=new THREE.Color();
    for(let i=0;i<p.count;i++){const grain=shade?Math.sin(19*p.getX(i)+13*p.getY(i)+9*p.getZ(i))*.025:0;V.copy(base).multiplyScalar(shade?.90+Math.max(n.getY(i),0)*.10+grain:1).toArray(ar,i*3);
- const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));uv[i*2]=(nx>ny&&nx>nz?p.getZ(i):p.getX(i))*.86;uv[i*2+1]=(ny>nx&&ny>nz?p.getZ(i):p.getY(i))*.86;}
+ const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));uv[i*2]=mapped[i*2];uv[i*2+1]=mapped[i*2+1];}
    geo.setAttribute('color',new THREE.BufferAttribute(ar,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));this.parts.push(geo);return this;
  }
  box(w,h,d,c,x,y,z,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
@@ -108,13 +164,26 @@ function ribbon(B,pts,w,c,y=.025){
  for(let i=1;i<P.length;i++){const n=i*2;tri.push(n-2,n-1,n,n-1,n+1,n);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(tri);g.computeVertexNormals();B.geom(g,c);
 }
-function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){const W=laneWidth(pi),inner=W-.10;ribbon(F,P,W,'shade',.024);ribbon(F,P,inner,pi===3?'#9d927b':'stone',.026);
-  for(let i=1;i<P.length;i++){const A=P[i-1],B=P[i],dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz),a=Math.atan2(dz,dx);if(L<.1)continue;
-   const N=Math.ceil(L/(pi===3?.43:.39));for(let j=0;j<N;j++){const t=(j+.5)/N,x=A[0]+dx*t,z=A[1]+dz*t;if(Object.values(SPOTS).some(q=>Math.hypot(q[0]-x,q[1]-z)<.84)||Math.hypot(PERCH[0]-x,PERCH[1]-z)<.52)continue;for(let k=0;k<3;k++){const w=(inner-.04)/3,off=(k-1)*(inner/3),l=Math.min(.355,L/N*.93),v=(j+k*2)%5;const X=x-dz/L*off,Z=z+dx/L*off;
- const sh=new THREE.Shape();const dx0=l/2,dz0=w/2,b=.026;[[-dx0+b,-dz0],[dx0-b,-dz0],[dx0,-dz0+b],[dx0,dz0-b],[dx0-b,dz0],[-dx0+b,dz0],[-dx0,dz0-b],[-dx0,-dz0+b]].forEach(([u,v],i)=>i?sh.lineTo(u,v):sh.moveTo(u,v));sh.closePath();
- D.geom(new THREE.ShapeGeometry(sh),['ivory','#b9ad91','stone','#9c9b81','#beac8d'][v],X,.028,Z,-Math.PI/2,-a,0);}
-}
- }}
+function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
+  const W=laneWidth(pi),inner=W-.10;
+  ribbon(F,P,W,'shade',.024);ribbon(F,P,inner,'stone',.026);
+  const normal=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L,(b[0]-a[0])/L]};
+  // Shared miter edges make adjacent lane segments meet exactly; the tile
+  // cells are fitted into the resulting trapezoids rather than laid as
+  // disconnected rectangular strips that leave triangle holes at bends.
+  const edges=P.map((q,i)=>{const a=i?normal(P[i-1],q):normal(q,P[i+1]),b=i<P.length-1?normal(q,P[i+1]):a,dx=a[0]+b[0],dz=a[1]+b[1],L=Math.hypot(dx,dz)||1,N=[dx/L,dz/L],k=Math.min(inner*.8,inner*.5/Math.max(.35,N[0]*b[0]+N[1]*b[1]));return [[q[0]-N[0]*k,q[1]-N[1]*k],[q[0]+N[0]*k,q[1]+N[1]*k]];});
+  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  for(let i=1;i<P.length;i++){const A=P[i-1],B=P[i],L=Math.hypot(B[0]-A[0],B[1]-A[1]),N=Math.ceil(L/(pi===3?.43:.39));if(L<.1)continue;
+   const corner=(t,k)=>lerp(lerp(edges[i-1][0],edges[i][0],t),lerp(edges[i-1][1],edges[i][1],t),k);
+   for(let j=0;j<N;j++)for(let k=0;k<3;k++){
+    const u0=j/N,u1=(j+1)/N,v0=k/3,v1=(k+1)/3,ug=.009/L,vg=.009/inner;
+    const pts=[corner(u0+ug,v0+vg),corner(u1-ug,v0+vg),corner(u1-ug,v1-vg),corner(u0+ug,v1-vg)];
+    const centroid=pts.reduce((a,b)=>[a[0]+b[0]/4,a[1]+b[1]/4],[0,0]);const sh=new THREE.Shape();
+    pts.forEach(([x,z],k)=>k?sh.lineTo(x-centroid[0],centroid[1]-z):sh.moveTo(x-centroid[0],centroid[1]-z));sh.closePath();
+    D.geom(new THREE.ShapeGeometry(sh),['#d5c5a6','#c1b393','#b7ae95','#d0bda0','#d5c5a6'][(j+k*2+i)%5],centroid[0],.028,centroid[1],-Math.PI/2,0,0);
+   }
+  }
+ }
  // Stonework is continuous, including the fork: no long metal strips cross
  // it. Lay a geometric field of hand-cut pavers, clipped to the octagonal
  // court. Its raised inset is just high enough to mask the ribbon overlaps.
@@ -140,12 +209,23 @@ function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){const W=l
  for(const [n,q] of [CROSS,LOOKOUT,GALLERY,SOUTH].entries())courtyard(q,n===0?.88:.73,n%2?.35:-.12);
  // Station approaches use the same fitted paving rather than duplicate
  // octagonal outlines under the real interactive ring.
- for(const s of STATIONS)courtyard(SPOTS[s.id],.70,yawFor(s),true);
+ for(const s of STATIONS)courtyard(SPOTS[s.id],.70,yawFor(s),true);courtyard(PERCH,.69,-.12,true);
 
+}
+// Elliptical station porches use a low radial stone inlay over the mortar,
+ // giving the buildings a grounded threshold without adding another collidable object.
+function floorInlay(F,tr,R,sx,sz,y){
+ const n=12;
+ for(let ring=0;ring<3;ring++)for(let j=0;j<n;j++){
+   const a=j*2*Math.PI/n+.014,b=(j+1)*2*Math.PI/n-.014,r0=R*ring/3+.014,r1=R*(ring+1)/3-.014;
+   const P=[[r0*Math.cos(a),r0*Math.sin(a)],[r1*Math.cos(a),r1*Math.sin(a)],[r1*Math.cos(b),r1*Math.sin(b)],[r0*Math.cos(b),r0*Math.sin(b)]];
+   const sh=new THREE.Shape();P.forEach(([x,z],i)=>i?sh.lineTo(x*sx,z*sz):sh.moveTo(x*sx,z*sz));sh.closePath();
+   F.geom(new THREE.ShapeGeometry(sh),['#ded0b4','#e6d7bb','#c8bc9f'][(j+ring*2)%3],0,y,0,-Math.PI/2,0,0,[1,1,1],tr);
+ }
 }
 function amphitheater(B,D,G,F,tr){
  // A stepped, open broadcast amphitheatre: bronze ribs frame the real workstation.
- groundDisc(F,1.31,'shade',tr,[1.10,1,.82]);groundDisc(F,1.19,'stone',tr,[1.10,1,.82],.038);
+ groundDisc(F,1.31,'shade',tr,[1.10,1,.82]);groundDisc(F,1.19,'stone',tr,[1.10,1,.82],.038);floorInlay(F,tr,1.19,1.10,.82,.05);
  for(const s of [-1,1]){
   B.box(.24,1.20,.28,'charcoal',s*1.07,.60,-.38,0,0,s*.09,tr);
   B.box(.16,.23,1.15,'roof',s*1.12,.17,-.38,0,0,0,tr);
@@ -176,7 +256,7 @@ function amphitheater(B,D,G,F,tr){
 }
 function arboretum(B,D,G,F,tr){
  // Conservatory gate. ZooGate & turnstiles stay genuinely walkable.
- groundDisc(F,1.41,'shade',tr,[1.13,1,.80]);groundDisc(F,1.29,'stone',tr,[1.13,1,.80],.04);
+ groundDisc(F,1.41,'shade',tr,[1.13,1,.80]);groundDisc(F,1.29,'stone',tr,[1.13,1,.80],.04);floorInlay(F,tr,1.29,1.13,.80,.052);
  for(const side of [-1,1]){pillar(B,D,side*1.20,-.32,1.43,tr);pillar(B,D,side*1.20,.42,1.45,tr,'iron');B.box(.34,.17,.97,'stone',side*1.20,.11,.06,0,0,0,tr);lamp(B,D,G,side*1.48,.70,tr,.64);}
  arch(B,1.11,.67,.14,.16,1.45,.42,'ivory',tr,9);
  arch(B,1.11,.67,.11,.19,1.43,-.34,'shade',tr,8);
@@ -199,7 +279,7 @@ function arboretum(B,D,G,F,tr){
 }
 function systems(B,D,G,F,tr){
  // Systems pavilion: a precise, split-level cantilever on carved basalt legs.
- groundDisc(F,1.25,'shade',tr,[1.13,1,.85]);groundDisc(F,1.12,'stone',tr,[1.13,1,.85],.043);
+ groundDisc(F,1.25,'shade',tr,[1.13,1,.85]);groundDisc(F,1.12,'stone',tr,[1.13,1,.85],.043);floorInlay(F,tr,1.12,1.13,.85,.055);
  for(const s of [-1,1]){B.box(.22,1.47,.26,'charcoal',s*1.0,.76,-.50,0,0,0,tr);D.box(.035,1.14,.03,'gold',s*1.0,.83,-.348,0,0,0,tr);B.box(.36,.36,.48,'base',s*.99,.20,-.50,0,0,0,tr);}
  B.box(2.52,.13,1.07,'charcoal',0,1.54,-.29,0,0,0,tr).box(2.14,.10,.80,'roof',.10,1.65,-.34,0,0,0,tr).box(1.44,.06,.57,'shade',.29,1.74,-.38,0,0,0,tr);
  D.box(2.50,.035,.035,'gold',0,1.60,.262,0,0,0,tr);
@@ -229,7 +309,7 @@ function domeRoof(B,tr,n=20){
 }
 function archive(B,D,G,F,tr){
  // A semicircular archive rotunda, book-shaped frieze and copper roof.
- groundDisc(F,1.42,'shade',tr,[1,1,.88]);groundDisc(F,1.29,'ivory',tr,[1,1,.87],.037);
+ groundDisc(F,1.42,'shade',tr,[1,1,.88]);groundDisc(F,1.29,'ivory',tr,[1,1,.87],.037);floorInlay(F,tr,1.29,1,.87,.049);
  for(let i=0;i<5;i++){const a=Math.PI+(i)*Math.PI/4;pillar(B,D,1.03*Math.cos(a),1.03*Math.sin(a),1.30,tr);}
  // Entire lid is a strong map silhouette; visitor's side remains open.
  domeRoof(B,tr,20);
@@ -264,7 +344,7 @@ function postRoof(B,tr,D=null){const {half,eave,ridge,z0,z1}=POST_ROOF,pitch=Mat
 }
 function posthouse(B,D,G,F,tr){
  // Folded-letter canopy, veranda, and real postbox beneath it.
- groundDisc(F,1.16,'shade',tr,[1.08,1,.83]);groundDisc(F,1.04,'stone',tr,[1.08,1,.83],.04);
+ groundDisc(F,1.16,'shade',tr,[1.08,1,.83]);groundDisc(F,1.04,'stone',tr,[1.08,1,.83],.04);floorInlay(F,tr,1.04,1.08,.83,.052);
  B.box(1.48,1.20,.18,'ivory',0,.62,-.73,0,0,0,tr);
  for(const s of [-1,1]){
   pillar(B,D,s*.80,.32,1.13,tr);
@@ -286,10 +366,10 @@ function garden(B,D,G,F,dress,flora){
  // remains a landmark, the circular beds are not usable as bridges.
  const rim=[[-.78,-.75],[.78,-.75],[1.00,-.53],[1.00,.49],[.78,.73],[-.78,.73],[-1.00,.49],[-1.00,-.53],[-.78,-.75]];
  for(let j=1;j<rim.length;j++){const a=rim[j-1],b=rim[j],L=Math.hypot(b[0]-a[0],b[1]-a[1]),theta=Math.atan2(b[1]-a[1],b[0]-a[0]),N=Math.ceil(L/.26);
- for(let i=0;i<N;i++){const t=(i+.5)/N,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t-.05;D.box(L/N-.009,.14,.16,i%2?'stone':'ivory',x,.085,z,0,-theta,0);if(i%2===0){flora.ico(.18,'leaves',x,.26,z,[1,.85,1.02],0);flora.ico(.14,'sage',x,.38,z,[.8,.80,.78],0);}}
+ for(let i=0;i<N;i++){const t=(i+.5)/N,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t-.05;D.box(L/N-.009,.14,.16,i%2?'stone':'ivory',x,.085,z,0,-theta,0);if(i%2===0){flora.ico(.16,(j+i)%3?'#537749':'#375f41',x,.23,z,[1.1,.81,1.02],0);flora.ico(.12,'#7d9556',x,.32,z,[.91,.62,.85],0);flora.geom(new THREE.OctahedronGeometry(.059,0),(j+i)%3?'#ca756e':'#eac5a0',x+.045,.40,z+.025,0,0,0,[1.2,.62,1.05]);}}
  }
- for(let k=0;k<bushes.length;k++){let [x,z]=bushes[k];const tr={pos:[x,0,z],yaw:k*.79};groundDisc(F,.49,'shade',tr,[1.3,1,.78]);D.box(.73,.10,.055,'ivory',0,.07,.33,0,0,0,tr).box(.73,.10,.055,'stone',0,.07,-.33,0,0,0,tr);
- for(let i=0;i<3;i++){const X=(i-1)*.25;flora.ico(.25,i%2?'sage':'leaves',x+X,.25,z,[.88,1.15,.9],0);flora.ico(.14,'lime',x+X,.42,z-.04,[.65,.85,.73],0);for(let j=0;j<2;j++)flora.ico(.044,j?'tile':'warm',x+X+(j-.5)*.09,.48+(j%2)*.05,z+.02,[1,1,1],0);}
+ for(let k=0;k<bushes.length;k++){let [x,z]=bushes[k];const tr={pos:[x,0,z],yaw:k*.79};groundDisc(F,.49,'shade',tr,[1.3,1,.78]);F.geom(new THREE.CircleGeometry(.45,14),'#655743',0,.044,0,-Math.PI/2,0,0,[1.2,.72,1],tr);D.box(.73,.10,.055,'ivory',0,.07,.33,0,0,0,tr).box(.73,.10,.055,'stone',0,.07,-.33,0,0,0,tr);
+ for(let i=0;i<3;i++){const X=(i-1)*.25;flora.ico(.23,(k+i)%2?'#5c7f47':'#416340',x+X,.23,z,[.95,.90,1.03],0);flora.ico(.105,'#7f9655',x+X,.36,z-.04,[1.08,.58,.95],0);for(let j=0;j<2;j++)flora.ico(.050,j?'#cf7773':'#f1d3b5',x+X+(j-.5)*.09,.45+(j%2)*.025,z+.02,[1.1,.62,1.1],0);}
  }
  // Thick herbaceous planting with sculpted petals and curved display walls.
  for(let k=0;k<bushes.length;k++){const [x,z]=bushes[k],T={pos:[x,0,z],yaw:k*.79};for(let j=0;j<8;j++){const a=j*Math.PI/4,ax=.48*Math.cos(a),az=.34*Math.sin(a);D.box(.22,.13,.11,j%2?'ivory':'stone',ax,.074,az,0,-a+Math.PI/2,0,T);}
@@ -297,12 +377,32 @@ function garden(B,D,G,F,dress,flora){
    flora.ico(.056,j%2?'#bf7567':'#e0ad90',rx,h+.06,rz,[1,.62,1],0,T);
    for(let i=0;i<3;i++){const a=i*Math.PI*2/3;flora.geom(new THREE.OctahedronGeometry(.044,0),j%2?'#dd9380':'#ead3aa',rx+.035*Math.cos(a),h+.04,rz+.035*Math.sin(a),0,0,0,[.9,.58,.9],T);}
   }}
- for(let k=0;k<cypresses.length;k++){const [x,z]=cypresses[k];const h=1.35+(k%3)*.20;B.cyl(.047,.09,h*.67,'bronze',x,h*.34,z,7);
-  for(let j=0;j<3;j++){const y=.52+j*h*.27,r=.34-j*.06;flora.ico(r,j===0?'#355e36':'#4f7942',x,y,z,[.77,1.8,.77],1);flora.ico(r*.82,j===0?'#85a657':'#6e964d',x+.04,y+.08,z-.04,[.74,1.3,.86],0);}
-  D.cyl(.26,.31,.105,'stone',x,.065,z,10);}
+ // Stately garden cypresses with subtly irregular taper and layered,
+ // small-scale foliage (not repeated stacked ice-cream cones). Alternating
+ // fuller columnar trees and slim spires creates a rhythm along the cliffs.
+ for(let k=0;k<cypresses.length;k++){const [x,z]=cypresses[k],h=1.5+(k%3)*.19,wide=k%2===0?1:.75;
+  B.cyl(.037,.075,h*.68,'wood',x,h*.34,z,7);
+  const P=[],I=[],n=8,rings=[[.12,.20],[.31,.23],[.53,.29],[.74,.27],[.91,.24],[1.10,.19],[1.26,.13],[1.39,.066],[1.46,.012]];
+  for(let j=0;j<rings.length;j++){const [y,r]=rings[j];for(let i=0;i<n;i++){const a=i*2*Math.PI/n,rad=r*wide*(1+.13*Math.sin(i*2.11+j*1.91+k));P.push(rad*Math.cos(a)+.04*Math.sin(k+j*.75),y*h/1.46,rad*Math.sin(a));}}
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<n;i++){const v=j*n+i,w=j*n+(i+1)%n;I.push(v,v+n,w,w,v+n,w+n);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();flora.geom(g,k%2?'#4b704b':'#365d3d',x,.14,z);
+  for(let j=0;j<4;j++){const yy=.27+j*.235*h/1.46,rad=(.29-j*.049)*wide;
+    for(let i=0;i<2;i++){const a=(i+j*.42+k)*Math.PI;flora.ico(rad*.62,(i+j)%3?'#567a49':'#71904e',x+rad*.65*Math.cos(a)+.025*Math.sin(k+j),yy,z+rad*.65*Math.sin(a),[.88,1.18,.87],0);}
+  }
+  D.cyl(.23,.28,.08,'stone',x,.045,z,10);}
+ // Low seasonal borders fill negative space with a deliberate color
+ // hierarchy; keep conservatory approaches and all walking centerlines open.
+ for(const [k,cluster] of [[0,[4.42,3.1]],[1,[-3.1,-1.55]],[2,[.35,-4.14]],[3,[3.9,-2.65]],[4,[-4.15,3.22]]]){
+  const [x,z]=cluster,T={pos:[x,0,z],yaw:.63*k};
+  F.geom(new THREE.CircleGeometry(.40,12),'#655743',0,.031,0,-Math.PI/2,0,0,[1.2,.66,1],T);
+  for(let j=0;j<7;j++){const a=j*2.399,rx=.32*Math.cos(a),rz=.19*Math.sin(a),h=.12+(j%3)*.047;
+   flora.geom(new THREE.OctahedronGeometry(.105,0),(j+k)%3?'#4a7040':'#728b4e',rx,.11,rz,.3*Math.cos(a),a,.35*Math.sin(a),[1.15,.55,.73],T);
+   flora.geom(new THREE.OctahedronGeometry(.047,0),(k+j)%4?'#ca756e':'#efcc9d',rx,h+.06,rz,0,a,0,[1.2,.60,1.2],T);
+  }
+ }
  // Thin seats and lantern edging signal resting places between career precincts.
  for(const [x,z,yaw] of [[3.55,.72,-1.05],[-2.55,-.45,2.45],[.30,-4.9,0],[-3.22,2.77,-.65]]){
- const T={pos:[x,0,z],yaw};D.box(.65,.075,.26,'bronze',0,.27,0,0,0,0,T).box(.64,.14,.045,'bronze',0,.41,-.11,0,0,0,T).box(.66,.042,.07,'ivory',0,.50,-.11,0,0,0,T);
+ const T={pos:[x,0,z],yaw};D.box(.65,.06,.26,'darkwood',0,.26,0,0,0,0,T);for(let i=0;i<3;i++)D.box(.65,.035,.075,'wood',0,.30,(i-1)*.085,0,0,0,T);for(let i=0;i<2;i++)D.box(.64,.063,.055,'warmwood',0,.40+i*.075,-.11,0,0,0,T);
  for(let s of [-1,1])D.box(.07,.24,.20,'stone',s*.245,.13,0,0,0,0,T);
  }
  // Explicit physical collider points on the garden wall and planted beds.
@@ -335,7 +435,7 @@ function plaqueAtlas(dress){
 // Lightweight complete architectural silhouettes for the map and distant islands.
 // They retain the same footprints and silhouettes, rather than disappearing parts.
 function farSilhouettes(dress,angles){
- const B=new Batch(),F=new Batch();
+ const B=new Batch(),F=new Batch(true);
  for(const s of STATIONS){const T=localTransform(s);
   if(s.id==='esports'){for(const p of [-1,1])B.box(.22,1.38,.28,'charcoal',p*1.07,.69,-.38,0,0,0,T);B.box(2.22,.18,.65,'roof',0,1.51,-.56,0,0,0,T);}
   if(s.id==='zootampa'){for(const p of [-1,1])for(const z of [-.32,.42])B.box(.24,1.43,.25,'ivory',p*1.20,.72,z,0,0,0,T);arch(B,1.11,.67,.15,.17,1.43,.42,'ivory',T,6);arch(B,1.11,.67,.12,.17,1.43,-.34,'shade',T,6);}
@@ -372,12 +472,12 @@ function build(dress,angles=[]){
  // must not exist (props.js checks aboutSlice); remove it defensively if present.
  for(const c of [...dress.children])if(!keep.has(c))dress.remove(c);
  if(u.homeTree){u.homeTree.position.set(TREE[0],0,TREE[1]);u.homeTree.scale.setScalar(1.36);u.homeTree.traverse(o=>{if(!o.isMesh||!/^Home(Trunk|Canopy)/.test(o.name)||!o.material?.color)return;const m=o.material.clone();m.color.set(/^HomeCanopy/.test(o.name)?'#b5bd93':'#bca083');if(m.emissive){m.emissive.set(/^HomeCanopy/.test(o.name)?'#587e43':'#6f4c36');m.emissiveMap=null;m.emissiveIntensity=.55;}paintLit(m,.54);o.material=m;});}
- solid.map=craftMap();solid.needsUpdate=true;
- const B=new Batch(),G=new Batch(),F=new Batch(),D=new Batch(),flora=new Batch();
+ solid.map=craftMap();solid.needsUpdate=true;groundMat.map=craftMap();groundMat.needsUpdate=true;
+ const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch();
  for(const s of STATIONS){
   const tr=localTransform(s),legacy=career[s.ref];if(legacy){legacy.position.set(s.pos[0],.04,s.pos[1]);legacy.rotation.y=tr.yaw;legacy.scale.setScalar(s.scale);}
   const near=new Batch();({esports:amphitheater,zootampa:arboretum,itpos:systems,resume:archive,contact:posthouse}[s.id])(B,near,G,F,tr);// Wayfinding plaque is physically mounted beside the entrance.
-  near.box(.07,.55,.07,'bronze',-.77,.24,.77,0,0,0,tr).box(.22,.045,.18,'stone',-.77,.045,.77,0,0,0,tr).box(1.37,.29,.035,'bronze',-.77,.57,.746,0,0,0,tr).box(1.37,.035,.05,'ivory',-.77,.715,.743,0,0,0,tr);
+  near.box(.07,.55,.07,'bronze',-.77,.24,.77,0,0,0,tr).box(.22,.045,.18,'stone',-.77,.045,.77,0,0,0,tr).box(1.37,.29,.035,'darkwood',-.77,.57,.746,0,0,0,tr).box(1.37,.035,.05,'ivory',-.77,.715,.743,0,0,0,tr);
   near.finish(dress,'AboutSliceDetail_'+s.id);
   // All decorative static art is non-colliding; protect the actual physical
   // pillars separately so the existing turnstile/booth and legacy props work.
@@ -391,7 +491,7 @@ function build(dress,angles=[]){
  // Open arrival terrace. Side columns leave a 1.25-unit-wide passage in the path.
  for(let sign of [-1,1]){pillar(B,D,sign*.89,.02,1.0,arrivalT,'iron');lamp(B,D,G,sign*1.13,-.25,arrivalT,.7);}
  // The title sits on a side-mounted low frame, never above the player path.
- const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'charcoal',0,.45,-.025,0,0,0,signT);
+ const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'darkwood',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
  pave(F,D,angles);garden(B,D,G,F,dress,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);

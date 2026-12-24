@@ -60,36 +60,144 @@ function clearings(angles){
 }
 const P={ink:'#202c38', slate:'#485862', stone:'#74858a', limestone:'#c5c5aa', ivory:'#d8d3b5', bronze:'#a17d53', brass:'#d6b477', cyan:'#75b6b9', aqua:'#a4e3dd', glass:'#487986', teal:'#294f56', maroon:'#925c56', lavender:'#9c8ba8', terracotta:'#946955', ash:'#52656b', gold:'#d2a35d', warm:'#f4d3a0', reed:'#7d937c'};
 const hex=c=>P[c]||c;
-let grainMap;
-function surfaceTexture(){
- if(grainMap)return grainMap;
- const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d');let seed=1938;
- const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- q.fillStyle='#e3e1d9';q.fillRect(0,0,128,128);
- for(let i=0;i<270;i++){const x=rand()*128,y=rand()*128,r=2+rand()*9,sh=i%2?'rgba(103,117,119,.13)':'rgba(255,248,224,.15)';
-  for(const dx of [-128,0,128])for(const dz of [-128,0,128]){const X=x+dx,Y=y+dz;if(X+r<0||X-r>128||Y+r<0||Y-r>128)continue;const g=q.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,sh);g.addColorStop(1,'rgba(100,110,112,0)');q.fillStyle=g;q.fillRect(X-r,Y-r,r*2,r*2);}}
- for(let i=0;i<2400;i++){let x=rand()*128,y=rand()*128;q.fillStyle=i%3?'rgba(92,105,101,.14)':'rgba(255,250,232,.22)';q.fillRect(x,y,.5+rand()*1.3,.5+rand()*.9);}
- for(let i=0;i<35;i++){const x=rand()*128,y=rand()*128;q.strokeStyle=i%2?'rgba(98,108,111,.19)':'rgba(252,247,222,.28)';q.lineWidth=.45;q.beginPath();q.moveTo(x,y);q.lineTo(x+4+rand()*18,y+(rand()-.5)*2);q.stroke();}
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=4;return grainMap=tex;
+// Research-campus craft atlas, nine distinct padded 256px swatches. Gray-scale
+// relief is tinted by authored vertex colors; all old batches stay in one
+// material. No normal/bump map, transparency, or extra real-time lighting.
+const AT=768,CELL=256,PAD=18,W=CELL-2*PAD,F={brass:0,slate:1,stucco:2,ceramic:3,glass:4,iron:5,wood:6,stone:7,leaf:8};
+let craftMap,turfMap;
+function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+function canvas(w){const c=document.createElement('canvas');c.width=c.height=w;return c}
+function texture(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=2;return t}
+const gray=v=>'rgb('+Array(3).fill(Math.max(0,Math.min(255,Math.round(v)))).join(',')+')';
+function line(q,pts,c,w=1){q.strokeStyle=c;q.lineWidth=w;q.beginPath();pts.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.stroke();}
+function wash(q,x,y,r,c,t='rgba(180,180,180,0)'){const g=q.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,t);q.fillStyle=g;q.fillRect(x-r,y-r,2*r,2*r)}
+function makeCraft(){
+ const c=canvas(AT),a=c.getContext('2d');
+ for(const [kind,n] of Object.entries(F)){
+   const tile=canvas(W),q=tile.getContext('2d'),r=rng(7182+n*7193);
+   const fill=(x,y,w,h,v)=>{q.fillStyle=gray(v);q.fillRect(x,y,w,h)};
+   fill(0,0,W,W,239);
+   if(kind==='brass'){
+     // Brushed alloy, patinated corners, a softly worn central highlight.
+     const g=q.createLinearGradient(0,0,W,0);g.addColorStop(0,'#a8a49a');g.addColorStop(.16,'#d7d5ca');g.addColorStop(.44,'#faf9e9');g.addColorStop(.66,'#e6e2d3');g.addColorStop(1,'#b8aea0');q.fillStyle=g;q.fillRect(0,0,W,W);
+     for(let i=0;i<32;i++){let y=r()*W;line(q,[[r()*20,y],[W-10,y+r()*.8]],gray(209+r()*35),.45)}
+     for(let i=0;i<9;i++)wash(q,i%2?r()*35:W-r()*35,r()*W,9+r()*19,'#8eae9d3d');
+   }else if(kind==='slate'){
+     // Large split-mineral slabs with thin worked edges and occasional veins.
+     fill(0,0,W,W,232);fill(0,0,W,1.6,247);fill(0,W-2,W,2,201);
+     for(let i=0;i<11;i++){let x=r()*W,y=r()*W,rr=28+r()*41;wash(q,x,y,rr,'#9dabc13d');line(q,[[x-18,y-3],[x,y],[x+19,y+5],[x+45,y+1]],'#cad1ce95',.8);}
+   }else if(kind==='stucco'){
+     // Mottled limewash, restrained plaster settling along the lowest edge.
+     for(let i=0;i<28;i++)wash(q,r()*W,r()*W,12+r()*36,i%3?'#d7d2c636':'#a9aa9545');
+     for(let i=0;i<52;i++)fill(r()*W,r()*W,1+r()*1.2,.6+r()*.8,201+r()*22);
+     for(let j=0;j<3;j++){let y=W-13-j*19,x=12+j*24;line(q,[[x,y],[x+22,y-2],[x+54,y]],'#bbc0ae70',1.1);line(q,[[x+22,y],[x+20,y+9]],'#b9beac65',.9)}
+   }else if(kind==='ceramic'){
+     // Glazed panel: soft, broad highlight, crisp edge and quiet crazing.
+     const g=q.createLinearGradient(0,W,W,0);g.addColorStop(0,'#bcc5b9');g.addColorStop(.28,'#dce4da');g.addColorStop(.60,'#f6fff2');g.addColorStop(1,'#cbd6cf');q.fillStyle=g;q.fillRect(0,0,W,W);
+     q.strokeStyle='#b2c2bd';q.lineWidth=2.4;q.strokeRect(2,2,W-4,W-4);q.strokeStyle='#f3ffff';q.lineWidth=.8;q.strokeRect(5,5,W-10,W-10);
+     for(let k=0;k<4;k++){let x=r()*W,y=r()*W;line(q,[[x,y],[x+19,y+9],[x+15,y+31]],'#b2c3be55',.65)}
+   }else if(kind==='glass'){
+     // Not transparent: a painted optical read with specular-looking diagonal reflection.
+     const g=q.createLinearGradient(0,0,W,W);g.addColorStop(0,'#7d929b');g.addColorStop(.29,'#cde2de');g.addColorStop(.34,'#edf6ee');g.addColorStop(.42,'#c1ded7');g.addColorStop(.63,'#8fa6ae');g.addColorStop(.76,'#d6efdf');g.addColorStop(1,'#879fa5');q.fillStyle=g;q.fillRect(0,0,W,W);
+     line(q,[[12,W-7],[W-7,12]],'#efffe995',5);line(q,[[25,W-5],[W-4,25]],'#edf9ef55',1.8);
+   }else if(kind==='iron'){
+     fill(0,0,W,W,224);fill(0,0,5,W,249);fill(W-6,0,6,W,163);fill(0,W-6,W,6,182);
+     for(let i=0;i<12;i++){let x=r()*W,y=r()*W;line(q,[[x,y],[x+r()*45,y+.4]],'#aab5b985',.9)}
+     // Engraved index tick marks near the face edge, only visible close.
+     for(let j=0;j<9;j++)fill(8,12+j*22,j%4?4:8,1.3,172);
+   }else if(kind==='wood'){
+     for(let i=0;i<19;i++){let x=i*W/19+r()*5;line(q,Array.from({length:18},(_,j)=>[x+Math.sin(j*.37+i)*2.5,j*W/17]),gray(177+r()*55),.7+r()*1.2)}
+     for(let j=0;j<2;j++){let x=22+r()*130,y=35+r()*150;for(let k=1;k<4;k++){q.strokeStyle='#afaca381';q.lineWidth=.9;q.beginPath();q.ellipse(x,y,k*2.7,k*6.8,.1,0,Math.PI*2);q.stroke()}}
+   }else if(kind==='stone'){
+     // Veined pale granite / limestone. Macro patches instead of generic grain.
+     for(let i=0;i<13;i++){let x=r()*W,y=r()*W;wash(q,x,y,21+r()*36,'#b1b3a65a');line(q,[[x-25,y-10],[x-4,y],[x+21,y-2],[x+37,y+9]],'#c3c8bf99',1.1)}
+     fill(0,0,W,2,249);fill(0,W-3,W,3,170);
+   }else{
+     // Soft color variation only: leaves should never read as stipple.
+     for(let i=0;i<8;i++)wash(q,r()*W,r()*W,25+r()*49,'#bac7aa40');
+   }
+   const x=n%3*CELL,y=Math.floor(n/3)*CELL;
+   a.drawImage(tile,x+PAD,y+PAD);
+   a.drawImage(tile,0,0,1,W,x,y+PAD,PAD,W);a.drawImage(tile,W-1,0,1,W,x+PAD+W,y+PAD,PAD,W);
+   a.drawImage(tile,0,0,W,1,x+PAD,y,W,PAD);a.drawImage(tile,0,W-1,W,1,x+PAD,y+PAD+W,W,PAD);
+   for(const [sx,sy,dx,dy] of [[0,0,x,y],[W-1,0,x+PAD+W,y],[0,W-1,x,y+PAD+W],[W-1,W-1,x+PAD+W,y+PAD+W]])a.drawImage(tile,sx,sy,1,1,dx,dy,PAD,PAD);
+ }
+ return texture(c);
 }
-const opaque=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.10,roughness:.80,emissive:'#263943',emissiveIntensity:.12});paintLit(opaque,.33);
-function setupSurface(phone){if(!opaque.map){opaque.map=surfaceTexture();if(!phone){opaque.bumpMap=grainMap;opaque.bumpScale=.011;}opaque.needsUpdate=true;}}
+function family(c,group){
+ if(group==='AiResearchTrail'||group==='AiTrailMap')return 'slate';
+ if(['brass','bronze','gold','terracotta'].includes(c))return 'brass';
+ if(['teal','maroon','lavender','cyan'].includes(c))return 'ceramic';
+ if(['glass','aqua'].includes(c))return 'glass';
+ if(['ink','ash','slate'].includes(c))return 'iron';
+ if(['ivory','limestone'].includes(c))return 'stucco';
+ if(c==='reed')return 'leaf';
+ if(c==='warm'||['#7f6e5b','#a67e4c','#896741','#b69b68','#75634a'].includes(c))return 'wood';
+ if(c==='stone')return 'stone';
+ const v=new THREE.Color(hex(c));
+ if(v.g>v.r*1.06&&v.g>v.b*1.05)return 'leaf';
+ return 'stone';
+}
+// Project flat surfaces in primitive-local coordinates before rotation. Native
+// UVs are retained for curved stock (no seam across unrelated atlas cells).
+function atlasUV(geo,f){
+ const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.uv,
+  curved=/Cylinder|Torus|Lathe|Icosahedron|Sphere|Tube/.test(geo.type),mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity],uv=new Float32Array(p.count*2);
+ for(let i=0;i<p.count;i++){const v=[p.getX(i),p.getY(i),p.getZ(i)];for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],v[k]);mx[k]=Math.max(mx[k],v[k])}}
+ const slot=F[f]??F.stone,sz=mx.map((v,k)=>v-mn[k]);
+ for(let i=0;i<p.count;i++){const v=[p.getX(i),p.getY(i),p.getZ(i)],N=[Math.abs(n.getX(i)),Math.abs(n.getY(i)),Math.abs(n.getZ(i))],axis=N.indexOf(Math.max(...N)),[a,b]=[0,1,2].filter(k=>k!==axis);
+  const u=curved&&old?old.getX(i):(v[a]-mn[a])/Math.max(.0001,sz[a]),vv=curved&&old?old.getY(i):(v[b]-mn[b])/Math.max(.0001,sz[b]);
+  const clamp=t=>Math.min(1,Math.max(0,t));uv[i*2]=(slot%3*CELL+PAD+W*(.025+.95*clamp(u)))/AT;uv[i*2+1]=1-(Math.floor(slot/3)*CELL+PAD+W*(.025+.95*(1-clamp(vv))))/AT;
+ }
+ geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+}
+const opaque=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.07,roughness:.86,emissive:'#41545b',emissiveIntensity:.24});paintLit(opaque,.43);
+function setupSurface(){if(!opaque.map){opaque.map=craftMap=makeCraft();opaque.needsUpdate=true}}
+// A single world-aligned albedo sheet anchors piers and precincts in a
+// landscaped campus. Soft shade and worn route verges are painted, no shadows.
+function terrainMaterial(base){
+ if(!turfMap){
+  const S=512,E=8.4,c=canvas(S),q=c.getContext('2d'),r=rng(44193),X=x=>S*(x+E)/(2*E),Y=z=>S*(E-z)/(2*E);
+  q.fillStyle='#8caf83';q.fillRect(0,0,S,S);
+  for(let k=0;k<45;k++){let x=r()*S,y=r()*S;wash(q,x,y,22+r()*72,['#497a51a0','#c3c48ba2','#608d6aa0','#b4c78d95'][k%4],'#81a48600')}
+  for(const path of paths([-2.0189])){const curve=new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'catmullrom',.08),pts=curve.getPoints(90).map(v=>[X(v.x),Y(v.z)]);
+   q.lineCap='round';q.lineJoin='round';line(q,pts,'#5e786857',42);line(q,pts,'#b2b8a078',29);}
+  for(const st of stations){let x=X(st.pos[0]),y=Y(st.pos[1]);wash(q,x+3,y+4,50,'#395c4b8b','#395c4b00');wash(q,x,y,31,'#b1ba9b85','#b1ba9b00')}
+  const grove=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.91,.70]];
+  for(const [x,z] of grove){wash(q,X(x+.24),Y(z+.22),32,'#355c4591','#355c4500');wash(q,X(x),Y(z),16,'#5d755283','#5d755200')}
+  // Short brush clusters are sparing; avoid green scribble on paths.
+  const lanes=paths([-2.0189]).flatMap(path=>new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(75));
+  for(let i=0;i<92;i++){const x=r()*S,y=r()*S,wx=(x/S*2-1)*E,wz=(1-y/S*2)*E;if(lanes.some(v=>Math.hypot(v.x-wx,v.z-wz)<.76))continue;
+   for(let j=0;j<12;j++){const xx=x+(r()-.5)*22,yy=y+(r()-.5)*16;line(q,[[xx,yy],[xx+1.2,yy-2-r()*2]],['#467447c0','#c2bf83b0','#85ad7ea8'][i%3],.95)}
+  }
+  // A quiet mineral reading terrace receives the lighthouse's threshold;
+  // a ferny pocket to its south interrupts the formerly blank grassy field.
+  wash(q,X(3.8),Y(2.5),47,'#cbc7a586','#cbc7a500');
+  wash(q,X(4.0),Y(4.21),38,'#5b865690','#5b865600');
+  for(let j=0;j<24;j++){let x=X(3.9)+(r()-.5)*37,y=Y(4.25)+(r()-.5)*37;line(q,[[x,y],[x-2,y-4],[x-4,y-5]],'#54834bb0',1.3);line(q,[[x,y],[x+2,y-5]],'#a5b56d95',1.1)}
+  for(const [x,z] of [[-.85,3.7],[.9,2.9],[-3.5,-2.4],[2.2,-3.1],[3.1,1.8],[-2.5,2.5]])wash(q,X(x),Y(z),23,'#e5ce9350','#e5ce9300');
+  turfMap=texture(c);
+ }
+ base.traverse(o=>{if(!o.isMesh)return;
+  // Native crossed cyan grass cards look like neon Xs at the approach.
+  // The authored ground brushwork and grove replace them at lower overdraw.
+  if(o.name==='OuterGrass'&&o.isInstancedMesh){o.count=0;o.name='ArchipelagoDetailOuterGrass';return;}
+  if(o.userData.ground){const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=.5+p.getX(i)/16.8;uv[i*2+1]=.5+p.getZ(i)/16.8;}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:turfMap,color:'#c6d9a7',emissive:'#84985e',emissiveMap:turfMap,emissiveIntensity:.54,vertexColors:!!o.geometry.attributes.color,roughness:.99});}
+ });
+}
 
 const emission=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 const paving=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:.02});paintLit(paving,.25);
 class Batch{
  constructor(name){this.group=new THREE.Group();this.group.name=name;this.solid=[];this.detail=[];this.light=[];}
  geom(src,c,x=0,y=0,z=0,rot=[0,0,0],scale=[1,1,1],kind='solid'){
-   const geo=src.index?src.toNonIndexed():src;if(geo!==src)src.dispose();geo.scale(...scale);geo.rotateX(rot[0]);geo.rotateY(rot[1]);geo.rotateZ(rot[2]);geo.translate(x,y,z);
+   src.scale(...scale);if(!src.attributes.normal)src.computeVertexNormals();atlasUV(src,family(c,this.group.name));const geo=src.index?src.toNonIndexed():src;if(geo!==src)src.dispose();geo.rotateX(rot[0]);geo.rotateY(rot[1]);geo.rotateZ(rot[2]);geo.translate(x,y,z);
    for(const k of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(k))geo.deleteAttribute(k);if(!geo.attributes.normal)geo.computeVertexNormals();
    const p=geo.attributes.position,n=geo.attributes.normal,col=new Float32Array(p.count*3),base=new THREE.Color(hex(c)),v=new THREE.Color();
    for(let i=0;i<p.count;i++){
-     const ny=n.getY(i),grain=1+.045*Math.sin(p.getX(i)*15+p.getY(i)*7+p.getZ(i)*11);
+     const ny=n.getY(i),grain=1+.018*Math.sin(p.getX(i)*3.5+p.getY(i)*2.7+p.getZ(i)*4.1);
      const f=kind==='light'?1:(.88+Math.max(ny,0)*.18-Math.max(-ny,0)*.12)*grain;v.copy(base).multiplyScalar(f).toArray(col,i*3);
    }
-   const uv=new Float32Array(p.count*2);
-   for(let i=0;i<p.count;i++){const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));const ax=ny>nx&&ny>nz?p.getX(i):nx>nz?p.getZ(i):p.getX(i),ay=ny>nx&&ny>nz?p.getZ(i):p.getY(i);uv[i*2]=ax*2.25;uv[i*2+1]=ay*2.25;}
-   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
    geo.setAttribute('color',new THREE.BufferAttribute(col,3));this[kind].push(geo);return this;
  }
  b(w,h,d,c,x,y,z,kind='solid',rot=[0,0,0]){return this.geom(new THREE.BoxGeometry(w,h,d),c,x,y,z,rot,[1,1,1],kind)}
@@ -352,29 +460,31 @@ function gardens(){
  const b=new Batch('AiResearchGardens'),cols=[];
  // Small cultivated groves frame the two discovery crossroads and bridge,
  // leaving broad natural meadow pockets. Mixed foliage, not an evenly spaced ring.
- const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[4.71,-1.87],[-4.91,.70]];
+ const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.91,.70]];
  for(const [i,[x,z]] of plants.entries()){
-   const s=i%3===1?1.14:.9;
+   const s=i%3===1?1.14:.9,h=(i===0||i===2||i===4||i===6)?1.72:1.12;
    b.cy(.30*s,.34*s,.08,'ink',x,.04,z,7,'detail').cy(.28*s,.31*s,.10,'stone',x,.13,z,7,'detail').cy(.25*s,.25*s,.025,'reed',x,.19,z,7,'detail');
-   b.cy(.034,.047,.47*s,'bronze',x,.43*s,z,6,'detail');
-   b.ico(.30*s,'#628a6f',x,.60*s,z,[.93,1.06,.90],'detail',1);
-   b.ico(.24*s,'#8ba985',x-.08*s,.88*s,z+.035,[.83,1.02,.82],'detail',1);
-   b.ico(.19*s,'#729d7f',x+.12*s,.73*s,z-.06,[.83,1.05,.85],'detail',0);
+   b.cy(.036,.054,.47*s*h,'#7f6e5b',x,.19+.235*s*h,z,6,'detail');
+   b.ico(.35*s,i%3?'#527e66':'#759d72',x,.19+.54*s*h,z,[.98,1.09*h,.99],'detail',1);
+   b.ico(.27*s,i%3?'#8ba881':'#a6b583',x-.11*s,.19+.78*s*h,z+.035,[.86,1.10*h,.90],'detail',i%3?1:0);
+   b.ico(.20*s,'#638c76',x+.14*s,.19+.72*s*h,z-.06,[.91,1.06,.87],'detail',0);
    b.cy(.25*s,.27*s,.023,'brass',x,.18,z,7,'detail');cols.push([x,z,.32*s]);
  }
  // A reading court and low granite rain-bed off the southern promenade.
  // No colliders across the stone path. The beds are flat, not miniature walls.
  for(const [x,z,R] of [[2.30,4.48,.52],[-3.95,.72,.58],[3.15,-1.52,.55]]){
-   b.cy(R,R*.94,.047,'#809088',x,.025,z,8,'detail').cy(R*.85,R*.85,.032,'#465a4c',x,.053,z,8,'detail');
+   b.cy(R,R*.94,.047,'#8d9e90',x,.025,z,8,'detail').cy(R*.85,R*.85,.032,'#75634a',x,.053,z,8,'detail');
    for(let j=0;j<5;j++){const a=j*2.4,R0=R*.55,xx=x+Math.cos(a)*R0,zz=z+Math.sin(a)*R0;
-     b.ico(.12,'#83a586',xx,.11,zz,[1,.62,1],'detail',0);
-     if(j%2===0)b.ico(.055,'#d3b67b',xx,.19,zz,[.90,1,.90],'detail',0);
+     b.ico(.14,j%2?'#538662':'#729b67',xx,.115,zz,[.9,1.36,.84],'detail',0);
+     if(j%2===0)b.ico(.057,'#e4c078',xx,.246,zz,[.90,.80,.90],'detail',0);
    }
    cols.push([x,z,R*.80]);
  }
  for(const [x,z,yaw] of [[.85,5.3,0],[-2.15,-4.78,.25],[5.14,-1.45,-.55]]){
-   b.b(.86,.10,.30,'slate',x,.35,z,'detail',[0,yaw,0]);b.b(.88,.025,.32,'limestone',x,.418,z,'detail',[0,yaw,0]);
-   for(const s of [-1,1]){const dx=Math.cos(yaw)*s*.31,dz=-Math.sin(yaw)*s*.31;b.b(.095,.29,.25,'ink',x+dx,.185,z+dz,'detail',[0,yaw,0]);}
+   // Warm timber bench slats set on tapered dark mineral end supports.
+   b.b(.86,.07,.30,'#896741',x,.365,z,'detail',[0,yaw,0]);
+   for(const n of [-1,0,1]){const dz=n*.104;b.b(.88,.032,.092,n===0?'#b69b68':'#a67e4c',x+Math.sin(yaw)*dz,.416,z+Math.cos(yaw)*dz,'detail',[0,yaw,0]);}
+   for(const s of [-1,1]){const dx=Math.cos(yaw)*s*.31,dz=-Math.sin(yaw)*s*.31;b.b(.095,.29,.25,'ink',x+dx,.185,z+dz,'detail',[0,yaw,0]);b.b(.14,.035,.31,'brass',x+dx,.329,z+dz,'detail',[0,yaw,0]);}
    cols.push([x,z,.27]);
  }
  return b.finish(cols);
@@ -382,7 +492,7 @@ function gardens(){
 // Wide meandering main spine, narrower branch walks; a fan-shaped arrival
 // court and rectangular observatory reading terrace replace the repeated halo.
 function pathMesh(angles){
- const b=new Batch('AiResearchTrail'),slate=['#adb6a0','#a0ad9b','#bdbea5','#c4bda4','#94a69e','#b0b59f'],branchPal=['#96ab9f','#adaf98','#9aa9a8','#a6b3a0'];
+ const b=new Batch('AiResearchTrail'),slate=['#b7c3ba','#b3c0b7','#bec6bc','#c1c5b6','#b2c0bf','#b9c0b4'],branchPal=['#b0c0b7','#b8c2b2','#b1bdb8','#b4bfaf'];
  const tri=(verts,color,kind='solid')=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();const n=geo.attributes.normal;if(n.getY(0)<0){for(let i=0;i<verts.length;i+=3)[verts[i+1],verts[i+2]]=[verts[i+2],verts[i+1]];geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();}b.geom(geo,color,0,0,0,[0,0,0],[1,1,1],kind);};
  const lines=paths(angles);
  for(let h=0;h<lines.length;h++){
@@ -393,10 +503,12 @@ function pathMesh(angles){
   // central collider throat; bridge tapers so paving cannot overhang the deck.
   const width=(p,u)=>{if(h===0)return .27+.30*Math.min(1,Math.max(0,(Math.abs(p.z)-1.25)/1.38));
      if(h>=5)return .25+.20*Math.min(1,u*3);return .41+.055*Math.sin(u*Math.PI);};
-  const point=(u,side)=>{const f=Math.max(0,Math.min(1,u)),p=curve.getPointAt(f),d=curve.getTangentAt(f).normalize(),w=width(p,f);return[p.x+d.z*side*w,.039,p.z-d.x*side*w];};
+  const point=(u,side)=>{const f=Math.max(0,Math.min(1,u)),p=curve.getPointAt(f),d=curve.getTangentAt(f).normalize(),w=width(p,f);return[p.x+d.z*side*w,.037+h*.001,p.z-d.x*side*w];};
   for(let i=0;i<N;i++){
-    const A=(i+.016)/N,B=(i+.984)/N, l0=point(A,1),r0=point(A,-1),l1=point(B,1),r1=point(B,-1),M=i%2?.18:-.15;
-    const m0=point(A,M),m1=point(B,M+(i%3-.5)*.065),pal=h===0?slate:branchPal;
+    // Shared cross-sections at joints eliminate slivers, and the
+    // slight vertical layering at junctions avoids coplanar z-fighting.
+    const A=i/N,B=(i+1)/N,l0=point(A,1),r0=point(A,-1),l1=point(B,1),r1=point(B,-1);
+    const M=j=>.08*Math.sin(j*.83+h),m0=point(A,M(i)),m1=point(B,M(i+1)),pal=h===0?slate:branchPal;
     tri([l0,m0,l1,m0,m1,l1],pal[(i+h)%pal.length]);tri([m0,r0,m1,r0,r1,m1],pal[(i+2+h)%pal.length]);
     if(i%6===0){const p0=curve.getPointAt((i+.5)/N),d=curve.getTangentAt((i+.5)/N).normalize(),yaw=Math.atan2(d.x,d.z);
       // Inlaid directional index marks are sparse and tactile, not continuous road markings.
@@ -477,7 +589,7 @@ function build(legacy,entranceAngles,{phone=false}={}){
  const oldTree=legacy.children.find(o=>Math.abs(o.position.x-.28)<.015&&Math.abs(o.position.z+1.78)<.015);
  if(oldTree&&!oldTree.userData.live&&!oldTree.userData.toy)oldTree.position.set(.86,0,-2.0);
  const fns=[factory,library,quarry,light];
- for(let i=0;i<stations.length;i++){const s=stations[i],g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);if(s.id==='lighthouse')g.scale.y=.80;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ for(let i=0;i<stations.length;i++){const s=stations[i],g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);if(s.id==='lighthouse')g.scale.y=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
  legacy.add(observatory(),gardens(),bridgeGate(entranceAngles),pathMesh(entranceAngles),farPath(entranceAngles));signs(legacy);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.
@@ -495,5 +607,5 @@ function build(legacy,entranceAngles,{phone=false}={}){
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
 
 }
-const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.45,-.45,-.45,.30][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths,clearings,build,stations,views};
+const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths,clearings,build,stations,views,terrainMaterial};

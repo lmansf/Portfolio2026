@@ -75,22 +75,65 @@ function clearings(angles=[]){
  for(const line of paths(angles))for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(norm(b[0]-a[0],b[1]-a[1])/.28);for(let k=0;k<=n;k++){const t=k/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.72])}}
  return out;
 }
-const P={slate:'#404b60',shade:'#222b3a',dark:'#303947',stone:'#66768a',edge:'#a2acb0',silver:'#c8d1cf',bronze:'#967a59',brass:'#c9ae75',patina:'#448d8a',glass:'#325d70',cyan:'#76dadd',warm:'#ffe1a6',plum:'#776c8f',moss:'#456e64',leaf:'#668d77',forest:'#34585b',sand:'#b6ad93',water:'#438b92'};
+const P={slate:'#404b60',shade:'#222b3a',dark:'#303947',stone:'#879296',edge:'#a2acb0',silver:'#c8d1cf',bronze:'#a88c65',brass:'#d9bd83',patina:'#4c8b83',glass:'#456879',cyan:'#76dadd',warm:'#ffe1a6',plum:'#776c8f',moss:'#456e64',leaf:'#72936e',forest:'#34585b',sand:'#b6ad93',water:'#438b92'};
 const C=k=>P[k]||k;
 function rng(seed=91741){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 const solid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.76,metalness:.10,emissive:0x29313b,emissiveIntensity:.12});
-paintLit(solid,.22);coolShadow(solid,.016,.075,.36);
+paintLit(solid,.15);coolShadow(solid,.016,.075,.36);
 const glow=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+// One padded eight-family civic material atlas, all albedo only. Its tones
+// are intentionally close to neutral; material identity is in the mark-making
+// and trim, not making eight different objects look uniformly teal.
 let stoneGrain=null;
+const TILE=256, PAD=9, COLS=4, ROWS=2;
+const families={dark:0,shade:0,slate:0,stone:1,edge:1,bronze:2,brass:2,patina:3,glass:4,leaf:5,forest:5,moss:5,sand:1,plum:0,water:6,warm:7,cyan:7,silver:7};
+function materialFamily(col){
+ if(col in families)return families[col];
+ const Cc=new THREE.Color(C(col));let hsl={};Cc.getHSL(hsl);
+ if(hsl.h>.25&&hsl.h<.51&&hsl.s>.12)return 5;
+ if(hsl.h>.51&&hsl.h<.62&&hsl.l>.22)return 7;
+ if(hsl.h>.045&&hsl.h<.17&&hsl.s>.2)return 2;
+ return 1;
+}
 function architecturalTexture(){
  if(stoneGrain)return stoneGrain;
- const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d'),r=rng(1157);q.fillStyle='#c4c6bf';q.fillRect(0,0,256,256);
- const gray=['#9ea5a7','#b4b7b6','#dcdbcf','#8e999b','#e4dfd3'];
- for(let k=0;k<140;k++){let x=r()*256,y=r()*256,w=6+r()*35,h=3+r()*19;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const X=x+dx*256,Y=y+dy*256;if(X+w<0||X-w>256||Y+h<0||Y-h>256)continue;q.save();q.translate(X,Y);q.scale(1,h/w);const g=q.createRadialGradient(0,0,0,0,0,w);g.addColorStop(0,gray[k%gray.length]+'75');g.addColorStop(1,gray[k%gray.length]+'00');q.fillStyle=g;q.fillRect(-w,-w,w*2,w*2);q.restore()}}
- for(let j=0;j<3500;j++){q.fillStyle=j%4?'#69717535':'#f8f3df99';q.fillRect(r()*256,r()*256,.45+r()*1.5,.45+r()*1.5)}
- for(let j=0;j<29;j++){const x=r()*256,y=r()*256;q.strokeStyle=j%3?'#747a7b48':'#eee8d999';q.lineWidth=.42+r()*.5;q.beginPath();q.moveTo(x,y);q.quadraticCurveTo(x+15,y+(r()-.5)*2,x+25+r()*17,y+(r()-.5)*4);q.stroke()}
- stoneGrain=new THREE.CanvasTexture(c);stoneGrain.wrapS=stoneGrain.wrapT=THREE.RepeatWrapping;stoneGrain.colorSpace=THREE.SRGBColorSpace;stoneGrain.anisotropy=4;
- solid.map=stoneGrain;solid.bumpMap=stoneGrain;solid.bumpScale=.022;solid.needsUpdate=true;return stoneGrain;
+ const c=document.createElement('canvas');c.width=TILE*COLS;c.height=TILE*ROWS;
+ const q=c.getContext('2d'),S=TILE-2*PAD;
+ for(let f=0;f<8;f++){
+   const r=rng(3431+f*971),tile=document.createElement('canvas');tile.width=tile.height=S;const p=tile.getContext('2d');
+   const base=['#d1d5d7','#e0ddd1','#ead9bd','#d0e0d9','#d0e2e6','#ebefde','#dceced','#f4f1e7'][f];p.fillStyle=base;p.fillRect(0,0,S,S);
+   if(f===0){ // graphite ceramic shingles, shallow courses, offset joints
+     for(let row=0;row<7;row++)for(let j=-1;j<3;j++){
+       const x=j*S/2+(row%2)*S/4,y=row*S/7,w=S/2,h=S/7;
+       p.fillStyle=['#bec5c8','#d0d5d6','#dadbd8','#c9ced0'][(row+j+5)%4];p.fillRect(x+1,y+1,w-1,h-1);
+       p.fillStyle='#808a94';p.fillRect(x,y+h-1,w,1.2);p.fillRect(x,y,1.3,h);p.fillStyle='#f8f5e8';p.fillRect(x+1,y+2,w-2,.9);
+     }
+   }else if(f===1){ // honed limestone, irregular mineral inclusions and restrained tooling
+     for(let i=0;i<43;i++){let x=r()*S,y=r()*S,rr=8+r()*39,g=p.createRadialGradient(x,y,0,x,y,rr);g.addColorStop(0,i%2?'#8d867337':'#fff5d96f');g.addColorStop(1,'#c2b9a000');p.fillStyle=g;p.fillRect(x-rr,y-rr,rr*2,rr*2)}
+     for(let i=0;i<550;i++){p.fillStyle=i%4?'#8d8a8141':'#fffbe698';p.fillRect(r()*S,r()*S,.65+r()*1.8,.5+r()*1.3)}
+   }else if(f===2){ // brushed bronze: directional fine tooling, soft banded lustre
+     const g=p.createLinearGradient(0,0,S,S);g.addColorStop(0,'#897b6d');g.addColorStop(.2,'#dfc6a4');g.addColorStop(.48,'#f7ecd0');g.addColorStop(.68,'#cbb797');g.addColorStop(1,'#9b8873');p.fillStyle=g;p.fillRect(0,0,S,S);
+     for(let y=0;y<S;y+=1.2){p.fillStyle=y%3?'#fff8dd20':'#62554632';p.fillRect(r()*18,y,S-r()*30,.45+r()*.8)}
+   }else if(f===3){ // copper weathering, quieter teal and warm oxidised fleck
+     for(let i=0;i<75;i++){const x=r()*S,y=r()*S,rad=5+r()*30,g=p.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,i%3?'#829a8866':'#e9ce9d77');g.addColorStop(1,'#829a8800');p.fillStyle=g;p.fillRect(x-rad,y-rad,rad*2,rad*2)}
+     p.fillStyle='#91a2a0';for(let y=20;y<S;y+=49)p.fillRect(0,y,S,.9);
+   }else if(f===4){ // glass: broad diagonal reflected sky, no fictitious live lights
+     const g=p.createLinearGradient(0,S,S,0);g.addColorStop(0,'#8ca9b9');g.addColorStop(.32,'#c1d5df');g.addColorStop(.50,'#f0f3eb');g.addColorStop(.62,'#c9dfe4');g.addColorStop(1,'#90aab8');p.fillStyle=g;p.fillRect(0,0,S,S);
+     p.strokeStyle='#ffffff38';p.lineWidth=4;p.beginPath();p.moveTo(-30,S*.75);p.lineTo(S*.75,-30);p.stroke();
+   }else if(f===5){ // foliage reads through silhouette and vertex hues; avoid grain confetti
+     const g=p.createLinearGradient(0,S,0,0);g.addColorStop(0,'#a7b6a0');g.addColorStop(.45,'#e4e9d4');g.addColorStop(1,'#f3f0d4');p.fillStyle=g;p.fillRect(0,0,S,S);
+   }else if(f===6){ // still spring water, faint engraved ripple motif
+     for(let i=0;i<8;i++){let x=r()*S,y=r()*S;p.strokeStyle='#9cbec247';p.lineWidth=1.1;p.beginPath();p.ellipse(x,y,16+r()*28,4+r()*9,0,0,TAU);p.stroke();}
+   }else{ // alabaster/silver trim and soft sculptural finish
+     const g=p.createLinearGradient(0,0,S,S);g.addColorStop(0,'#c1c8c4');g.addColorStop(.48,'#fbf3e3');g.addColorStop(1,'#d6d9d0');p.fillStyle=g;p.fillRect(0,0,S,S);
+   }
+   const X=(f%COLS)*TILE,Y=Math.floor(f/COLS)*TILE;
+   q.drawImage(tile,X+PAD,Y+PAD); // duplicate edges into padding for safe mips
+   q.drawImage(tile,0,0,1,S,X,Y+PAD,PAD,S);q.drawImage(tile,S-1,0,1,S,X+TILE-PAD,Y+PAD,PAD,S);
+   q.drawImage(tile,0,0,S,1,X+PAD,Y,S,PAD);q.drawImage(tile,0,S-1,S,1,X+PAD,Y+TILE-PAD,S,PAD);
+   for(const [tx,ty,dx,dy] of [[0,0,0,0],[S-1,0,TILE-PAD,0],[0,S-1,0,TILE-PAD],[S-1,S-1,TILE-PAD,TILE-PAD]])q.drawImage(tile,tx,ty,1,1,X+dx,Y+dy,PAD,PAD);
+ }
+ stoneGrain=new THREE.CanvasTexture(c);stoneGrain.colorSpace=THREE.SRGBColorSpace;stoneGrain.anisotropy=2;solid.map=stoneGrain;solid.bumpMap=null;solid.needsUpdate=true;return stoneGrain;
 }
 // A real chamfer, never a fake bevel texture. Every face is wound outward.
 // Only architecture-sized boxes use it; small dense trim stays simple.
@@ -109,34 +152,36 @@ function beveledBox(w,h,d,ch){
 let meadowMap=null;
 function terrainMaterial(base){
  if(!meadowMap){
-   const c=document.createElement('canvas');c.width=c.height=512;const q=c.getContext('2d'),r=rng(72293);
-   q.fillStyle='#879982';q.fillRect(0,0,512,512);
-   const greens=['#9eac92','#728b78','#bdbea1','#8b9982','#526f68','#a39e80','#aab194'];
-   for(let i=0;i<116;i++){let x=r()*512,y=r()*512,w=22+r()*73,h=7+r()*42,ang=r()*TAU;
-    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const X=x+dx*512,Z=y+dz*512;if(X+w<0||X-w>512||Z+w<0||Z-w>512)continue;q.save();q.translate(X,Z);q.rotate(ang);q.scale(1,h/w);const g=q.createRadialGradient(0,0,0,0,0,w);g.addColorStop(0,greens[i%greens.length]+'88');g.addColorStop(1,greens[i%greens.length]+'00');q.fillStyle=g;q.fillRect(-w,-w,w*2,w*2);q.restore()}
-   }
-   // The tiny blades and flecks don't form repeated stars or brush streaks.
-   for(let k=0;k<3400;k++){const x=r()*512,y=r()*512;q.strokeStyle=k%4?'#38574b36':'#d7d8b33c';q.lineWidth=.38+r()*.65;q.beginPath();q.moveTo(x,y);q.lineTo(x+2+r()*4,y-1-r()*3);q.stroke()}
-   for(let k=0;k<600;k++){q.fillStyle=k%3?'#555e4c38':'#d9c6a670';q.fillRect(r()*512,r()*512,.6+r()*1.8,.7+r()*1.8)}
-   meadowMap=new THREE.CanvasTexture(c);meadowMap.colorSpace=THREE.SRGBColorSpace;meadowMap.wrapS=meadowMap.wrapT=THREE.RepeatWrapping;meadowMap.anisotropy=4;
+   const c=document.createElement('canvas');c.width=c.height=768;const q=c.getContext('2d'),r=rng(72293),W=c.width,K=10.1,U=W/(K*2),X=x=>(x+K)*U,Y=z=>(K-z)*U;
+   q.fillStyle='#939c7d';q.fillRect(0,0,W,W);
+   // A planted civic green, quiet ochre along high banks with deep shady
+   // greens near the urban core, brushed at a much broader scale than grass.
+   function wash(x,z,rx,rz,a,col){q.save();q.translate(X(x),Y(z));q.rotate(a);q.scale(rx*U,rz*U);const g=q.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore()}
+   for(let i=0;i<65;i++)wash((r()-.5)*19,(r()-.5)*19,.65+r()*2.15,.18+r()*1.0,r()*TAU,['#b6b57fbb','#658065a8','#a8926bad','#5c796797','#c6b47aaa'][i%5]);
+   for(const p of precincts)wash(p.c[0],p.c[1],p.radius*1.45,p.radius*1.26,0,'#40595bc7');
+   wash(.2,5.68,1.55,1.55,0,'#5a696fa8');wash(-1.17,4.05,.44,.59,.4,'#405453ac');wash(1.53,4.05,.44,.59,.4,'#405453ac');
+   for(const {kind,line} of streets){const width=STREET_STYLE[kind].w||.9;q.strokeStyle='#596b5898';q.lineWidth=(width+.15)*U;q.lineCap='round';q.lineJoin='round';q.beginPath();for(const [i,p] of line.entries())i?q.lineTo(X(p[0]),Y(p[1])):q.moveTo(X(p[0]),Y(p[1]));q.stroke();}
+   for(let k=0;k<6500;k++){const x=r()*W,y=r()*W;q.strokeStyle=k%4?'#4f63575c':'#d5cda67b';q.lineWidth=.45+r()*.55;q.beginPath();q.moveTo(x,y);q.lineTo(x+1+r()*2.5,y-1-r()*2);q.stroke();}
+   for(let k=0;k<800;k++){q.fillStyle=k%3?'#4f594c2e':'#d4bf9469';q.fillRect(r()*W,r()*W,.7+r()*1.5,.6+r()*1.3)}
+   meadowMap=new THREE.CanvasTexture(c);meadowMap.colorSpace=THREE.SRGBColorSpace;meadowMap.anisotropy=2;
  }
- base.traverse(o=>{if(!o.isMesh||!o.userData.ground)return;const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);
-  for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)*.57;uv[i*2+1]=p.getZ(i)*.57;}
-  o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:meadowMap,vertexColors:!!o.geometry.attributes.color,roughness:.92});
+ base.traverse(o=>{if(o.isInstancedMesh&&o.name==='OuterGrass'){o.count=0;return;}if(!o.isMesh||!o.userData.ground)return;const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)+10.1)/20.2;uv[i*2+1]=(p.getZ(i)+10.1)/20.2;}
+  o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:meadowMap,vertexColors:!!o.geometry.attributes.color,roughness:.93});
  });
 }
 let pavementMat;
 function pavement(){
  if(pavementMat)return pavementMat;
- const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d'),r=rng(72237);
- q.fillStyle='#cececc';q.fillRect(0,0,256,256);
- const shades=['#aaaeb1','#d8d1c7','#b6bbb9','#e8e4da','#b8c0c2'];
- for(let k=0;k<88;k++){let x=r()*256,y=r()*256,w=9+r()*50,h=5+r()*28;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const xx=x+a*256,yy=y+b*256;if(xx+w<0||xx-w>256||yy+h<0||yy-h>256)continue;q.save();q.translate(xx,yy);q.scale(1,h/w);const g=q.createRadialGradient(0,0,0,0,0,w);g.addColorStop(0,shades[k%5]+'77');g.addColorStop(1,shades[k%5]+'00');q.fillStyle=g;q.fillRect(-w,-w,w*2,w*2);q.restore()}}
- for(let k=0;k<3200;k++){const x=r()*256,y=r()*256;q.fillStyle=k%3?'#7c859027':'#faf9ed66';q.fillRect(x,y,.5+r()*1.7,.5+r()*1.7)}
- for(let k=0;k<23;k++){const y=k*11+r()*3;q.lineWidth=.38+r()*.55;q.strokeStyle=k%3?'#919b9b60':'#f9f1d8b0';q.beginPath();q.moveTo(0,y);q.bezierCurveTo(70,y+4*(r()-.5),170,y+4*(r()-.5),256,y);q.stroke()}
- for(let row=0;row<4;row++){const y=row*64,offset=row%2?32:0;for(let col=-1;col<4;col++){const x=col*96+offset;q.fillStyle=['#6b7c8412','#e6dfd516','#5c6e7916','#eee9dd12'][(row+col+4)%4];q.fillRect(x+1,y+1,94,62);q.strokeStyle='#6e79803a';q.lineWidth=1.0;q.strokeRect(x+.6,y+.6,95,63);q.strokeStyle='#eeeeec48';q.lineWidth=.65;q.beginPath();q.moveTo(x+2,y+2);q.lineTo(x+94,y+2);q.stroke()}}
- const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
- pavementMat=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,bumpMap:tex,bumpScale:.012,roughness:.94,metalness:0,emissive:0x3a444c,emissiveIntensity:.12});paintLit(pavementMat,.30);return pavementMat;
+ const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d'),r=rng(72237);q.fillStyle='#a4a8a5';q.fillRect(0,0,256,256);
+ const colors=['#c8cdca','#d2d1c9','#c1c8c8','#d8d6cb','#c7ccca','#c7c8c0'];
+ for(let row=0;row<5;row++)for(let col=-1;col<4;col++){
+   const y=row*51.2,x=col*85.333+(row%2)*42.666,w=85.333,h=51.2;q.fillStyle=colors[(row*2+col+6)%colors.length];q.fillRect(x+1,y+1,w-2,h-2);
+   q.fillStyle='#e8e5d7';q.fillRect(x+2,y+1.5,w-4,.8);q.fillRect(x+1,y+2,.8,h-4);q.fillStyle='#98a09e';q.fillRect(x+w-2,y+2,1.0,h-4);q.fillRect(x+2,y+h-2,w-4,.9);
+ }
+ for(let k=0;k<2200;k++){q.fillStyle=k%4?'#76827c23':'#fff7d73c';q.fillRect(r()*256,r()*256,.5+r()*1.5,.5+r()*1.1)}
+ const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=2;
+ pavementMat=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,roughness:.93,metalness:0,emissive:0x3a444c,emissiveIntensity:.08});paintLit(pavementMat,.24);return pavementMat;
 }
 class Batch{
  constructor(name,mat=solid,uv=mat===solid){this.name=name;this.mat=mat;this.uv=uv;this.arr=[];}
@@ -147,7 +192,9 @@ class Batch{
    for(const k of Object.keys(g.attributes))if(!['position','normal'].includes(k))g.deleteAttribute(k);
    if(!g.attributes.normal)g.computeVertexNormals();
    const p=g.attributes.position,n=g.attributes.normal,cols=new Float32Array(p.count*3),uv=this.uv?new Float32Array(p.count*2):null,b=new THREE.Color(C(col)),tmp=new THREE.Color();
-   for(let i=0;i<p.count;i++){let v=this.mat===glow?1:(.92+Math.max(0,n.getY(i))*.12-Math.max(0,-n.getY(i))*.18)*(1+Math.sin(p.getX(i)*19+p.getY(i)*12+p.getZ(i)*8)*.035);tmp.copy(b).multiplyScalar(v).toArray(cols,i*3);if(uv){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));if(ay>=ax&&ay>=az){uv[i*2]=p.getX(i)*.72;uv[i*2+1]=p.getZ(i)*.72}else if(ax>=az){uv[i*2]=p.getZ(i)*.78;uv[i*2+1]=p.getY(i)*.78}else{uv[i*2]=p.getX(i)*.78;uv[i*2+1]=p.getY(i)*.78}}}
+   if(this.mat===solid)g.computeBoundingBox();const mid=this.mat===solid?g.boundingBox.getCenter(new THREE.Vector3()):null,fam=this.mat===solid?materialFamily(col):0,X=(fam%COLS)*TILE,Y=Math.floor(fam/COLS)*TILE;
+   const atlas=(u,v)=>[(X+PAD+3+THREE.MathUtils.clamp(.5+u*.265,0,1)*(TILE-2*PAD-6))/(TILE*COLS),1-(Y+PAD+3+THREE.MathUtils.clamp(.5-v*.265,0,1)*(TILE-2*PAD-6))/(TILE*ROWS)];
+   for(let i=0;i<p.count;i++){let v=this.mat===glow?1:(.92+Math.max(0,n.getY(i))*.12-Math.max(0,-n.getY(i))*.18)*(1+Math.sin(p.getX(i)*19+p.getY(i)*12+p.getZ(i)*8)*.035);tmp.copy(b).multiplyScalar(v).toArray(cols,i*3);if(uv){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i));let u,v;if(ay>=ax&&ay>=az){u=p.getX(i);v=p.getZ(i)}else if(ax>=az){u=p.getZ(i);v=p.getY(i)}else{u=p.getX(i);v=p.getY(i)}if(this.mat===solid){const uq=ay>=ax&&ay>=az?mid.x:ax>=az?mid.z:mid.x,vq=ay>=ax&&ay>=az?mid.z:mid.y;const a=atlas(u-uq,v-vq);uv[i*2]=a[0];uv[i*2+1]=a[1]}else{uv[i*2]=u*.82;uv[i*2+1]=v*.82}}}
    g.setAttribute('color',new THREE.BufferAttribute(cols,3));if(uv)g.setAttribute('uv',new THREE.BufferAttribute(uv,2));this.arr.push(g);return this;
  }
  box(w,h,d,c,x,y,z,ry=0,rz=0,rx=0,pose=null){return this.geo(Math.min(w,h,d)>.16&&this.name!=='DataSliceFar'?beveledBox(w,h,d,.032):new THREE.BoxGeometry(w,h,d),c,[x,y,z],[rx,ry,rz],[1,1,1],pose)}
@@ -200,10 +247,10 @@ function clipCourt(x,z,rx,rz,yaw=0){
 const STREET_STYLE={
  // Outer margin, deck, shoulders. Only the principal axis and signal cut
  // have brass/cyan inlay; courtyards and side alleys are quieter stone.
- boulevard:{w:1.48,edge:'#b4b7a7',deck:'#70818e',rail:'brass',joint:.72},
- court:{w:1.19,edge:'#a9aa9f',deck:'#7a8182',joint:.63},
- promenade:{w:1.05,edge:'#9eaaa4',deck:'#596f7a',joint:.61},
- market:{w:.94,edge:'#b0ad99',deck:'#6d7775',joint:.56},
+ boulevard:{w:1.48,edge:'#aaa899',deck:'#7b8387',rail:'brass',joint:.72},
+ court:{w:1.19,edge:'#969d93',deck:'#7f8783',joint:.63},
+ promenade:{w:1.05,edge:'#8e9e99',deck:'#607580',joint:.61},
+ market:{w:.94,edge:'#a8a48e',deck:'#7d8279',joint:.56},
  alley:{w:.80,edge:'#929a91',deck:'#637875',joint:.70},
  signal:{w:.83,edge:'#8a98a1',deck:'#526a7d',rail:'cyan',joint:.59},
  garden:{w:.88,edge:'#9ca79a',deck:'#6a7f79',joint:.72},
@@ -251,8 +298,8 @@ function paving(B,ang){
  ];
  for(const {p,x,z,yaw} of joins){
    const pad=clipCourt(p[0],p[1],x,z,yaw);
-   flatPoly(B,pad,'#a0a79a',.048);
-   flatPoly(B,outset(pad,.86,p),'#788685',.049);
+   flatPoly(B,pad,'#929b90',.048);
+   flatPoly(B,outset(pad,.90,p),'#7c8785',.049);
  }
  // Bronze-and-slate landing medallion. Its inner lines don't compete with
  // the true landing/project rings; they are just crafted civic paving.
@@ -488,9 +535,9 @@ function plantedGarden(mass,detail,x,z,s=1,variant=0){
  mass.cyl(.20*s,.20*s,.035*s,'bronze',x,.118*s+.03,z,8);
  detail.cyl(.035*s,.051*s,.78*s,'#655b53',x,.51*s,z,7);
  for(let k=0;k<3;k++){let a=(k*TAU/3)+variant*.37,l=.20*s;detail.beam([x,.60*s,z],[x+Math.sin(a)*l,.93*s,z+Math.cos(a)*l],.041*s,'#655b53',true)}
- const col=variant%2?'#52766d':'#638d80';
+ const col=variant%2?'#688263':'#82946c';
  detail.sphere(.36*s,col,x,.97*s,z,[.97,1.25,.88],1);
- for(let k=0;k<3;k++){let a=k*TAU/3+variant*.6;detail.sphere(.22*s,k===1?'#7f9980':'#547a70',x+Math.sin(a)*.25*s,.80*s,z+Math.cos(a)*.23*s,[1.1,.75,.95],0)}
+ for(let k=0;k<3;k++){let a=k*TAU/3+variant*.6;detail.sphere(.22*s,k===1?'#a0aa79':'#607d62',x+Math.sin(a)*.25*s,.80*s,z+Math.cos(a)*.23*s,[1.1,.75,.95],0)}
 }
 function parkDressing(legacy,mass,D,G,ang,cs){
  const rs=rng(1123),lines=paths(ang),centers=[],treeSites=[];
@@ -508,9 +555,9 @@ function parkDressing(legacy,mass,D,G,ang,cs){
  function bed(x,z,s,rot){
    const g=new THREE.CircleGeometry(.58*s,14);g.scale(1,.52,1);g.rotateX(-Math.PI/2);g.rotateY(rot);
    D.geo(g,'#556c5b',[x,.028,z]); 
-   for(let k=0;k<5;k++){let a=k*TAU/5+rot,l=.19+.12*(k%2);D.sphere((.13+rs()*.065)*s,k%3===0?'#88a68e':k%3===1?'#517c70':'#7b9780',x+Math.cos(a)*l*s,.14*s,z+Math.sin(a)*l*.62*s,[1.3,.62,1],0)}
+   for(let k=0;k<5;k++){let a=k*TAU/5+rot,l=.19+.12*(k%2);D.sphere((.13+rs()*.065)*s,k%3===0?'#9fa67a':k%3===1?'#59775b':'#7c936c',x+Math.cos(a)*l*s,.14*s,z+Math.sin(a)*l*.62*s,[1.3,.62,1],0)}
    // A few copper-bright flowers and rough stones at the bed's edge.
-   for(let k=0;k<5;k++){let a=k*TAU/5+rot+.5,xx=x+Math.cos(a)*.44*s,zz=z+Math.sin(a)*.25*s;D.sphere(.057*s,k%2?'sand':'edge',xx,.054,zz,[1.3,.45,1],0);D.beam([xx,.035,zz],[xx+.035,.19*s,zz+.018],.015,'leaf',true);D.sphere(.025*s,k%2?'warm':'#d6a66d',xx+.035,.19*s,zz+.018,[1.2,.60,1],0)}
+   for(let k=0;k<3;k++){let a=k*TAU/3+rot+.5,xx=x+Math.cos(a)*.44*s,zz=z+Math.sin(a)*.25*s;D.sphere(.057*s,k%2?'sand':'edge',xx,.054,zz,[1.3,.45,1],0);D.beam([xx,.035,zz],[xx+.035,.19*s,zz+.018],.015,'leaf',true);D.sphere(.025*s,k%2?'warm':'#d6a66d',xx+.035,.19*s,zz+.018,[1.2,.60,1],0)}
  }
  let extra=0;
  for(let k=0;k<280&&extra<14;k++){
@@ -547,8 +594,8 @@ function pavementJoints(parent,ang){
        const t=k/(Math.ceil(L/spacing)),x=a[0]+dx*t,z=a[1]+dz*t;
        if(t*L<.32||(1-t)*L<.32)continue;
        // The pavement itself stays one perfectly flat collision-free ribbon.
-       const g=new THREE.PlaneGeometry(Math.max(.35,deck-.09),.022);g.rotateX(-Math.PI/2);g.rotateY(yaw);
-       B.geo(g,'#4c5864',[x,.051,z]);
+       const g=new THREE.PlaneGeometry(Math.max(.35,deck-.09),.009);g.rotateX(-Math.PI/2);g.rotateY(yaw);
+       B.geo(g,'#66757a',[x,.051,z]);
        if(style.rail&&(segCursor+k)%3===0){const nx=dz/L,nz=-dx/L,o=deck*.37;for(const side of [-1,1]){
          G.box(.036,.008,.079,'#67a1a7',x+nx*side*o,.054,z+nz*side*o,yaw);
        }}
@@ -559,14 +606,14 @@ function pavementJoints(parent,ang){
 }
 
 function landingGarden(D){
- // Deliberately below .2 units: an ornamental border, not blocking props.
- const rr=rng(71822);
- for(const [x,z] of [[-1.48,6.36],[-1.72,5.99],[-.99,6.78],[1.24,6.66],[1.65,6.23]]){
-   const g=new THREE.CircleGeometry(.32,11);g.scale(1,.55,1);g.rotateX(-Math.PI/2);D.geo(g,'#607c6b',[x,.029,z]);
-   const pp=[],ix=[];for(let j=0;j<9;j++){const a=rr()*TAU,rad=.07+rr()*.14,x0=x+Math.cos(a)*rad,z0=z+Math.sin(a)*rad*.65,h=.09+rr()*.11,dx=Math.cos(a),dz=Math.sin(a),w=.029;const i=pp.length/3;
-     pp.push(x0-dz*w,.033,z0+dx*w,x0+dz*w,.033,z0-dx*w,x0+dx*.09,h+.035,z0+dz*.09,x0+dx*.04,.075,z0+dz*.04);ix.push(i,i+1,i+3,i,i+3,i+2,i+3,i+1,i+2);}
-   const blade=new THREE.BufferGeometry();blade.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));blade.setIndex(ix);blade.computeVertexNormals();D.geo(blade,'#8ba48a');
-   for(let j=0;j<3;j++){const a=rr()*TAU,rad=.09+rr()*.14,xx=x+Math.cos(a)*rad,zz=z+Math.sin(a)*rad*.6,h=.10+rr()*.07;D.beam([xx,.03,zz],[xx,h,zz],.012,'leaf',true);D.sphere(.023,j%2?'warm':'#c7d7ba',xx,h,zz,[1.2,.66,1.1],0);}
+ // Low civic planting pocket, designed to frame the arrival compass and
+ // visual axis without adding a collider or obstructing the bridge necks.
+ const r=rng(71822);
+ for(const [x,z,w,d,yaw] of [[-1.58,6.09,.64,.36,.25],[-1.06,6.69,.44,.29,-.31],[1.44,6.52,.59,.36,-.27]]){
+   const T={c:[x,z],yaw},L=local(D,T);
+   L.box(w,.05,d,'shade',0,.045,0);L.box(w*.97,.03,d*.94,'stone',0,.083,0);L.box(w*.84,.012,d*.76,'forest',0,.104,0);
+   for(let k=0;k<4;k++){const x0=(k-1.5)*w*.19,z0=(k%2-.5)*d*.29;L.sphere(.075+r()*.028,k%2?'#a4a97a':'#688564',x0,.14+r()*.04,z0,[1.08,.76,.86],0)}
+   for(let k=0;k<2;k++){const x0=(k-.5)*w*.42,z0=d*.21;L.cyl(.006,.008,.064,'leaf',x0,.14,z0,5);L.sphere(.025,k?'#ece2bb':'warm',x0,.18,z0,[1.22,.68,1.1],0)}
  }
 }
 
@@ -608,12 +655,29 @@ function farArchitecture(parent,trees=[]){
  const m=F.finish(parent);if(m)m.visible=false;
 }
 
+function civicSkyline(city){
+ if(!city)return;
+ city.traverse(o=>{
+   if(!o.isMesh||!o.geometry.attributes.color||o.material?.customProgramCacheKey?.()!=='wren-city-facade-v1')return;
+   // City facade meshes are merged by material; tint only their own copy of
+   // colour data. Imported screens, emitters, HQ moving refs are untouched.
+   const g=o.geometry.clone(),a=g.attributes.color,n=g.attributes.normal,p=g.attributes.position;
+   const v=new THREE.Color(),to=new THREE.Color(),metal=new THREE.Color('#888d9b'),warm=new THREE.Color('#b2a18d');
+   for(let i=0;i<a.count;i++){
+     v.setRGB(a.getX(i),a.getY(i),a.getZ(i));const l=.2126*v.r+.7152*v.g+.0722*v.b;
+     const baseMix=.09+Math.max(0,n?.getY(i)||0)*.045, tint=to.copy(metal).lerp(warm,Math.max(0,Math.sin(p.getX(i)*1.1+p.getZ(i)*.8))*.43);
+     v.multiplyScalar(1.06).lerp(tint,baseMix*(.72+Math.min(1,l*3)));a.setXYZ(i,v.r,v.g,v.b);
+   }
+   a.needsUpdate=true;o.geometry=g;
+ });
+}
+
 function build(legacyDress,ang=[],{phone=false}={}){
  signDefs.length=0;architecturalTexture();
  // Keep every live city screen, HQ crow and drone. Remove redundant old
  // central vegetation after the enlargement; near/far city objects retain
  // their existing references, animation and collision metadata.
- const u=legacyDress.userData,city=u.city;
+ const u=legacyDress.userData,city=u.city;civicSkyline(city);
  if(city)for(const c of [...legacyDress.children])if(c!==city&&c!==u.hqCrow&&c!==u.drone&&!c.userData.noCollide)legacyDress.remove(c);
  const mass=new Batch('DataSliceDetailMass'),pav=new Batch('DataSlicePaving',pavement(),true),details=[],G=new Batch('DataSliceDetailGlow',glow),park=new Batch('DataSliceDetailPark');
  paving(pav,ang);
@@ -635,10 +699,9 @@ function build(legacyDress,ang=[],{phone=false}={}){
  // calls. Real colliders sit in a single explicit local group, independent of
  // whichever decorative layers are hidden for map/off-island rendering.
  mass.finish(legacyDress);pav.finish(legacyDress);for(const D of details)D.finish(legacyDress);park.finish(legacyDress);G.finish(legacyDress);signage(legacyDress);pavementJoints(legacyDress,ang);farArchitecture(legacyDress,trees);
- // Keep the hand-painted repeat texture and actual bevels at phone size.
- // Avoid derivative-based normal perturbation from the same grayscale
- // map on every fragment; desktop retains the original material.
- if(phone)for(const m of [solid,pavementMat]){m.bumpMap=null;m.needsUpdate=true;}
+ // Keep authored atlas colours and actual bevels at phone size.
+ // Atlas albedo is the same across profiles: no normal/bump perturbation.
+ if(phone)for(const m of [solid,pavementMat]){m.bumpMap=null;m.needsUpdate=true;} // albedo only on both profiles; preserves phone shader budget
  const collider=new THREE.Group();collider.name='DataSliceColliders';collider.userData.colliders=cs;legacyDress.add(collider);
 }
 const views=Object.fromEntries([['fraud',.22],...precincts.map(p=>[p.id,pose(p).yaw])]);
