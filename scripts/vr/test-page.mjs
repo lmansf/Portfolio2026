@@ -1,0 +1,9 @@
+// The /vr page itself, as a headset browser and as a normal one. VR_TOOLS=... xvfb-run -a node scripts/vr/test-page.mjs
+import fs from 'fs'; import { setup, url, REPO } from './page-env.mjs';
+const head = process.argv[2] !== 'flat', body = fs.readFileSync(REPO + '/vr.html', 'utf8').split('<body>')[1].split('</body>')[0].replace(/<script[\s\S]*?<\/script>/g, '').replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
+const { W } = setup({ url: 'https://site.test/vr?debug', html: body, w: 1000, h: 700, nav: head ? { userAgent: 'Mozilla/5.0 (X11; Linux x86_64; Quest) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/25.4.0 Chrome/108.0.0.0 VR Safari/537.36', xr: { isSessionSupported: async () => true, requestSession: async () => { throw new Error('test refusal'); }, addEventListener() {} } } : {} });
+await import(url('assets/world/vr/page.js')); await new Promise(r => setTimeout(r, 300)); const $ = i => document.getElementById(i); let bad = 0; const ok = (n, v) => { console.log(v ? 'ok  ' : 'FAIL', n); if (!v) bad++; };
+ok('loads', !!window.__walk); console.log('    ', $('say').textContent, '|', $('info').textContent); ok('Enter VR shows only in a headset', $('vr').hidden === !head); ok('screen walk ready', !$('flat').disabled);
+if (head) { $('vr').click(); await new Promise(r => setTimeout(r, 200)); ok('a refusal is explained and can be retried', /test refusal/.test($('say').textContent) && !$('vr').disabled); }
+$('flat').click(); ok('menu closes', $('start').hidden && !$('bar').hidden); const w = window.__walk, p = w.head.clone(); dispatchEvent(new W.KeyboardEvent('keydown', { code: 'KeyW', bubbles: true })); await new Promise(r => setTimeout(r, 1200)); dispatchEvent(new W.KeyboardEvent('keyup', { code: 'KeyW' })); ok('W walks forward', w.head.distanceTo(p) > .5);
+$('next').click(); await new Promise(r => setTimeout(r, 1500)); ok('Next project opens the first board', w.S.open && w.S.open.id === w.stops[0].id); process.exit(bad ? 1 : 0);

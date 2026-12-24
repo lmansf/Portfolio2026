@@ -199,6 +199,16 @@ in step with the résumé's facts and the site rules above. Keep the world
 static under `prefers-reduced-motion`, and keep `/world` in `notfound.js`'s
 `SITE_PAGES`.
 
+The VR walk (`/vr`, `vr.html`, `assets/world/vr/`) lets you walk the islands in
+first person in a headset (WebXR) or on a screen. It never runs the world's code:
+it draws a light, pre-lit copy that `scripts/vr/bake.mjs` makes from the 3D world
+(`island.bin.gz`, `island.json`, `*.webp`, all generated), so rerun the bake after
+the islands or their project copy change. `vr.js`, `page.js` and `gate.js` are
+served as written (no `.min`); `gate.js` adds the VR link on `/world` in headset
+browsers only. Keep it inside the first Quest's budget (both eyes: 150 draw
+calls, 350k triangles; `?stats` shows them) and check with `scripts/vr/test.mjs`,
+which plays through it in Meta's emulated first Quest. See `scripts/vr/README.md`.
+
 ## Validate portfolio PRs through the `no-mistakes` gate
 
 Before opening a pull request for this portfolio, validate the change with the

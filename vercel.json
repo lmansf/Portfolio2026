@@ -13,7 +13,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
     },
     {
-      "source": "/(projects|owl-park|live|status|catalog|world)",
+      "source": "/(projects|owl-park|live|status|catalog|world|vr)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
     },
     {
@@ -56,6 +56,7 @@
     { "source": "/live", "destination": "/live.html" },
     { "source": "/status", "destination": "/status.html" },
     { "source": "/catalog", "destination": "/catalog.html" },
-    { "source": "/world", "destination": "/world.html" }
+    { "source": "/world", "destination": "/world.html" },
+    { "source": "/vr", "destination": "/vr.html" }
   ]
 }

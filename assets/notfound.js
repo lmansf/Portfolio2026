@@ -34,6 +34,7 @@ export const SITE_PAGES = [
     ['Data run status', '/status'],
     ['Data catalog', '/catalog'],
     ['3D world', '/world'],
+    ['3D world in VR', '/vr'],
     ['Résumé', '/resume']
 ];
 const PAGE_PATHS = new Set(SITE_PAGES.map(([, path]) => path));
