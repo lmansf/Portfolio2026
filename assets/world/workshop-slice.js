@@ -475,18 +475,32 @@ function landscaping(dress,angles){
  }
  const g=new THREE.Group();g.name='WorkshopTerracedWindbreak';g.userData.colliders=out;dress.add(g);s.parts.push(...d.parts);d.parts=[];s.finish(g);
 }
+// Tiny blossoms formerly consisted of several opaque icospheres each.
+// A scalloped double-sided open bloom and short stem read the same at the
+// visitor camera, with 16 triangles instead of a stack of hidden volume.
+function bloom(B,x,y,z,r,col){
+ const P=[],N=12;
+ for(let i=0;i<N;i++){const a=i*6.283/N,b=(i+1)*6.283/N,rr=i%2?r*.62:r,ss=(i+1)%2?r*.62:r;
+  P.push(x,y-.015,z,x+Math.cos(b)*ss,y,z+Math.sin(b)*ss,x+Math.cos(a)*rr,y,z+Math.sin(a)*rr);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();B.add(g,col);
+ // Four triangles, rounded diamond stamens set on the petal center.
+ const h=.009,d=r*.25,tip=[x,y+h,z],points=[[x-d,y,z],[x,y,z-d],[x+d,y,z],[x,y,z+d]],A=[];
+ for(let i=0;i<4;i++)A.push(...tip,...points[i],...points[(i+1)%4]);
+ const core=new THREE.BufferGeometry();core.setAttribute('position',new THREE.Float32BufferAttribute(A,3));core.computeVertexNormals();B.add(core,'cream');
+}
 function gardenBeds(dress,angles){
  const clear=clearings(angles),rng=seeded(11821),west=new Batch('WorkshopSliceDetailWestBeds'),east=new Batch('WorkshopSliceDetailEastBeds');
  const points=[[-4.6,2.3],[-3.65,1.25],[-2.9,2.0],[-2.1,.3],[-3.5,-.4],[-2.7,-1.65],[-1.2,-2.2],[.15,-2.0],[1.85,-1.95],[2.92,-.9],[3.2,.25],[1.78,.82],[.22,3.06],[2.95,3.82],[-1.25,5.0],[1.2,5.12],[-4.4,-3.57],[-5.65,-1.33],[5.15,1.58]];
  for(const [X,Z] of points){const B=X<0?west:east;if(Math.hypot(X,Z)>R*shape(Math.atan2(Z,X))*.88)continue;
   for(let i=0;i<19;i++){const a=rng()*Math.PI*2,r=.28+rng()*.38,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(clear.some(([x0,z0,r0])=>Math.hypot(x-x0,z-z0)<r0+.06))continue;
    const shade=['#829b4e','#adc372','#98ae68','#628551'][i%4],h=.10+rng()*.19;
+   const show=i%4!==3&&!frontBeds.some(b=>Math.hypot((x-b.p[0])/b.rx,(z-b.p[1])/b.rz)<.92);
    // Each grass fan is a tapered bent ribbon cluster, not a tall obstruction.
    for(let k=0;k<3;k++){const a=k*2.09+rng()*.4,dx=Math.cos(a),dz=Math.sin(a),wx=dz*.036,wz=-dx*.036;
-    const p=[[x-wx,.035,z-wz],[x+wx,.035,z+wz],[x+dx*h*.23+wx*.65,.035+h*.55,z+dz*h*.23+wz*.65],[x+dx*h*.23-wx*.65,.035+h*.55,z+dz*h*.23-wz*.65],[x+dx*h*.65,.035+h,z+dz*h*.65]];
+    if(!show)continue;const p=[[x-wx,.035,z-wz],[x+wx,.035,z+wz],[x+dx*h*.23+wx*.65,.035+h*.55,z+dz*h*.23+wz*.65],[x+dx*h*.23-wx*.65,.035+h*.55,z+dz*h*.23-wz*.65],[x+dx*h*.65,.035+h,z+dz*h*.65]];
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,1,2,0,2,3,3,2,4].flatMap(j=>p[j]),3));g.computeVertexNormals();B.add(g,shade);
    }
-   if(i%5===0){B.beam([x,.03,z],[x+.022,.30,z+.01],.012,'green',true);for(let k=0;k<4;k++){const q=k*Math.PI*.5;B.sphere(.033,i%2?'#e6b86c':'#d79b65',x+.022+.031*Math.cos(q),.305,z+.01+.031*Math.sin(q),[1,.48,1]);}B.sphere(.023,'cream',x+.022,.311,z+.01,[1,.5,1]);}
+   if(show&&i%5===0){B.box(.011,.27,.011,'green',x,.165,z);bloom(B,x,.305,z,.064,i%2?'#e6b86c':'#d79b65');}
   }
  }
  // Broad layered leaves, little flowering drifts and broken low stone edges
@@ -499,12 +513,13 @@ function gardenBeds(dress,angles){
    const H=.12+rng()*.17;
    for(let k=0;k<4;k++){
     const th=k*6.283/4+rng()*.5,dx=Math.cos(th),dz=Math.sin(th),w=.065+rng()*.025,L=.20+rng()*.10;
+    if(k===3&&i%5!==0)continue;
     // A gently rounded leaf outline with a folded middle spine rather than
     // high-contrast diamonds. Each broad plant has four layered leaves.
     const P=[[x,.035,z],[x+dx*L*.35-dz*w*.78,.035+H*.48,z+dz*L*.35+dx*w*.78],[x+dx*L*.75-dz*w*.46,.035+H*.40,z+dz*L*.75+dx*w*.46],[x+dx*L,.035+H*.22,z+dz*L],[x+dx*L*.75+dz*w*.46,.035+H*.40,z+dz*L*.75-dx*w*.46],[x+dx*L*.35+dz*w*.78,.035+H*.48,z+dz*L*.35-dx*w*.78],[x+dx*L*.47,.035+H*.65,z+dz*L*.47]];
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6].flatMap(j=>P[j]),3));g.computeVertexNormals();B.add(g,palette[i%4]);
    }
-   if(i%4===0){const h=H+.10,c=bed.accent==='amber'?'#dea75c':'#e9d6a0';B.beam([x,.035,z],[x+.02,h,z-.015],.012,'green',true).sphere(.052,c,x+.02,h,z-.015,[1,.66,1],0).sphere(.022,'cream',x+.02,h+.03,z-.015,[1,.55,1],0);}
+   if(i%4===0){const h=H+.10,c=bed.accent==='amber'?'#dea75c':'#e9d6a0';B.box(.012,h-.035,.012,'green',x,(h+.035)*.5,z);bloom(B,x,h,z,.058,c);}
   }
   // Irregular edge-stones: a short broken arc, never a ring of identical props.
   for(let j=0;j<7;j++){const a=.35+j*.44,x=X+Math.cos(a)*bed.rx,z=Z+Math.sin(a)*bed.rz;if(clear.some(([cx,cz,cr])=>Math.hypot(x-cx,z-cz)<cr+.10))continue;const rr=.10+rng()*.07;B.sphere(rr,['stone','#9b9a79','#a9a282'][j%3],x,.065,z,[1.2,.53,.85],0);}
@@ -631,7 +646,7 @@ function farArt(dress,groups,angles){
   const [x,z]=spec.p,{h,type}=spec,birch=type==='birch',c=type==='beech'?['#8b804c','#b5a268']:['#718d52','#a3b66e'];
   b.cyl(birch?.065:.09,birch?.105:.17,h*.67,birch?'#b9ab8c':'wood',x,h*.335,z,6);
   const r=birch?.31:.44;
-  b.sphere(r,c[0],x-.21,h*.74,z+.09,[1,.80,1],0).sphere(r,c[0],x+.25,h*.79,z-.13,[1,.80,1],0).sphere(r*.88,c[1],x,h*.95,z+.05,[1,.78,1],0);
+  b.sphere(r*1.18,c[0],x-.10,h*.76,z+.02,[1.18,.75,1],0).sphere(r*.88,c[1],x+.10,h*.95,z-.05,[1,.78,1],0);
  }
  const far=new THREE.Group();far.name='WorkshopFarGroup';far.userData.noCollide=true;dress.add(far);b.finish(far);
 }
