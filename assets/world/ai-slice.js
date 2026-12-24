@@ -4,6 +4,7 @@
 // suppressed off-island by the shared AiSliceDetail layer.
 import { THREE } from './kit.js';
 import { paintLit } from './models.js';
+import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 const radius = 7.1;
@@ -394,10 +395,31 @@ function quarry(){
  postLamp(b,-.80,.54,.62);postLamp(b,.80,.54,.62);
  return b.finish([[0,0,1.01]]);
 }
+// Original concept-first Knowledge Beacon: actual high-source sculpt,
+// purpose-built game topology, one painted atlas and one vertex-colored
+// prism group. Preserve the old station as a load-failure fallback.
+let beaconArt=null;
+if (!/[?&]nomodels\b/.test(location.search)) {
+ try {
+  const glb=await gltfLoader().loadAsync(new URL('./models/knowledge-beacon.glb',import.meta.url).href);
+  const solid=glb.scene.getObjectByName('BeaconOpaque'),lens=glb.scene.getObjectByName('BeaconGlow');
+  if(!solid?.isMesh||!lens?.isMesh||!lens.geometry.attributes.color)throw new Error('Missing beacon meshes');
+  solid.material.side=THREE.FrontSide;solid.material.metalness=0;solid.material.roughness=.87;
+  solid.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .24;');};
+  solid.material.customProgramCacheKey=()=> 'knowledgeBeaconPaintedFill';
+  solid.castShadow=false;solid.receiveShadow=true;solid.userData.noCollide=true;
+  solid.name='AiSliceKnowledgeBeaconArt';
+  const ge=lens.geometry.index?lens.geometry.toNonIndexed():lens.geometry.clone();
+  for(const k of Object.keys(ge.attributes))if(!['position','normal','uv','color'].includes(k))ge.deleteAttribute(k);
+  const prism=new THREE.Mesh(ge,emission);prism.name='AiSliceDetailBeaconlight';prism.userData.noCollide=true;prism.castShadow=false;
+  beaconArt={solid,prism};
+ } catch(e) { console.warn('Knowledge Beacon unavailable; preserving original landmark',e); }
+}
 // LIGHTHOUSE: tapered segmented stone tower with luminous prismatic gallery,
 // elegant copper collar and fins. Unlike the data-city spires, an unmistakable
 // cream lighthouse with open lantern and reading desk at a broad overlook.
 function light(){
+ if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=[[0,-.25,.63],[0,.52,.44]];g.add(beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
  const b=new Batch('AiKnowledgeBeacon');pedestal(b,1.96,1.67);
  b.cy(.60,.66,.22,'stone',0,.335,-.25,12).cy(.49,.55,.10,'bronze',0,.49,-.25,12);
  b.cy(.29,.47,1.92,'ivory',0,1.50,-.25,12);
