@@ -627,13 +627,13 @@ export async function init(root) {
             if(m.instanceColor){m.getColorAt(at,color);m.setColorAt(j,color);}}m.count=nn;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
           m.name='ArchipelagoDetail'+m.name;
       }});
-      const grass=withTwilightSeed(8871+i*718,()=>grassField(def.r*.9,Math.floor(def.r*23),base.userData.grassAvoid,0,def.r,.37,.16));
-      grass.name='ArchipelagoDetailGrass';grass.userData.grass=true;
-      if(grass.material){grass.material=grass.material.clone();grass.material.color.set(def.id==='workshop'?'#b3bc7e':def.id==='about'?'#bfcdaa':'#85997b');grass.material.emissive.set('#2f3929');grass.material.emissiveIntensity=.12;}
-      if(def.id==='data'||def.id==='ai')grass.count=0;
+      // These expanded islands already carry authored sculpted vegetation.
+      // Do not allocate the legacy crossed alpha-card interior lawn: at phone
+      // size the cloned cards appeared as black X-shaped debris.
+
       slice.build(g,angles,{phone});
       g.traverse(o=>{if(prefixed(o,SLICE_FAR,g))o.userData.noCollide=true;});
-      grp.add(base,grass,g);grp.userData.perch.set(slice.perch[0],0,slice.perch[1]);grp.userData.slice=slice;
+      grp.add(base,g);grp.userData.perch.set(slice.perch[0],0,slice.perch[1]);grp.userData.slice=slice;
       if(coveredBoot)await breathe();
     }
   }
@@ -646,7 +646,7 @@ export async function init(root) {
     const dir=new THREE.Vector2(def.pos[0]-workshopDef.pos[0],def.pos[2]-workshopDef.pos[2]).normalize();
     const gap=ARCHIPELAGO?18.8:LAYOUT2?16.4:14.4;
     def.r=OAK_RADIUS;def.pos=[workshopDef.pos[0]+dir.x*gap,def.pos[1],workshopDef.pos[2]+dir.y*gap];grp.position.set(...def.pos);oakExpanded=true;
-    const entranceAngle=Math.atan2(-dir.y,-dir.x);
+    const entranceAngle=Math.atan2(-dir.y,-dir.x);def._paths=oakPaths(entranceAngle);def._angles=[entranceAngle];
     for(const c of [...dress.children])if(c!==hero)dress.remove(c);
     for(const c of [...grp.children])grp.remove(c);
     const clear=oakClearings(entranceAngle);
@@ -1091,7 +1091,7 @@ export async function init(root) {
     if (!on) { for (const [o, m] of mapHid) if (o.layers.mask === 1 << 30) o.layers.mask = m; mapHid = null; return; } // skip any the oak-interior switch moved meanwhile
     mapHid = []; scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible) return;
       if (ARCHIPELAGO && (SLICE_DETAILS.test(o.name)||/^ArchipelagoDetail/.test(o.name))) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
-      if (OAK_SLICE && /^(OakTrailStones|OakTrailFurniture|OakTrailSign|OakPavingInlays|OakWayfindingPlaque|OakBridgeGateGlow|OakBridgeGateFoliage|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/.test(o.name)) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
+      if (OAK_SLICE && /^(OakTrailStones|OakTrailFurniture|OakTrailSign|OakTrailBoardwalk|OakPavingInlays|OakWayfindingPlaque|OakBridgeGateGlow|OakBridgeGateFoliage|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/.test(o.name)) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
       if (o.isInstancedMesh) { if (o.userData.grass && dist > 18) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } return; }
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < (phone || LAYOUT2 ? .22 : .15)) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
@@ -1378,7 +1378,7 @@ export async function init(root) {
     setSub(dataIdx, /^(CityDrone|CityMotes|CityConduit|CityConduitNode|CityFloorRing|CityFloorRingOuter|CityKerb|CityKerbInlay|Crow(Wing|Static))/);
     setSub(aiIdx, /^(AiAgentDrone|AiSwarmScout|AiMotes|AiFactoryScreen|AiLearningScreen|AiLighthouseScreen|AiQuackScreen|AiQuackGlow|AiCoreHalo|AiLighthouseHalo|CredBoardCert\d|PosCorner(Screen|ReaderScreen)|EsportsCorner.*Screen|CityFloorRing|CityFloorRingOuter)/);
     setSub(aboutIdx, /^(CredBoardCert\d|PosCorner(Led\d|Screen|ReaderScreen)|EsportsCorner.*Screen|ZooGate(Globe.*Halo|Spinner)|PostboxFlag|NestBox|PathStones)/);
-    if(OAK_SLICE)setSub(oakIdx,/^(OakWayfindingPlaque|OakTrailStones|OakTrailFurnitureGlow|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/);
+    if(OAK_SLICE)setSub(oakIdx,/^(OakWayfindingPlaque|OakTrailStones|OakTrailFurnitureGlow|OakTrailBoardwalk|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/);
     if(ARCHIPELAGO)for(const g of isles){
       const d=g.userData.def;if(!d._slice)continue;
       const near=mode==='walk'&&cur===g.userData.i;
@@ -2288,7 +2288,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d._slice?.perch,shape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;

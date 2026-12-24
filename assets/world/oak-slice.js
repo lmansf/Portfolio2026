@@ -1,4 +1,4 @@
-// Hollow Oak vertical slice: authored walkable woodland loop. All additions
+// Hollow Oak vertical slice: branching natural woodland trails. All additions
 // are local to this island; the same route data drives paths, clearings and navigation.
 import { THREE } from './kit.js';
 import { paintLit, coolShadow } from './models.js';
@@ -7,7 +7,17 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 export const OAK_RADIUS = 8.3;
 export const OAK_PERCH = [-4.18, 4.05];
 export const OAK_SPOTS = {'owl-park':[-4.58,-2.38],'crow-game':[2.45,-4.20],'patch-board':[4.85,1.14]};
-export const OAK_LOOP = [[-5.68,3.55],[-4.18,4.05],[-3.12,4.62],[-.72,4.20],[1.62,4.55],[3.62,3.64],[4.85,1.14],[4.74,-1.48],[3.96,-3.36],[2.45,-4.20],[.32,-4.82],[-2.16,-3.92],[-4.58,-2.38],[-5.24,-.15],[-5.88,1.60]];
+// A rooted trail tree rather than a perimeter race track. Every spur is a
+// different walk to a distinct clearing; only the bridge approach is broad.
+const OAK_TRAILS = [
+ {kind:'spine',width:1.24,points:[[-5.68,3.55],OAK_PERCH,[-3.62,3.73],[-2.64,3.83],[-1.50,3.63],[-.65,2.88],[0,2.45],[0,1.56]]},
+ {kind:'sanctuary',width:.80,points:[OAK_PERCH,[-4.80,3.13],[-4.80,1.65],[-4.52,.18],[-4.46,-1.18],OAK_SPOTS['owl-park']]},
+ {kind:'watchpost',width:.97,points:[[0,2.45],[1.17,2.64],[2.34,2.98],[3.61,2.66],OAK_SPOTS['patch-board']]},
+ {kind:'ravine',width:.82,points:[[1.17,2.64],[1.92,1.65],[2.13,.88],[2.14,-.25],[1.99,-1.28],[1.72,-2.25],[1.72,-3.35],OAK_SPOTS['crow-game']]}
+];
+// Legacy comparison route nodes still use this export: these are now all
+// intersection/end points, not a closed polygon.
+export const OAK_LOOP = OAK_TRAILS.flatMap(p=>p.points);
 const STATIONS = [
  {id:'owl-park', pos:[-5.40,-3.47], face:.72, title:'OWL PARK', subtitle:'THE SANCTUARY', radius:1.23, scale:1.42},
  {id:'crow-game', pos:[2.53,-5.93], face:.05, title:'CROW GAME', subtitle:'THE UNDERPASS', radius:1.28, scale:1.50},
@@ -20,8 +30,8 @@ export function oakShape(a){return 1+.10*Math.cos(2*(a+.58))+.072*Math.cos(3*(a-
 export const OAK_BAKE_R = 10.1;
 export function oakEntrance(angle){const R=OAK_RADIUS*oakShape(angle); return [Math.cos(angle)*R*.93,Math.sin(angle)*R*.93];}
 export function oakPaths(angle){
- const end=oakEntrance(angle), path=[end,[-5.68,3.55]], ring=OAK_LOOP.concat([OAK_LOOP[0]]);
- return [path,ring,[[0,1.56],[0,2.45],[-.7,4.20]],...STATIONS.map(s=>[OAK_SPOTS[s.id],[s.pos[0]+Math.sin(s.face)*s.radius,s.pos[1]+Math.cos(s.face)*s.radius]])];
+ const end=oakEntrance(angle),path=[end,OAK_TRAILS[0].points[0]];
+ return [path,...OAK_TRAILS.map(t=>t.points)];
 }
 export function oakClearings(angle){const out=[[0,-.2,1.65],...STATIONS.map(s=>[...s.pos,s.radius+.12]),[...OAK_PERCH,.48],[2.58,5.65,1.7]];for(const line of oakPaths(angle))for(let i=1;i<line.length;i++){const [a,b]=[line[i-1],line[i]],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.22);for(let j=0;j<=n;j++){let k=j/n;out.push([a[0]*(1-k)+b[0]*k,a[1]*(1-k)+b[1]*k,.83]);}}return out;}
 
@@ -202,8 +212,9 @@ function patchBoard(){const b=new Batch('OakWatchpost');
  stoneBox(b,.66,.08,.34,'#859c8c',0,.235,.34);fern(b,-.50,.25,.46,812);fern(b,.50,.25,.46,813);lantern(b,-.55,.59,.27,.76);
  const g=b.finish([[0,-.15,.60],[0,.42,.36]]);plaque(g,'PATCH BOARD','WATCH BEACON',0,.39,.36,.68,.18);return g;
 }
-function trailRibbon(points,closed=false,width=1.08){const pp=points.map(([x,z])=>new THREE.Vector3(x,.034,z)),curve=new THREE.CatmullRomCurve3(pp,closed,'centripetal'),n=Math.max(12,Math.ceil(curve.getLength()/.18)),pos=[],norm=[],colors=[],idx=[],c0=new THREE.Color('#8f805d'),c1=new THREE.Color('#c9b68b'),c2=new THREE.Color('#8b9a6a'),v=new THREE.Vector3(),t=new THREE.Vector3(),side=new THREE.Vector3(),c=new THREE.Color();
- for(let i=0;i<=n;i++){let u=i/n;curve.getPoint(u,v);curve.getTangent(u,t);side.set(-t.z,0,t.x).normalize();let w=width*(.5+.04*Math.sin(i*.7));for(const [j,f] of [-1,-.72,0,.72,1].entries()){let p=v.clone().addScaledVector(side,w*f);pos.push(p.x,p.y+(1-Math.abs(f))*.004,p.z);norm.push(0,1,0);c.copy(Math.abs(f)>.9?c2:c0).lerp(c1,(1-Math.abs(f))*.45+Math.sin(i*1.8+j*1.2)*.06);colors.push(c.r,c.g,c.b);}if(i<n)for(let j=0;j<4;j++){let k=i*5+j;idx.push(k,k+1,k+5,k+1,k+6,k+5);}}
+function trailRibbon(points,closed=false,width=1.08,kind=0){const pp=points.map(([x,z])=>new THREE.Vector3(x,.034,z)),curve=new THREE.CatmullRomCurve3(pp,closed,'centripetal'),n=Math.max(12,Math.ceil(curve.getLength()/.18)),pos=[],norm=[],colors=[],idx=[],c0=new THREE.Color('#8f805d'),c1=new THREE.Color('#c9b68b'),c2=new THREE.Color('#8b9a6a'),v=new THREE.Vector3(),t=new THREE.Vector3(),side=new THREE.Vector3(),c=new THREE.Color();
+ for(let i=0;i<=n;i++){let u=i/n;curve.getPoint(u,v);curve.getTangent(u,t);side.set(-t.z,0,t.x).normalize();let w=width*(.5+.055*Math.sin(i*.52+kind)+.028*Math.sin(i*1.27));if(kind>=2)w*=.82+.18*Math.sin(Math.PI*u)**.55;for(const [j,f] of [-1,-.72,0,.72,1].entries()){let p=v.clone().addScaledVector(side,w*f);// Tiny deterministic vertical priority prevents overlapping branch joints from z-fighting.
+ pos.push(p.x,p.y+kind*.0011,p.z);norm.push(0,1,0);c.copy(Math.abs(f)>.9?c2:c0).lerp(c1,(1-Math.abs(f))*.45+Math.sin(i*1.8+j*1.2)*.06);colors.push(c.r,c.g,c.b);}if(i<n)for(let j=0;j<4;j++){let k=i*5+j;idx.push(k,k+1,k+5,k+1,k+6,k+5);}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);return g;}
 // ELDERWOOD / cinematic art. Branches are physically tapered, foliage crowns
 // are asymmetrical scalloped hulls with individual leaf-lobe silhouettes. No
@@ -368,8 +379,19 @@ function pond(){const b=new Batch('OakPool');b.cyl(.89,.94,.055,'soil',0,.035,0,
  for(const a of [-.6,.3,1.3,2.4]){const x=Math.cos(a)*.81,z=Math.sin(a)*.81;for(let i=0;i<4;i++){let r=.035*i,h=.22+b.r()*.23;b.beam([x+r,.07,z],[x+r*.55,.07+h,z+.045],.018,'leaf',true);b.sphere(.025,'rust',x+r*.55,.07+h,z+.045,[.6,1.6,.6],0);}}
  // A small stone basin is an ecological vignette, not an obstructed shortcut.
  const high=b.finish([[0,0,.90]]),low=new Batch('OakPoolLOD');low.cyl(.89,.93,.06,'slate',0,.045,0,12).cyl(.72,.73,.023,'teal',0,.088,0,12);for(let i=0;i<10;i++){let a=i/10*6.28;low.sphere(.14,'stone',Math.sin(a)*.78,.08,Math.cos(a)*.78,[1,.45,.8],0);}const g=lodGroup(high,low.finish(),11.0);g.position.set(2.58,0,5.65);g.scale.setScalar(1.55);return g;}
-function cobbles(angle){const b=new Batch('OakPavingInlays'),r=rng(2821);for(const line of oakPaths(angle)){const pts=line.map(p=>new THREE.Vector3(p[0],.037,p[1]));const curve=new THREE.CatmullRomCurve3(pts,line.length>8,'centripetal');const L=curve.getLength(),n=Math.floor(L/.52);for(let i=0;i<n;i++){if(i>2 && i<n-3 && i%9>1)continue;let t=(i+.5)/n,v=curve.getPoint(t),d=curve.getTangent(t),yaw=Math.atan2(d.x,d.z);for(const j of [-1,0,1]){let x=v.x+j*.20*d.z,z=v.z-j*.20*d.x;let s=.14+r()*.045;b.cyl(s,s+.01,.018,['#778279','#858878','#9e9c85'][Math.floor(r()*3)],x,.044,z,5,0,yaw+r()*.4);}}}const g=b.finish();g.userData.noCollide=true;return g;}
-function signsNearArrival(){const b=new Batch('OakTrailSign');timbPost(b,0,0,.97);b.box(.65,.125,.03,'wood',0,.82,0);b.box(.54,.11,.03,'gold',-.04,.62,0);const g=b.finish([[0,0,.10]]);g.position.set(-2.9,0,4.0);g.rotation.y=-.45;plaque(g,'↖ OWL PARK','CROW & PATCH ↗',0,.89,.025,.78,.24);return g;}
+function cobbles(angle){const b=new Batch('OakPavingInlays'),r=rng(2821);for(const line of oakPaths(angle)){const pts=line.map(p=>new THREE.Vector3(p[0],.037,p[1]));const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal');const L=curve.getLength(),n=Math.floor(L/.52);for(let i=0;i<n;i++){if(i>2 && i<n-3 && i%9>1)continue;let t=(i+.5)/n,v=curve.getPoint(t),d=curve.getTangent(t),yaw=Math.atan2(d.x,d.z);for(const j of [-1,0,1]){let x=v.x+j*.20*d.z,z=v.z-j*.20*d.x;let s=.14+r()*.045;b.cyl(s,s+.01,.018,['#778279','#858878','#9e9c85'][Math.floor(r()*3)],x,.044,z,5,0,yaw+r()*.4);}}}const g=b.finish();g.userData.noCollide=true;return g;}
+function signsNearArrival(){const b=new Batch('OakTrailSign');for(const [x,z,yaw,title,sub] of [[-4.95,4.40,.2,'↙ OWL PARK','THE SANCTUARY'],[-2.96,4.42,-.45,'↑ HOLLOW','THE GRAND OAK'],[.88,3.15,.2,'↙ CROW GAME','PATCH BOARD ↗']]){timbPost(b,x,z,.97);b.box(.65,.125,.03,'wood',x,.79,z,0,yaw);b.box(.54,.11,.03,'gold',x-.04,.62,z,0,yaw);plaque(b.g,title,sub,x,.875,z+.04,.78,.24,yaw);}return b.finish([[-4.95,4.40,.10],[-2.96,4.42,.10],[.88,3.15,.10]]);}
+// The Crow trail narrows to a short timber plank crossing over a mossy
+// rain-cut channel. Low painted water and solid boards, no reflection pass
+// or change of the actual walkable terrain height. A dead-end woodland
+// destination, not another loop around the island's rim.
+function ravineCrossing(){const b=new Batch('OakTrailBoardwalk'),r=b.r;
+ const pts=[[-.02,-2.94],[.64,-2.80],[1.21,-2.91],[1.72,-2.83],[2.22,-2.76],[2.70,-2.52]],L=pts.length;
+ for(let i=0;i<L-1;i++){const a=pts[i],c=pts[i+1],dx=c[0]-a[0],dz=c[1]-a[1],len=Math.hypot(dx,dz),rot=Math.atan2(dx,dz),x=(a[0]+c[0])*.5,z=(a[1]+c[1])*.5;b.box(.34,.012,len+.09,'#4a8e83',x,.030,z,0,rot);for(let m=-1;m<=1;m+=2){const xx=x+m*dz/len*.24,zz=z-m*dx/len*.24;if(Math.abs(xx-1.72)>.57){b.sphere(.12+r()*.05,'slate',xx,.065,zz,[1.2,.55,1],0);if(i%2===0)fern(b,xx,zz,.43,491+i*33+m);}}}
+ for(let j=0;j<7;j++){const z=-2.83+(j-3)*.12;b.box(.82,.037,.108,j%2?'lightwood':'wood',1.72,.058,z,0,.022*Math.sin(j));}
+ for(const x of [1.34,2.10])b.box(.065,.048,.94,'darkwood',x,.059,-2.83);
+ const g=b.finish();g.userData.noCollide=true;return g;
+}
 // Hand-carved tree archive treatment: tapered roots and bracket fungi are
 // low-poly silhouette accents, never replace or obstruct the walkable hollow.
 function treeArchive(){const b=new Batch('OakArchiveDetail');const cs=[];
@@ -386,7 +408,7 @@ function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);b.cyl(.82,.88,.14,'
 function lodGroup(high,low,dist){const g=new THREE.LOD();g.name=high.name+'LOD';g.userData.colliders=high.userData.colliders;g.addLevel(high,0);g.addLevel(low,dist,.12);return g;}
 export function buildOakSlice(angle){const group=new THREE.Group();group.name='OakVerticalSlice';
  // Paths are opaque authored surfaces, not high-overdraw alpha ribbons; one batch.
- const lines=oakPaths(angle),geos=lines.map((l,i)=>trailRibbon(i===1?OAK_LOOP:l,i===1,i===0?1.23:i===1?1.16:.92));const pgeo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const path=new THREE.Mesh(pgeo,solidMat);path.name='OakPromenade';path.userData.noCollide=true;path.userData.ground=true;const paving=cobbles(angle),archive=treeArchive();group.add(path,pond(),signsNearArrival(),archive);
+ const lines=oakPaths(angle),geos=lines.map((l,i)=>trailRibbon(l,false,i===0?1.30:(OAK_TRAILS[i-1]?.width??.64),i));const pgeo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const path=new THREE.Mesh(pgeo,solidMat);path.name='OakPromenade';path.userData.noCollide=true;path.userData.ground=true;const paving=cobbles(angle),archive=treeArchive();group.add(path,pond(),signsNearArrival(),archive,ravineCrossing());
  const sets=[owlPark(),crowGame(),patchBoard()];sets.forEach((high,i)=>{const s=STATIONS[i],g=lodGroup(high,lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);});group.add(entrance(angle));
  // Authored landscape pockets at the periphery. Explicit groups and collision
  // proxies let the camera cull each pocket; no collision along the trails.
@@ -397,9 +419,9 @@ export function buildOakSlice(angle){const group=new THREE.Group();group.name='O
  group.add(gardenRuins(),crowGorge(),watchCliffs(),elderHedges());
  // Storytelling detail: benches and mileposts with restrained lantern pools.
  const furnishings=new Batch('OakTrailFurniture');for(const [x,z,ry] of [[-3.03,5.33,0],[-.04,-5.54,Math.PI],[3.55,4.72,-.8]]){for(const s of [-1,1])furnishings.box(.07,.25,.09,'slate',x+s*.23,.125,z);furnishings.box(.60,.055,.22,'lightwood',x,.27,z,0,ry);furnishings.box(.58,.20,.05,'wood',x,.39,z-.10,0,ry);}
- for(const [x,z] of [[-5.54,3.01],[-4.92,-1.42],[-3.72,-3.55],[1.75,-4.78],[4.25,-2.05],[4.97,2.11],[1.08,3.97],[-1.22,3.57],[.71,1.84]]){furnishings.cyl(.035,.055,.72,'darkwood',x,.37,z,8);furnishings.box(.13,.06,.13,'gold',x,.07,z);lantern(furnishings,x,.82,z,.75);}
- const fg=furnishings.finish([[-3.03,5.33,.30],[-.04,-5.54,.30],[3.55,4.72,.30],[-5.54,3.01,.06],[-4.92,-1.42,.06],[-3.72,-3.55,.06],[1.75,-4.78,.06],[4.25,-2.05,.06],[4.97,2.11,.06],[1.08,3.97,.06],[-1.22,3.57,.06],[.71,1.84,.06]]);group.add(fg);
- const markers=new Batch('OakStoneEdging');const r=rng(442);for(let k=0;k<OAK_LOOP.length;k++){const a=OAK_LOOP[k],b=OAK_LOOP[(k+1)%OAK_LOOP.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.floor(d/.34),ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;for(let j=0;j<n;j++){const f=(j+.5)/n,side=k%2?1:-1,x=a[0]+(b[0]-a[0])*f-uz*.63*side,z=a[1]+(b[1]-a[1])*f+ux*.63*side;markers.sphere(.09+r()*.06,j%2?'stone':'slate',x,.039,z,[1.05,.38,.75],0);}}const mg=markers.finish(),archMesh=archive.children[0],merged=mergeGeometries([mg.children[0].geometry,paving.children[0].geometry,archMesh.geometry]);archive.remove(archMesh);archMesh.geometry.dispose();const stoneMesh=new THREE.Mesh(merged,solidMat);stoneMesh.name='OakTrailStones';stoneMesh.userData.noCollide=true;group.add(stoneMesh);mg.children[0].geometry.dispose();paving.children[0].geometry.dispose();
+ for(const [x,z] of [[-5.54,3.01],[-4.92,-1.42],[-3.72,-3.55],[1.75,-4.78],[2.73,-1.22],[4.97,2.11],[2.45,3.69],[-1.22,4.26],[.71,1.84]]){furnishings.cyl(.035,.055,.72,'darkwood',x,.37,z,8);furnishings.box(.13,.06,.13,'gold',x,.07,z);lantern(furnishings,x,.82,z,.75);}
+ const fg=furnishings.finish([[-3.03,5.33,.30],[-.04,-5.54,.30],[3.55,4.72,.30],[-5.54,3.01,.06],[-4.92,-1.42,.06],[-3.72,-3.55,.06],[1.75,-4.78,.06],[2.73,-1.22,.06],[4.97,2.11,.06],[2.45,3.69,.06],[-1.22,4.26,.06],[.71,1.84,.06]]);group.add(fg);
+ const markers=new Batch('OakStoneEdging');const r=rng(442);for(const [k,t] of OAK_TRAILS.entries())for(let i=0;i<t.points.length-1;i++){const a=t.points[i],b=t.points[i+1],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.floor(d/(k===0?.40:.64)),ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;for(let j=0;j<n;j++){if((i+j)%3===1)continue;const f=(j+.5)/n,side=(i+j)%2?1:-1,w=t.width*.5+.07,x=a[0]+(b[0]-a[0])*f-uz*w*side,z=a[1]+(b[1]-a[1])*f+ux*w*side;markers.sphere(.07+r()*.06,j%2?'stone':'slate',x,.039,z,[1.05,.38,.75],0);}}const mg=markers.finish(),archMesh=archive.children[0],merged=mergeGeometries([mg.children[0].geometry,paving.children[0].geometry,archMesh.geometry]);archive.remove(archMesh);archMesh.geometry.dispose();const stoneMesh=new THREE.Mesh(merged,solidMat);stoneMesh.name='OakTrailStones';stoneMesh.userData.noCollide=true;group.add(stoneMesh);mg.children[0].geometry.dispose();paving.children[0].geometry.dispose();
  // Sunbreak: two very soft, static warm rays pierce the new crown.
  const shafts=[];for(const [x,y,z,w,h,rot] of [[-1.1,2.7,2.05,1.25,5.4,.73],[1.5,2.95,-.50,.82,5.8,1.04]]){const g=new THREE.PlaneGeometry(w,h);g.rotateY(rot);g.rotateZ(-.38);g.rotateX(.24);g.translate(x,y,z);shafts.push(g);}const sh=new THREE.Mesh(mergeGeometries(shafts),new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:'varying vec2 V;void main(){V=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec2 V;void main(){float x=pow(sin(V.x*3.14159),3.0)*smoothstep(0.0,.25,V.y)*(1.0-smoothstep(.74,1.0,V.y));gl_FragColor=vec4(.64,.36,.13,x*.095);}' }));shafts.forEach(g=>g.dispose());sh.name='OakMapDetailSunbreak';sh.userData.noCollide=true;sh.raycast=()=>{};group.add(sh);
  // Child collider lists are harvested explicitly by the caller: avoid one giant
