@@ -68,8 +68,8 @@ function rigFeet(rig) {
 
 export function createOwlAnim(owl, { reduce } = {}) {
   const u = owl.userData, { rig, neck, head, lids, wingL, wingR, body } = u;
-  const feet = rigFeet(rig);
-  const tail = rig.children.find(o => o.isMesh && o.name === 'Tail');
+  const feet = u.riggedFeet || rigFeet(rig);
+  const tail = u.tail || rig.children.find(o => o.isMesh && o.name === 'Tail');
   const scale = owl.scale.x || 1;
   const last = new THREE.Vector3().copy(owl.position);
   let lastYaw = owl.rotation.y;
@@ -82,7 +82,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
-  function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
+  function poseLids(closed) { if(u.setScoutBlink){u.setScoutBlink(closed);return;} for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
   let lookT = 0;
@@ -93,7 +93,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
       wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
       feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
-      last.copy(owl.position); return;
+      u.setScoutSpread?.(0);u.syncScout?.();last.copy(owl.position); return;
     }
     // How fast is the owl really moving over the ground, and turning?
     const dx = owl.position.x - last.x, dz = owl.position.z - last.z; last.copy(owl.position);
@@ -115,7 +115,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
 
     // ── Ground: walk cycle ──
     const localSpeed = st.speed / scale;              // owl units per second
-    const STRIDE = 1.2;                               // owl units per full cycle
+    const STRIDE = u.artisanScout ? .76 : 1.2;                               // owl units per full cycle
     const STEP_T = .12;                               // recovery step length, seconds
     const walking = onGround && st.speed > .08;
     const gaitTo = onGround ? smooth(clamp((st.speed - .03) / .6, 0, 1)) : 0;
@@ -134,7 +134,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
       const u01 = (((ph / (Math.PI * 2)) + (i ? .5 : 0)) % 1 + 1) % 1;
       const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
       const h = f.userData.home, P = f.userData.plant || (f.userData.plant = { on: false, w: new THREE.Vector3(), end: new THREE.Vector3(), endK: 0 });
-      f.position.set(h.x, h.y + lift * .13 * g + footAir * .12 + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * .18 + footFlare * .24);
+      f.position.set(h.x, h.y + lift * (u.artisanScout?.095:.13) * g + footAir * .12 + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * .18 + footFlare * .24);
       f.rotation.x = -lift * .5 * g - footAir * 1.0 + footFlare * .75;
       // Lock stance foot while moving, and both feet while standing/landing so starts and squash recovery have 0 drift.
       P.stance = onGround && (movingGround ? u01 < .5 : true);
@@ -221,6 +221,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
     st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
+    u.setScoutSpread?.(Math.max(st.air,cheer*.85));
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
@@ -247,6 +248,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (st.blinkT < 0) { st.blink = 1; st.blinkT = Math.random() < .25 ? .22 : 2.2 + Math.random() * 2.3; } // every 2.2 to 4.5 s (Evaluator: first blink within 5 s)
     st.blink = Math.max(0, st.blink - dt / .16);
     poseLids(st.blink > .5 ? (1 - st.blink) * 2 : st.blink * 2);
+    u.syncScout?.();
   }
 
   return {
