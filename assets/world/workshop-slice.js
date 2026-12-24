@@ -327,18 +327,22 @@ function signalGarden(dress){
  for(const x of [-1,1]){d.box(.18,.19,.14,'ink',x*.59,.36,.22);l.box(.11,.035,.015,'teal',x*.59,.37,.295);d.cyl(.08,.09,.035,'gold',x*.59,.48,.22,8);}
  finish(a,'LISTENING GARDEN','04  /  CAT FINDER',.63,.78,1.16);return g;
 }
+// One continuous colour field shared by every path vertex, including the
+// courtyard wedges and both route edges. Texture aggregate provides detail;
+// tessellation itself must not appear as alternating polygon bands.
+function clayTint(x,z){return .965+.018*Math.sin(x*1.65+z*.92)+.012*Math.cos(z*2.0-x*.58);}
 function pathGeometry(line,w,col,y){
  const arr=line.map(p=>new THREE.Vector3(p[0],y,p[1])),curve=new THREE.CatmullRomCurve3(arr,false,'centripetal'),n=Math.max(3,Math.ceil(curve.getLength()/.20));
  const P=[],C=[],UV=[],colr=tint(col),verts=[];
  for(let i=0;i<=n;i++){const p=curve.getPoint(i/n),t=curve.getTangent(i/n);verts.push([[p.x-t.z*w*.5,y,p.z+t.x*w*.5],[p.x+t.z*w*.5,y,p.z-t.x*w*.5]]);}
- function tri(a,b,c,i){P.push(...a,...b,...c);let v=colr.clone().multiplyScalar(.95+.045*Math.sin(i*2.2));for(const p of [a,b,c]){C.push(v.r,v.g,v.b);UV.push(p[0]*.75,p[2]*.75);}}
- for(let j=1;j<verts.length;j++){const[a,b]=verts[j-1],[c,d]=verts[j];tri(a,c,b,j);tri(b,c,d,j);}
+ function tri(a,b,c){P.push(...a,...b,...c);for(const p of [a,b,c]){const v=colr.clone().multiplyScalar(clayTint(p[0],p[2]));C.push(v.r,v.g,v.b);UV.push(p[0]*.75,p[2]*.75);}}
+ for(let j=1;j<verts.length;j++){const[a,b]=verts[j-1],[c,d]=verts[j];tri(a,c,b);tri(b,c,d);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.computeVertexNormals();return g;
 }
 function courtyardGeometry(c,scale,col,y){
  const {p,rx,rz,phase}=c,P=[],C=[],UV=[],color=tint(col),n=12;
  const ring=Array.from({length:n},(_,i)=>{const a=i*6.283/n,k=(1+.12*Math.sin(a*3+phase)+.055*Math.sin(a*5-phase))*scale;return [p[0]+Math.cos(a)*rx*k,y,p[1]+Math.sin(a)*rz*k]});
- for(let i=0;i<n;i++){const k=i+1===n?0:i+1;for(const q of [[p[0],y,p[1]],ring[k],ring[i]]){P.push(...q);const v=color.clone().multiplyScalar(.97+.035*Math.sin(i*1.37));C.push(v.r,v.g,v.b);UV.push(q[0]*.75,q[2]*.75);}}
+ for(let i=0;i<n;i++){const k=i+1===n?0:i+1;for(const q of [[p[0],y,p[1]],ring[k],ring[i]]){P.push(...q);const v=color.clone().multiplyScalar(clayTint(q[0],q[2]));C.push(v.r,v.g,v.b);UV.push(q[0]*.75,q[2]*.75);}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.computeVertexNormals();return g;
 }
 function pathsArt(dress,angles){
