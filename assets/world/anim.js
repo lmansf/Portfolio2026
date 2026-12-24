@@ -264,7 +264,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (pt > 2.22 && !st.preenShook) { st.preenShook = true; st.ruffle = 1; }
     st.preen = into;
     const nib = nibA * (Math.sin(t * 24) * .11 + Math.sin(t * 37) * .03), nibY = nibA * Math.sin(t * 17) * .07;
-    const pYaw = side * (.8 * into - .32 * lead - .18 * back) + nibY + shake * Math.sin(t * 44) * .16;
+    const pYaw = side * (.6 * into - .32 * lead - .18 * back) + nibY + shake * Math.sin(t * 44) * .16;
     neck.rotation.set(-st.pitch * .7 + .5 * into - .22 * lead + nib, st.headYaw * (1 - into) + pYaw, -(st.waddle + st.roll) * .8 + st.headTilt * (1 - into) + side * into * .32 + shake * Math.sin(t * 44 + 1) * .1);
     if (into > .01) { const wp = side > 0 ? wingR : wingL; wp.rotation.x += into * .36; wp.rotation.z += -side * into * .42 * (1 + .15 * nibA * Math.sin(t * 24 + 1)); }
 

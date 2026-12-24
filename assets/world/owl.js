@@ -171,14 +171,14 @@ function prepV4(root) {
   if (blink) {
     // v5: the light comes from the painted colour after the blink is drawn (so a closed lid glows like
     // the face, never the eye under it), a little stronger, so the pale owl stays bright at dusk.
-    m.emissiveMap = null; m.emissive = new THREE.Color('#ffe2c4'); m.emissiveIntensity = .34;
+    m.emissiveMap = null; m.emissive = new THREE.Color('#f6ece2'); m.emissiveIntensity = .3;
     m.userData.blink = { value: 0 };
     m.onBeforeCompile = (sh, r) => { if (prevC) prevC(sh, r); sh.uniforms.owlBlink = m.userData.blink;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 owlP;\nvarying vec2 vOwlP;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwlP = owlP;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float owlBlink;\nvarying vec2 vOwlP;\n' + OWL_BLINK_GLSL)
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = owlLid(diffuseColor.rgb, vOwlP * 1024.0, owlBlink);')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * diffuseColor.rgb;\nfloat owlFr5 = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.95, 0.70, 0.48) * owlFr5 * 0.32;'); };
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = emissive * diffuseColor.rgb;\nfloat owlFr5 = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.92, 0.78, 0.64) * owlFr5 * 0.26;'); };
     m.customProgramCacheKey = () => 'owlV5';
   } else {
   m.onBeforeCompile = (sh, r) => { if (prevC) prevC(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -250,7 +250,7 @@ function buildV4() {
   const spreadW = [];
   for (const [k, b, at] of [['WingSpreadL', wingL, piv.wingL], ['WingSpreadR', wingR, piv.wingR]]) {
     if (!parts[k]) continue; const g = parts[k].g.clone().translate(-at.x, -at.y, -at.z);
-    if (skin.blink && !parts[k].mat.userData.warm) { const wm = parts[k].mat; wm.userData.warm = true; wm.metalness = 0; wm.roughness = .9; wm.emissive = new THREE.Color('#ffe2c4'); wm.emissiveMap = wm.map; wm.emissiveIntensity = .3; wm.side = THREE.DoubleSide; }
+    if (skin.blink && !parts[k].mat.userData.warm) { const wm = parts[k].mat; wm.userData.warm = true; wm.metalness = 0; wm.roughness = .9; wm.emissive = new THREE.Color('#f6ece2'); wm.emissiveMap = wm.map; wm.emissiveIntensity = .28; wm.side = THREE.DoubleSide; }
     const w = new THREE.Mesh(g, skin.blink ? parts[k].mat : skin.mat); w.name = k; w.visible = false; w.scale.set(1, .2, .6); b.add(w); spreadW.push(w);
   }
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
