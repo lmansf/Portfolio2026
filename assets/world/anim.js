@@ -82,7 +82,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
-  function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
+  function poseLids(closed) { if (u.poseLids) return u.poseLids(closed); for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
   let lookT = 0;
@@ -90,7 +90,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (!dt) return;
     if (reduce && reduce.matches) {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
-      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
+      wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0); if (u.spread) u.spread(0);
       feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
       last.copy(owl.position); return;
@@ -115,7 +115,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
 
     // ── Ground: walk cycle ──
     const localSpeed = st.speed / scale;              // owl units per second
-    const STRIDE = 1.2;                               // owl units per full cycle
+    const STRIDE = u.v4 ? .8 : 1.2;                 // owl units per full cycle (the v4 barn owl takes short quick steps under its belly)
     const STEP_T = .12;                               // recovery step length, seconds
     const walking = onGround && st.speed > .08;
     const gaitTo = onGround ? smooth(clamp((st.speed - .03) / .6, 0, 1)) : 0;
@@ -134,7 +134,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
       const u01 = (((ph / (Math.PI * 2)) + (i ? .5 : 0)) % 1 + 1) % 1;
       const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
       const h = f.userData.home, P = f.userData.plant || (f.userData.plant = { on: false, w: new THREE.Vector3(), end: new THREE.Vector3(), endK: 0 });
-      f.position.set(h.x, h.y + lift * .13 * g + footAir * .12 + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * .18 + footFlare * .24);
+      f.position.set(h.x, h.y + lift * (u.v4 ? .09 : .13) * g + footAir * .12 + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * .18 + footFlare * .24);
       f.rotation.x = -lift * .5 * g - footAir * 1.0 + footFlare * .75;
       // Lock stance foot while moving, and both feet while standing/landing so starts and squash recovery have 0 drift.
       P.stance = onGround && (movingGround ? u01 < .5 : true);
@@ -191,7 +191,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
       } else if (P.stance) {
         if (!P.on) { P.w.copy(f.position).applyMatrix4(rig.matrixWorld); P.y0 = P.w.y - owl.position.y; P.on = true; }
         P.w.y = owl.position.y + P.y0; tmp.copy(P.w).applyMatrix4(inv);
-        if (tmp.distanceTo(h) > STRIDE * .95) { P.on = false; P.stepT = STEP_T; f.position.copy(tmp); P.end.copy(tmp); } // a sharp turn: let go, step again (start-up lag needs up to ~.8 stride)
+        if (tmp.distanceTo(h) > (u.v4 ? .34 : STRIDE * .95)) { P.on = false; P.stepT = STEP_T; f.position.copy(tmp); P.end.copy(tmp); } // a sharp turn: let go, step again (start-up lag needs up to ~.8 stride)
         else { f.position.copy(tmp); P.end.copy(tmp); P.endK = 1; }
       } else {
         P.stepT = 0;
@@ -204,6 +204,8 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const lockd = feet.find(f => f.userData.plant.on);
     if (lockd) { const ly = lockd.userData.plant.w.y, sy = Math.max(1e-3, owl.scale.y * rig.scale.y);
       for (const f of feet) if (f !== lockd && !f.userData.plant.on) { tmp.copy(f.position).applyMatrix4(rig.matrixWorld); if (tmp.y < ly + .004) f.position.y += (ly + .004 - tmp.y) / sy; } }
+    // the lower legs follow the feet (owl v4 leg bones), so a lifted foot never leaves its leg behind
+    if (u.legs) u.legs.forEach((b, i) => { const f = feet[i]; if (f) { tmp.subVectors(f.position, f.userData.home); if (tmp.length() > .16) tmp.setLength(.16); b.position.copy(b.userData.rest).add(tmp); } });
     if (tail) {
       tail.rotation.set(st.air * -.22 + st.glide * .08 + st.flare * .44, 0, -st.waddle * 1.4);
       tail.scale.set(1 + st.glide * .18 + st.flare * .28, 1, 1);
@@ -215,12 +217,15 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.ruffle = damp(st.ruffle, 0, 5, dt);
     const ruff = Math.sin(t * 38) * .12 * st.ruffle;
     const ground = -.14 - step * .1 * g - st.crouch * .40 - cheer * 1.1 + ruff;
-    const flapA = -.85 - wave * .95, glideA = -1.32 + Math.sin(t * 3) * .05;
+    // owl v4 flies on modelled flight wings: a shallower stroke round the glide angle, so the downstroke
+    // ends below the shoulders instead of hanging the wing straight down
+    const flapA = u.v4 ? -1.28 - wave * .62 : -.85 - wave * .95, glideA = -1.32 + Math.sin(t * 3) * .05;
     const airA = flapA * st.flap + glideA * (1 - st.flap);
     const wingTo = ground * (1 - st.air) + airA * st.air;
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
     st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
+    if (u.spread) { st.spread = damp(st.spread || 0, clamp(st.air * 1.15 + cheer * .7, 0, 1), onGround ? 22 : 7, dt); u.spread(st.spread); } // owl v4: wings unfold in the air
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.
@@ -240,7 +245,27 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
     st.headYaw = angDamp(st.headYaw, st.headYawTo, 12, dt);   // quick snap, then hold
     st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
-    neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt);
+    // Preen (owl v4), built on anticipation, overlap and follow-through: now and then, standing still,
+    // the owl lifts its head and glances the other way (lead-in), swings its head far over one shoulder
+    // and down into the lifted wing, nibbles quickly, comes back past centre (overshoot), then gives a
+    // quick head shake and a ruffle of the wings (follow-through). About 2.6 s.
+    const PREEN = 2.6, sm = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+    if (st.preenT === undefined) { st.preenT = 9 + Math.random() * 6; st.preen = 0; st.preenSide = 1; }
+    st.preenT -= dt; if (st.preenT < 0 && !walking && onGround && !st.look && u.v4) { st.preenK = PREEN; st.preenSide = -st.preenSide; st.preenT = 14 + Math.random() * 10; st.preenShook = false; }
+    if (walking || !onGround) st.preenK = 0;
+    st.preenK = Math.max(0, (st.preenK || 0) - dt);
+    const pt = st.preenK > 0 ? PREEN - st.preenK : -1, side = st.preenSide;
+    const lead = pt < 0 ? 0 : sm(0, .2, pt) * (1 - sm(.22, .42, pt));
+    const into = pt < 0 ? 0 : sm(.25, .62, pt) * (1 - sm(1.85, 2.2, pt));
+    const nibA = pt < 0 ? 0 : sm(.62, .72, pt) * (1 - sm(1.68, 1.84, pt));
+    const back = pt < 0 ? 0 : sm(2.0, 2.2, pt) * (1 - sm(2.22, 2.42, pt));
+    const shake = pt < 0 ? 0 : sm(2.2, 2.28, pt) * (1 - sm(2.42, 2.6, pt));
+    if (pt > 2.22 && !st.preenShook) { st.preenShook = true; st.ruffle = 1; }
+    st.preen = into;
+    const nib = nibA * (Math.sin(t * 24) * .11 + Math.sin(t * 37) * .03), nibY = nibA * Math.sin(t * 17) * .07;
+    const pYaw = side * (1.05 * into - .32 * lead - .18 * back) + nibY + shake * Math.sin(t * 44) * .16;
+    neck.rotation.set(-st.pitch * .7 + .5 * into - .22 * lead + nib, st.headYaw * (1 - into) + pYaw, -(st.waddle + st.roll) * .8 + st.headTilt * (1 - into) + side * into * .32 + shake * Math.sin(t * 44 + 1) * .1);
+    if (into > .01) { const wp = side > 0 ? wingR : wingL; wp.rotation.x += into * .36; wp.rotation.z += -side * into * .42 * (1 + .15 * nibA * Math.sin(t * 24 + 1)); }
 
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;

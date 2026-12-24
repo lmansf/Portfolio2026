@@ -194,7 +194,8 @@ and `world.css` minified to `world.min.css`. `assets/world/models/*.glb`
 (owl, trees, nature, props, critters, city) and
 `assets/world/baked/light-*.webp` (ground light maps) are made in Blender;
 `scripts/world_budget.py` checks their size and inside-out faces. Keep the
-owl's part names, and keep card copy in `world.js` and `exhibits.js`
+owl's part names (the barn owlet in `owl.glb` is built by `scripts/owl/`, see its README; `owl.js`
+skins it onto the bones `anim.js` drives), and keep card copy in `world.js` and `exhibits.js`
 in step with the résumé's facts and the site rules above. Keep the world
 static under `prefers-reduced-motion`, and keep `/world` in `notfound.js`'s
 `SITE_PAGES`.
