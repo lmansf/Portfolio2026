@@ -20,6 +20,7 @@ import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver
 import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, owlPush, catPush, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths, twCloud, twShed, cityTree, cityLanes, buildSkyBridges, buildSunShafts, buildShedInterior, buildFocalPlinths, featherShadowTex } from './twilight.js';
 import { createAudio } from './audio.js';
+import { createAerialCourse } from './aerial-course.js';
 import { withTwilightSeed } from './twilight.js';
 import { DATA_SLICE } from './data-slice.js';
 import { AI_SLICE } from './ai-slice.js';
@@ -120,7 +121,7 @@ export const html = `
       <a href="/resume">Résumé <span>↗</span></a><a href="/projects">All projects <span>↗</span></a><a class="tw-classic" href="/?view=classic">Classic website <span>↗</span></a>
     </div>
     <div class="tw-menu__group"><h3>Connect</h3><a href="https://github.com/lmansf" rel="noopener">GitHub <span>↗</span></a><a href="https://www.linkedin.com/in/lmansf96" rel="noopener">LinkedIn <span>↗</span></a><a href="mailto:lmansf96@gmail.com">Email <span>↗</span></a></div>
-    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · Shift to roll or air dash (one per flight; recharge at a ring or on landing) · E to inspect · M for map.</p></div>
+    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · Shift to roll or air dash (one per flight; fly through gold gates to recharge) · E to inspect · M for map.</p></div>
   </dialog>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
@@ -1056,7 +1057,7 @@ export async function init(root) {
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
     if (m !== 'walk') { shiftHeld = false; clearRoll(); stopAirActions(); }
-    mode = m; wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
+    mode = m; if(m !== 'walk')course.hide(); wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
     whereOpen(false); closeGuide();if(m==='map')toast.classList.remove('on');
@@ -1293,7 +1294,10 @@ export async function init(root) {
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
       keepCamOut();
-      camera.position.copy(camPos); camera.lookAt(camAt); return;
+      camera.position.copy(camPos); course.cullGround(camPos,owl.position);
+      if(course.active && !dragNow && performance.now()-lastDrag>1500) { course.bias(v.copy(camAt),owl.position);camera.lookAt(v); }
+      else camera.lookAt(camAt);
+      return;
     }
     if (wasInOak) setCutaway(false);
     if (wasInShed) setShedCutaway(false);
@@ -1542,7 +1546,7 @@ export async function init(root) {
   let fromP = new THREE.Vector3(), toP = new THREE.Vector3(), ctrlP = new THREE.Vector3(), fly = 1, flyDur = 1;
   function go(i) {
     if (i === cur) return;
-    shiftHeld = false; clearRoll(); resetAirSession();
+    course.hide(); shiftHeld = false; clearRoll(); resetAirSession();
     oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;
     const prev = cur; toast.classList.remove('on');cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
@@ -1720,6 +1724,8 @@ export async function init(root) {
     }
     return null;
   }
+  const course = createAerialCourse(scene, ARCHIPELAGO && OAK_SLICE, isles.map(i=>i.position), reduce);
+  const courseFrom = new THREE.Vector3(); let courseExplained=false, courseLaunchHint=false;
   const moveDir = new THREE.Vector3();
   let vy = 0, airborne = false, flapT = 0, launchT = -1, flyWait = 0, stepAcc = 0, surgeUntil = 0;
   // Pooled footstep & landing dust puffs (1 InstancedMesh draw call, zero per-step allocation)
@@ -2241,6 +2247,8 @@ export async function init(root) {
 
     // Owl: fly along an arc, else walk or glide, else (map) perch and watch the camera.
     let aState;
+    const wasCourseAir = mode === 'walk' && fly >= 1 && airborne && !target && !pendingEx && !menu.open && !ex.openEx;
+    if (wasCourseAir) courseFrom.copy(owl.position);
     if (fly < 1) {
       const waiting = flyWait > 0;
       if (waiting) flyWait -= dt; else fly = Math.min(1, fly + dt / flyDur);
@@ -2264,11 +2272,22 @@ export async function init(root) {
     } else if (mode === 'walk') {
       walk(dt, t);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45, rollPose: rollPose, dash: dashPose };
-      if (!down && performance.now() - lastDrag > 1500) camPitch += (.5 - camPitch) * Math.min(1, dt * 1.5);
+      if (!down && performance.now() - lastDrag > 1500) {const scenic=ARCHIPELAGO&&OAK_SLICE&&airborne&&!reduce.matches&&owl.position.y>5;camPitch += ((scenic?.72:.5) - camPitch) * Math.min(1, dt * 1.5);}
     } else {
       toP.copy(perchWorld(cur)); owl.position.lerp(toP, 1 - Math.pow(.001, dt));
       lookTmp.set(camera.position.x, owl.position.y, camera.position.z); owl.lookAt(lookTmp);
       aState = { onGround: true };
+    }
+    const courseAir = ARCHIPELAGO && OAK_SLICE && mode === 'walk' && fly >= 1 && airborne && !target && !pendingEx && !menu.open && !ex.openEx;
+    if(ARCHIPELAGO && OAK_SLICE && mode==='walk' && fly>=1 && !airborne && cur===0 && !courseLaunchHint && Math.abs(owl.position.x)<1.25 && owl.position.z>6.4 && !pendingEx) {
+      courseLaunchHint=true; toastSay('Sky trail ahead · step off this rim, press Space to climb.');
+    }
+    if (courseAir && !courseExplained && !wasCourseAir) {
+      courseExplained=true; toastSay('Sky trail · fly through gold gates to recharge Shift. Space flaps.');
+    }
+    if(course.update(courseAir,courseFrom,owl.position,dt,wasCourseAir,mode==='walk' && fly>=1)) {
+      rechargeAirDash();
+      if(course.state.current===course.centers.length-1)toastSay('Data island ahead · release Space to land.');
     }
     for (let i = bursts.length - 1; i >= 0; i--) if (!bursts[i](dt)) bursts.splice(i, 1);
     // A tapped project opens only after arrival in the enlarged review. A
@@ -2378,7 +2397,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
