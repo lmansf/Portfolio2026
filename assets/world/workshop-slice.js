@@ -485,17 +485,19 @@ function gardenBeds(dress,angles){
  // Broad layered leaves, little flowering drifts and broken low stone edges
  // make the landing feel tended. Keep all solid pieces well off the paths.
  for(const bed of frontBeds){
-  const [X,Z]=bed.p,B=X<0?west:east,palette=['#5e7d43','#799a54','#9eaf65','#b4c17a'];
-  for(let i=0;i<33;i++){
+  const [X,Z]=bed.p,B=X<0?west:east,palette=['#698749','#789450','#8ea65a','#9eb167'];
+  for(let i=0;i<24;i++){
    const a=rng()*6.283,r=Math.sqrt(rng()),x=X+Math.cos(a)*bed.rx*r,z=Z+Math.sin(a)*bed.rz*r;
    if(Math.hypot(x,z)>R*shape(Math.atan2(z,x))*.93||clear.some(([cx,cz,cr])=>Math.hypot(x-cx,z-cz)<cr+.045))continue;
    const H=.12+rng()*.17;
-   for(let k=0;k<5;k++){
-    const th=k*6.283/5+rng()*.5,dx=Math.cos(th),dz=Math.sin(th),w=.045+rng()*.025,L=.15+rng()*.09;
-    const P=[[x,.035,z],[x+dx*L*.44-dz*w,.035+H*.55,z+dz*L*.44+dx*w],[x+dx*L,.035+H*.22,z+dz*L],[x+dx*L*.44+dz*w,.035+H*.55,z+dz*L*.44-dx*w],[x+dx*L*.47,.035+H*.75,z+dz*L*.47]];
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,1,4,1,2,4,2,3,4,3,0,4].flatMap(j=>P[j]),3));g.computeVertexNormals();B.add(g,palette[(i+k)%4]);
+   for(let k=0;k<4;k++){
+    const th=k*6.283/4+rng()*.5,dx=Math.cos(th),dz=Math.sin(th),w=.065+rng()*.025,L=.20+rng()*.10;
+    // A gently rounded leaf outline with a folded middle spine rather than
+    // high-contrast diamonds. Each broad plant has four layered leaves.
+    const P=[[x,.035,z],[x+dx*L*.35-dz*w*.78,.035+H*.48,z+dz*L*.35+dx*w*.78],[x+dx*L*.75-dz*w*.46,.035+H*.40,z+dz*L*.75+dx*w*.46],[x+dx*L,.035+H*.22,z+dz*L],[x+dx*L*.75+dz*w*.46,.035+H*.40,z+dz*L*.75-dx*w*.46],[x+dx*L*.35+dz*w*.78,.035+H*.48,z+dz*L*.35-dx*w*.78],[x+dx*L*.47,.035+H*.65,z+dz*L*.47]];
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6].flatMap(j=>P[j]),3));g.computeVertexNormals();B.add(g,palette[i%4]);
    }
-   if(i%4===0){const h=H+.10,c=bed.accent==='amber'?'#dea75c':'#e9d6a0';B.beam([x,.035,z],[x+.02,h,z-.015],.012,'green',true).sphere(.041,c,x+.02,h,z-.015,[1,.66,1],0);}
+   if(i%4===0){const h=H+.10,c=bed.accent==='amber'?'#dea75c':'#e9d6a0';B.beam([x,.035,z],[x+.02,h,z-.015],.012,'green',true).sphere(.052,c,x+.02,h,z-.015,[1,.66,1],0).sphere(.022,'cream',x+.02,h+.03,z-.015,[1,.55,1],0);}
   }
   // Irregular edge-stones: a short broken arc, never a ring of identical props.
   for(let j=0;j<7;j++){const a=.35+j*.44,x=X+Math.cos(a)*bed.rx,z=Z+Math.sin(a)*bed.rz;if(clear.some(([cx,cz,cr])=>Math.hypot(x-cx,z-cz)<cr+.10))continue;const rr=.10+rng()*.07;B.sphere(rr,['stone','#9b9a79','#a9a282'][j%3],x,.065,z,[1.2,.53,.85],0);}
