@@ -89,14 +89,15 @@ function bodyGeo(low=false){
   c=mix(c,milk,smooth(.55,.98,z)*smooth(-.45,.85,y)*.38);
   const shade=.86+.125*smooth(-1,1,y)+.035*Math.sin(x*13+z*9+y*9);
   return c.multiplyScalar(shade);
- },0,low?12:24,low?8:16,(p,x,y,z)=>[p[0]*(1-.085*y),p[1],p[2]*(1-.09*y)]);
+ },0,low?12:24,low?8:16,(p,x,y,z)=>{const a=Math.atan2(x,z),mantle=smooth(.28,.72,y)*(1-smooth(.85,1,y))*smooth(.08,.78,-z);
+  return [p[0]*(1+.11*y),p[1]+.07*Math.sin(a*7+.5)*mantle,p[2]*(1+.12*y)+.065*z*mantle];});
 }
 function headZ(x,y){return .585*Math.sqrt(Math.max(.0,1-(x/.705)**2-(y/.595)**2));}
 function headBase(low=false){
  return ellipsoid(.705,.595,.585,0,0,-.025,(x,y,z,u,v)=>{
-  let c=mix(tawny,honey,smooth(-.65,.8,y));c=mix(c,C('#a99c84'),smooth(-.95,-.35,z)*(.19+.09*Math.sin(x*9+y*8)));c=mix(c,milk,smooth(.15,.8,z)*.45);
+  let c=mix(tawny,honey,smooth(-.65,.8,y));c=mix(c,C('#a99c84'),smooth(-.95,-.35,z)*(.19+.09*Math.sin(x*9+y*8)));c=mix(c,milk,smooth(.15,.8,z)*.45);c=mix(c,honey,smooth(.15,.96,-y)*smooth(.1,.9,-z)*.53);
   return c.multiplyScalar(.90+.10*smooth(-1,1,y)+.035*Math.sin(9*x+13*y-5*z));
- },1,low?14:24,low?8:16);
+ },1,low?14:24,low?8:16,(p,x,y,z)=>{const t=smooth(.12,.87,-y)*(.45+.55*smooth(0,.8,-z));return [p[0]*(1-.20*t),p[1]+.052*Math.sin(Math.atan2(x,z)*7+.6)*t,p[2]*(1-.14*t*smooth(0,.8,-z))];});
 }
 const heartPoints=[[0,.293],[-.16,.485],[-.36,.485],[-.54,.358],[-.637,.128],[-.55,-.145],[-.305,-.362],[-.10,-.493],[0,-.535],[.10,-.493],[.305,-.362],[.55,-.145],[.637,.128],[.54,.358],[.36,.485],[.16,.485]];
 function faceDisc(low=false){
@@ -123,8 +124,8 @@ function beakGeo(){
  return ellipsoid(.053,.079,.059,0,-.164,.625,(x,y,z)=>mix(C('#66574b'),C('#c3ae92'),smooth(-.75,.5,y)*.85),3,12,8,
  (p,x,y,z)=>[p[0]*(.45+.55*smooth(-1,.4,y)),p[1],p[2]+.028*(1-smooth(-1,.9,y))]);
 }
-function feather(a,b,width,thickness,side,col,slot=2,N=8,M=5){
- const A=new THREE.Vector3(...a),D=new THREE.Vector3(...b).sub(A),U=new THREE.Vector3(0,0,1).addScaledVector(D,-D.z/D.lengthSq()).normalize(),V=new THREE.Vector3().crossVectors(D,U).normalize();
+function feather(a,b,width,thickness,side,col,slot=2,N=8,M=5,axis=[0,0,1]){
+ const A=new THREE.Vector3(...a),D=new THREE.Vector3(...b).sub(A),U=new THREE.Vector3(...axis);U.addScaledVector(D,-U.dot(D)/D.lengthSq()).normalize();const V=new THREE.Vector3().crossVectors(D,U).normalize();
  const P=[],I=[],UV=[],K=[];
  for(let j=0;j<=M;j++){const t=j/M,rr=Math.max(.015,Math.sin(Math.PI*t)**.64)*(1-.18*t),p=A.clone().addScaledVector(D,t);
   for(let i=0;i<=N;i++){const a=i/N*6.283185307,v=p.clone().addScaledVector(U,Math.cos(a)*width*rr).addScaledVector(V,Math.sin(a)*thickness*rr);
@@ -138,16 +139,16 @@ function feather(a,b,width,thickness,side,col,slot=2,N=8,M=5){
  return seamNormals(g,N,M,true);
 }
 function wingGeo(s,low=false){
- const p=[ellipsoid(.144,.41,.24,s*.012,-.245,-.056,(x,y,z)=>mix(tawny,honey,.36+.28*y+.08*z),2,low?8:12,low?5:9)];
+ const p=[ellipsoid(.142,.345,.242,s*.012,-.210,-.056,(x,y,z)=>mix(tawny,honey,.36+.28*y+.08*z),2,low?8:12,low?5:9)];
  // A distinctive long tapered feather fan, with four distinct primary tips.
  const colors=['#ae7646','#c38a50','#a66e47','#87563d'];
  const feathers=low?2:4;
- for(let i=0;i<feathers;i++){const k=low?i*2:i;p.push(feather([s*.040,-.17-k*.04,.12-k*.092],[s*(.035+.025*k),-.73-k*.029,-.19-k*.08],.13-.009*k,.056,s,colors[k],2,6,low?3:4));}
- if(!low)p.push(feather([s*.112,.015,.075],[s*.115,-.51,-.12],.17,.049,s,'#c89759',2,6,4));
+ for(let i=0;i<feathers;i++){const k=low?i*2:i;p.push(feather([s*.038,-.13-k*.035,.12-k*.092],[s*(.026+.045*k),-.79-k*.029,-.18-k*.085],.132-.009*k,.049,s,colors[k],2,6,low?3:4));}
+ if(!low)p.push(feather([s*.105,.015,.075],[s*.114,-.48,-.12],.165,.047,s,'#c89759',2,6,4));
  return merge(p);
 }
 function tailGeo(low=false){
- const p=[];for(let i=-1;i<=1;i++)p.push(feather([i*.075,.39,-.33],[i*.095,.16,-.68],.12,.047,1,i===0?'#8f5a3d':'#ae7549',2,6,low?3:4));return merge(p);
+ const p=[];for(let i=-1;i<=1;i++)p.push(feather([i*.075,.39,-.33],[i*.105,.17,-.68],.112,.035,1,i===0?'#8f5a3d':'#ae7549',2,6,low?3:4,[1,0,0]));return merge(p);
 }
 function feetGeo(low=false){
  const p=[];for(const s of [-1,1]){
