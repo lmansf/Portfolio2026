@@ -82,7 +82,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
-  function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
+  function poseLids(closed) { for (const l of lids) l.rotation.x = u.barnOwl ? -1.60 + Math.min(1,closed*1.20) * 3.20 : -1.5 + closed * 1.85; }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
   let lookT = 0;

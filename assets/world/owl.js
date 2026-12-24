@@ -4,6 +4,7 @@
 // It keeps the same handles as the first owl (neck, head, eyes, lids, body,
 // wingL, wingR) plus rig, an inner group for idle bobbing.
 import * as THREE from './vendor/three.module.min.js';
+import {buildBarnOwl} from './barn-owl.js';
 import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
@@ -13,7 +14,8 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 // The eyes, lids and cheeks stay live here so the owl can blink and look.
 // If the file can't load, the code-built owl below is used instead.
 let PARTS = null, OWL_LOD = null;
-if (!/[?&]codeowl\b/.test(location.search)) {
+const LEGACY_OWL=/[?&](?:legacyowl|codeowl)\b/.test(location.search);
+if (LEGACY_OWL && !/[?&]codeowl\b/.test(location.search)) {
   try {
     const L = gltfLoader(), u = f => new URL('./models/' + f, import.meta.url).href;
     const g = await L.loadAsync(u('owl.glb')).catch(() => L.loadAsync(u('owl.json')));
@@ -43,6 +45,7 @@ const part = (name, parent, origin) => { const m = PARTS[name].clone(); m.positi
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .72, ...o });
 
 export function buildOwl() {
+  if (!LEGACY_OWL) return buildBarnOwl();
   const owl = new THREE.Group();
   const rig = new THREE.Group(); owl.add(rig);
   const fluff = mat('#c98b5a'), wingC = mat('#a86d43'), cream = mat('#fbe7c6'), dark = mat('#2b1a12', { roughness: .12 });
