@@ -20,7 +20,7 @@ import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver
 import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, owlPush, catPush, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths, twCloud, twShed, cityTree, cityLanes, buildSkyBridges, buildSunShafts, buildShedInterior, buildFocalPlinths, featherShadowTex } from './twilight.js';
 import { createAudio } from './audio.js';
-import { createAerialCourse } from './aerial-course.js';
+import { createAerialCourse, crossedGate } from './aerial-course.js';
 import { withTwilightSeed } from './twilight.js';
 import { DATA_SLICE } from './data-slice.js';
 import { AI_SLICE } from './ai-slice.js';
@@ -1741,6 +1741,22 @@ export async function init(root) {
 
   const flightGates=[],guideMat=new THREE.MeshBasicMaterial({color:'#e5c98b',toneMapped:false}),guideGeo=new THREE.TorusGeometry(.68,.022,5,32);
   const guideRings=new THREE.InstancedMesh(guideGeo,guideMat,3);guideRings.name='CrescentFlightGuide';guideRings.visible=false;guideRings.frustumCulled=false;guideRings.raycast=()=>{};if(CRESCENT)scene.add(guideRings);
+  // Small invitation rings are actual route landmarks rather than a
+  // duplicate Flyover. Four maximum on foot; three ahead in ordinary flight.
+  // One shared instanced batch, no lighting, collider, or map overlay.
+  const inviteRings=new THREE.InstancedMesh(new THREE.TorusGeometry(.84,.044,5,32),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),4);inviteRings.name='CrescentRouteInvitations';inviteRings.visible=false;inviteRings.frustumCulled=false;inviteRings.raycast=()=>{};if(CRESCENT)scene.add(inviteRings);
+  const invitePoint=new THREE.Vector3(),inviteAhead=new THREE.Vector3(),inviteAxis=new THREE.Vector3(0,0,1),inviteScale=new THREE.Vector3(1,1,1);
+  const inviteColor=new THREE.Color(),inviteGold=new THREE.Color('#d9b37a'),inviteFlash=new THREE.Color('#fff2c3'),inviteFrom=new THREE.Vector3(),inviteStates=new Map();
+  let inviteLast=-Infinity,inviteActive=[],invitePasses=0;
+  function passRouteGate(t){
+    if(!CRESCENT||!airborne||guidance||fly<1||mode!=='walk'||pendingEx||target||menu.open||ex.openEx||inviteFrom.distanceToSquared(owl.position)>=4)return;
+    for(const g of inviteActive){
+      if(g.cool>0){if(t>=g.cool&&owl.position.distanceToSquared(g.center)>1.8)g.cool=0;else continue;}
+      if(crossedGate(inviteFrom,owl.position,g.center,g.normal,.68)&&rechargeAirDash()){
+        g.cool=t+.55;g.flash=t+.30;invitePasses++;inviteLast=-Infinity;emit('route-gate-pass',{gate:g.key,passes:invitePasses});break;
+      }
+    }
+  }
   let guidance=null,dockIntent=null,touchFlapHeld=false,touchFlapTimer=0;
   const touchDirection=new THREE.Vector2();
   const flightHud=document.createElement('div');flightHud.hidden=true;flightHud.style.cssText='position:absolute;z-index:9;left:50%;bottom:max(76px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;width:max-content;padding:8px 12px;border:1px solid #b89a63;background:#14262be9;color:#f5dfb0;border-radius:14px;font:600 12px system-ui;display:none;align-items:center;gap:10px;box-shadow:0 6px 24px #0006';
@@ -1760,7 +1776,7 @@ export async function init(root) {
     clearGuidance(false);target=null;route=[];pendingEx=null;dockIntent=null;keys.clear();clearTouchFlight();closeGuide();whereOpen(false);
     if(gate){const dest=flightGates.find(f=>f.from===gate.to&&f.to===gate.from),q=dest?gateWorld(dest):isles[gate.to].position,dx=q.x-owl.position.x,dz=q.z-owl.position.z;camYaw=Math.atan2(-dx,-dz);camSwing=null;}
     flap();if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}
-    updateFlightControls();toastSay(phone?'Hold Flap to climb; release to glide down. Drag to steer.':'Space to climb; release to glide down. WASD to steer.');
+    updateFlightControls();toastSay(phone?'Hold Flap to climb; release to glide down. Fly through gold rings to recharge Dash.':'Space to climb; release to glide down. WASD to steer.');
   }
   function updateFlightControls(){
     if(!CRESCENT)return;
@@ -1793,6 +1809,39 @@ export async function init(root) {
   }
   const guideM=new THREE.Matrix4(),guideQ=new THREE.Quaternion(),guideV=new THREE.Vector3(),guideS=new THREE.Vector3(1,1,1);
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
+  function updateRouteInvitations(t,force=false){
+    if(!CRESCENT)return;
+    const visible=mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx;
+    if(!visible){inviteRings.visible=false;inviteActive=[];return;}
+    if(!force&&inviteRings.visible&&t-inviteLast<.12&&!inviteActive.some(g=>g.flash>t))return;
+    inviteLast=t;let count=0;const active=[];
+    const links=flightGates.filter(f=>f.from===cur).map(f=>({f,dest:flightGates.find(b=>b.from===f.to&&b.to===f.from)})).filter(p=>p.dest);
+    const sample=(a,b,u,out)=>{
+      const smooth=u*u*(3-2*u),h=(1-u)*a.y+u*b.y;
+      // Stay above either rim on exit/entry as well as clear of the terrain.
+      // The first two hints are deliberately raised; pilots see the climb.
+      const y=Math.max(h, a.y*(1-smooth)+b.y*smooth)+1.45+.68*Math.sin(Math.PI*u);
+      return out.set(a.x+(b.x-a.x)*u,y,a.z+(b.z-a.z)*u);
+    };
+    const put=(a,b,u,key)=>{
+      sample(a,b,u,invitePoint);sample(a,b,Math.min(1,u+.025),inviteAhead);inviteAhead.sub(invitePoint).normalize();
+      let g=inviteStates.get(key);if(!g){g={key,center:new THREE.Vector3(),normal:new THREE.Vector3(),cool:0,flash:0};inviteStates.set(key,g);}
+      g.center.copy(invitePoint);g.normal.copy(inviteAhead);active.push(g);
+      guideQ.setFromUnitVectors(inviteAxis,inviteAhead);guideM.compose(invitePoint,guideQ,inviteScale);inviteRings.setMatrixAt(count,guideM);
+      inviteColor.copy(inviteGold).lerp(inviteFlash,Math.max(0,Math.min(1,(g.flash-t)/.30))*.78);inviteRings.setColorAt(count++,inviteColor);
+    };
+    if(!airborne){
+      for(const {f,dest} of links){const a=gateWorld(f),b=gateWorld(dest);put(a,b,.20,f.from+'-'+f.to+'-'+.20);put(a,b,.38,f.from+'-'+f.to+'-'+.38);}
+    }else{
+      // Free-flight hints are selected only for a route the player is
+      // actually near; there is no movement, target, or steering override.
+      let pick=null,best=Infinity;
+      for(const {f,dest} of links){const a=gateWorld(f),b=gateWorld(dest),dx=b.x-a.x,dz=b.z-a.z,L=dx*dx+dz*dz,along=((owl.position.x-a.x)*dx+(owl.position.z-a.z)*dz)/Math.max(.001,L);
+        const u=Math.max(0,Math.min(1,along)),d=Math.hypot(owl.position.x-a.x-dx*u,owl.position.z-a.z-dz*u);if(d<best){best=d;pick={a,b,u,f};}}
+      if(pick&&best<4.5)for(const u of [.20,.38,.57,.76,.91]){const key=pick.f.from+'-'+pick.f.to+'-'+u,g=inviteStates.get(key);if((u>pick.u-.035||g?.flash>t)&&count<3)put(pick.a,pick.b,u,key);}
+    }
+    inviteActive=active;inviteRings.visible=count>0;inviteRings.count=count;inviteRings.instanceMatrix.needsUpdate=true;if(inviteRings.instanceColor)inviteRings.instanceColor.needsUpdate=true;
+  }
   function refreshFlightHud(){flightHud.style.display=guidance?'flex':'none';flightHud.hidden=!guidance;if(!guidance)return;flightHud.querySelector('span').textContent=(guidance.phase==='approach'?'Walking to • ':'Flying to • ')+ISLANDS[guidance.to].label;flightHud.querySelector('[data-flight-dash]').hidden=guidance.phase!=='flight'||guidance.dashed;}
   function clearGuidance(returnHome){if(!guidance)return;dockIntent=null;const old=guidance;guidance=null;guideRings.visible=false;route=[];target=null;refreshFlightHud();if(returnHome&&old.phase==='flight'){airborne=false;vy=0;cur=-1;go(old.from);}}
   function requestFlight(to){
@@ -1831,7 +1880,7 @@ export async function init(root) {
       const gate={from,to,local};flightGates.push(gate);
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
     }
-    const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Start free flight from the island menu, or use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space to flap · Shift to roll or dash · M for map. Scenic Flyover is separate and being recharted.';}
+    const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Pass through the sky rings in free flight to recharge Dash. Use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space to flap · Shift to roll or dash · M for map. Scenic Flyover is separate and being recharted.';}
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&guidance)clearGuidance(true);});
   }
 
@@ -1892,7 +1941,7 @@ export async function init(root) {
   let dashT = -1, dashPose = 0, dashAvailable = true, ringBumpT=0;
   function clearDash() { dashRequested = false; dashT = -1; dashPose = 0; }
   function stopAirActions() { clearDash(); ringBumpT=0; }
-  function resetAirSession() { stopAirActions(); dashAvailable=true; }
+  function resetAirSession() { stopAirActions(); dashAvailable=true;if(CRESCENT){inviteStates.clear();inviteActive=[];inviteLast=-Infinity;} }
   // The flight course calls this only after its own swept-aperture pass test.
   // Merely approaching a ring, route flight, hovering in map, or walking does not qualify.
   function rechargeAirDash() {
@@ -2232,7 +2281,7 @@ export async function init(root) {
     }
   }
   function draw(dt) {
-    if(CRESCENT&&reduce.matches)updateFlightControls();
+    if(CRESCENT&&reduce.matches){updateFlightControls();updateRouteInvitations(clock.elapsedTime,true);}
     streamOpacity.value=ARCHIPELAGO&&mode==='walk'?.43:1;
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
     mapDetail(mode === 'map' && dist > distTo * .6); // map view: drop sub-pixel detail once the camera is out
@@ -2373,6 +2422,8 @@ export async function init(root) {
 
     // Owl: fly along an arc, else walk or glide, else (map) perch and watch the camera.
     let aState;
+    const wasManualRouteAir=CRESCENT&&mode==='walk'&&airborne&&fly>=1&&!guidance&&!target&&!pendingEx&&!menu.open&&!ex.openEx;
+    if(wasManualRouteAir)inviteFrom.copy(owl.position);
     const wasCourseAir = !CRESCENT && mode === 'walk' && fly >= 1 && airborne && !target && !pendingEx && !menu.open && !ex.openEx;
     if (wasCourseAir) courseFrom.copy(owl.position);
     if (fly < 1) {
@@ -2404,7 +2455,7 @@ export async function init(root) {
       lookTmp.set(camera.position.x, owl.position.y, camera.position.z); owl.lookAt(lookTmp);
       aState = { onGround: true };
     }
-    if(CRESCENT){updateGuidance(dt);updateFlightControls();}
+    if(CRESCENT){if(wasManualRouteAir)passRouteGate(t);updateGuidance(dt);updateFlightControls();updateRouteInvitations(t);}
     const courseAir = !CRESCENT && ARCHIPELAGO && OAK_SLICE && mode === 'walk' && fly >= 1 && airborne && !target && !pendingEx && !menu.open && !ex.openEx;
     if(!CRESCENT && ARCHIPELAGO && OAK_SLICE && mode==='walk' && fly>=1 && !airborne && cur===0 && !courseLaunchHint && Math.abs(owl.position.x)<1.25 && owl.position.z>6.4 && !pendingEx) {
       courseLaunchHint=true; toastSay('Sky trail ahead · step off this rim, press Space to climb.');
@@ -2524,7 +2575,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { crescent:CRESCENT,flightGates,requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { crescent:CRESCENT,flightGates,inviteRings,get invitePasses(){return invitePasses;},get inviteGateState(){return inviteActive.map(g=>({key:g.key,center:g.center.toArray(),normal:g.normal.toArray(),flash:g.flash,cool:g.cool}));},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
