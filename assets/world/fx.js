@@ -99,7 +99,7 @@ function hqRect(scene, camera, kit, out) {
   const pad = (x1 - x0) * .7 + .01; out.set(x0 - pad, y0 - .01, x1 + pad, y1 + .01); // the node holds the strip; the tower body (and its bands) is about twice as wide
 }
 
-export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
+export function makeBloom(renderer, scene, camera, { phone = false, archipelago = false } = {}) {
   // Off with ?nobloom (QA before/after) or without float render targets.
   if (/[?&]nobloom\b/.test(location.search) || !renderer.capabilities.isWebGL2) return null;
   const size = renderer.getSize(new THREE.Vector2());
@@ -128,7 +128,7 @@ export function makeBloom(renderer, scene, camera, { phone = false } = {}) {
         const { w, sum } = moodWeights(scene, camera, isles), t = _t;
         t.gain[0] = t.gain[1] = t.gain[2] = t.mix = t.sat = t.edge = t.knee = t.fog = t.sky[0] = t.sky[1] = t.sky[2] = t.tint[0] = t.tint[1] = t.tint[2] = t.glow = 0;
         const tot = Math.max(sum, .05), rest = Math.max(0, .05 - sum) / .05; // the island in view gets its whole mood; base only when none is in view (map)
-        for (const id in w) { const m = MOODS[id], a = w[id] / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.edge += (m.edge || .12) * a; t.knee += (m.knee || 0) * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; for (let i = 0; i < 3; i++) t.tint[i] += (m.tint ? m.tint[i] : 1) * a; t.glow += (m.glow || 1) * a; }
+        for (const id in w) { const m = archipelago&&id==='about'?{...MOODS.about,gain:[1.10,1.12,1.02],mix:.18,edge:.085,knee:0,sat:1.015}:MOODS[id], a = w[id] / tot * (1 - rest); for (let i = 0; i < 3; i++) t.gain[i] += m.gain[i] * a; t.mix += m.mix * a; t.sat += m.sat * a; t.edge += (m.edge || .12) * a; t.knee += (m.knee || 0) * a; t.fog += (m.fog || 1) * a; for (let i = 0; i < 3; i++) t.sky[i] += (m.sky ? m.sky[i] : 1) * a; for (let i = 0; i < 3; i++) t.tint[i] += (m.tint ? m.tint[i] : 1) * a; t.glow += (m.glow || 1) * a; }
         const now = performance.now(), e = 1 - Math.exp(-Math.min(.25, (now - (cur.t || now)) / 1000) * 2.5); cur.t = now; // eases over about a second, whatever the frame rate
         const b = rest; for (let i = 0; i < 3; i++) t.gain[i] += b; t.mix += GRADE.mix * b; t.sat += GRADE.sat * b; t.edge += .12 * b; t.fog += b; for (let i = 0; i < 3; i++) t.sky[i] += b; for (let i = 0; i < 3; i++) t.tint[i] += b; t.glow += b;
         for (let i = 0; i < 3; i++) cur.gain[i] += (t.gain[i] - cur.gain[i]) * e; cur.mix += (t.mix - cur.mix) * e; cur.sat += (t.sat - cur.sat) * e; cur.edge += (t.edge - cur.edge) * e; cur.knee += (t.knee - cur.knee) * e; cur.fog += (t.fog - cur.fog) * e; for (let i = 0; i < 3; i++) cur.sky[i] += (t.sky[i] - cur.sky[i]) * e; for (let i = 0; i < 3; i++) cur.tint[i] += (t.tint[i] - cur.tint[i]) * e; cur.glow += (t.glow - cur.glow) * e;

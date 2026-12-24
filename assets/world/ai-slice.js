@@ -23,6 +23,13 @@ const gates=[[-.25,-3.3],[3.45,-.2],[-.1,3.7],[-3.48,.50]];
 const entry = a => [Math.cos(a)*radius*shape(a)*.93,Math.sin(a)*radius*shape(a)*.93];
 function entryPath(a){
  const p=entry(a),r=radius*shape(a),via0=[Math.cos(a)*r*.84-Math.sin(a)*.68,Math.sin(a)*r*.84+Math.cos(a)*.68],gatesSorted=gates.slice().sort((s,t)=>Math.abs(wrap(Math.atan2(s[1],s[0])-a))-Math.abs(wrap(Math.atan2(t[1],t[0])-a)));
+ // The Data bridge enters NW. First follow the deck inward to .895 (the
+ // physical ground starts at .90), then turn west of the stream receiver.
+ // A second lane curves around the planters to the rim walk.
+ if(Math.abs(wrap(a+2.02))<.35){
+   const u=[Math.cos(a),Math.sin(a)],v=[-u[1],u[0]];
+   return [p,u.map(x=>x*r*.895),u.map((x,i)=>x*r*.87-v[i]*.50),[-1.78,-3.14]];
+ }
  // Pick a radial lane that clears the four observatories. If a bridge arrives
  // behind a precinct, bend just inside the rim around its building.
  const clear=(u,v)=>stations.every(s=>{

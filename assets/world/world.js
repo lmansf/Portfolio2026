@@ -494,7 +494,7 @@ export async function init(root) {
   scene.fog = new THREE.Fog(TW.fog, 26, 70);
   const camera = new THREE.PerspectiveCamera(40, 1, .1, ARCHIPELAGO ? 520 : 200);
   // Gentle bloom on lanterns, screens and sparks (fx.js); null means plain rendering.
-  const fx = makeBloom(renderer, scene, camera, { phone }), bursts = [];
+  const fx = makeBloom(renderer, scene, camera, { phone, archipelago:ARCHIPELAGO }), bursts = [];
 
   // Sky dome: Lantern Twilight gradient with directional warm sunset horizon halo & subtle twinkling zenith stars.
   const oakSky={value:0}, archSky={value:ARCHIPELAGO?1:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color();
@@ -696,8 +696,8 @@ export async function init(root) {
   // tube's ends follow the hub and the island as they bob (vertex shader).
   const streams = [];
   const streamVS = 'uniform float s0; uniform float s1; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.y += mix(s0, s1, smoothstep(0., 1., uv.x)); gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }';
-  const streamFS = 'uniform float t; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.065 + a*.28)*edge); }';
-  const streamT = { value: 0 }, streamMat = { uniforms: { t: streamT } }; // shared clock (kept as streamMat for the render loop)
+  const streamFS = 'uniform float t; uniform float opacity; varying vec2 vU; void main(){ float d = fract(vU.x*14. - t*.8); float a = smoothstep(.0,.15,d)*smoothstep(.55,.15,d); float edge = smoothstep(0.,.3,vU.x)*smoothstep(1.,.9,vU.x); gl_FragColor = vec4(mix(vec3(1.,.78,.45), vec3(.55,.88,1.), d), (.065 + a*.28)*edge*opacity); }';
+  const streamT = { value: 0 }, streamOpacity={value:1}, streamMat = { uniforms: { t: streamT } }; // shared clock (kept as streamMat for the render loop)
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
   ISLANDS.forEach((d, i) => { if (i === 0) return;
     const g = isles[i]; g.updateMatrixWorld(true);
@@ -719,7 +719,7 @@ export async function init(root) {
     const overLand = c => { let bad = 0; for (let k = 2; k < 39; k++) { const p = c.getPoint(k / 40); ISLANDS.forEach((o, j) => { const q = isles[j].position, rr = Math.hypot(p.x - q.x, p.z - q.z);
       if (j === i ? rr < o.r * .8 : j === 0 ? (k > 12 && rr < o.r * .95) : rr < o.r + .3) bad++; }); } return bad; };
     let curve = curveFor(0), worst = overLand(curve); for (const off of [1, -1, 2, -2, 3, -3, 4, -4]) { if (!worst) break; const c = curveFor(off), b = overLand(c); if (b < worst) { curve = c; worst = b; } }
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, opacity:streamOpacity, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .028, 6), mat); tube.frustumCulled = false; scene.add(tube);
     streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
   });
@@ -1816,7 +1816,7 @@ export async function init(root) {
       const wantSlope = moving ? THREE.MathUtils.clamp(-(owl.position.y - prevY) / Math.max(.005, dt * WALK_SPEED) * .42, -.2, .2) : 0;
       owlSlope += (wantSlope - owlSlope) * Math.min(1, dt * 8);
       if (here.isle >= 0) setIsland(here.isle);
-      crossTick(here);
+      crossTick(here,t);
     }
   }
   // Sky bridge crossings (Cell B, Dec 22, Wren's brief: a satisfying two-way crossing). Stepping onto a
@@ -1824,7 +1824,7 @@ export async function init(root) {
   // settles it (falling chime); the same in both directions. Events for QA: bridge-enter / bridge-exit.
   let airH = 0;
   let onBridge = false, bridgeTo = -1, bridgeFrom = -1;
-  function crossTick(here) {
+  function crossTick(here,t) {
     const now = !!here.bridge;
     if (now && !onBridge) {
       let bi = -1, bd = 1e9; bridgePts.forEach((pts, k) => { for (const p of pts) { const d = (p.x - owl.position.x) ** 2 + (p.z - owl.position.z) ** 2; if (d < bd) { bd = d; bi = k; } } });
@@ -2011,6 +2011,7 @@ export async function init(root) {
     }
   }
   function draw(dt) {
+    streamOpacity.value=ARCHIPELAGO&&mode==='walk'?.43:1;
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
     mapDetail(mode === 'map' && dist > distTo * .6); // map view: drop sub-pixel detail once the camera is out
     { const m = mode === 'map'; scene.fog.near = m ? (ARCHIPELAGO?dist+65:Math.max(26, dist-8)) : 26; scene.fog.far = m ? (ARCHIPELAGO?dist+120:Math.max(70,dist+40)) : 70; } // map sits further out: keep its islands out of the fog
@@ -2343,8 +2344,9 @@ export async function init(root) {
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await Promise.race([bakedReady, delay(2200)]);
     if(OAK_SLICE||ARCHIPELAGO){ // These small, shared canvas maps should not first upload mid-flight.
-      const maps=new Set();(ARCHIPELAGO?isles:[isles[oakIdx]]).forEach(isle=>isle?.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const k of ['map','bumpMap','lightMap'])if(m?.[k]?.isTexture)maps.add(m[k]);}));
-      let n=0;for(const map of maps){if(!map.isCanvasTexture)continue;try{renderer.initTexture(map);}catch(_){} if(++n%8===0)await breathe();}
+      const maps=new Set(),oakMaps=new Set();
+      (ARCHIPELAGO?isles:[isles[oakIdx]]).forEach(isle=>isle?.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const k of ['map','bumpMap','lightMap'])if(m?.[k]?.isTexture){maps.add(m[k]);if(isle===isles[oakIdx])oakMaps.add(m[k]);}}));
+      let n=0;for(const map of maps){if(!map.isCanvasTexture&&!oakMaps.has(map))continue;try{renderer.initTexture(map);}catch(_){} if(++n%8===0)await breathe();}
     }
     if (fx) fx.prepare();
     await breathe();

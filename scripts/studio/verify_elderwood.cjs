@@ -7,7 +7,7 @@ const root=process.argv[2]||require('path').resolve(__dirname,'../..'),out=proce
  const record={views:{},routes:[],errors};result[name]=record;
  const step=async(n=50)=>p.evaluate(n=>__world.step(n),n);
  const measure=async key=>{await p.waitForTimeout(530);await step(1);const s=await p.locator('.tw-stats').innerText(),m=s.match(/calls (\d+)\s+tris ([\d.]+)k/);if(m)record.views[key]={calls:+m[1],tris:Math.round(+m[2]*1000)};return m;};
- await p.evaluate(()=>{__world.go(3);__world.step(550)});if(!reduced)await measure('arrival'); 
+ await p.evaluate(()=>{__world.go(3);__world.step(550)});if(!reduced)await measure('arrival');
  const clean=async f=>{await p.evaluate(()=>{const a=document.createElement('style');a.id='art-only';a.textContent='.tw-top,.tw-where,.tw-hint,.tw-card,.tw-stops,.tw-labels,.tw-extags,.tw-toast,.tw-stats,.tw-ex,.tw-ex-action,.tw-coach,.tw-prompt,.tw-project-open{visibility:hidden!important}';document.head.appendChild(a)});await p.screenshot({path:out+'/'+name+'-'+f+'-art.png'});await p.evaluate(()=>document.getElementById('art-only').remove())};
  if(name==='phone'||name==='desktop'){await p.screenshot({path:out+'/'+name+'-final-arrival.png'});await clean('arrival')}
  record.geometry=await p.evaluate(()=>{let w=__world,g=w.isles[3];return {isles:w.isles.map((o,i)=>({id:o.userData.def.id,r:o.userData.def.r,pos:o.userData.def.pos,perch:o.userData.perch.toArray(), colliders:i!==3?w.colliders[i]:null})),rings:w.ex.list.map(e=>({id:e.id,standable:!!w.ground(e.world.x,e.world.z)&&!w.ground(e.world.x,e.world.z).blocked})),bridge:w.skyBridges.map(c=>{let n=0,bad=0;for(let j=0;j<=40;j++){let p=c.curve.getPoint(j/40);let r=w.ground(p.x,p.z);n++;if(!r||r.blocked)bad++;}return {a:c.ia,b:c.ib,n,bad}})}});
