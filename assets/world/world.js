@@ -631,7 +631,7 @@ export async function init(root) {
       grass.name='ArchipelagoDetailGrass';grass.userData.grass=true;
       if(grass.material){grass.material=grass.material.clone();grass.material.color.set(def.id==='workshop'?'#b3bc7e':def.id==='about'?'#bfcdaa':'#85997b');grass.material.emissive.set('#2f3929');grass.material.emissiveIntensity=.12;}
       if(def.id==='data'||def.id==='ai')grass.count=0;
-      slice.build(g,angles);
+      slice.build(g,angles,{phone});
       g.traverse(o=>{if(prefixed(o,SLICE_FAR,g))o.userData.noCollide=true;});
       grp.add(base,grass,g);grp.userData.perch.set(slice.perch[0],0,slice.perch[1]);grp.userData.slice=slice;
       if(coveredBoot)await breathe();

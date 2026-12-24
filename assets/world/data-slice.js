@@ -518,7 +518,7 @@ function farArchitecture(parent,trees=[]){
  const m=F.finish(parent);if(m)m.visible=false;
 }
 
-function build(legacyDress,ang=[]){
+function build(legacyDress,ang=[],{phone=false}={}){
  signDefs.length=0;architecturalTexture();
  // Keep every live city screen, HQ crow and drone. Remove redundant old
  // central vegetation after the enlargement; near/far city objects retain
@@ -545,6 +545,10 @@ function build(legacyDress,ang=[]){
  // calls. Real colliders sit in a single explicit local group, independent of
  // whichever decorative layers are hidden for map/off-island rendering.
  mass.finish(legacyDress);pav.finish(legacyDress);for(const D of details)D.finish(legacyDress);park.finish(legacyDress);G.finish(legacyDress);signage(legacyDress);pavementJoints(legacyDress,ang);farArchitecture(legacyDress,trees);
+ // Keep the hand-painted repeat texture and actual bevels at phone size.
+ // Avoid derivative-based normal perturbation from the same grayscale
+ // map on every fragment; desktop retains the original material.
+ if(phone)for(const m of [solid,pavementMat]){m.bumpMap=null;m.needsUpdate=true;}
  const collider=new THREE.Group();collider.name='DataSliceColliders';collider.userData.colliders=cs;legacyDress.add(collider);
 }
 const views=Object.fromEntries([['fraud',.22],...precincts.map(p=>[p.id,pose(p).yaw])]);
