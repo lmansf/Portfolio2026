@@ -293,7 +293,8 @@ function theatre(dress){
   d.box(.24,.32,.24,'slate',sign*.57,.63,-.5); d.cyl(.10,.10,.03,'ink',sign*.57,.65,-.36,12,Math.PI/2); lantern(d,l,sign*.8,1.68,-.13,1);
  }
  l.box(1.66,.020,.04,'light',0,2.16,.11);
- finish(a,'SIGNAL THEATRE','01  /  ROKU & ECP',1.96,.13,1.25);
+ // Plaque is ahead of the ornamental fascia rivets, never behind them.
+ finish(a,'SIGNAL THEATRE','01  /  ROKU & ECP',1.96,.205,1.25);
  return g;
 }
 // South ridge — the loggia is an open four-post carpentry bay. Its
@@ -416,8 +417,14 @@ function pathsArt(dress,angles){
  // The landing lookout is a dead-end spur with a scenic bench. No path
  // furniture crosses the traversable centerline.
  const X=-3.76,Z=3.93;
- furniture.box(.85,.12,.22,'wood',X,.25,Z).box(.85,.16,.065,'dark',X,.44,Z+.10);
- for(const off of [-.30,.30])furniture.box(.09,.22,.20,'stone',X+off,.13,Z);
+ // The visitor sees the back of this little lookout bench on arrival;
+ // its diagonal joinery and warm timber slats now read as crafted furniture,
+ // not a silhouette of one opaque dark rectangle.
+ const yaw=-.25,at=(u,v)=>[X+Math.cos(yaw)*u+Math.sin(yaw)*v,Z-Math.sin(yaw)*u+Math.cos(yaw)*v];
+ furniture.box(.85,.09,.23,'wood',X,.25,Z,0,yaw);
+ for(const h of [.38,.47]){const [x,z]=at(0,.10);furniture.box(.84,.063,.048,'wood',x,h,z,0,yaw);furniture.box(.85,.012,.052,'gold',x,h+.029,z,0,yaw);}
+ for(const off of [-.32,.32]){let [x,z]=at(off,0);furniture.box(.09,.22,.20,'stone',x,.13,z,0,yaw);[x,z]=at(off,.105);furniture.box(.052,.25,.065,'dark',x,.36,z,0,yaw);}
+
  // Tiny hand-built direction marker at the Maker Yard's western split.
  const postX=-3.16,postZ=2.43;furniture.box(.10,.93,.10,'dark',postX,.475,postZ).box(.15,.12,.15,'stone',postX,.075,postZ);
  for(let j=0;j<2;j++){
