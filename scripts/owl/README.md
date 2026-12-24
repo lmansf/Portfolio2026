@@ -30,4 +30,4 @@
 handles `anim.js` drives (rig, body, neck, head, wingL, wingR), so the existing animation runs on it.
 Keep the empty names and the `_bw` / `_lg` layouts in step with `prepV4`.
 
-`paint_barn.py` is the earlier painted-only version, kept for its iris image.
+`paint_barn.py` is the earlier painted-only version, kept for its iris image (a warm brown iris).

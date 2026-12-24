@@ -140,7 +140,7 @@ function prepV4(root) {
   for (const a of ['_bw', '_lg', 'color', 'color_1']) skin.g.deleteAttribute(a);
   skin.g.computeBoundingSphere();
   const m = skin.mat; m.metalness = 0; m.vertexColors = false;
-  if (m.normalMap) m.normalScale.set(1.35, 1.35);   // the baked feather relief reads a touch stronger in the game's soft light
+  if (m.normalMap) m.normalScale.set(.9, .9);   // the baked feather relief reads a touch stronger in the game's soft light
   // Character light: a soft warm fill (as if light passes through the down) and a warm sunset rim,
   // so the owl stays the warmest, most readable thing on every island, front or back.
   m.emissive = new THREE.Color('#ffcf9e'); m.emissiveMap = m.map; m.emissiveIntensity = .14;
@@ -186,7 +186,7 @@ function buildV4() {
     const g1 = new THREE.Mesh(parts.OwlGlint.g, hl); g1.position.set(-.09 * gk, .1 * gk, ED + .006); g1.scale.set(1, 1, .4); eye.add(g1);
     const g2 = new THREE.Mesh(parts.OwlGlintSmall.g, hl); g2.position.set(.08 * gk, -.07 * gk, ED + .004); g2.scale.set(1, 1, .4); eye.add(g2);
     const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
-    if (!parts.OwlEyeLid.mat.userData.warm) { const lm = parts.OwlEyeLid.mat; lm.userData.warm = true; lm.emissive = new THREE.Color('#f3e4d0'); lm.emissiveIntensity = .14; lm.roughness = .85; }
+    if (!parts.OwlEyeLid.mat.userData.warm) { const lm = parts.OwlEyeLid.mat; lm.userData.warm = true; lm.emissive = new THREE.Color('#f0d4b0'); lm.emissiveIntensity = .1; lm.roughness = .85; }
     if (!parts.OwlEyeLid.g.userData.seam) {
       // A closed lid wears the facial disc's own cream, warming toward its rim, with a soft dark seam
       // curving across it (a sleepy closed eye, not a blank disc). In the closed pose the lid's local -z is up.
@@ -194,7 +194,7 @@ function buildV4() {
       parts.OwlEyeLid.g.computeBoundingBox(); const R = (parts.OwlEyeLid.g.boundingBox.max.x - parts.OwlEyeLid.g.boundingBox.min.x) / 2;
       const lg = new THREE.SphereGeometry(R, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2); parts.OwlEyeLid.g = lg;
       const lp = lg.attributes.position, col = new Float32Array(lp.count * 3);
-      const cream = new THREE.Color('#f2e6d6'), shade = new THREE.Color('#d2ab86'), seam = new THREE.Color('#3e2619'), c = new THREE.Color();
+      const cream = new THREE.Color('#e6cba8'), shade = new THREE.Color('#c2915f'), seam = new THREE.Color('#4a2c1c'), c = new THREE.Color();
       for (let i = 0; i < lp.count; i++) {
         const x = lp.getX(i) / R, y = lp.getY(i) / R, z = lp.getZ(i) / R;
         c.copy(shade).lerp(cream, Math.min(1, Math.max(0, y / .55)));
@@ -238,7 +238,8 @@ function buildV4() {
     for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .2 + .8 * g, .6 + .4 * g); } };
   // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
-  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.2; for (const g of glints) g.visible = closed < .55; };
+  const LID_REST = .2;   // gentle: the upper lid rests a little over the top of each eye
+  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + (LID_REST + closed * (1 - LID_REST)) * 3.2; for (const g of glints) g.visible = closed < .55; };
   poseLids(0);
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, legs, sculpted: true, v4: true, tail, spread, poseLids });
   return owl;

@@ -28,9 +28,9 @@ def sd_heart(px, py):
 # region codes
 CROWN, BACK, BREAST, LEG, DISC, LESSER, GREATER, FLIGHT, TAIL, SCOV, SFLY = range(11)
 #            half-length a, half-width b, spacing, push (object units)
-SIZE = {CROWN: (.09, .066, .066, .02), BACK: (.15, .1, 1, .04), BREAST: (.09, .07, .075, .003), LEG: (.05, .045, .045, .003),
-        LESSER: (.1, .075, .072, .024), GREATER: (.13, .062, 1, .024), FLIGHT: (.3, .05, None, .016),
-        SCOV: (.1, .07, .075, .012), SFLY: (.32, .056, None, .006)}
+SIZE = {CROWN: (.13, .1, .1, .006), BACK: (.2, .14, 1, .014), BREAST: (.09, .07, .075, .002), LEG: (.05, .045, .045, .002),
+        LESSER: (.12, .09, .09, .012), GREATER: (.15, .075, 1, .014), FLIGHT: (.3, .05, None, .012),
+        SCOV: (.1, .07, .075, .006), SFLY: (.32, .056, None, .0)}
 
 def regions(V, Nv, PID, p):
     """Region code per vertex, plus the feather flow direction (tangent) and the facial disc mask."""
@@ -42,7 +42,7 @@ def regions(V, Nv, PID, p):
     reg[z < .36] = LEG
     head = z > 1.12
     reg[head] = CROWN
-    S = .8; hp = sd_heart(x / S, (z - .98) / S) * S
+    S = .74; hp = sd_heart(x / S, (z - 1.05) / S) * S
     disc = (hp < .035) & (y < FY + .32)
     reg[disc] = DISC
     w = (np.abs(PID - 1) < .5) | (np.abs(PID - 2) < .5)
@@ -138,7 +138,7 @@ def brick(V, reg, r, PID, p, du, dv, seed):
                 if d < .45 * min(du, dv): out.append(idx[j])
     return np.unique(np.array(out, int))
 
-BRICK = {BACK: (.12, .085), GREATER: (.072, .08)}
+BRICK = {BACK: (.16, .11), GREATER: (.072, .08)}
 
 def feather_field(V, Nv, PID, p, seed=7):
     reg, T, hp, disc = regions(V, Nv, PID, p)
@@ -214,9 +214,9 @@ def feather_colour(V, Nv, f, p):
     veil = np.maximum(veil, .32 * mott * (.5 + .5 * patch) * (1 - edge))
     cb = L(cb, C['grey'], veil)
     cb = L(cb, C['greyd'], .35 * veil * ss(.6, .9, mott) * patch)
-    cb = L(cb, C['cream'], .55 * edge)
+    cb = L(cb, C['cream'], .75 * edge)                       # a clean pale fringe draws each feather's shape in colour
     cb = L(cb, C['goldd'] * .8, .25 * shaft)
-    spot = (fh > .62) & np.isin(reg, (BACK, CROWN, LESSER, GREATER, SCOV))
+    spot = (fh > .72) & np.isin(reg, (BACK, CROWN, LESSER, GREATER, SCOV))
     sr = np.where(reg == CROWN, 1.25, 1.0)
     cb = L(cb, C['speck'], .85 * (1 - ss(.03, .05, np.hypot(sn * .55, (tn - .84) * 1.3) / sr)) * spot)
     cb = L(cb, C['cream'], .95 * (1 - ss(.06, .095, np.hypot(sn * .55, (tn - .68) * 1.3) / sr)) * spot)

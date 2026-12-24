@@ -171,7 +171,9 @@ def iris_image(n):
     yy, xx = np.mgrid[0:n, 0:n]; u = (xx + .5) / n - .5; v = .5 - (yy + .5) / n
     r = np.hypot(u, v) * 2; th = np.arctan2(v, u)
     fib = .5 + .5 * np.sin(th * 50)
-    c = lerp(np.broadcast_to(hx('#4a2a18'), (n, n, 3)).copy(), hx('#1c0f08'), ss(.55, .9, r))
-    c = c * (.9 + .1 * fib[..., None])
-    c = lerp(c, hx('#070403'), 1 - ss(.56, .62, r))   # big dark pupil: barn owls' eyes read black
+    # friendly: a warm dark-brown iris with a lighter ring round a modest pupil, a dark rim at the edge
+    c = lerp(np.broadcast_to(hx('#9a5a2c'), (n, n, 3)).copy(), hx('#5a2e16'), ss(.4, .85, r))
+    c = c * (.88 + .12 * fib[..., None])
+    c = lerp(c, hx('#2a150b'), ss(.86, .97, r))
+    c = lerp(c, hx('#0b0604'), 1 - ss(.36, .42, r))
     return c.astype(np.float32)

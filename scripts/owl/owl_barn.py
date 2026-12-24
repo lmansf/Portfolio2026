@@ -1,8 +1,8 @@
 # Owl v4 (Claude, Dec 23 to 24): barn owl, built from signed-distance shapes. A heavy copy of each
-# part is covered in sculpted feather rows (feathers.py) and its relief, occlusion and per-feather colour
+# part carries large, low feather shapes (feathers.py) whose relief, occlusion and per-feather colour
 # are baked onto the game mesh (high-to-low), exported as one skinned-ready mesh (bone weights in custom
-# attributes) plus rigid parts.
-# Budget: under 6,000 triangles with the far model, 640 px colour and 512 px normal maps, about 165 KB gzip.
+# attributes) plus rigid parts. Friendly face: modest eyes set wide with a warm brown iris.
+# Budget: under 6,000 triangles with the far model, 640 px colour and 512 px normal maps, about 155 KB gzip.
 # usage: python owl_barn.py <out_dir>
 #        OWL_PREVIEW=1 python owl_barn.py <out_dir>   renders the heavy owl (preview.py) and stops
 import sys, os, math
@@ -25,7 +25,7 @@ def sel(o):
 
 # ── shape: barn owlet ──
 HC, HR, BC, BR = (0, 0, 1.42), (.66, .56, .5), (0, .05, .6), (.52, .5, .58)
-EX, EZ, ER = .21, 1.42, .2
+EX, EZ, ER = float(os.environ.get('OWL_EX', '.235')), float(os.environ.get('OWL_EZ', '1.405')), float(os.environ.get('OWL_ER', '.162'))   # friendlier: smaller eyes, set wider apart
 FY = -HR[1] + .02
 EYEY = FY + float(os.environ.get('OWL_EYEY', '.08'))   # the eye sits back in a socket in the facial disc, flush with the disc's rim in profile
 SHOULDER = (.36, .26, 1.04)
@@ -41,7 +41,7 @@ def skin(g):
     for s in (-1, 1):
         d = smin(d, rcone(g, (s * .17, -.02, .4), (s * .2, -.07, .07), .11, .075), .1)  # long feathered legs
         d = ssub(d, ell(g, (s * .2, FY - .26, 1.42), (.3, .3, .38)), float(os.environ.get('OWL_DISHK', '.13')))             # heart-shaped facial dish (two lobes), its lip blended into the head
-    d = ssub(d, ell(g, (0, FY - .3, 1.2), (.2, .3, .2)), .08)                          # dish runs down to the chin point
+    d = ssub(d, ell(g, (0, FY - .3, 1.26), (.2, .3, .2)), .08)                          # dish runs down to the chin point
     for s in (-1, 1):                                                                  # eye sockets
         d = ssub(d, ell(g, (s * EX, FY + .0, EZ), (ER * 1.06, .1, ER * 1.06)), .03)
     return d
@@ -78,11 +78,11 @@ def swing(s):
         d = smin(d, ell(w, P(0, .3, -.4), (.035, .3, .44)), .06)                                  # thin inner sheet under the feathers
         for i in range(7):                                                                         # secondaries: separate feathers with rounded tips
             lz = -.06 - .115 * i; ln = .62 - .02 * abs(i - 3)
-            d = smin(d, rcone(w, P(0, .1, lz), P(0, ln, lz - .04), .068, .056, squash=((1, 0, 0), .24)), .025)
+            d = smin(d, rcone(w, P(0, .1, lz), P(0, ln, lz - .04), .068, .056, squash=((1, 0, 0), .24)), .045)
         d = smin(d, ell(w, P(0, .2, -.94), (.04, .25, .26)), .05)                                 # the hand
         for i in range(5):                                                                         # five fanned primaries, the hand's fingers
             a0 = P(0, .02 + .1 * i, -.86); tip = P(0, .0 + .15 * i, -1.47 + .09 * i - .035 * (i - 1.5) ** 2 + .07)   # rounded wing tip: the middle fingers longest
-            d = smin(d, rcone(w, a0, tip, .09, .07, squash=((1, 0, 0), .24)), .025)
+            d = smin(d, rcone(w, a0, tip, .09, .07, squash=((1, 0, 0), .24)), .04)
         return d
     return f
 
@@ -293,7 +293,7 @@ def vgrad(o, fn):
     me = o.data; ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     for i, v in enumerate(me.vertices): ca.data[i].color = (*fn(v.co), 1)
 # beak: warm horn, darker hooked tip
-vgrad(bk, lambda c: tuple(lin('#efdcc4') * (1 - .3 * min(1, max(0, (1.28 - c.z) / .12))) + lin('#b88f78') * .3 * min(1, max(0, (1.28 - c.z) / .12))))
+vgrad(bk, lambda c: tuple(lin('#f2d6bf') * (1 - .35 * min(1, max(0, (1.28 - c.z) / .12))) + lin('#c99a80') * .35 * min(1, max(0, (1.28 - c.z) / .12))))   # warm ivory beak, a touch pinker at the tip
 bk.data.materials.append(solid('Beak', '#efdcc4', .38, True))
 for f in (fl, fr):
     vgrad(f, lambda c: tuple(lin('#c9a9a0') * (1 - .6 * min(1, max(0, (.04 - c.z) / .04)))))
@@ -347,7 +347,7 @@ lg = me.attributes.new('_lg', 'FLOAT_COLOR', 'POINT')   # lower legs follow the 
 def ss(e0, e1, x): t = min(1, max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t)
 for i, v in enumerate(me.vertices):
     c = v.co; p = int(round(pid.data[i].value))
-    head = ss(1.04, 1.22, c.z)
+    head = ss(.98, 1.16, c.z)   # the whole facial disc, chin point included, turns with the head
     if p in (1, 2):
         wing = 1 - .65 * ss(.98, 1.14, c.z)
         rest = 1 - wing
@@ -377,7 +377,7 @@ for i, v in enumerate(me.vertices):
     p = int(round(pid.data[i].value))
     if p not in (1, 2): continue
     sx = -1 if p == 1 else 1; S = Vector((sx * SHOULDER[0], SHOULDER[1], SHOULDER[2])); d = v.co - S
-    sk.data[i].co = S + Vector((d.x * .35 - sx * .05, d.y * .35, d.z * .3))
+    sk.data[i].co = S + Vector((d.x * .2 - sx * .07, d.y * .2, d.z * .18))   # tucked deep into the shoulder, so no lump shows on the back in flight
 # split the tail back out as its own rigid mesh (anim.js moves it)
 sel(skinobj); bpy.ops.object.mode_set(mode='EDIT'); bm = bmesh.from_edit_mesh(me)
 pl = bm.verts.layers.float.get('pid')
