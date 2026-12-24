@@ -1380,6 +1380,29 @@ export async function init(root) {
   // leave the camera's layer while the owl is elsewhere: about 13 phone draw calls off the workshop walk (Tech Art 14:58).
   let interiorFor = -2, interiorMode = '';
   const dataIdx = ISLANDS.findIndex(d => d.id === 'data'), aiIdx = ISLANDS.findIndex(d => d.id === 'ai'), aboutIdx = ISLANDS.findIndex(d => d.id === 'about');
+  // Rosestone's actual merged paving and planting meshes contain four
+  // progressive vertex ranges. Do not hide/recreate them or swap materials.
+  // Structural shell, garden walls and walkable terrain always remain present.
+  const aboutTierMeshes=[];let aboutRangeTier=-1,aboutTierCur=-1,aboutTierAge=1;
+  if(ARCHIPELAGO&&isles[aboutIdx]?.userData.def._slice)isles[aboutIdx].traverse(o=>{if(o.isMesh&&o.userData.arrivalRanges)aboutTierMeshes.push(o);});
+  function setAboutRangeTier(tier){
+    if(aboutRangeTier===tier)return;aboutRangeTier=tier;
+    for(const o of aboutTierMeshes){const r=o.userData.arrivalRanges[tier-1];o.geometry.setDrawRange(r[0],r[1]);}
+    wrap.dataset.arrivalTier=String(tier);
+  }
+  function updateAboutRangeTier(dt=0){
+    if(!aboutTierMeshes.length)return;
+    if(cur!==aboutTierCur){aboutTierCur=cur;aboutTierAge=0;}
+    if(fly<1)aboutTierAge=0;else aboutTierAge+=Math.max(0,dt);
+    let tier=4;
+    if(mode==='walk'&&cur===aboutIdx&&!reduce.matches){
+      tier=fly<1?(fly<.80?1:fly<.94?2:3):(aboutTierAge<.16?Math.max(1,aboutRangeTier):aboutTierAge<.32?Math.max(2,aboutRangeTier):aboutTierAge<.52?3:4);
+      // Interruptions, navigating from map, or already-settled visits must not
+      // leave a previous full tier stuck or downgrade a completed landing.
+      if(fly>=1&&aboutRangeTier===4&&aboutTierAge>=.16)tier=4;
+    }
+    setAboutRangeTier(tier);
+  }
   function farInterior() {
     if (cur === interiorFor && mode === interiorMode) return;
     interiorFor = cur; interiorMode = mode;
@@ -2103,7 +2126,7 @@ export async function init(root) {
   // One-time visual initializers & static sync for prefers-reduced-motion: reduce
   // (runs without starting any animation loop).
   function syncStatic() {
-    farInterior();
+    farInterior();updateAboutRangeTier(0);
     if (!oakScr) { const o = oakInfo(); if (o) oakScr = oakScreens(o.userData.screens, setScreen); }
     if (!oakDoorGlow) { const o = oakInfo(); if (o) oakDoorGlow = addDoorGlow(o); }
     if (oakDoorGlow) { oakDoorGlow.visible = !wasInOak; const near = Math.min(1, Math.max(.2, (camera.position.distanceTo(oakDoorGlow.getWorldPosition(tv)) - 1) / 2)); oakDoorGlow.material.opacity = near * .8; }
@@ -2194,7 +2217,7 @@ export async function init(root) {
       }
     });
     tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
-    farInterior();
+    farInterior();updateAboutRangeTier(dt);
     turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {

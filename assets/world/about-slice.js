@@ -122,14 +122,16 @@ class Batch{
    if(!geo.attributes.normal)geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,ar=new Float32Array(p.count*3),uv=new Float32Array(p.count*2),base=col(c),V=new THREE.Color();
    for(let i=0;i<p.count;i++){const grain=shade?Math.sin(19*p.getX(i)+13*p.getY(i)+9*p.getZ(i))*.025:0;V.copy(base).multiplyScalar(shade?.90+Math.max(n.getY(i),0)*.10+grain:1).toArray(ar,i*3);
  const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i));uv[i*2]=mapped[i*2];uv[i*2+1]=mapped[i*2+1];}
-   geo.setAttribute('color',new THREE.BufferAttribute(ar,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));this.parts.push(geo);return this;
+   geo.setAttribute('color',new THREE.BufferAttribute(ar,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+   if(this.arrivalFlora){const d=Math.max(dims.x,dims.y,dims.z),warm=base.r>1.10*base.g&&base.r>1.10*base.b;geo.userData.arrivalTier=warm?(d>=.085?2:4):(d>=.14?1:3);}
+   this.parts.push(geo);return this;
  }
  box(w,h,d,c,x,y,z,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
  cyl(rt,rb,h,c,x,y,z,n=12,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.CylinderGeometry(rt,rb,h,n),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
  ico(r,c,x,y,z,s=[1,1,1],n=0,tr=null){return this.geom(new THREE.IcosahedronGeometry(r,n),c,x,y,z,0,0,0,s,tr);}
  beam(a,b,w,c,tr=null,round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length(),mid=A.clone().lerp(B,.5);const g=round?new THREE.CylinderGeometry(w*.44,w*.52,l,6):new THREE.BoxGeometry(w,l,w);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));return this.geom(g,c,...mid.toArray(),0,0,0,[1,1,1],tr);}
  torus(r,t,c,x,y,z,tr=null,rx=0,arc=Math.PI*2,segments=18){return this.geom(new THREE.TorusGeometry(r,t,4,segments,arc),c,x,y,z,rx,0,0,[1,1,1],tr);}
- finish(parent,name,mat=solid,ground=false){if(!this.parts.length)return;const geo=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!geo)throw Error('Rosestone merge failed');geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
+ finish(parent,name,mat=solid,ground=false,arrivalRanges=null){if(!this.parts.length)return;const geo=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!geo)throw Error('Rosestone merge failed');geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;if(arrivalRanges){m.userData.arrivalRanges=arrivalRanges;geo.setDrawRange(...arrivalRanges[3]);}m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
 }
 function arch(b,rX,rY,th,depth,y,z,c,tr,segments=12,bevel=false){
   const g=new THREE.Shape();for(let i=0;i<=segments;i++){const a=i*Math.PI/segments,x=(rX+th)*Math.cos(a),Y=(rY+th)*Math.sin(a);i?g.lineTo(x,Y):g.moveTo(x,Y);}
@@ -164,7 +166,8 @@ function ribbon(B,pts,w,c,y=.025){
  for(let i=1;i<P.length;i++){const n=i*2;tri.push(n-2,n-1,n,n-1,n+1,n);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(tri);g.computeVertexNormals();B.geom(g,c);
 }
-function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
+const arrivalPaveBand=(x,z)=>Math.hypot(x-PERCH[0],z-PERCH[1])<2.4?1:Math.hypot(x-PERCH[0],z-PERCH[1])<4.5?2:3;
+function pave(F,D,angles,C){for(const [pi,P] of paths(angles).entries()){
   const W=laneWidth(pi),inner=W-.10;
   ribbon(F,P,W,'shade',.024);ribbon(F,P,inner,'stone',.026);
   const normal=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L,(b[0]-a[0])/L]};
@@ -175,12 +178,18 @@ function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
   const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   for(let i=1;i<P.length;i++){const A=P[i-1],B=P[i],L=Math.hypot(B[0]-A[0],B[1]-A[1]),N=Math.ceil(L/(pi===3?.43:.39));if(L<.1)continue;
    const corner=(t,k)=>lerp(lerp(edges[i-1][0],edges[i][0],t),lerp(edges[i-1][1],edges[i][1],t),k);
+   // Same complete mitered path segment as its fitted tiles. Assign both its
+   // smooth substitute and all actual tile primitives to one arrival band.
+   // A segment never draws its two versions together, including in mid-tier.
+   const band=arrivalPaveBand((A[0]+B[0])*.5,(A[1]+B[1])*.5);
+   if(C){const pts=[corner(0,.004),corner(1,.004),corner(1,.996),corner(0,.996)],centroid=pts.reduce((a,b)=>[a[0]+b[0]/4,a[1]+b[1]/4],[0,0]),sh=new THREE.Shape();pts.forEach(([x,z],j)=>j?sh.lineTo(x-centroid[0],centroid[1]-z):sh.moveTo(x-centroid[0],centroid[1]-z));sh.closePath();C.geom(new THREE.ShapeGeometry(sh),'#c3b9a1',centroid[0],.027,centroid[1],-Math.PI/2,0,0);C.parts.at(-1).userData.arrivalBand=band;}
+
    for(let j=0;j<N;j++)for(let k=0;k<3;k++){
     const u0=j/N,u1=(j+1)/N,v0=k/3,v1=(k+1)/3,ug=.009/L,vg=.009/inner;
     const pts=[corner(u0+ug,v0+vg),corner(u1-ug,v0+vg),corner(u1-ug,v1-vg),corner(u0+ug,v1-vg)];
     const centroid=pts.reduce((a,b)=>[a[0]+b[0]/4,a[1]+b[1]/4],[0,0]);const sh=new THREE.Shape();
     pts.forEach(([x,z],k)=>k?sh.lineTo(x-centroid[0],centroid[1]-z):sh.moveTo(x-centroid[0],centroid[1]-z));sh.closePath();
-    D.geom(new THREE.ShapeGeometry(sh),['#d5c5a6','#c1b393','#b7ae95','#d0bda0','#d5c5a6'][(j+k*2+i)%5],centroid[0],.028,centroid[1],-Math.PI/2,0,0);
+    D.geom(new THREE.ShapeGeometry(sh),['#d5c5a6','#c1b393','#b7ae95','#d0bda0','#d5c5a6'][(j+k*2+i)%5],centroid[0],.028,centroid[1],-Math.PI/2,0,0);D.parts.at(-1).userData.arrivalBand=band;
    }
   }
  }
@@ -191,7 +200,7 @@ function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
    const tr={pos:[q[0],0,q[1]],yaw:angle};
    const polygon=Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4;return [Math.cos(a)*r,Math.sin(a)*r];});
    const outline=(b,c,y)=>{const sh=new THREE.Shape();polygon.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));sh.closePath();b.geom(new THREE.ShapeGeometry(sh),c,0,y,0,-Math.PI/2,0,0,[1,1,1],tr);};
-   outline(F,'#958e76',.031);
+   const band=arrivalPaveBand(q[0],q[1]);outline(F,'#958e76',.031);if(C){outline(C,'#c3b9a1',.033);C.parts.at(-1).userData.arrivalBand=band;}
    // Convex clipping gives real fitted edge pieces rather than overlapping
    // diagonal trim, with a quiet .008-unit mortar seam throughout.
    function clip(pts){for(let i=0;i<polygon.length&&pts.length;i++){const a=polygon[i],b=polygon[(i+1)%polygon.length],ex=b[0]-a[0],ez=b[1]-a[1],dist=p=>ex*(p[1]-a[1])-ez*(p[0]-a[0])-.025*Math.hypot(ex,ez),out=[];for(let k=0;k<pts.length;k++){const u=pts[k],v=pts[(k+1)%pts.length],A=dist(u),B=dist(v);if(A>=0)out.push(u);if((A>=0)!==(B>=0)){const t=A/(A-B);out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]);}}pts=out;}return pts;}
@@ -203,7 +212,7 @@ function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
      // Keep degenerate clipping fragments out of the mesh.
      let area=0;for(let i=0;i<pts.length;i++)area+=pts[i][0]*pts[(i+1)%pts.length][1]-pts[(i+1)%pts.length][0]*pts[i][1];if(area<.001)continue;
      const sh=new THREE.Shape();pts.forEach(([u,v],i)=>i?sh.lineTo(u,v):sh.moveTo(u,v));sh.closePath();
-     D.geom(new THREE.ShapeGeometry(sh),colors[(ix*3+iz*7+40)%5],0,.034,0,-Math.PI/2,0,0,[1,1,1],tr);
+     D.geom(new THREE.ShapeGeometry(sh),colors[(ix*3+iz*7+40)%5],0,.034,0,-Math.PI/2,0,0,[1,1,1],tr);D.parts.at(-1).userData.arrivalBand=band;
    }
  }
  for(const [n,q] of [CROSS,LOOKOUT,GALLERY,SOUTH].entries())courtyard(q,n===0?.88:.73,n%2?.35:-.12);
@@ -576,7 +585,7 @@ function build(dress,angles=[]){
  for(const c of [...dress.children])if(!keep.has(c))dress.remove(c);
  if(u.homeTree){u.homeTree.position.set(TREE[0],0,TREE[1]);u.homeTree.scale.setScalar(1.36);u.homeTree.traverse(o=>{if(!o.isMesh||!/^Home(Trunk|Canopy)/.test(o.name)||!o.material?.color)return;const m=o.material.clone();m.color.set(/^HomeCanopy/.test(o.name)?'#b5bd93':'#bca083');if(m.emissive){m.emissive.set(/^HomeCanopy/.test(o.name)?'#587e43':'#6f4c36');m.emissiveMap=null;m.emissiveIntensity=.55;}paintLit(m,.54);o.material=m;});}
  solid.map=craftMap();solid.needsUpdate=true;groundMat.map=craftMap();groundMat.needsUpdate=true;
- const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch();
+ const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch(),pavers=new Batch(),coarse=new Batch(true);flora.arrivalFlora=true;
  for(const s of STATIONS){
   const tr=localTransform(s),legacy=career[s.ref];if(legacy){legacy.position.set(s.pos[0],.04,s.pos[1]);legacy.rotation.y=tr.yaw;legacy.scale.setScalar(s.scale);}
   const near=new Batch();({esports:amphitheater,zootampa:arboretum,itpos:systems,resume:archive,contact:posthouse}[s.id])(B,near,G,F,tr);// Wayfinding plaque is physically mounted beside the entrance.
@@ -597,9 +606,28 @@ function build(dress,angles=[]){
  const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'darkwood',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
- pave(F,D,angles);garden(B,D,G,F,dress,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
+ pave(F,pavers,angles,coarse);garden(B,D,G,F,dress,flora);
+ // All arrival stages use the SAME already-merged geometry and material.
+ // Buffer uploads are complete on first draw; changing drawRange submits
+ // fewer triangles without creating a new mesh, material, buffer or shader.
+ // The low tier retains every bed/cypress through its large green shapes.
+ flora.parts.sort((a,b)=>(a.userData.arrivalTier||1)-(b.userData.arrivalTier||1));
+ const nVerts=parts=>parts.reduce((n,g)=>n+g.attributes.position.count,0);
+ const fRanges=[1,2,3,4].map(t=>[0,nVerts(flora.parts.filter(g=>(g.userData.arrivalTier||1)<=t))]);
+ flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat,false,fRanges);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
- D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
+ // Coarse pale pavement is a tiny prefix, then all permanent garden walls,
+ // then real fitted pavers ordered in concentric arrival-area bands. Tier 2
+ // and 3 reveal continuous tiled areas over the still-solid pale surface.
+ // Final draw skips the prefix entirely: the original material and tiles.
+ const band=g=>g.userData.arrivalBand||3;
+ coarse.parts.sort((a,b)=>band(a)-band(b));pavers.parts.sort((a,b)=>band(a)-band(b));
+ const cN=nVerts(coarse.parts),dN=nVerts(D.parts),pN=nVerts(pavers.parts),c1=nVerts(coarse.parts.filter(g=>band(g)<=1)),c2=nVerts(coarse.parts.filter(g=>band(g)<=2)),r1=nVerts(pavers.parts.filter(g=>band(g)<=1)),r2=nVerts(pavers.parts.filter(g=>band(g)<=2));
+ D.parts=[...coarse.parts,...D.parts,...pavers.parts];coarse.parts=[];pavers.parts=[];
+ // Shift drawRange start past the corresponding coarse bands as real near,
+ // then real middle, tile segments are added. No segment draws both versions.
+ D.finish(dress,'AboutSliceDetail_GardenAndPaving',solid,false,[[0,cN+dN],[c1,cN-c1+dN+r1],[c2,cN-c2+dN+r2],[cN,dN+pN]]);
+ G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
  plaqueAtlas(dress);farSilhouettes(dress,angles);
 }
 export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build};
