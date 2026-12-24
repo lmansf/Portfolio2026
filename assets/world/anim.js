@@ -81,6 +81,33 @@ export function createOwlAnim(owl, { reduce } = {}) {
     blinkT: 1.6, blink: 0, ruffleT: 7, ruffle: 0, look: null, pitch: 0, roll: 0,
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
+  let rollSupport = null, rolled = false;
+  // Use the existing model's tucked silhouette, not a replacement sphere. Cache
+  // vertices in the rig frame for its actual contact height during the tumble.
+  const rollMat = new THREE.Matrix4(), rollPoint = new THREE.Vector3();
+  const rollCenter = new THREE.Vector3();
+  function rollVisual(angle) {
+    rig.position.set(0,0,0); rig.rotation.set(0,0,0); rig.scale.setScalar(1);
+    body.scale.y = 1; wingL.rotation.set(.20,0,-.18); wingR.rotation.set(.20,0,.18);
+    neck.rotation.set(.12,0,0); poseLids(.8);
+    feet.forEach(f => { f.position.copy(f.userData.home); f.position.y += .045; f.rotation.set(-.5,0,0); if (f.userData.plant) { f.userData.plant.on=false; f.userData.plant.stance=false; f.userData.plant.stepT=0; f.userData.plant.endK=0; } });
+    if (tail) { tail.rotation.set(.15,0,0); tail.scale.set(1,1,1); }
+    if (!rollSupport) {
+      rig.updateWorldMatrix(true,true); inv.copy(rig.matrixWorld).invert();
+      rollSupport = []; let loY=Infinity, hiY=-Infinity, loZ=Infinity, hiZ=-Infinity;
+      rig.traverse(o=>{ if(!o.isMesh || !o.geometry?.attributes.position) return; const a=o.geometry.attributes.position; rollMat.multiplyMatrices(inv,o.matrixWorld);
+        for(let i=0;i<a.count;i++){ rollPoint.fromBufferAttribute(a,i).applyMatrix4(rollMat); const {y,z}=rollPoint; rollSupport.push(y,z); loY=Math.min(loY,y);hiY=Math.max(hiY,y);loZ=Math.min(loZ,z);hiZ=Math.max(hiZ,z); } });
+      rollCenter.set(0,(loY+hiY)*.5,(loZ+hiZ)*.5);
+    }
+    const c = Math.cos(angle), s = Math.sin(angle); let minY = Infinity;
+    // Keep the lowest *actual* point just above ground while rotating about
+    // the egg centre. The rig offset, not the player or camera, moves vertically.
+    for(let i=0;i<rollSupport.length;i+=2) minY=Math.min(minY, rollSupport[i]*c-rollSupport[i+1]*s);
+    rig.rotation.x=angle; rig.position.y=-minY+.012;
+    rig.position.z=rollCenter.z-(rollCenter.y*s+rollCenter.z*c);
+    st.speed=0; st.gait=0; st.phase=0; st.rigY=0; st.waddle=0; st.sqSmooth=0;
+    rolled=true;
+  }
 
   function poseLids(closed) { for (const l of lids) l.rotation.x = -1.5 + closed * 1.85; }
 
@@ -95,6 +122,8 @@ export function createOwlAnim(owl, { reduce } = {}) {
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
       last.copy(owl.position); return;
     }
+    if (s.onGround !== false && Math.abs(s.rollPose || 0) > .0001) { rollVisual(s.rollPose); last.copy(owl.position); lastYaw=owl.rotation.y; return; }
+    if (rolled) { rig.position.set(0,0,0); rig.rotation.set(0,0,0); rolled=false; }
     // How fast is the owl really moving over the ground, and turning?
     const dx = owl.position.x - last.x, dz = owl.position.z - last.z; last.copy(owl.position);
     const sp = Math.hypot(dx, dz) / dt;
@@ -242,6 +271,13 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
     neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt);
 
+    // Brief air dash: existing owl stretches with its direction of flight,
+    // wings partially tucked. No camera/FOV change, flash, or extra geometry.
+    if (!onGround && s.dash > 0) {
+      const d=clamp(s.dash,0,1);rig.scale.x*=1-.065*d;rig.scale.y*=1-.15*d;rig.scale.z*=1+.28*d;
+      wingL.rotation.z+=(-.55-wingL.rotation.z)*d*.72;wingR.rotation.z+=(.55-wingR.rotation.z)*d*.72;
+      neck.rotation.x+=.20*d;
+    }
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;
     if (st.blinkT < 0) { st.blink = 1; st.blinkT = Math.random() < .25 ? .22 : 2.2 + Math.random() * 2.3; } // every 2.2 to 4.5 s (Evaluator: first blink within 5 s)

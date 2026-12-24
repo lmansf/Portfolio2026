@@ -120,7 +120,7 @@ export const html = `
       <a href="/resume">Résumé <span>↗</span></a><a href="/projects">All projects <span>↗</span></a><a class="tw-classic" href="/?view=classic">Classic website <span>↗</span></a>
     </div>
     <div class="tw-menu__group"><h3>Connect</h3><a href="https://github.com/lmansf" rel="noopener">GitHub <span>↗</span></a><a href="https://www.linkedin.com/in/lmansf96" rel="noopener">LinkedIn <span>↗</span></a><a href="mailto:lmansf96@gmail.com">Email <span>↗</span></a></div>
-    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · E to inspect · M for map.</p></div>
+    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · Shift to roll or air dash (one per flight; recharge at a ring or on landing) · E to inspect · M for map.</p></div>
   </dialog>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
@@ -128,7 +128,7 @@ export const html = `
     <ol></ol>
     <button class="tw-arrow" type="button" data-step="1" aria-label="Next island">›</button>
   </nav>
-  <p class="tw-hint">WASD or arrows to walk · Space to fly · E to open a project · M for the map</p>
+  <p class="tw-hint">WASD or arrows to walk · Space to fly · Shift to roll/dash · E to inspect · M for map</p>
   <p class="tw-ringhud" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg><span><b>Ring</b> Bring it to the computer</span></p>
   <p class="tw-toast" role="status"></p>
   <div class="tw-coach" aria-hidden="true"><span class="tw-coach__hand"></span><b class="tw-coach__touch">Tap to walk · drag to look</b><b class="tw-coach__keys">WASD to walk · drag to look</b><b class="tw-coach__ex">Tap a project ring to explore</b></div>
@@ -447,7 +447,7 @@ export async function init(root) {
   wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if(!whereList.hidden) { whereOpen(false); whereBtn.focus(); } else if(card.classList.contains('open')) closeGuide(true); } });
   wrap.addEventListener('pointerdown', ev => { if (!whereList.hidden && !where.contains(ev.target)) whereOpen(false); });
   const menu = wrap.querySelector('.tw-menu'), menuBtn = wrap.querySelector('.tw-menubtn');
-  menuBtn.addEventListener('click', () => { whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; menu.showModal(); });
+  menuBtn.addEventListener('click', () => { whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; shiftHeld = false; clearRoll(); stopAirActions(); menu.showModal(); });
   menu.querySelector('.tw-menu__close').addEventListener('click', () => menu.close());
   menu.addEventListener('click', e => { if(e.target===menu) { const r=menu.getBoundingClientRect(); if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)menu.close(); } });
   menu.addEventListener('close', () => menuBtn.focus({preventScroll:true}));
@@ -889,7 +889,7 @@ export async function init(root) {
       const w = FX.wisp(c), seed = Math.random() * 6.28; sc.add(w);
       return { update(p, dt, t, near) { w.position.copy(p); w.position.y += Math.sin(t * 1.6 + seed) * .03; w.material.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; w.scale.setScalar(.12 * (1 + near * .5)); } }; } : undefined,
     onWalkTo: (pos, e) => walkToExhibit(e),
-    onOpen: e => { emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
+    onOpen: e => { shiftHeld = false; clearRoll(); stopAirActions(); emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {
     coachTo(1); if (mode !== 'walk') setMode('walk');
     keys.clear();
@@ -1022,23 +1022,40 @@ export async function init(root) {
   });
   for (const b of wrap.querySelectorAll('.tw-arrow')) b.addEventListener('click', () => go((cur + +b.dataset.step + isles.length) % isles.length));
   // Keys: WASD or arrows walk; N and P (or ] and [) jump islands; M opens the map.
+  let shiftHeld = false, rollRequested = false, dashRequested = false, reducedWalkRaf = 0, reducedWalkLast = 0;
   const keys = new Set(), WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
   addEventListener('keydown', e => {
     if (menu.open || e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; }
+    if (k === 'shift' && !e.repeat && mode === 'walk' && !ex.openEx && !e.target.closest('button,a,select,[role=dialog]')) {
+      if (fly >= 1 && keys.size && airborne && dashT < 0 && dashAvailable) dashRequested = true;
+      else if (fly >= 1 && !airborne && launchT < 0) { shiftHeld = keys.size > 0; rollRequested = shiftHeld; }
+    }
+    if (WALK[k] && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast = performance.now(); reducedWalkRaf = requestAnimationFrame(reducedWalkTick); } }
     if ((k === 'e' || (k === 'enter' && !e.target.closest('button,a'))) && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); } // E works even with focus on a name tag; Enter keeps its button meaning
     if (k === 'n' || k === ']') go((cur + 1) % isles.length);
     if (k === 'p' || k === '[') go((cur - 1 + isles.length) % isles.length);
     if (k === 'm') setMode(mode === 'walk' ? 'map' : 'walk');
-    if (k === ' ' && !e.target.closest('button,a')) { e.preventDefault(); if (mode !== 'walk') setMode('walk'); flap(); }
+    if (k === ' ' && !e.target.closest('button,a')) { e.preventDefault(); shiftHeld = false; clearRoll(); stopAirActions(); if (mode !== 'walk') setMode('walk'); flap(); if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast=performance.now(); reducedWalkRaf=requestAnimationFrame(reducedWalkTick); } }
   });
-  addEventListener('keyup', e => { const k = WALK[e.key.toLowerCase()]; if (k) keys.delete(k); });
-  addEventListener('blur', () => keys.clear());
+  addEventListener('keyup', e => { const k = WALK[e.key.toLowerCase()]; if (k) keys.delete(k); if (e.key === 'Shift' && !e.shiftKey) shiftHeld = false; });
+  function clearMoveKeys() { keys.clear(); shiftHeld = false; clearRoll(); stopAirActions(); }
+  addEventListener('blur', clearMoveKeys);
+  document.addEventListener('focusin', e => { if (e.target.closest('input,textarea,select,[contenteditable],[role=dialog]')) clearMoveKeys(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearMoveKeys(); });
+  // Reduced motion retains intentional keyboard locomotion, without restarting the scenic animation loop.
+  function reducedWalkTick(now) {
+    reducedWalkRaf = 0;
+    if (!reduce.matches || (!keys.size && !airborne) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+    const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
+    walk(dt, clock.elapsedTime); anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
+    reducedWalkRaf = requestAnimationFrame(reducedWalkTick);
+  }
   const mapBtn = wrap.querySelector('.tw-mapbtn');
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
+    if (m !== 'walk') { shiftHeld = false; clearRoll(); stopAirActions(); }
     mode = m; wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
@@ -1525,6 +1542,7 @@ export async function init(root) {
   let fromP = new THREE.Vector3(), toP = new THREE.Vector3(), ctrlP = new THREE.Vector3(), fly = 1, flyDur = 1;
   function go(i) {
     if (i === cur) return;
+    shiftHeld = false; clearRoll(); resetAirSession();
     oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;
     const prev = cur; toast.classList.remove('on');cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
@@ -1753,6 +1771,25 @@ export async function init(root) {
   }
   const WALK_SPEED = 1.4, WALK_ACCEL = WALK_SPEED / .26; let walkV = 0;
   let owlBank = 0, owlSlope = 0;
+  // One deliberate ground roll per press; held Shift chains rolls while steering.
+  const ROLL_DURATION = .62, ROLL_BOOST = 1.10;
+  let rollT = -1, rollPose = 0, rollRecover = 0, rollBlocked = false;
+  const DASH_DURATION = .32, DASH_EXTRA = 4.2, RING_BUMP_DURATION=.25;
+  let dashT = -1, dashPose = 0, dashAvailable = true, ringBumpT=0;
+  function clearDash() { dashRequested = false; dashT = -1; dashPose = 0; }
+  function stopAirActions() { clearDash(); ringBumpT=0; }
+  function resetAirSession() { stopAirActions(); dashAvailable=true; }
+  // The flight course calls this only after its own swept-aperture pass test.
+  // Merely approaching a ring, route flight, hovering in map, or walking does not qualify.
+  function rechargeAirDash() {
+    if (mode!=='walk' || fly<1 || !airborne || target || pendingEx || menu.open || ex.openEx) return false;
+    dashAvailable=true;
+    if (ringBumpT<=0) ringBumpT=RING_BUMP_DURATION;
+    return true;
+  }
+  function clearRoll() { rollRequested = false; rollT = -1; rollPose = 0; rollRecover = 0; rollBlocked = false; }
+  function stopRoll() { if (rollT >= 0) { rollT = -1; rollRecover = rollPose > Math.PI ? Math.PI * 2 - rollPose : -rollPose; } }
+  function settleRoll(dt) { if (rollRecover) { const n = Math.min(1, dt / .10); rollPose += rollRecover * n; rollRecover *= 1-n; if (Math.abs(rollRecover) < .015) { rollPose = 0; rollRecover = 0; } } }
   function walk(dt, t) {
     moveDir.set(0, 0, 0);
     if (launchT >= 0) { launchT -= dt; if (launchT < 0) { vy = 3.4; airborne = true; flapT = .35; audio.playFlap(true); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 5, .10); } }
@@ -1763,10 +1800,30 @@ export async function init(root) {
     const moving = moveDir.lengthSq() > 0;
     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
+      clearRoll(); shiftHeld = false;
       // Gliding: steer with the same keys, flap with Space, sink slowly.
       vy = Math.max(vy - 5 * dt, -1.7); owl.position.y += vy * dt; flapT -= dt;
       let wantBank = 0;
-      if (moving) { moveDir.normalize(); owl.position.x += moveDir.x * 3.4 * dt; owl.position.z += moveDir.z * 3.4 * dt;
+      // A fresh Shift press in manual flight is one short, non-teleporting burst.
+      const canDash = moving && keys.size && !target && !pendingEx && !menu.open && !ex.openEx;
+      if (!canDash) clearDash();
+      if (canDash && dashRequested && dashT < 0 && dashAvailable) { dashT = 0; dashRequested = false; dashAvailable=false; }
+      if (moving) { moveDir.normalize();
+        const activeDash = dashT >= 0;
+        const p = activeDash ? Math.min(1,(dashT+dt*.5)/DASH_DURATION) : 0;
+        const bump = canDash && ringBumpT>0 ? 3.4*.30*(ringBumpT/RING_BUMP_DURATION) : 0;
+        const speed = 3.4 + Math.max(activeDash ? DASH_EXTRA*Math.sin(Math.PI*p) : 0,bump);
+        if (activeDash || bump>0) {
+          // Sweep the whole boosted path in short probes. Stop the burst at a
+          // solid ground footprint or impending landing rather than tunnelling.
+          const step=speed*dt, n=Math.max(1,Math.ceil(step/.055));
+          let blocked=false;
+          for(let i=0;i<n;i++) {const x=owl.position.x+moveDir.x*step/n,z=owl.position.z+moveDir.z*step/n;const gr=ground(x,z,owl.position.x,owl.position.z);
+            if(gr?.blocked || (gr && vy<=0 && owl.position.y<=gr.y+.025)){blocked=true;break;}owl.position.x=x;owl.position.z=z;}
+          if (blocked) stopAirActions();
+          else if(activeDash) {dashT+=dt;dashPose=Math.sin(Math.PI*Math.min(1,dashT/DASH_DURATION));if(dashT>=DASH_DURATION)clearDash();}
+        } else {owl.position.x += moveDir.x * 3.4 * dt; owl.position.z += moveDir.z * 3.4 * dt;}
+
         const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         wantBank = THREE.MathUtils.clamp(-dy * .45, -.28, .28);
         owlBank += (wantBank - owlBank) * Math.min(1, dt * 8);
@@ -1774,16 +1831,23 @@ export async function init(root) {
         owl.rotation.set(owlSlope, owl.rotation.y + dy * Math.min(1, dt * 8), owlBank);
         let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * .9); }
       else { owlBank += (0 - owlBank) * Math.min(1, dt * 6); owlSlope += (0 - owlSlope) * Math.min(1, dt * 6); owl.rotation.set(owlSlope, owl.rotation.y, owlBank); }
+      ringBumpT=Math.max(0,ringBumpT-dt);
       const gr = ground(owl.position.x, owl.position.z);
       airH = gr && !gr.blocked ? owl.position.y - gr.y : 9;
-      if (vy <= 0 && gr && !gr.blocked && owl.position.y <= gr.y + .02) { airborne = false; vy = 0; owl.position.y = gr.y; owlBank = 0; owlSlope = 0; audio.playLand(); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 6, .12); if (gr.isle >= 0) setIsland(gr.isle); }
+      if (vy <= 0 && gr && !gr.blocked && owl.position.y <= gr.y + .02) { resetAirSession(); airborne = false; vy = 0; owl.position.y = gr.y; owlBank = 0; owlSlope = 0; audio.playLand(); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 6, .12); if (gr.isle >= 0) setIsland(gr.isle); }
       if (owl.position.y < -9) { airborne = false; vy = 0; const i = Math.max(cur, 0); cur = -1; go(i); }
       return;
     }
+    stopAirActions();
     airH = 0;
     const prevY = owl.position.y;
+    const canRoll = moving && keys.size > 0 && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
+    if (!canRoll) { rollRequested = false; stopRoll(); }
+    settleRoll(dt);
+    if (canRoll && (shiftHeld || rollRequested) && rollT < 0 && !rollRecover && !rollBlocked && walkV > .15) { rollT = 0; rollPose = 0; rollRequested = false; }
     if (moving) {
       stepAcc += dt;
+      if (rollT >= 0) stepAcc = 0;
       if (stepAcc >= .33) { stepAcc = 0; const curGr = ground(owl.position.x, owl.position.z); audio.playStep(curGr && curGr.bridge ? 'plank' : (cur >= 0 && ISLANDS[cur].id === 'data') ? 'stone' : 'grass'); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 1, .04); }
       // Ease into the walk instead of starting at full speed: the stride (anim.js) follows ground
       // speed, so a standing start at 1.4 u/s outran it and the planted foot popped forward (foot
@@ -1793,24 +1857,40 @@ export async function init(root) {
       { const yawTo = Math.atan2(moveDir.x, moveDir.z); let dy0 = yawTo - owl.rotation.y; dy0 = Math.atan2(Math.sin(dy0), Math.cos(dy0));
         const turnK = THREE.MathUtils.clamp(1.25 - Math.abs(dy0) / 1.6, .3, 1);
         walkV = Math.min(WALK_SPEED * turnK, walkV + WALK_ACCEL * dt); if (walkV > WALK_SPEED * turnK) walkV = WALK_SPEED * turnK; }
-      const step = walkV * dt;
+      const rolling = rollT >= 0;
+      const u = rolling ? Math.min(1, (rollT + dt*.5) / ROLL_DURATION) : 0;
+      const step = walkV * dt * (rolling ? 1 + ROLL_BOOST * Math.pow(Math.sin(Math.PI*u), .65) : 1);
       const tryMove = (x, z) => { const gr = ground(x, z, owl.position.x, owl.position.z); if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
-      let gr = tryMove(owl.position.x + moveDir.x * step, owl.position.z + moveDir.z * step)
-        || (Math.abs(moveDir.x) > .3 && tryMove(owl.position.x + moveDir.x * step, owl.position.z)) || (Math.abs(moveDir.z) > .3 && tryMove(owl.position.x, owl.position.z + moveDir.z * step));
+      // Never let the burst advance farther per collision probe than walking.
+      const segments = rolling ? Math.max(1, Math.ceil(step / Math.max(.001, WALK_SPEED * dt))) : 1;
+      let gr = null, blocked = false;
+      for (let j = 0; j < segments; j++) { const d = step / segments;
+        const g = tryMove(owl.position.x + moveDir.x * d, owl.position.z + moveDir.z * d)
+          || (Math.abs(moveDir.x) > .3 && tryMove(owl.position.x + moveDir.x * d, owl.position.z)) || (Math.abs(moveDir.z) > .3 && tryMove(owl.position.x, owl.position.z + moveDir.z * d));
+        if (!g) { blocked = true; break; } gr = g;
+      }
+      if (rolling) {
+        if (blocked || !gr) { rollBlocked = true; stopRoll(); settleRoll(dt); }
+        else { rollT += dt; const p = Math.min(1, rollT/ROLL_DURATION);
+          // Nonuniform angular phase: quicker over the short axis, hangs a little on the tall end.
+          rollPose = Math.PI * 2 * (p - .045*Math.sin(2*Math.PI*p) + .065*Math.sin(4*Math.PI*p));
+          if (p >= 1) { rollT = -1; rollPose = 0; }
+        }
+      } else if (gr) rollBlocked = false;
       // Walking to a tapped spot or project: steer around whatever is in the way
       // (keep the side that worked last, so the owl doesn't dither).
       if (!gr && target) for (const turn of [.5, -.5, 1, -1, 1.5, -1.5].map(a => a * (walk.side || 1))) {
         const c = Math.cos(turn), sn = Math.sin(turn), x = moveDir.x * c - moveDir.z * sn, z = moveDir.x * sn + moveDir.z * c;
         if ((gr = tryMove(owl.position.x + x * step, owl.position.z + z * step))) { walk.side = Math.sign(turn) || 1; moveDir.set(x, 0, z); break; }
       }
-      if (!gr) { const edge = ground(owl.position.x + moveDir.x * .3, owl.position.z + moveDir.z * .3); if (!edge && !target) { airborne = true; vy = 1.6; flapT = .25; } target = null; }
+      if (!gr) { const edge = ground(owl.position.x + moveDir.x * .3, owl.position.z + moveDir.z * .3); if (!edge && !target && !reduce.matches) { airborne = true; vy = 1.6; flapT = .25; } target = null; }
       const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       const wantBank = THREE.MathUtils.clamp(-dy * .22, -.14, .14);
       owlBank += (wantBank - owlBank) * Math.min(1, dt * 10);
-      owl.rotation.set(owlSlope, owl.rotation.y + dy * Math.min(1, dt * 12), owlBank);
+      owl.rotation.set((rolling || rollRecover) ? 0 : owlSlope, owl.rotation.y + dy * Math.min(1, dt * 12), (rolling || rollRecover) ? 0 : owlBank);
       if (target || keys.has('f')) { let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * (target ? 1.2 : .6)); }
     } else {
-      walkV = 0;
+      walkV = 0; rollBlocked = false;
       owlBank += (0 - owlBank) * Math.min(1, dt * 10);
       owlSlope += (0 - owlSlope) * Math.min(1, dt * 10);
       if (Math.abs(owlBank) > .001 || Math.abs(owlSlope) > .001) owl.rotation.set(owlSlope, owl.rotation.y, owlBank);
@@ -2183,7 +2263,7 @@ export async function init(root) {
       if (fly >= 1 && pendingEx) assignProjectRoute(pendingEx);
     } else if (mode === 'walk') {
       walk(dt, t);
-      aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45 };
+      aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45, rollPose: rollPose, dash: dashPose };
       if (!down && performance.now() - lastDrag > 1500) camPitch += (.5 - camPitch) * Math.min(1, dt * 1.5);
     } else {
       toP.copy(perchWorld(cur)); owl.position.lerp(toP, 1 - Math.pow(.001, dt));
@@ -2226,6 +2306,9 @@ export async function init(root) {
       for (const e of ex.list) { if (e.group.userData.i !== cur) continue; const d = Math.hypot(e.world.x - owl.position.x, e.world.z - owl.position.z); if (d < bd) { bd = d; lookEx = e; } }
     }
     anim.lookAt(lookEx ? v.set(lookEx.world.x, lookEx.world.y + .8, lookEx.world.z) : null);
+    if (mode !== 'walk' || fly < 1) { clearRoll(); stopAirActions(); }
+    if (airborne) clearRoll(); else stopAirActions();
+    aState.rollPose=rollPose;aState.dash=dashPose;
     anim.update(dt, t, aState);
     { // hero pose (C&P 09:45): on while the owl stands still at the data arrival spot, off as soon as it moves
       const pw = perchWorld(0), dx = owl.position.x - pw.x, dz = owl.position.z - pw.z;
@@ -2295,7 +2378,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;

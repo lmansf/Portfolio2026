@@ -240,44 +240,149 @@ function postLamp(b,x,z,height=.64){
  b.b(.13,.12,.13,'warm',x,height,z,'light').cy(.025,.105,.09,'bronze',x,height+.09,z,5,'detail');
  for(const sx of [-1,1])for(const sz of [-1,1])b.b(.019,.15,.019,'bronze',x+sx*.067,height,z+sz*.067,'detail');
 }
-// FABRICATION HALL: two open braced iron frames and a distinct suspended gripper.
+// FABRICATION LINE — a compact open-bay assembly hall. The input cassette
+// at left becomes a joined module under the tooling head and leaves as a
+// completed assembly at right. Static architecture; the live relay remains
+// separate, real, and untouched. Each load path meets a continuous support.
 function factory(){
  const b=new Batch('AiFactoryFoundry');pedestal(b,2.24,1.48);
- const X=.87,Z=.50;
+ const X=.86,Z=.49,steel='#425d63',mill='#456b70',oxid='#7e7463',rib='#829392',copper='#c29a65',edge='#d5c3a0';
+ // I-section columns on anchored concrete saddles, thin flanges around a
+ // darker web; a wider rear/side brace directs forces into all four feet.
  for(const x of [-X,X])for(const z of [-Z,Z]){
-  b.b(.25,.11,.28,'stone',x,.27,z).b(.13,1.85,.16,'ink',x,1.22,z)
-   .b(.22,.095,.23,'bronze',x,2.10,z).b(.18,.06,.18,'limestone',x,2.19,z,'detail');
+   b.b(.255,.10,.27,'stone',x,.267,z).b(.218,.047,.225,'ink',x,.34,z)
+    .b(.098,1.65,.16,steel,x,1.185,z)
+    .b(.185,1.65,.033,'ink',x,1.185,z-.068)
+    .b(.185,1.65,.033,mill,x,1.185,z+.068)
+    .b(.212,.10,.215,'bronze',x,2.03,z);
+   for(const dz of [-.083,.083])b.cy(.025,.025,.023,'brass',x,.374,z+dz,6,'detail');
+   b.b(.137,.08,.019,rib,x,1.79,z+.087,'detail');
  }
+ // Twin continuous rails carry a traversing bridge, each held by a portal
+ // girder and load-bearing brackets. No disconnected decorative rail.
  for(const z of [-Z,Z]){
-   b.b(2.08,.22,.18,'slate',0,2.15,z).b(2.18,.05,.23,'bronze',0,2.31,z)
-    .b(2.1,.035,.045,'brass',0,2.28,z+.108,'detail');
-   for(const x of [-.66,0,.66])b.beam([x-.23,1.91,z],[x+.23,2.19,z],.045,'bronze','detail').beam([x-.23,2.19,z],[x+.23,1.91,z],.045,'bronze','detail');
+   b.b(2.06,.175,.18,steel,0,2.13,z)
+    .b(2.16,.045,.235,'ink',0,2.24,z)
+    .b(2.14,.04,.082,'brass',0,2.286,z)
+    .b(2.02,.033,.212,oxid,0,2.032,z,'detail');
+   for(const x of [-X,X]){
+     b.beam([x,1.72,z],[x-Math.sign(x)*.32,2.032,z],.072,mill);
+     b.b(.095,.10,.03,copper,x,2.12,z+.10,'detail');
+   }
  }
- for(const x of [-X,X]){b.b(.18,.18,1.12,'ink',x,2.13,0);b.beam([x,1.2,-Z],[x,2.00,Z],.065,'slate','detail');}
- b.b(.50,.14,.60,'ink',.18,2.01,.02).b(.39,.10,.48,'brass',.18,1.9,.02)
-  .b(.12,.52,.12,'bronze',.18,1.56,.02).b(.35,.12,.22,'ink',.18,1.25,.02);
- for(const sx of [-1,1]){b.beam([.18+sx*.15,1.20,.02],[.18+sx*.24,.96,.02],.085,'brass','detail').beam([.18+sx*.24,.96,.02],[.18+sx*.12,.86,.02],.065,'bronze','detail');}
- // Four equipment racks and production units, small status strips.
- for(const [x,z] of [[-.62,-.30],[.61,-.30]]){
-  b.b(.48,.70,.45,'slate',x,.57,z).b(.50,.10,.49,'stone',x,.965,z);
-  for(let i=0;i<4;i++){b.b(.33,.10,.025,'ink',x,.37+i*.14,z+.24,'detail');b.b(.045,.015,.028,i%2?'aqua':'warm',x+.105,.38+i*.14,z+.259,'light');}
+ // Two independent side-braces tie front/back portal legs. Low profile
+ // crossmember is outside the open bay: the station reads as a hall,
+ // not a picture frame.
+ for(const x of [-X,X]){
+   b.b(.15,.16,1.13,steel,x,2.08,0)
+    .beam([x,1.15,-Z],[x,1.83,Z],.058,mill)
+    .b(.12,.07,.98,'ink',x,.48,0);
  }
- b.b(.66,.18,.56,'bronze',0,.34,.17).b(.53,.15,.45,'ivory',0,.50,.17).b(.51,.045,.42,'brass',0,.60,.17);
- for(const x of [-.27,.27])b.b(.10,.055,.15,'cyan',x,.61,.18,'light');
- // Back flywheel with four spokes, makes the silhouette read as workshop not temple.
- b.tor(.38,.042,'bronze',0,1.18,-.62,[0,0,0],'detail',18);
- for(let j=0;j<4;j++){const a=j*Math.PI/2;b.beam([0,1.18,-.62],[Math.cos(a)*.36,1.18+Math.sin(a)*.36,-.62],.043,'brass','detail');}
- // Set-in cast rivets, side flywheel casing and a brass chain track.
- for(const z of [-.59,.59])for(const x of [-.94,.94])for(let j=0;j<5;j++)b.ico(.033,'brass',x,.45+j*.34,z,[1,1,.55],'detail',0);
- for(const j of [-1,1]){b.tor(.22,.025,'brass',j*.69,.68,.35,[0,0,0],'detail',16);b.ico(.068,'gold',j*.69,.68,.359,[1,1,.7],'detail',0);}
- for(let j=0;j<8;j++){const a=j*Math.PI/4;b.beam([Math.cos(a)*.27,.94+Math.sin(a)*.27,-.62],[Math.cos(a)*.36,.94+Math.sin(a)*.36,-.62],.045,'bronze','detail');}
- postLamp(b,-1.0,.54,.69);postLamp(b,1.0,.54,.69);
+ b.beam([-X,1.23,-Z],[X,1.88,-Z],.07,steel,'detail');
+ // Crane bridge at center; its paired end trucks sit on the rails. A
+ // copper worm drive and two rollers on each truck communicate motion.
+ b.b(.21,.14,1.14,'ink',.07,2.208,0)
+  .b(.30,.045,1.15,'bronze',.07,2.305,0)
+  .b(.31,.14,.23,mill,.07,2.235,-Z)
+  .b(.31,.14,.23,mill,.07,2.235,Z);
+ for(const z of [-Z,Z])for(const x of [-.035,.175])
+   b.cy(.05,.05,.028,'brass',x,2.19,z+.119,10,'detail',[Math.PI/2,0,0]);
+ // Tool saddle, enclosed motor, guide shafts and powered two-jaw clamp.
+ b.b(.43,.14,.36,'ink',.07,2.03,.02)
+  .b(.32,.055,.29,'brass',.07,1.94,.02)
+  .cy(.15,.15,.24,mill,.07,1.78,.02,10)
+  .cy(.16,.16,.034,'bronze',.07,1.65,.02,10,'detail')
+  .cy(.057,.057,.27,rib,.07,1.50,.02,10)
+  .b(.38,.13,.27,'ink',.07,1.31,.02)
+  .b(.32,.035,.20,copper,.07,1.229,.02,'detail');
+ for(const x of [-.085,.225]){
+   b.cy(.023,.023,.40,rib,x,1.74,.02,8,'detail');
+   // Engaging slide and heel: two short jointed jaws touch the assembly's tabs.
+   const d=Math.sign(x-.07);
+   b.b(.069,.18,.13,mill,x+d*.019,1.15,.02)
+    .beam([x+d*.019,1.08,.02],[x-d*.013,1.025,.02],.074,'bronze','detail');
+ }
+ b.beam([.22,1.90,-.045],[.38,1.81,-.22],.045,'ink','detail',true)
+  .beam([.38,1.81,-.22],[.38,2.09,-.43],.045,'ink','detail',true);
+ // Raised bed — a deliberate three-step production line rather than
+ // unrelated stacked server props. Chamfered side apron & machinery feet.
+ for(const x of [-.63,0,.63]){
+   b.b(.50,.37,.43,steel,x,.445,.045)
+    .b(.52,.055,.46,'ink',x,.262,.045)
+    .b(.55,.09,.47,'bronze',x,.68,.045);
+ }
+ b.b(1.84,.08,.42,'ink',0,.752,.045)
+  .b(1.86,.05,.055,'brass',0,.778,.265,'detail')
+  .b(1.86,.05,.055,rib,0,.778,-.175,'detail');
+ for(const x of [-.84,-.73,-.62,-.51,-.40,.42,.53,.64,.75,.86])
+   b.cy(.041,.041,.365,rib,x,.795,.045,8,'detail',[Math.PI/2,0,0]);
+ // Input: stock magazine, two unfinished pale plates held between guide
+ // cheeks. Central workpiece: visible fixture and contact points.
+ b.b(.34,.055,.27,'limestone',-.65,.854,.045)
+  .b(.29,.040,.23,edge,-.65,.908,.045,'detail')
+  .b(.055,.18,.31,'bronze',-.846,.86,.045)
+  .b(.055,.18,.31,'bronze',-.454,.86,.045);
+ b.b(.48,.095,.39,steel,.07,.848,.045)
+  .b(.35,.095,.28,'ivory',.07,.943,.045)
+  .b(.28,.050,.27,'bronze',.07,1.014,.045)
+  .b(.16,.024,.12,'aqua',.07,1.048,.10,'light');
+ for(const x of [-.12,.26])b.b(.045,.14,.16,copper,x,.94,.045,'detail');
+ // Completed module: distinct ceramic shell and signal stripe. It sits
+ // on the outfeed rollers instead of floating independently.
+ b.b(.29,.13,.27,'teal',.65,.902,.045)
+  .b(.30,.038,.29,'bronze',.65,.986,.045)
+  .b(.19,.043,.15,'ivory',.65,1.026,.045,'detail')
+  .b(.21,.025,.025,'aqua',.65,.967,.183,'light');
+ // Rear electricity and inspection cabinet: one coherent anchored machine
+ // service core. Visible conduit rises to rail's fixed power feed.
+ b.b(.43,.82,.23,steel,-.61,.69,-.405)
+  .b(.38,.045,.25,'bronze',-.61,1.12,-.405)
+  .b(.35,.59,.025,'ink',-.61,.70,-.275,'detail');
+ for(let i=0;i<4;i++){
+    b.b(.29,.075,.019,mill,-.61,.46+i*.13,-.257,'detail');
+    b.b(.045,.016,.025,i<3?'aqua':'warm',-.505,.468+i*.13,-.239,'light');
+ }
+ b.b(.021,.085,.03,'brass',-.72,.87,-.237,'detail');
+ b.beam([-.64,1.14,-.405],[-.64,1.84,-.405],.045,'ink','detail',true)
+  .beam([-.64,1.84,-.405],[-.82,2.03,-Z],.045,'ink','detail',true);
+ // Controller console right rear: a real console pedestal with a sloped
+ // instrument top, and restraint rail below, visible through the open bay.
+ b.b(.26,.47,.27,steel,.70,.47,-.39)
+  .b(.36,.13,.32,'ink',.70,.79,-.39,'solid',[-.20,0,0])
+  .b(.23,.023,.16,'glass',.70,.865,-.393,'detail',[-.20,0,0])
+  .b(.15,.025,.032,'aqua',.70,.878,-.356,'light',[-.20,0,0]);
+ // Small purposeful base-level lamp indicators and engraved chevrons;
+ // painted emission only; no scene lighting.
+ for(const x of [-.86,.86]){
+   b.b(.09,.10,.095,'ink',x,1.405,.581,'detail')
+    .b(.068,.058,.025,'warm',x,1.405,.637,'light');
+ }
+ for(const x of [-.62,0,.62])for(const j of [-1,1])
+   b.b(.084,.018,.033,edge,x+j*.030,.802,.281,'detail',[0,0,j*.60]);
  return b.finish([[-.83,.0,.32],[.83,0,.32],[0,-.24,.57]]);
+}
+// ARC-06 Lantern Scriptorium: authored sculpt with high-to-low pigment and
+// ambient-occlusion bake. Runtime mesh shares the station's exact footprint,
+// ring, and collider contract; original procedural archive remains fallback.
+let archiveArt=null;
+if (!/[?&]nomodels\b/.test(location.search)) {
+ try {
+  const glb=await gltfLoader().loadAsync(new URL('./models/learning-archive.glb',import.meta.url).href);
+  const solid=glb.scene.getObjectByName('LearningArchiveOpaque');
+  if(!solid?.isMesh||!solid.material?.map)throw new Error('Missing archive mesh or baked atlas');
+  solid.material.side=THREE.FrontSide;solid.material.metalness=0;solid.material.roughness=.88;
+  // Pigment-preserving twilight fill, not a scene light or extra texture lookup.
+  solid.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .48;');};
+  solid.material.customProgramCacheKey=()=> 'learningArchivePaintedFill';
+  solid.castShadow=false;solid.receiveShadow=true;solid.userData.noCollide=true;
+  solid.name='AiSliceLearningArchiveArt';archiveArt=solid;
+ } catch(e) { console.warn('Learning Archive unavailable; preserving original landmark',e); }
 }
 // THE ARCHIVE: asymmetric ridged hall, layered shingle edge, carved pilasters,
 // book stacks visible behind the open front. Two roof sections give a strong
 // silhouette and unmistakable "library", not another science instrument.
 function library(){
+ if(archiveArt){const g=new THREE.Group();g.name='AiLearningArchive';g.userData.colliders=[[-.79,0,.30],[.79,0,.30],[0,-.52,.53]];g.add(archiveArt.clone());return g;}
  const b=new Batch('AiLearningArchive');pedestal(b,2.10,1.65);
  for(const x of [-.79,.79]){
   b.b(.26,.95,.24,'stone',x,.70,.52).b(.30,.10,.28,'bronze',x,1.22,.52)
@@ -593,14 +698,16 @@ function signs(legacy){
  const geos=[];
  for(let i=0;i<stations.length;i++){
   const s=stations[i],yaw=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]),dx=Math.sin(yaw),dz=Math.cos(yaw);
-  const recessed=s.id==='lighthouse'&&!!beaconArt;
+  const archiveRecess=s.id==='learning-labs'&&!!archiveArt,recessed=(s.id==='lighthouse'&&!!beaconArt)||archiveRecess;
   const geo=new THREE.PlaneGeometry(recessed?1.20:1.26,recessed?.265:.315);const uv=geo.attributes.uv;
   for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/4);
   // Placed along the base edge, readable from the interaction ring.
   // Beacon plaque follows the lower foundation's front edge. Tilt it
   // toward the visitor instead of placing a tall upright panel over the door and book.
   if(recessed)geo.rotateX(-.43);
-  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*.86,recessed?.195:.37,s.pos[1]+dz*.86);geos.push(geo);
+  // Archive plaque is a sloped inset mount; lift/front-offset plane to its visible face.
+  const reach=archiveRecess?.887:.86, height=archiveRecess?.218:recessed?.195:.37;
+  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*reach,height,s.pos[1]+dz*reach);geos.push(geo);
  }
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));m.name='AiSliceDetailWayfinding';m.userData.noCollide=true;legacy.add(m);

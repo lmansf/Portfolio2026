@@ -325,39 +325,142 @@ function archive(B,D,G,F,tr){
  // Open face deliberately signaled by a pair of warm reading lamps.
  for(const s of [-1,1])lamp(B,D,G,s*1.20,.66,tr,.71);
 }
-// Folded-letter roof uses ridge/eave endpoints, not independent guessed
-// tile heights. Ridge is always higher than both eaves, and both near/far
-// silhouettes share this same closed gable geometry.
+// ARC-17 Rosewood Post Cottage — a real small correspondence house.
+// Concepts reviewed: classical rosewood cottage (selected), stepped Deco
+// telegraph tower, domed garden arcade. Cottage is the strongest postal
+// story and gives Rosestone a different typology from the Archive and IT
+// canopy: a weatherproof timber/limestone shell behind an open mail porch.
+// Exact station footprint, mailbox, ring and pillar centers unchanged.
 const POST_ROOF={half:.96,eave:1.235,ridge:1.73,z0:-.88,z1:.65};
-function postRoof(B,tr,D=null){const {half,eave,ridge,z0,z1}=POST_ROOF,pitch=Math.atan2(ridge-eave,half),L=Math.hypot(half,ridge-eave),depth=z1-z0,zMid=(z0+z1)/2;
+function postRoof(B,tr,D=null){
+ const {half,eave,ridge,z0,z1}=POST_ROOF,pitch=Math.atan2(ridge-eave,half),L=Math.hypot(half,ridge-eave),depth=z1-z0,zMid=(z0+z1)/2;
  for(const s of [-1,1]){
-  B.box(L,.10,depth,'roof',s*half*.50,(ridge+eave)/2,zMid,0,0,-s*pitch,tr);
-  // Edge fascia front, rear, and eave. Their centerline follows the same
-  // exact triangle, including roof thickness, so no disconnected bands.
-  if(D){for(const z of [z0,z1])D.box(L+.03,.055,.045,'bronze',s*half*.5,(ridge+eave)/2-.003,z,0,0,-s*pitch,tr);D.box(.075,.07,depth+.045,'gold',s*half,eave-.018,zMid,0,0,0,tr);
-   for(let i=0;i<4;i++)for(let j=0;j<4;j++){const f=(i+.5)/4,t=half*f,x=s*(t+Math.sin(pitch)*.067),y=ridge-(ridge-eave)*f+Math.cos(pitch)*.067,z=z0+(j+.5)*depth/4;D.box(L/4-.013,.024,depth/4-.014,(i+j)%4===0?'tile':'roof',x,y,z,0,0,-s*pitch,tr);}}
+  B.box(L,.085,depth,'roof',s*half*.50,(ridge+eave)/2,zMid,0,0,-s*pitch,tr);
+  // Continuous exposed rafters/fascia under a hand-laid clay tile surface.
+  if(D){
+   for(const z of [z0,z1])D.box(L+.018,.047,.042,'darkwood',s*half*.5,(ridge+eave)/2-.014,z,0,0,-s*pitch,tr);
+   D.box(.070,.065,depth+.035,'bronze',s*half,eave-.025,zMid,0,0,0,tr);
+   // Five lapped courses. Each tile is an intentional low-poly folded
+   // surface (no six-sided floating slabs). A softened rib and lower
+   // lip catch light from real orthographic and oblique camera positions.
+   for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+    const f=(i+.5)/5,t=half*f,x=s*(t+Math.sin(pitch)*.043),y=ridge-(ridge-eave)*f+Math.cos(pitch)*.043,z=z0+(j+.5)*depth/5;
+    const w=L/5-.005,d=depth/5-.012;
+    // Two longitudinal raised shoulders on each tile, proper outward winding.
+    const verts=[-w/2,.004,-d/2,w/2,.003,-d/2,-w/2,.022,0,w/2,.022,0,-w/2,.004,d/2,w/2,.003,d/2];
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex([0,2,1,1,2,3,2,4,3,3,4,5]);g.computeVertexNormals();
+    D.geom(g,(i*7+j*3)%9===0?'tile':(i+j)%4===0?'rust':'roof',x,y,z,0,0,-s*pitch,[1,1,1],tr);
+   }
+  }
  }
- // Solid front and rear pediments, explicitly outward-extruded. The triangular
- // mass closes the roof without closing the walkable veranda underneath.
- for(const z of [z0+.045,z1-.045]){const g=new THREE.Shape();g.moveTo(-half+.03,eave-.03);g.lineTo(0,ridge-.04);g.lineTo(half-.03,eave-.03);g.closePath();const e=new THREE.ExtrudeGeometry(g,{depth:.08,bevelEnabled:false});e.translate(0,0,-.04);B.geom(e,'ivory',0,0,z,0,0,0,[1,1,1],tr);}
- B.box(.11,.06,depth+.025,'bronze',0,ridge+.045,zMid,0,0,0,tr);
+ // Sealed gables, with a true timber bargeboard in front and rear.
+ for(const z of [z0+.045,z1-.045]){
+  const sh=new THREE.Shape();sh.moveTo(-half+.03,eave-.038);sh.lineTo(0,ridge-.043);sh.lineTo(half-.03,eave-.038);sh.closePath();
+  const e=new THREE.ExtrudeGeometry(sh,{depth:.08,bevelEnabled:false});e.translate(0,0,-.04);B.geom(e,'ivory',0,0,z,0,0,0,[1,1,1],tr);
+ }
+ B.box(.09,.055,depth+.025,'bronze',0,ridge+.038,zMid,0,0,0,tr);
+ // Solid ridge caps on the near asset; far uses same roof planes and cap.
+ if(D)for(let j=0;j<8;j++)D.cyl(.05,.05,depth/8-.004,j%2?'roof':'rust',0,ridge+.024,z0+(j+.5)*depth/8,6,Math.PI/2,0,0,tr);
+}
+// Rear office and side walls form a real enclosed shell. It remains an
+// exterior, non-enterable exhibit; no new collision or interaction behavior.
+function postShell(B,tr,D=null,G=null){
+ const near=!!D,y0=.08,y1=1.15,front=-.29,rear=-.76,side=.735,mid=(front+rear)/2;
+ // Foundation, wall mass, timber support, veranda header. Leave the
+ // historic postbox's centerline and approach between the porch posts open.
+ B.box(1.49,.12,.59,'stone',0,.10,mid,0,0,0,tr);
+ B.box(1.47,1.04,.11,'ivory',0,.66,rear,0,0,0,tr);
+ for(const s of [-1,1]){
+  B.box(.11,1.04,.47,'ivory',s*side,.66,mid,0,0,0,tr);
+  B.box(.14,.15,.14,'stone',s*.80,.14,.32,0,0,0,tr);
+  B.box(.12,1.01,.12,'darkwood',s*.80,.71,.32,0,0,0,tr);
+  B.box(.17,.075,.17,'warmwood',s*.80,1.17,.32,0,0,0,tr);
+  B.box(.12,.99,.13,'darkwood',s*.735,.67,rear,0,0,0,tr);
+  B.box(.12,.99,.13,'darkwood',s*.735,.67,front,0,0,0,tr);
+ }
+ B.box(1.65,.128,.13,'darkwood',0,1.18,.32,0,0,0,tr);
+ for(const s of [-1,1]) B.box(.105,.095,.75,'darkwood',s*.79,1.19,-.17,0,0,0,tr);
+ // Front lintel and structural piers frame actual recesses, not panels
+ // pasted over a blank wall. Service window left, office door right.
+ B.box(1.43,.21,.11,'ivory',0,1.045,front,0,0,0,tr);
+ B.box(.23,.85,.11,'ivory',0,.50,front,0,0,0,tr);
+ B.box(.51,.36,.11,'ivory',-.385,.30,front,0,0,0,tr);
+ B.box(.48,.85,.031,'darkwood',.385,.50,front-.045,0,0,0,tr);
+ B.box(.50,.47,.027,'ink',-.385,.72,front-.047,0,0,0,tr);
+ if(!near)return;
+ // Muntins, real sill/door mouldings and an amber interior beyond the
+ // frame. These are painted surfaces, not additional realtime lamps.
+ D.box(.50,.08,.19,'wood',-.385,.48,front+.025,0,0,0,tr);
+ D.box(.48,.027,.16,'warmwood',-.385,.535,front+.045,0,0,0,tr);
+ for(const x of [-.627,-.143])D.box(.035,.475,.056,'wood',x,.724,front+.012,0,0,0,tr);
+ D.box(.49,.035,.055,'wood',-.385,.953,front+.012,0,0,0,tr);
+ D.box(.435,.035,.022,'bronze',-.385,.805,front+.035,0,0,0,tr);
+ D.box(.028,.39,.025,'wood',-.385,.737,front+.035,0,0,0,tr);
+ // Service hatch glass uses natural warm toned shading; dark mail slot
+ // with bronze rim and contrasting flap sits beneath it.
+ G.box(.188,.154,.012,'#ffd2a0',-.498,.868,front-.020,0,0,0,tr);
+ G.box(.188,.154,.012,'#f5c18d',-.272,.868,front-.020,0,0,0,tr);
+ D.box(.36,.091,.03,'bronze',-.385,.648,front+.005,0,0,0,tr);
+ D.box(.292,.033,.036,'ink',-.385,.652,front+.026,0,0,0,tr);
+ D.box(.225,.035,.026,'ivory',-.400,.674,front+.043,0,0,-.10,tr);
+ // Planked door, transom and raised brass handle. Frame touches lintel.
+ for(const x of [.157,.613])D.box(.044,.865,.052,'warmwood',x,.508,front+.011,0,0,0,tr);
+ D.box(.48,.056,.056,'warmwood',.385,.925,front+.012,0,0,0,tr);
+ D.box(.40,.055,.09,'stone',.385,.115,front+.04,0,0,0,tr);
+ for(let j=0;j<4;j++)D.box(.092,.40,.021,j%2?'wood':'darkwood',.385+(j-1.5)*.098,.338,front-.021,0,0,0,tr);
+ D.box(.388,.045,.03,'warmwood',.385,.565,front-.008,0,0,0,tr);
+ D.box(.388,.297,.030,'ink',.385,.744,front-.005,0,0,0,tr);
+ G.box(.155,.24,.019,'#f8c78b',.294,.744,front+.012,0,0,0,tr);
+ G.box(.155,.24,.019,'#f2bc83',.476,.744,front+.012,0,0,0,tr);
+ D.box(.022,.28,.024,'wood',.385,.744,front+.025,0,0,0,tr);
+ D.box(.027,.065,.016,'bronze',.545,.477,front+.024,0,0,0,tr);
+ D.cyl(.022,.022,.025,'gold',.54,.49,front+.043,8,Math.PI/2,0,0,tr);
+ // Porch knee braces with dark dovetail collars and restrained brass pegs.
+ for(const s of [-1,1]){
+  D.beam([s*.8,.94,.32],[s*.58,1.155,.32],.075,'wood',tr);
+  D.beam([s*.8,.945,.32],[s*.8,1.164,.095],.072,'warmwood',tr);
+  D.box(.14,.045,.14,'bronze',s*.8,.27,.32,0,0,0,tr);
+  D.cyl(.019,.019,.011,'gold',s*.8,1.018,.383,6,Math.PI/2,0,0,tr);
+  // Each side of the weatherproof cottage has a proper timber-framed
+  // window, sill, base courses and rear corner joinery.
+  D.box(.025,.46,.332,'darkwood',s*.797,.727,mid,0,0,0,tr);
+  D.box(.020,.348,.245,'ink',s*.812,.727,mid,0,0,0,tr);
+  G.box(.016,.274,.096,'#edbd8c',s*.826,.748,mid-.064,0,0,0,tr);
+  G.box(.016,.274,.096,'#ffdaae',s*.826,.748,mid+.064,0,0,0,tr);
+  D.box(.023,.38,.028,'wood',s*.842,.73,mid,0,0,0,tr);
+  D.box(.08,.058,.392,'warmwood',s*.80,.47,mid,0,0,0,tr);
+  // Rear face visible from distant camera: timber posts, a recessed
+  // shuttered sorting hatch and stone base ledge, no blank open wafer.
+  D.box(.48,.043,.026,'stone',s*.39,.24,rear-.060,0,0,0,tr);
+  D.box(.098,.98,.029,'warmwood',s*.64,.687,rear-.064,0,0,0,tr);
+ }
+ D.box(1.47,.074,.037,'wood',0,1.135,rear-.070,0,0,0,tr);
+ D.box(.63,.43,.028,'darkwood',0,.748,rear-.068,0,0,0,tr);
+ D.box(.526,.337,.035,'ink',0,.745,rear-.088,0,0,0,tr);
+ for(let j=0;j<4;j++)D.box(.121,.315,.021,j%2?'wood':'warmwood',(j-1.5)*.128,.745,rear-.110,0,0,0,tr);
+ D.box(.65,.044,.075,'wood',0,.52,rear-.101,0,0,0,tr);
+ D.box(.56,.028,.023,'bronze',0,.727,rear-.126,0,0,0,tr);
+ D.cyl(.025,.025,.018,'gold',0,.726,rear-.145,8,Math.PI/2,0,0,tr);
 }
 function posthouse(B,D,G,F,tr){
- // Folded-letter canopy, veranda, and real postbox beneath it.
+ // Fitted stone porch stays at original coordinates; preserved mailbox
+ // is a live legacy model centered in front of the new enclosed office.
  groundDisc(F,1.16,'shade',tr,[1.08,1,.83]);groundDisc(F,1.04,'stone',tr,[1.08,1,.83],.04);floorInlay(F,tr,1.04,1.08,.83,.052);
- B.box(1.48,1.20,.18,'ivory',0,.62,-.73,0,0,0,tr);
- for(const s of [-1,1]){
-  pillar(B,D,s*.80,.32,1.13,tr);
-
-  D.box(.27,.42,.03,'shade',s*.45,.55,-.535,0,0,0,tr);
-  G.box(.17,.28,.02,'warm',s*.45,.57,-.510,0,0,0,tr);
- }
- postRoof(B,tr,D);
- for(const side of [-1,1])for(let k=0;k<3;k++)D.box(.30,.025,.022,'stone',side*.50,.24+k*.16,-.519,0,0,0,tr);
- // Carved letter over the warm porch entry.
- D.box(.42,.19,.045,'ivory',0,1.385,.647,0,0,0,tr);
- for(const s of [-1,1])D.beam([s*.195,1.467,.676],[0,1.357,.676],.022,'bronze',tr);
- D.beam([-.195,1.303,.676],[0,1.357,.676],.016,'bronze',tr).beam([.195,1.303,.676],[0,1.357,.676],.016,'bronze',tr);
+ postShell(B,tr,D,G);postRoof(B,tr,D);
+ // Stamp-shaped crest: ivory envelope with a raised folded flap and
+ // crimson wax seal, cut lettering strokes removed (not crossed sticks).
+ // Gable silhouette and height remain inside original ridge bounds.
+ D.box(.50,.275,.022,'darkwood',0,1.421,.668,0,0,0,tr);
+ D.box(.452,.230,.022,'gold',0,1.421,.683,0,0,0,tr);
+ D.box(.404,.186,.018,'ivory',0,1.421,.699,0,0,0,tr);
+ const sh=new THREE.Shape();sh.moveTo(-.198,.084);sh.lineTo(.198,.084);sh.lineTo(0,-.052);sh.closePath();
+ D.geom(new THREE.ShapeGeometry(sh),'#e4d0ad',0,1.421,.711,0,0,0,[1,1,1],tr);
+ // An explicit V crease, lower fold seams, and wax seal ensure envelope
+ // recognition even when the phone label occludes the legacy postbox.
+ D.beam([-.194,1.502,.716],[0,1.367,.716],.010,'bronze',tr).beam([.194,1.502,.716],[0,1.367,.716],.010,'bronze',tr);
+ D.beam([-.194,1.332,.716],[-.078,1.410,.716],.008,'stone',tr).beam([.194,1.332,.716],[.078,1.410,.716],.008,'stone',tr);
+ D.cyl(.037,.037,.014,'rust',0,1.376,.727,10,Math.PI/2,0,0,tr);
+ D.cyl(.015,.015,.015,'gold',0,1.376,.736,6,Math.PI/2,0,0,tr);
  lamp(B,D,G,1.04,.56,tr,.69);
 }
 function garden(B,D,G,F,dress,flora){
@@ -441,7 +544,7 @@ function farSilhouettes(dress,angles){
   if(s.id==='zootampa'){for(const p of [-1,1])for(const z of [-.32,.42])B.box(.24,1.43,.25,'ivory',p*1.20,.72,z,0,0,0,T);arch(B,1.11,.67,.15,.17,1.43,.42,'ivory',T,6);arch(B,1.11,.67,.12,.17,1.43,-.34,'shade',T,6);}
   if(s.id==='itpos'){for(const p of [-1,1])B.box(.24,1.47,.26,'charcoal',p*1.0,.76,-.50,0,0,0,T);B.box(2.52,.15,1.08,'charcoal',0,1.54,-.29,0,0,0,T).box(2.14,.10,.80,'roof',.10,1.65,-.34,0,0,0,T).cyl(.055,.12,.42,'charcoal',.75,1.91,-.52,6,0,0,0,T);}
   if(s.id==='resume'){for(let i=0;i<5;i++){const a=Math.PI+i*Math.PI/4;B.box(.23,1.30,.23,'ivory',1.03*Math.cos(a),.66,1.03*Math.sin(a),0,0,0,T);}domeRoof(B,T,10);}
-  if(s.id==='contact'){B.box(1.48,1.20,.18,'ivory',0,.62,-.73,0,0,0,T);for(const p of [-1,1])B.box(.21,1.14,.21,'ivory',p*.8,.57,.32,0,0,0,T);postRoof(B,T);}
+  if(s.id==='contact'){postShell(B,T);postRoof(B,T);}
   F.geom(new THREE.CircleGeometry(1.23,12),'stone',0,.024,0,-Math.PI/2,0,0,[1.10,.9,1],T);
  }
  const T={pos:[5.45,0,-1.0],yaw:-1.48};for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*.89,.532,0,0,0,0,T);

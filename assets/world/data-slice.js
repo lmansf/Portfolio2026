@@ -3,6 +3,7 @@
 // in a landscaped island. The same path network describes both the paving and
 // the walk graph. All detail is authored geometry; nothing external is loaded.
 import { THREE } from './kit.js';
+import { gltfLoader } from './gltf.js';
 import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
@@ -256,6 +257,39 @@ const STREET_STYLE={
  garden:{w:.88,edge:'#9ca79a',deck:'#6a7f79',joint:.72},
  bridge:{w:1.08,edge:'#a4ada4',deck:'#5b727a',joint:.62}
 };
+// Keep road markings clear of actual junctions, forecourts and other
+// traversable street ribbons. The route graph remains byte-for-byte unchanged.
+// Exclusion is only a visual marking rule, not a collision or ground rule.
+function streetMarkingClear(p,own,specs,width=0){
+ const margin=.10+width;
+ if(norm(p[0]-perch[0],p[1]-perch[1])<1.34+margin)return false;
+ if(precincts.some(q=>norm(p[0]-q.c[0],p[1]-q.c[1])<1.25+margin))return false;
+ if(norm((p[0]-court[0])/1.55,(p[1]-court[1])/.84)<1+margin)return false;
+ for(const [i,s] of specs.entries()){
+   if(i===own)continue;
+   const w=STREET_STYLE[s.kind].w*.5+margin;
+   for(let j=1;j<s.line.length;j++)if(distanceSeg(p,s.line[j-1],s.line[j])<w)return false;
+ }
+ return true;
+}
+// Hard-edged decorative inlay begins only after a junction has opened up.
+// Draw contiguous safe intervals, not layers through crossing street decks.
+function streetRail(B,line,kind,own,specs,side,tint,y){
+ const deck=STREET_STYLE[kind].w-.14,off=side*(deck*.48-.02);
+ for(let i=1;i<line.length;i++){
+  const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],L=norm(dx,dz);
+  if(L<.52)continue;
+  const N=Math.ceil(L/.045),nx=-dz/L,nz=dx/L;
+  let start=null,last=null;
+  const flush=()=>{if(start&&last&&norm(last[0]-start[0],last[1]-start[1])>.095)strip(B,[start,last],.023,tint,y);start=last=null};
+  for(let k=0;k<=N;k++){
+    const t=k/N,p=[a[0]+dx*t+nx*off,a[1]+dz*t+nz*off];
+    if(t*L<.17||(1-t)*L<.17||!streetMarkingClear(p,own,specs,.04)){flush();continue;}
+    if(!start)start=p;last=p;
+  }
+  flush();
+ }
+}
 function paving(B,ang){
  const block=[[-3.46,-.76],[-3.15,-2.41],[-1.72,-3.08],[1.79,-3.10],[2.52,-2.72],[3.46,-.98],[3.38,.80],[2.76,2.44],[1.61,2.54],[-1.42,2.55],[-2.80,1.91],[-3.45,.85]];
  flatPoly(B,block,'#535a66',.029);
@@ -267,12 +301,14 @@ function paving(B,ang){
  flatPoly(B,outset(courtPad,.90,court),'#7f8889',.036);
  const specs=streetSpecs(ang);
  specs.forEach(({line,kind},i)=>{
-   const style=STREET_STYLE[kind],w=style.w,y=.038+i*.00032,deck=w-.14;
-   strip(B,line,w,style.edge,y);
-   strip(B,line,deck,style.deck,y+.002);
+   // All roadway deck surfaces are over the entire shoulder layer. This
+   // removes the old alternating edge/deck stripes where routes intersect.
+   const style=STREET_STYLE[kind],w=style.w,deck=w-.14;
+   strip(B,line,w,style.edge,.037+i*.00013);
+   strip(B,line,deck,'#6d7980',.039+i*.00013);
    if(style.rail){
     const tint=style.rail==='brass'?'#c6b481':'#508d97';
-    for(const side of [-1,1])strip(B,line,.023,tint,y+.004,side*(deck*.48-.02));
+    for(const side of [-1,1])streetRail(B,line,kind,i,specs,side,tint,.043);
    }
  });
  precincts.forEach(p=>{
@@ -283,7 +319,8 @@ function paving(B,ang){
    else g=new THREE.CircleGeometry(1.19,p.kind==='gauge'?8:24);
    g.rotateX(-Math.PI/2);B.geo(g.clone(),'#9daba8',[0,.034,0],[0,0,0],[1,1,1],T);
    B.geo(g,'#697782',[0,.036,0],[0,0,0],[.91,1,.91],T);
-   strip(B,[at,v],.92,'#697782',.040);
+   // The approach overlaps the same deck family, not another strip of curb.
+   strip(B,[at,v],.92,'#6d7980',.041);
  });
  // Small clipped-stone crossings, with broader courts near the gateway,
  // markets and arena. These are asymmetric civic blocks, never circular
@@ -297,17 +334,17 @@ function paving(B,ang){
    ...ang.map(a=>({p:linkEntrance(a).at(-1),x:.46,z:.47,yaw:a}))
  ];
  for(const {p,x,z,yaw} of joins){
+   if(norm(p[0]-perch[0],p[1]-perch[1])<1.34)continue;
    const pad=clipCourt(p[0],p[1],x,z,yaw);
-   flatPoly(B,pad,'#929b90',.048);
-   flatPoly(B,outset(pad,.90,p),'#7c8785',.049);
+   flatPoly(B,pad,'#6d7980',.048);
  }
  // Bronze-and-slate landing medallion. Its inner lines don't compete with
  // the true landing/project rings; they are just crafted civic paving.
- flatDisk(B,1.28,'#a2aaa5',...perch,.037,32);
- flatDisk(B,1.20,'#657985',...perch,.038,32);
- flatDisk(B,1.08,'#899995',...perch,.040,32);
- flatDisk(B,.92,'#586b79',...perch,.041,32);
- const compass=new THREE.RingGeometry(.78,.80,36);compass.rotateX(-Math.PI/2);B.geo(compass,'#bca477',[perch[0],.043,perch[1]]);
+ flatDisk(B,1.28,'#a2aaa5',...perch,.0415,32);
+ flatDisk(B,1.20,'#657985',...perch,.042,32);
+ flatDisk(B,1.08,'#899995',...perch,.0425,32);
+ flatDisk(B,.92,'#586b79',...perch,.043,32);
+ const compass=new THREE.RingGeometry(.78,.80,36);compass.rotateX(-Math.PI/2);B.geo(compass,'#bca477',[perch[0],.0435,perch[1]]);
  flatDisk(B,.72,'#a18f79',...perch,.044,24);flatDisk(B,.61,'#657688',...perch,.045,24);flatDisk(B,.46,'#3f5263',...perch,.046,24);
  for(let k=0;k<12;k++){const a=k*TAU/12,dx=Math.sin(a),dz=Math.cos(a);const q=new THREE.PlaneGeometry(.028,.16);q.rotateX(-Math.PI/2);q.rotateY(a);B.geo(q,k%3===0?'#ba9d6b':'#849b9d',[perch[0]+dx*1.00,.047,perch[1]+dz*1.00])}
  // Three quieter bronze stone inserts frame the junction's axial sightline.
@@ -353,6 +390,26 @@ function lamp(B,x,z,y=.45,pose=null){
  B.cyl(0,.087,.06,'shade',x,y+.17,z,6,0,0,0,pose);
 }
 function fin(L,x,y,z,h,c){L.box(.085,h,.09,c,x,y,z);L.box(.12,.045,.12,'brass',x,y+h/2,z)}
+// ARC-02 Forecast Observatory. The authored split-shutter dome with real
+// instrument forks replaces only this station; original procedural builder
+// remains the warm, reliable fallback when models are disabled or unavailable.
+let forecastArt=null;
+if (!/[?&]nomodels\b/.test(location.search)) {
+ try {
+  const glb=await gltfLoader().loadAsync(new URL('./models/forecast-observatory.glb',import.meta.url).href);
+  const m=glb.scene.getObjectByName('ForecastObservatoryArt');
+  if(!m?.isMesh||!m.material?.map)throw new Error('Missing forecast material or mesh');
+  m.material.roughness=.86;m.material.metalness=0;m.material.side=THREE.FrontSide;
+  m.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .30;');};
+  m.material.customProgramCacheKey=()=> 'forecastObservatoryPaintedFill';
+  m.name='DataSliceDetailForecastObservatoryArt';m.castShadow=false;m.receiveShadow=true;m.userData.noCollide=true;
+  forecastArt=m;
+ } catch(e) { console.warn('Forecast Observatory unavailable; retaining original station',e); }
+}
+function forecastModel(pose){
+ if(!forecastArt)return null;
+ const m=forecastArt.clone();m.rotation.y=pose.yaw;m.position.set(pose.c[0],0,pose.c[1]);return m;
+}
 function observatory(A,D,G){
  platform(A,.92,.12);
  // Art-deco weather observatory: broad stepped drum, copper-topped dome,
@@ -586,13 +643,18 @@ function parkDressing(legacy,mass,D,G,ang,cs){
 }
 function pavementJoints(parent,ang){
  const B=new Batch('DataSliceDetailPavingJoints',pavement(),true),G=new Batch('DataSliceDetailPathInlays',glow);
- for(const {line,kind} of streetSpecs(ang)){
+ const specs=streetSpecs(ang);
+ for(const [own,{line,kind}] of specs.entries()){
    const style=STREET_STYLE[kind],spacing=style.joint,deck=style.w-.14;let segCursor=0;
    for(let i=1;i<line.length;i++){
      const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],L=norm(dx,dz),yaw=Math.atan2(dx,dz);
      for(let k=1;k<Math.ceil(L/spacing);k++){
        const t=k/(Math.ceil(L/spacing)),x=a[0]+dx*t,z=a[1]+dz*t;
        if(t*L<.32||(1-t)*L<.32)continue;
+       const nx=dz/L,nz=-dx/L,half=(deck-.09)*.5;
+       // A seam must fit completely inside one uninterrupted roadway; it
+       // may never cut over a junction, ring plaza or another painted lane.
+       if(![-half,-half*.5,0,half*.5,half].every(off=>streetMarkingClear([x+nx*off,z+nz*off],own,specs,.03)))continue;
        // The pavement itself stays one perfectly flat collision-free ribbon.
        const g=new THREE.PlaneGeometry(Math.max(.35,deck-.09),.009);g.rotateX(-Math.PI/2);g.rotateY(yaw);
        B.geo(g,'#66757a',[x,.051,z]);
@@ -642,7 +704,15 @@ function farArchitecture(parent,trees=[]){
  for(const p of precincts){
   const q=local(F,pose(p));
   const c=p.kind;
-  if(c==='observatory'){q.cyl(.82,.92,.19,'stone',0,.13,0,8);q.cyl(.58,.67,.65,'stone',0,.51,0,8);q.lathe([[.59,0],[.57,.14],[.44,.33],[.15,.48],[0,.50]],8,'patina',0,.845,0);q.cyl(.024,.024,.47,'bronze',0,1.67,0,5);q.torus(.35,.052,'bronze',0,1.80,0,0,0,-.34,TAU,9);}
+  if(c==='observatory'){
+   q.cyl(.82,.90,.15,'stone',0,.11,0,8);
+   if(forecastArt){q.cyl(.64,.76,.74,'#b9ad94',0,.56,0,8);q.cyl(.686,.686,.07,'bronze',0,.99,0,8);
+     // Lightweight true split shoulders with clear notch and optical ring at
+     // map distance; no detailed texture / added draw in the far shell.
+     for(const side of [-1,1]){let g=new THREE.SphereGeometry(.52,6,4,side===1?Math.PI/2:-Math.PI/2,Math.PI,0,Math.PI*.5);q.geo(g,'patina',[side*.17,1.015,0],[0,0,0],[1,1.31,1]);}
+     q.cyl(.115,.17,.22,'bronze',0,1.17,.25,6);q.torus(.293,.036,'bronze',0,1.695,.25,0,0,0,TAU,12);q.cyl(.08,.08,.052,'#9ac6b6',0,1.695,.305,8,Math.PI/2);
+   }else{q.cyl(.58,.67,.65,'stone',0,.51,0,8);q.lathe([[.59,0],[.57,.14],[.44,.33],[.15,.48],[0,.50]],8,'patina',0,.845,0);q.cyl(.024,.024,.47,'bronze',0,1.67,0,5);q.torus(.35,.052,'bronze',0,1.80,0,0,0,-.34,TAU,9);}
+  }
   else if(c==='mosaic'){q.box(1.65,.19,1.10,'stone',0,.13,0);for(let i=0;i<3;i++){let x=(i-1)*.45,h=[.72,1.16,.91][i];q.box(.40,h+.23,.77,['patina','plum','#89735c'][i],x,.36+h/2,-.14);q.box(.46,.1,.80,'stone',x,.49+h,-.14)}}
   else if(c==='arena'){q.geo(new THREE.CylinderGeometry(.85,.9,.16,10),'stone',[0,.13,0],[0,0,0],[1,1,.82]);q.geo(new THREE.CylinderGeometry(.69,.73,.12,10),'patina',[0,.27,0],[0,0,0],[1,1,.78]);q.box(.77,.30,.18,'stone',0,.66,-.74);q.geo(arenaRoof(8),'dark');for(const x of [-.65,.65]){q.box(.06,.9,.06,'bronze',x,.64,-.45);q.box(.18,.10,.11,'warm',x,1.1,-.42)}}
   else if(c==='gauge'){q.cyl(.7,.82,.20,'stone',0,.125,0,8);q.cyl(.27,.42,.80,'stone',0,.79,0,6);q.torus(.51,.075,'bronze',0,1.29,0,0,0,0,TAU,10);q.cyl(.44,.44,.07,'glass',0,1.29,-.042,9,Math.PI/2)}
@@ -684,9 +754,10 @@ function build(legacyDress,ang=[],{phone=false}={}){
  const cs=[];
  for(const p of precincts){
    const T=pose(p),D=new Batch('DataSliceDetail'+p.kind),A=local(mass,T),d=local(D,T),g=local(G,T);
-   art[p.kind](A,d,g);
+   const authored=p.kind==='observatory'?forecastModel(T):null;
+   if(authored)legacyDress.add(authored);else art[p.kind](A,d,g);
    const signs={
-      observatory:[0,.43,.706,.55,.157],mosaic:[0,.41,.477,.61,.15],arena:[0,.66,-.635,.65,.20],
+      observatory:forecastArt?[0,.873,.720,.51,.105]:[0,.43,.706,.55,.157],mosaic:[0,.41,.477,.61,.15],arena:[0,.66,-.635,.65,.20],
       gauge:[0,.76,.303,.55,.14],spring:[0,.51,.613,.62,.172],medallion:[0,.44,.527,.77,.127]
    };
    plaqueLocal(p.title,p.subtitle,T,...signs[p.kind]);
