@@ -488,7 +488,7 @@ function bloom(B,x,y,z,r,col){
  for(let i=0;i<4;i++)A.push(...tip,...points[i],...points[(i+1)%4]);
  const core=new THREE.BufferGeometry();core.setAttribute('position',new THREE.Float32BufferAttribute(A,3));core.computeVertexNormals();B.add(core,'cream');
 }
-function gardenBeds(dress,angles){
+function gardenBeds(dress,angles,phone=false){
  const clear=clearings(angles),rng=seeded(11821),west=new Batch('WorkshopSliceDetailWestBeds'),east=new Batch('WorkshopSliceDetailEastBeds');
  const points=[[-4.6,2.3],[-3.65,1.25],[-2.9,2.0],[-2.1,.3],[-3.5,-.4],[-2.7,-1.65],[-1.2,-2.2],[.15,-2.0],[1.85,-1.95],[2.92,-.9],[3.2,.25],[1.78,.82],[.22,3.06],[2.95,3.82],[-1.25,5.0],[1.2,5.12],[-4.4,-3.57],[-5.65,-1.33],[5.15,1.58]];
  for(const [X,Z] of points){const B=X<0?west:east;if(Math.hypot(X,Z)>R*shape(Math.atan2(Z,X))*.88)continue;
@@ -524,7 +524,10 @@ function gardenBeds(dress,angles){
   // Irregular edge-stones: a short broken arc, never a ring of identical props.
   for(let j=0;j<7;j++){const a=.35+j*.44,x=X+Math.cos(a)*bed.rx,z=Z+Math.sin(a)*bed.rz;if(clear.some(([cx,cz,cr])=>Math.hypot(x-cx,z-cz)<cr+.10))continue;const rr=.10+rng()*.07;B.sphere(rr,['stone','#9b9a79','#a9a282'][j%3],x,.065,z,[1.2,.53,.85],0);}
  }
- const g=new THREE.Group();g.name='WorkshopGardenBeds';g.userData.noCollide=true;dress.add(g);const grassMat=new THREE.MeshStandardMaterial({map:craftMaterial().map,vertexColors:true,side:THREE.DoubleSide,roughness:.94,emissive:0x2c4222,emissiveIntensity:.13});paintLit(grassMat,.27);west.finish(g,grassMat);east.finish(g,grassMat);
+ const g=new THREE.Group();g.name='WorkshopGardenBeds';g.userData.noCollide=true;dress.add(g);// At phone scale the small leaves are vertex-painted shapes; avoid
+ // per-fragment atlas sampling on the two already-separate foliage draws.
+ // Desktop retains the full atlas, all architectural surfaces unchanged.
+ const grassMat=new THREE.MeshStandardMaterial({map:phone?null:craftMaterial().map,vertexColors:true,side:THREE.DoubleSide,roughness:.94,emissive:0x2c4222,emissiveIntensity:.13});paintLit(grassMat,.27);west.finish(g,grassMat);east.finish(g,grassMat);
 }
 // Rebuild the old butterfly roof exterior, rather than overpainting it.
 // The model's window and door planks are preserved at their exact original
@@ -669,7 +672,7 @@ function legacyTextures(obj){
   const m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;m.customProgramCacheKey=o.material.customProgramCacheKey.bind(o.material);m.map=craftMaterial().map;m.bumpMap=null;m.bumpScale=0;m.needsUpdate=true;o.material=m;
  });
 }
-function build(dress,angles=[]){
+function build(dress,angles=[],opts={}){
  const old=dress.userData, ws=old.ws,w=ws?.userData;
  if(!w)throw Error('Workshop legacy room missing');
  for(const ch of [...dress.children])if(ch!==ws&&ch!==old.roku)dress.remove(ch);
@@ -683,7 +686,7 @@ function build(dress,angles=[]){
  ws.add(w.ring);w.ring.position.copy(ringP);w.ring.scale.multiplyScalar(1.2);w.ring.rotation.set(0,.45,0);w.ringHomeParent=ws;w.ringHome=ringP.clone();w.ringRot=w.ring.rotation.clone();
  const sig=signalGarden(dress);const mast=w.rings?.[0]?.parent;if(mast){const p=new THREE.Vector3(.10,.18,.42).applyMatrix4((sig.updateMatrix(),sig.matrix));mast.position.copy(p);mast.rotation.y=sig.rotation.y;mast.scale.setScalar(1.04);const pole=mast.children.find(o=>o.isMesh&&o.material?.isMeshStandardMaterial);if(pole){pole.geometry=pole.geometry.clone();atlasUV(pole.geometry,'brass');pole.material=pole.material.clone();pole.material.map=craftMaterial().map;pole.material.needsUpdate=true;}}
  w.catOrbit=[...centers.cat,.54];w.cat.position.set(centers.cat[0],0,centers.cat[1]);
- shedCraft(dress);landscaping(dress,angles);gardenBeds(dress,angles);
+ shedCraft(dress);landscaping(dress,angles);gardenBeds(dress,angles,!!opts.phone);
  // The near mesh and distant proxy never appear at the same time.
  for(const G of [tv,code,key,sig])G.traverse(o=>{if(o.isMesh&&/Silhouette$/.test(o.name))o.name='WorkshopSliceDetail'+o.name;});
  farArt(dress,[tv,code,key,sig],angles);legacyTextures(ws);legacyTextures(old.roku);
