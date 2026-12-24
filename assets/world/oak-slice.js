@@ -30,6 +30,10 @@ export function oakShape(a){return 1+.10*Math.cos(2*(a+.58))+.072*Math.cos(3*(a-
 export const OAK_BAKE_R = 10.1;
 export function oakEntrance(angle){const R=OAK_RADIUS*oakShape(angle); return [Math.cos(angle)*R*.93,Math.sin(angle)*R*.93];}
 export function oakPaths(angle){
+ if(Array.isArray(angle)){
+   const air=angle.map(a=>{const R=OAK_RADIUS*oakShape(a),p=[Math.cos(a)*R*.85,Math.sin(a)*R*.85];return p[1]>=0?[p,[4.85,2.3],[3.61,2.66]]:[p,[4.45,-2.25],[2.8,-2.25],[1.72,-2.25]];});
+   return [...air,...OAK_TRAILS.map(t=>t.points)];
+ }
  const end=oakEntrance(angle),path=[end,OAK_TRAILS[0].points[0]];
  return [path,...OAK_TRAILS.map(t=>t.points)];
 }
@@ -466,8 +470,8 @@ function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);b.cyl(.82,.88,.14,'
 function lodGroup(high,low,dist){const g=new THREE.LOD();g.name=high.name+'LOD';g.userData.colliders=high.userData.colliders;g.addLevel(high,0);g.addLevel(low,dist,.12);return g;}
 export function buildOakSlice(angle){const group=new THREE.Group();group.name='OakVerticalSlice';
  // Paths are opaque authored surfaces, not high-overdraw alpha ribbons; one batch.
- const lines=oakPaths(angle),geos=lines.map((l,i)=>trailRibbon(l,false,i===0?1.30:(OAK_TRAILS[i-1]?.width??.64),i));const pgeo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const path=new THREE.Mesh(pgeo,new THREE.MeshStandardMaterial({map:forestSurface(true),vertexColors:true,roughness:.98}));path.name='OakPromenade';path.userData.noCollide=true;path.userData.ground=true;const paving=cobbles(angle),archive=treeArchive();group.add(path,pond(),signsNearArrival(),archive,ravineCrossing());
- const sets=[owlPark(),crowGame(),patchBoard()];sets.forEach((high,i)=>{const s=STATIONS[i],g=lodGroup(high,lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);});group.add(entrance(angle));
+ const lines=oakPaths(angle),nAir=Array.isArray(angle)?angle.length:1,geos=lines.map((l,i)=>trailRibbon(l,false,i<nAir?.92:(OAK_TRAILS[i-nAir]?.width??.64),i));const pgeo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const path=new THREE.Mesh(pgeo,new THREE.MeshStandardMaterial({map:forestSurface(true),vertexColors:true,roughness:.98}));path.name='OakPromenade';path.userData.noCollide=true;path.userData.ground=true;const paving=cobbles(angle),archive=treeArchive();group.add(path,pond(),signsNearArrival(),archive,ravineCrossing());
+ const sets=[owlPark(),crowGame(),patchBoard()];sets.forEach((high,i)=>{const s=STATIONS[i],g=lodGroup(high,lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);});if(!Array.isArray(angle))group.add(entrance(angle));
  // Authored landscape pockets at the periphery. Explicit groups and collision
  // proxies let the camera cull each pocket; no collision along the trails.
  const pockets=[[-7.0,.45,1.06],[-1.72,6.20,.86],[.63,6.69,1.10],[4.82,5.43,.87],[6.65,3.6,.82],[6.42,-1.64,.81],[4.56,-5.87,1.0],[-.88,-6.67,.98],[-3.3,-5.65,.93]];
