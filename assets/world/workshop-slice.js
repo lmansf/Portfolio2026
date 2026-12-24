@@ -42,7 +42,10 @@ function clearings(angles=[]){
  return out;
 }
 const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.06,emissive:0x382b1c,emissiveIntensity:.13});
-paintLit(mat,.38);coolShadow(mat,.012,.075,.27);
+// Keep the original art-direction lift in shadow, but carry the albedo into
+// that lift too; otherwise dusk-facing surfaces wash out the texture.
+mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += diffuseColor.rgb * .43;\n#endif');};
+mat.customProgramCacheKey=()=> 'workshop-textured-painted-v2';coolShadow(mat,.012,.075,.27);
 const hot=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 const groundMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95});paintLit(groundMat,.36);
 function seeded(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
@@ -101,8 +104,11 @@ function makeAtlas(){
    stroke(q,[[0,H*.5],[W,H*.5]],'#9f9f9f',2.5);
    band(W*.41,H*.48,W*.18,8,250);
   }else if(kind==='plaster'){
-   for(let i=0;i<45;i++){let x=r()*W,y=r()*H,g=q.createRadialGradient(x,y,0,x,y,10+r()*21);g.addColorStop(0,gray(205+r()*37));g.addColorStop(1,'#eeeeee00');q.fillStyle=g;q.fillRect(x-34,y-34,68,68);}
-   for(let i=0;i<70;i++){band(r()*W,r()*H,1+r()*2,.8,207+r()*22);}
+   for(let i=0;i<45;i++){let x=r()*W,y=r()*H,g=q.createRadialGradient(x,y,0,x,y,10+r()*21);g.addColorStop(0,gray(187+r()*53));g.addColorStop(1,'#eeeeee00');q.fillStyle=g;q.fillRect(x-34,y-34,68,68);}
+   for(let i=0;i<70;i++){band(r()*W,r()*H,1+r()*2,.8,197+r()*29);}
+   // Worn plaster reveals a little irregular masonry near the lower edge.
+   for(let j=0;j<3;j++){const y=H-17-j*15,x=12+(j%2)*24;stroke(q,[[x,y],[x+20,y+1],[x+43,y-1],[x+60,y]],'#b5b5b5',1.3);stroke(q,[[x+20,y],[x+20,y+11]],'#c1c1c1',1.1);}
+
   }
   const x=(slot%4)*CELL,y=Math.floor(slot/4)*CELL;
   // Extrude edge pixels over padding, so normal mip levels do not sample
@@ -138,7 +144,9 @@ function atlasUV(geo,kind,start=0,count=geo.attributes.position.count,uv=new Flo
  const grainAxis=sz.indexOf(Math.max(...sz));const idx=kind=>F[kind]??F.enamel;
  for(let i=start;i<start+count;i++){
   let v=[p.getX(i),p.getY(i),p.getZ(i)],norm=[Math.abs(n.getX(i)),Math.abs(n.getY(i)),Math.abs(n.getZ(i))],axis=norm.indexOf(Math.max(...norm)),axes=[0,1,2].filter(k=>k!==axis),k=kind;
-  if(kind==='wood'&&axis===grainAxis)k='endgrain';
+  // Endgrain is safe only on explicit hard faces. Smoothed GLB and
+  // rounded geometry must never interpolate between atlas cells.
+  if(kind==='wood'&&((geo.type==='BoxGeometry'&&norm[grainAxis]>.9999)||(geo.type==='CylinderGeometry'&&norm[1]>.9999)))k='endgrain';
   let [a,b]=axes;if(kind==='wood'&&a===grainAxis)[a,b]=[b,a];
   // Mortar courses run horizontally and grain follows longest primitive axis.
   if(kind!=='wood'&&b!==1&&a===1)[a,b]=[b,a];
@@ -151,9 +159,9 @@ function atlasUV(geo,kind,start=0,count=geo.attributes.position.count,uv=new Flo
 function terrainMaterial(base){
  if(!turfMap){
   const c=canvas(1024),q=c.getContext('2d'),r=seeded(4913),S=1024,E=9.5,px=x=>(x+E)/(2*E)*S,py=z=>(E-z)/(2*E)*S;
-  q.fillStyle='#8dac50';q.fillRect(0,0,S,S);
+  q.fillStyle='#8ba34b';q.fillRect(0,0,S,S);
   // Low brushy meadow patches, with restrained dry/verdant shifts.
-  for(let i=0;i<105;i++){const x=r()*S,y=r()*S,rr=45+r()*90,g=q.createRadialGradient(x,y,0,x,y,rr);g.addColorStop(0,['#456f3aa5','#b8c87585','#6a8f4095','#c7b56b80'][i%4]);g.addColorStop(1,'#91a45c00');q.fillStyle=g;q.fillRect(x-rr,y-rr,rr*2,rr*2);}
+  for(let i=0;i<105;i++){const x=r()*S,y=r()*S,rr=24+r()*92,g=q.createRadialGradient(x,y,0,x,y,rr);g.addColorStop(0,['#487a34b0','#d0d18b92','#6b953bb0','#c9ad6792'][i%4]);g.addColorStop(1,'#91a45c00');q.fillStyle=g;q.fillRect(x-rr,y-rr,rr*2,rr*2);}
   // The path is worn into the meadow's edges, not floating above a uniformly
   // speckled lawn. Soft shadow/straw fringe follows all authored curves.
   for(const line of paths([2.840,-.596])){
@@ -163,11 +171,23 @@ function terrainMaterial(base){
    stroke(q,pts,'#9e986160',76);stroke(q,pts,'#b6a47880',55);
   }
   for(const court of courtyards){const [x,z]=court.p,r=px(court.rx)-px(0),g=q.createRadialGradient(px(x),py(z),r*.57,px(x),py(z),r*1.47);g.addColorStop(0,'#b2a179a0');g.addColorStop(1,'#b2a17900');q.fillStyle=g;q.fillRect(px(x)-r*1.5,py(z)-r*1.5,r*3,r*3);}
-  for(let i=0;i<950;i++){const x=r()*S,y=r()*S;for(let j=0;j<3;j++)stroke(q,[[x+j*2,y],[x+j*2+r()*2-1,y-2-r()*3]],i%4?'#c6cc8b6a':'#587b3c77',.9+r()*.65);}
+  // Broken brush clusters suggest short grass in the meadow, rather than
+  // uniformly scattered stipple. Keep the worn lane edges largely bare.
+  const pathsamples=paths([2.840,-.596]).flatMap(l=>new THREE.CatmullRomCurve3(l.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal').getPoints(40));
+  const nearTrail=(x,z)=>pathsamples.some(p=>Math.hypot(x-p.x,z-p.z)<.70);
+  for(let i=0;i<105;i++){
+    const cx=r()*S,cy=r()*S,rx=12+r()*27,ry=8+r()*21;
+    if(nearTrail((cx/S*2-1)*E,(1-cy/S*2)*E))continue;
+    // Brush groups share a direction but vary in length and density.
+    const color=['#4b703d91','#baca6b99','#6c9145a5','#c6c27d82'][i%4];
+    for(let j=0;j<24;j++){const angle=r()*Math.PI*2,rr=Math.sqrt(r()),x=cx+Math.cos(angle)*rr*rx,y=cy+Math.sin(angle)*rr*ry;
+      const h=3+r()*5;stroke(q,[[x-1,y],[x,y-h*.55],[x+1.4,y-h]],color,1.25+r()*.7);}
+    if(i%6===0){for(let j=0;j<6;j++){const x=cx+(r()-.5)*rx,y=cy+(r()-.5)*ry;q.fillStyle='#b9985895';q.beginPath();q.ellipse(x,y,2.2+r()*1.6,.7+r()*.7,r()*6.28,0,6.283);q.fill();}}
+  }
   turfMap=tex(c);
  }
  base.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;
-  if(o.userData.ground){const uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=.5+p.getX(i)/19;uv[i*2+1]=.5+p.getZ(i)/19;}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:turfMap,color:'#b9da90',emissive:'#485a21',emissiveIntensity:.32,vertexColors:!!o.geometry.attributes.color,roughness:.97});}
+  if(o.userData.ground){const uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=.5+p.getX(i)/19;uv[i*2+1]=.5+p.getZ(i)/19;}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:turfMap,color:'#b9da90',emissive:'#759b43',emissiveMap:turfMap,emissiveIntensity:.48,vertexColors:!!o.geometry.attributes.color,roughness:.97});}
   else if(o.name==='IslandUnderside'){if(!rockMap){const c=canvas(256),q=c.getContext('2d'),r=seeded(9923);q.fillStyle='#d8cec2';q.fillRect(0,0,256,256);for(let i=0;i<14;i++){const y=i*256/14;stroke(q,Array.from({length:9},(_,j)=>[j*32,y+Math.sin(j*1.6+i)*2]),'#a69c94',1.6+r());stroke(q,[[0,y+3],[256,y+3]],'#e9dbca',1.2);}rockMap=tex(c,true);}
    const m=o.material.clone();m.map=rockMap;m.bumpMap=null;m.bumpScale=0;m.needsUpdate=true;paintLit(m,.44);o.material=m;
   }
