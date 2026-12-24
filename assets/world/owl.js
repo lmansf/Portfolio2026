@@ -140,6 +140,7 @@ function prepV4(root) {
   for (const a of ['_bw', '_lg', 'color', 'color_1']) skin.g.deleteAttribute(a);
   skin.g.computeBoundingSphere();
   const m = skin.mat; m.metalness = 0; m.vertexColors = false;
+  if (m.normalMap) m.normalScale.set(1.35, 1.35);   // the baked feather relief reads a touch stronger in the game's soft light
   // Character light: a soft warm fill (as if light passes through the down) and a warm sunset rim,
   // so the owl stays the warmest, most readable thing on every island, front or back.
   m.emissive = new THREE.Color('#ffcf9e'); m.emissiveMap = m.map; m.emissiveIntensity = .14;
@@ -185,8 +186,25 @@ function buildV4() {
     const g1 = new THREE.Mesh(parts.OwlGlint.g, hl); g1.position.set(-.09 * gk, .1 * gk, ED + .006); g1.scale.set(1, 1, .4); eye.add(g1);
     const g2 = new THREE.Mesh(parts.OwlGlintSmall.g, hl); g2.position.set(.08 * gk, -.07 * gk, ED + .004); g2.scale.set(1, 1, .4); eye.add(g2);
     const lidPivot = new THREE.Group(); lidPivot.position.copy(eye.position); head.add(lidPivot);
-    if (!parts.OwlEyeLid.mat.userData.warm) { const lm = parts.OwlEyeLid.mat; lm.userData.warm = true; lm.emissive = new THREE.Color('#f3dcc0'); lm.emissiveIntensity = .18; lm.roughness = .85; }
-    const lid = new THREE.Mesh(parts.OwlEyeLid.g, parts.OwlEyeLid.mat); lid.name = 'Lid'; lid.scale.set(1.04, ED / ER * .95, 1.04); lid.position.z = .002; lidPivot.add(lid);
+    if (!parts.OwlEyeLid.mat.userData.warm) { const lm = parts.OwlEyeLid.mat; lm.userData.warm = true; lm.emissive = new THREE.Color('#f3e4d0'); lm.emissiveIntensity = .14; lm.roughness = .85; }
+    if (!parts.OwlEyeLid.g.userData.seam) {
+      // A closed lid wears the facial disc's own cream, warming toward its rim, with a soft dark seam
+      // curving across it (a sleepy closed eye, not a blank disc). In the closed pose the lid's local -z is up.
+      // (rebuilt here as a finer cap of the same size, so the seam has enough vertices to stay smooth)
+      parts.OwlEyeLid.g.computeBoundingBox(); const R = (parts.OwlEyeLid.g.boundingBox.max.x - parts.OwlEyeLid.g.boundingBox.min.x) / 2;
+      const lg = new THREE.SphereGeometry(R, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2); parts.OwlEyeLid.g = lg;
+      const lp = lg.attributes.position, col = new Float32Array(lp.count * 3);
+      const cream = new THREE.Color('#f2e6d6'), shade = new THREE.Color('#d2ab86'), seam = new THREE.Color('#3e2619'), c = new THREE.Color();
+      for (let i = 0; i < lp.count; i++) {
+        const x = lp.getX(i) / R, y = lp.getY(i) / R, z = lp.getZ(i) / R;
+        c.copy(shade).lerp(cream, Math.min(1, Math.max(0, y / .55)));
+        const z0 = .06 + .18 * (1 - x * x), k = Math.max(0, 1 - Math.abs(z - z0) / .11) * Math.min(1, Math.max(0, (y - .15) / .2));
+        c.lerp(seam, .95 * k * k * (3 - 2 * k)); col.set([c.r, c.g, c.b], i * 3);
+      }
+      lg.setAttribute('color', new THREE.BufferAttribute(col, 3)); lg.userData.seam = true;
+      const lm = parts.OwlEyeLid.mat; lm.vertexColors = true; lm.color = new THREE.Color('#ffffff'); lm.needsUpdate = true;
+    }
+    const lid = new THREE.Mesh(parts.OwlEyeLid.g, parts.OwlEyeLid.mat); lid.name = 'Lid'; lid.scale.set(1.04, ED / ER * 1.15, 1.04); lid.position.z = .002; lidPivot.add(lid);
     lidPivot.rotation.x = -1.5; lids.push(lidPivot); eyes.push(eye);
   }
   // Flight wings: modelled spread, hung from each wing bone at the shoulder. In the air they grow out
@@ -220,7 +238,7 @@ function buildV4() {
     for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .2 + .8 * g, .6 + .4 * g); } };
   // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
-  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.35; for (const g of glints) g.visible = closed < .55; };
+  const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.2; for (const g of glints) g.visible = closed < .55; };
   poseLids(0);
   Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, legs, sculpted: true, v4: true, tail, spread, poseLids });
   return owl;

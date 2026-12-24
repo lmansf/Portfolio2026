@@ -18,9 +18,10 @@ def shoot(objs, out, size=int(os.environ.get('PV_SIZE', '420'))):
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); scn.collection.objects.link(cam); scn.camera = cam
     cam.data.type = 'ORTHO'; cam.data.ortho_scale = 2.9
     tgt = Vector((0, .1, 1.05))
-    for nm, yaw, pit in (('back', 180, 8), ('side', 90, 5), ('q', 140, 14), ('front', 0, 5), ('top', 180, 60)):
+    for nm, yaw, pit in (('back', 180, 8), ('side', 90, 5), ('q', 140, 14), ('front', 0, 5), ('top', 180, 60), ('backc', 180, 10)):
         a, b = math.radians(yaw), math.radians(pit)
         d = Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)))
-        cam.location = tgt + d * 6
+        cam.data.ortho_scale = 1.3 if nm == 'backc' else 2.9
+        cam.location = tgt + d * 6 + (Vector((0, 0, -.05)) if nm == 'backc' else Vector())
         cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
         scn.render.filepath = os.path.join(out, f'pv_{nm}.png'); bpy.ops.render.render(write_still=True)

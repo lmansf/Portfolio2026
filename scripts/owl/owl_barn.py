@@ -1,9 +1,9 @@
 # Owl v4 (Claude, Dec 23 to 24): barn owl, built from signed-distance shapes. A heavy copy of each
-# part is covered in sculpted feather clumps (feathers.py) and its relief, occlusion and per-feather colour
+# part is covered in sculpted feather rows (feathers.py) and its relief, occlusion and per-feather colour
 # are baked onto the game mesh (high-to-low), exported as one skinned-ready mesh (bone weights in custom
 # attributes) plus rigid parts.
-# Budget: under 6,000 triangles with the far model, 640 px colour and 512 px normal maps, about 177 KB gzip.
-# usage: python owl_barn.py <out_dir>   (build used: OWL_AOD=.12 OWL_AOG=.9 OWL_NRMT=512 OWL_BODYF=2410)
+# Budget: under 6,000 triangles with the far model, 640 px colour and 512 px normal maps, about 165 KB gzip.
+# usage: python owl_barn.py <out_dir>
 #        OWL_PREVIEW=1 python owl_barn.py <out_dir>   renders the heavy owl (preview.py) and stops
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
@@ -34,13 +34,13 @@ def skin(g):
     head = ell(g, (0, .03, 1.47), (.65, .56, .5))                                     # one rounded dome, as a real barn owl's: the heart is only the facial disc
     head = smin(head, ell(g, (0, 0, 1.36), (.64, .54, .4)), .1)
     # the facial disc stands forward of the eyes as a broad shield, so in profile its rim hides the eyes
-    head = smin(head, ell(g, (0, FY + float(os.environ.get('OWL_SHY', '.1')), 1.36), (float(os.environ.get('OWL_SHX', '.5')), .18, .45)), .1)
+    head = smin(head, ell(g, (0, FY + float(os.environ.get('OWL_SHY', '.13')), 1.36), (float(os.environ.get('OWL_SHX', '.46')), .15, .45)), float(os.environ.get('OWL_SHK', '.3')))
     d = smin(ell(g, BC, BR), head, float(os.environ.get('OWL_NECK', '.3')))                                               # a visible neck: tighter blend than the owlet
     d = smin(d, ell(g, (0, -.2, .62), (.44, .38, .48)), .16)                          # breast
     d = smin(d, ell(g, (0, .12, 1.08), (.62, .46, .34)), .16)                           # mantle: shoulders as wide as the head, so no neck shows from behind
     for s in (-1, 1):
         d = smin(d, rcone(g, (s * .17, -.02, .4), (s * .2, -.07, .07), .11, .075), .1)  # long feathered legs
-        d = ssub(d, ell(g, (s * .2, FY - .26, 1.42), (.3, .3, .38)), .08)             # heart-shaped facial dish (two lobes)
+        d = ssub(d, ell(g, (s * .2, FY - .26, 1.42), (.3, .3, .38)), float(os.environ.get('OWL_DISHK', '.13')))             # heart-shaped facial dish (two lobes), its lip blended into the head
     d = ssub(d, ell(g, (0, FY - .3, 1.2), (.2, .3, .2)), .08)                          # dish runs down to the chin point
     for s in (-1, 1):                                                                  # eye sockets
         d = ssub(d, ell(g, (s * EX, FY + .0, EZ), (ER * 1.06, .1, ER * 1.06)), .03)
@@ -69,19 +69,20 @@ def swing(s):
     S = np.array([s * SHOULDER[0], SHOULDER[1], SHOULDER[2]])
     def bend(X, Y, Z):
         lx, ly, lz = (X - S[0]) * s, Y - S[1], Z - S[2]
-        lx = lx + .07 * np.clip(ly / .62, 0, 1.4) ** 2 - .1 * np.clip(-lz / 1.35, 0, 1) ** 1.5   # trailing edge droops, tips lift
+        lx = lx + .1 * np.clip(ly / .62, 0, 1.4) ** 2 - .06 * np.sin(np.pi * np.clip(ly / .66, 0, 1)) - .1 * np.clip(-lz / 1.35, 0, 1) ** 1.5   # arched (cambered) section, trailing edge droops, tips lift
         return S[0] + s * lx, Y, Z
     def f(g):
         w = Warp(g, bend); P = lambda lx, ly, lz: (S[0] + s * lx, S[1] + ly, S[2] + lz)
-        fl = ((1, 0, 0), .5)
-        d = rcone(w, P(0, -.02, .02), P(0, .06, -.82), .09, .058, squash=fl)                     # leading edge (the arm)
-        d = smin(d, ell(w, P(0, .3, -.4), (.05, .34, .46)), .07)                                  # inner sheet
-        d = smin(d, ell(w, P(0, .22, -.92), (.042, .27, .3)), .07)                                # hand
-        for i in range(4):                                                                         # scalloped trailing edge (secondaries)
-            d = smin(d, ell(w, P(0, .6, -.18 - .19 * i), (.036, .1, .11)), .04)
-        for i in range(5):                                                                         # five fanned primaries, rounded tips: the hand's fingers
-            a0 = P(0, .02 + .1 * i, -.84); tip = P(0, .0 + .155 * i, -1.5 + .1 * i)
-            d = smin(d, rcone(w, a0, tip, .1, .082, squash=((1, 0, 0), .22)), .05)
+        d = rcone(w, P(0, -.03, .02), P(0, .05, -.84), .1, .065, squash=((1, 0, 0), .55))          # leading edge (the arm): thick and round
+        d = smin(d, ell(w, P(0, .13, -.42), (.06, .14, .46)), .07)                                 # covert band behind it
+        d = smin(d, ell(w, P(0, .3, -.4), (.035, .3, .44)), .06)                                  # thin inner sheet under the feathers
+        for i in range(7):                                                                         # secondaries: separate feathers with rounded tips
+            lz = -.06 - .115 * i; ln = .62 - .02 * abs(i - 3)
+            d = smin(d, rcone(w, P(0, .1, lz), P(0, ln, lz - .04), .068, .056, squash=((1, 0, 0), .24)), .025)
+        d = smin(d, ell(w, P(0, .2, -.94), (.04, .25, .26)), .05)                                 # the hand
+        for i in range(5):                                                                         # five fanned primaries, the hand's fingers
+            a0 = P(0, .02 + .1 * i, -.86); tip = P(0, .0 + .15 * i, -1.47 + .09 * i - .035 * (i - 1.5) ** 2 + .07)   # rounded wing tip: the middle fingers longest
+            d = smin(d, rcone(w, a0, tip, .09, .07, squash=((1, 0, 0), .24)), .025)
         return d
     return f
 
@@ -117,11 +118,11 @@ def build(name, lo, hi, f, step, faces):
     bpy.ops.object.shade_smooth(); return ob
 
 STEP = float(os.environ.get('OWL_STEP', '.012'))
-body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2410')))
-wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '520')))
-wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '520')))
-swl = build('WingSpreadL', (-.95, -.35, -.7), (.25, 1.05, 1.25), swing(-1), STEP, int(os.environ.get('OWL_SPRF', '330')))
-swr = build('WingSpreadR', (-.25, -.35, -.7), (.95, 1.05, 1.25), swing(1), STEP, int(os.environ.get('OWL_SPRF', '330')))
+body = build('Body', (-1, -1, -.05), (1, 1, 2.45), skin, STEP, int(os.environ.get('OWL_BODYF', '2330')))
+wl = build('WingL', (-.8, -.1, -.05), (.35, .95, 1.4), wing(-1), STEP, int(os.environ.get('OWL_WINGF', '495')))
+wr = build('WingR', (-.35, -.1, -.05), (.8, .95, 1.4), wing(1), STEP, int(os.environ.get('OWL_WINGF', '495')))
+swl = build('WingSpreadL', (-.95, -.35, -.7), (.25, 1.05, 1.25), swing(-1), STEP, int(os.environ.get('OWL_SPRF', '420')))
+swr = build('WingSpreadR', (-.25, -.35, -.7), (.95, 1.05, 1.25), swing(1), STEP, int(os.environ.get('OWL_SPRF', '420')))
 tl = build('Tail', (-.4, .1, -.2), (.4, 1, .6), tail, .009, 320)
 bk = build('Beak', (-.15, FY - .25, .95), (.15, FY + .15, 1.5), beak, .005, 130)
 fl = build('FootL', (-.5, -.4, -.05), (0, .1, .18), toes(-1), .007, 110)
@@ -180,9 +181,12 @@ for nm, pv in HPID.items():
     Nn = np.zeros(nv * 3); me_.vertices.foreach_get('normal', Nn); Nn = Nn.reshape(-1, 3)
     ff = FTH.feather_field(V, Nn, np.full(nv, float(pv)), PRM)
     col, disc, rim, streak, de = FTH.feather_colour(V, Nn, ff, PRM)
+    if os.environ.get('OWL_DBG'):
+        pal = np.array([[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1],[1,.5,0],[.5,0,1],[.5,.5,.5],[1,1,1],[0,0,0]], float)
+        col = pal[ff['reg']] * np.where(ff['gap'], .25, 1)[:, None]
     dh = ff['h'] * float(os.environ.get('OWL_AMP', '1')) + FTH.disc_height(ff, disc, rim, streak, de, ER)
     me_.vertices.foreach_set('co', (V + Nn * dh[:, None]).ravel()); me_.update()
-    ca = me_.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); cc = np.ones((nv, 4)); cc[:, :3] = col; ca.data.foreach_set('color', cc.ravel())
+    ca = me_.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); cc = np.ones((nv, 4)); cc[:, :3] = col ** 2.2 if os.environ.get('OWL_PREVIEW') else col; ca.data.foreach_set('color', cc.ravel())
     bpy.ops.object.shade_smooth()
     hm = bpy.data.materials.new('hm_' + nm); hm.use_nodes = True; hb = hm.node_tree.nodes['Principled BSDF']
     vc = hm.node_tree.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; hm.node_tree.links.new(vc.outputs['Color'], hb.inputs['Base Color'])
@@ -245,13 +249,13 @@ has = DIF.sum(-1) > 1e-4
 # version of each colour, the body darkens toward the feet and brightens toward the face
 from paint import ss as _ss
 cool = np.array([.62, .55, .66])
-shadow = DIF * (.5 + .4 * DIF) * cool
+shadow = DIF * (.62 + .3 * DIF) * cool
 aok = np.clip(AO, 0, 1) ** float(os.environ.get('OWL_AOG', '.9'))
 # occlusion floor: the folded wings' inner faces and the flanks under them show when the wings spread,
 # so they never go darker than a soft shade
-aok = np.maximum(aok, np.where((np.abs(PID - 1) < .5) | (np.abs(PID - 2) < .5), .62, .42))
+aok = np.maximum(aok, np.where((np.abs(PID - 1) < .5) | (np.abs(PID - 2) < .5), .66, .56))
 COL = shadow + (DIF - shadow) * aok[..., None]
-grad = .84 + .16 * _ss(.15, 1.25, P[..., 2])
+grad = .9 + .16 * _ss(.15, 1.25, P[..., 2])
 COL = COL * grad[..., None] * (1 + .05 * N[..., 2])[..., None]
 COL = dilate(np.clip(COL, 0, 1), has)
 NRM = dilate(px(img_nrm), has); img_nrm.pixels[:] = np.concatenate([NRM, np.ones((TEX, TEX, 1), np.float32)], -1).ravel()
@@ -327,10 +331,10 @@ bmL.to_mesh(lid.data); bmL.free(); bpy.ops.object.shade_smooth()
 # cream lid, warm toward its edge, and a dark crease along the edge: a closed eye reads as a sleepy curve,
 # not a blank disc
 def lidcol(c):
-    t = min(1, c.z / (ER * .25)); base = lin('#f6ead8') * t + lin('#d9b48e') * (1 - t)
-    k = max(0, 1 - c.z / (ER * .07)); return tuple(base * (1 - .85 * k) + lin('#5a3a2c') * .85 * k)
+    t = min(1, c.z / (ER * .7)); base = lin('#f4eadc') * t + lin('#d2ac86') * (1 - t)       # the disc's own cream at the middle, its warm eye-shade toward the rim
+    k = max(0, 1 - c.z / (ER * .09)); return tuple(base * (1 - .85 * k) + lin('#4a2e22') * .85 * k)
 vgrad(lid, lidcol)
-lid.data.materials.append(solid('Lid', '#c98d5c', .8, True))
+lid.data.materials.append(solid('Lid', '#f4eadc', .85, True))
 # glints
 bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=5, radius=ER * .2); g1 = bpy.context.active_object; g1.name = 'OwlGlint'
 bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=3, radius=ER * .09); g2 = bpy.context.active_object; g2.name = 'OwlGlintSmall'
@@ -412,7 +416,7 @@ for c in copies: c.select_set(True)
 bpy.ops.object.join(); lodo = bpy.context.view_layer.objects.active; lodo.name = 'OwlLod'
 for a_ in ('_bw', '_lg'):
     if a_ in lodo.data.attributes: lodo.data.attributes.remove(lodo.data.attributes[a_])
-d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 500 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
+d = lodo.modifiers.new('d', 'DECIMATE'); d.ratio = 450 / max(1, len(lodo.data.polygons)); bpy.ops.object.modifier_apply(modifier='d')
 
 tris = {}
 for o in scn.objects:

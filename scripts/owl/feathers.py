@@ -28,9 +28,9 @@ def sd_heart(px, py):
 # region codes
 CROWN, BACK, BREAST, LEG, DISC, LESSER, GREATER, FLIGHT, TAIL, SCOV, SFLY = range(11)
 #            half-length a, half-width b, spacing, push (object units)
-SIZE = {CROWN: (.095, .085, .08, .026), BACK: (.15, .13, .115, .04), BREAST: (.09, .08, .078, .004), LEG: (.05, .045, .045, .004),
-        LESSER: (.1, .09, .085, .03), GREATER: (.15, .09, .09, .03), FLIGHT: (.3, .05, None, .018),
-        SCOV: (.1, .08, .08, .016), SFLY: (.32, .056, None, .013)}
+SIZE = {CROWN: (.09, .066, .066, .02), BACK: (.15, .1, 1, .04), BREAST: (.09, .07, .075, .003), LEG: (.05, .045, .045, .003),
+        LESSER: (.1, .075, .072, .024), GREATER: (.13, .062, 1, .024), FLIGHT: (.3, .05, None, .016),
+        SCOV: (.1, .07, .075, .012), SFLY: (.32, .056, None, .006)}
 
 def regions(V, Nv, PID, p):
     """Region code per vertex, plus the feather flow direction (tangent) and the facial disc mask."""
@@ -116,11 +116,35 @@ def rows(V, reg, r, PID, p, seed):
                 if d < .05: out.append(idx[j])
     return np.unique(np.array(out, int))
 
+def brick(V, reg, r, PID, p, du, dv, seed):
+    """Feathers in staggered rows in a surface coordinate (u across the flow, v along it), so they
+    overlap one way down the body like roof tiles, with a little jitter so the rows don't look ruled."""
+    out = []
+    rng = np.random.default_rng(seed + 100 + r)
+    groups = (1, 2) if r in (LESSER, GREATER) else (0,)
+    for pv in groups:
+        m = (reg == r) & (np.abs(PID - pv) < .5); idx = np.nonzero(m)[0]
+        if len(idx) == 0: continue
+        x, y, z = V[idx, 0], V[idx, 1], V[idx, 2]
+        if r == BACK:
+            u = np.arctan2(x, y) * .52; v = z
+        else:
+            u = np.arctan2(y - .36, np.abs(x) - .27) * .22; v = z + .2 * (.3 - y)
+        kd = cKDTree(np.stack([u, v], -1))
+        for k, vv in enumerate(np.arange(v.min() - dv, v.max() + dv, dv)):
+            for uu in np.arange(u.min() - du, u.max() + du, du):
+                q = (uu + (du * .5 if k % 2 else 0) + rng.uniform(-.18, .18) * du, vv + rng.uniform(-.15, .15) * dv)
+                d, j = kd.query(q)
+                if d < .45 * min(du, dv): out.append(idx[j])
+    return np.unique(np.array(out, int))
+
+BRICK = {BACK: (.12, .085), GREATER: (.072, .08)}
+
 def feather_field(V, Nv, PID, p, seed=7):
     reg, T, hp, disc = regions(V, Nv, PID, p)
     feats = []
     for r, (a, b, sp, amp) in SIZE.items():
-        f = rows(V, reg, r, PID, p, seed) if sp is None else scatter(V, reg, r, sp, seed)
+        f = rows(V, reg, r, PID, p, seed) if sp is None else (brick(V, reg, r, PID, p, *BRICK[r], seed) if r in BRICK else scatter(V, reg, r, sp, seed))
         feats += [(i, r) for i in f]
     F = np.array([i for i, _ in feats], int); FR = np.array([r for _, r in feats], int)
     if len(F) == 0:
@@ -129,7 +153,7 @@ def feather_field(V, Nv, PID, p, seed=7):
     FP, FN, FT = V[F], Nv[F], T[F]
     FS = unit(np.cross(FN, FT))
     FA = np.array([SIZE[r][0] for r in FR]); FB = np.array([SIZE[r][1] for r in FR]); FAMP = np.array([SIZE[r][3] for r in FR])
-    FA *= 1.0 + .3 * hash2(F * .37, F * .11); FB *= 1.0 + .3 * hash2(F * .13, F * .71)
+    sz = .82 + .36 * hash2(F * .37, F * .11); FA *= sz; FB *= sz * (.9 + .2 * hash2(F * .13, F * .71))
     # which feather lies on top: closer to the shoulder on a wing, higher on the body, nearer the face on the crown
     SH = np.array(p['SHOULDER']); sx = np.sign(FP[:, 0])
     rank = FP[:, 2].copy()
@@ -160,8 +184,10 @@ def feather_field(V, Nv, PID, p, seed=7):
         near = np.where(same, d, 1e9).argmin(1); best = np.where(hit, best, near)
         ar = np.arange(len(P))
         j = J[ar, best]; tb = tt[ar, best]; sb = (s / bb)[ar, best]; eb = e[ar, best]
-        prof = (.35 + .65 * (.5 + .5 * np.clip(tb, -1, 1))) * ss(1.0, .55, eb) + .1 * np.exp(-(sb / .1) ** 2) * ss(1, .5, eb)
-        hh = np.where(hit, prof, .3) * FAMP[j]
+        lift = (.5 + .5 * np.clip(tb, -1, 1)) ** 1.4
+        prof = (.35 + .65 * lift) * ss(1.0, .55, eb) + .06 * np.exp(-(sb / .1) ** 2) * ss(1, .5, eb)
+        calm = .7 + .3 * ss(.3, .7, vnoise(P[:, 0] * 4.5 + 3, P[:, 2] * 4.5 + P[:, 1] * 2))
+        hh = np.where(hit, prof, .45) * FAMP[j] * calm
         m = feath[sl]
         h[sl] = np.where(m, hh, 0); tn[sl] = tb; sn[sl] = sb; ee[sl] = eb; fid[sl] = j; gap[sl] = ~hit
     return dict(reg=reg, T=T, hp=hp, disc=disc, h=h, tn=tn, sn=sn, e=ee, fid=fid, gap=gap, FH=FH, FR=FR, nfeat=len(F))
@@ -176,21 +202,24 @@ def feather_colour(V, Nv, f, p):
     edge = ss(.72, .95, e) * ss(.2, .8, tn)          # the pale fringe along the tip edge
     root = ss(.2, -.6, tn)
     shaft = np.exp(-(sn / .09) ** 2) * ss(-.8, .4, tn) * ss(1, .5, e)
-    # golden back and crown: grey veil on the hidden upper part, warm gold toward the tip, a cream fringe,
-    # and on a few feathers one small white dot with a dark speck above it (the barn owl's fine pepper)
+    # golden back, crown and coverts, as on a real barn owl: each feather golden at its base with a grey,
+    # finely mottled outer half, a cream fringe, and on about half of them a tiny white spot with a black
+    # fleck at the tip, so at play size the back reads as grey veil over gold with a fine scatter of specks
     gb = np.isin(reg, (BACK, CROWN, LESSER, GREATER, SCOV))
-    cb = L(np.broadcast_to(C['gold'], (n, 3)), C['goldd'], .35 * root + .25 * (fh - .5))
-    veil = (.4 + .6 * ss(.3, .7, vnoise(x * 5 + 2, z * 6 + y * 3)))
-    cb = L(cb, C['grey'], .8 * veil * ss(.5, -.4, tn))
-    cb = L(cb, C['goldl'], .7 * tip)
-    cb = L(cb, C['goldd'] * .85, .45 * ss(.1, -.5, tn))
-    cb = L(cb, C['cream'], .75 * edge)
-    cb = L(cb, C['goldd'] * .8, .35 * shaft)
-    patch = ss(.42, .66, .65 * vnoise(x * 3.2 + 5, z * 3.2 + y * 2) + .35 * vnoise(x * 7 + 1, z * 7))   # big soft grey patches: the barn owl's veiled back
-    cb = L(cb, C['grey'], .55 * patch * (1 - .6 * edge) * np.isin(reg, (BACK, CROWN, LESSER, GREATER)))
-    dpos = np.hypot(sn * .6, (tn - .55) * 1.4); dots = (fh > .74) & np.isin(reg, (BACK, LESSER, SCOV))
-    cb = L(cb, C['speck'], .9 * (1 - ss(.07, .11, np.hypot(sn * .6, (tn - .33) * 1.4))) * dots)
-    cb = L(cb, C['cream'], .95 * (1 - ss(.09, .14, dpos)) * dots)
+    cb = L(np.broadcast_to(C['gold'], (n, 3)), C['goldd'], .3 * root + .2 * (fh - .5))
+    cb = L(cb, C['goldl'], .35 * ss(.2, .8, tn) * ss(1, .6, e))
+    mott = .55 + .45 * vnoise(x * 46 + y * 13, z * 46)
+    patch = ss(.3, .7, .65 * vnoise(x * 3.2 + 5, z * 3.2 + y * 2) + .35 * vnoise(x * 7 + 1, z * 7))
+    veil = ss(-.1, .35, tn) * (1 - edge) * (.5 + .35 * patch) * mott * (1 - .2 * (reg == GREATER))
+    veil = np.maximum(veil, .32 * mott * (.5 + .5 * patch) * (1 - edge))
+    cb = L(cb, C['grey'], veil)
+    cb = L(cb, C['greyd'], .35 * veil * ss(.6, .9, mott) * patch)
+    cb = L(cb, C['cream'], .55 * edge)
+    cb = L(cb, C['goldd'] * .8, .25 * shaft)
+    spot = (fh > .62) & np.isin(reg, (BACK, CROWN, LESSER, GREATER, SCOV))
+    sr = np.where(reg == CROWN, 1.25, 1.0)
+    cb = L(cb, C['speck'], .85 * (1 - ss(.03, .05, np.hypot(sn * .55, (tn - .84) * 1.3) / sr)) * spot)
+    cb = L(cb, C['cream'], .95 * (1 - ss(.06, .095, np.hypot(sn * .55, (tn - .68) * 1.3) / sr)) * spot)
     c = np.where(gb[:, None], cb, c)
     # breast and legs: cream, soft rows, a fine dark speck on some feathers
     fr = np.isin(reg, (BREAST, LEG))
@@ -238,4 +267,4 @@ def feather_colour(V, Nv, f, p):
 
 def disc_height(f, disc, rim, streak, de, ER):
     """The disc's own relief: fine radiating ridges, a dip round each eye, and the raised ruff at its rim."""
-    return (.004 * streak * ss(ER * .95, ER * 1.4, de) - .012 * (1 - ss(ER * .9, ER * 1.5, de))) * disc + .02 * rim
+    return (.004 * streak * ss(ER * .95, ER * 1.4, de) - .012 * (1 - ss(ER * .9, ER * 1.5, de))) * disc + .008 * rim

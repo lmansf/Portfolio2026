@@ -4,9 +4,9 @@
 
 1. `python owl_barn.py <out_dir>` in Blender's Python (bpy 4.2, numpy, scipy, scikit-image). It models the
    owl from signed-distance shapes (`sdf.py`) and unwraps the game mesh. Then, as in a sculpt-and-bake
-   pipeline, it makes a heavy copy of each part, covers it in overlapping feather clumps (`feathers.py`:
-   big on the mantle and wings, medium on the crown, small and soft on the breast, long flight feathers in
-   rows; each vertex is pushed out by the feather on top of it and coloured from that feather), and bakes the
+   pipeline, it makes a heavy copy of each part, covers it in overlapping feathers (`feathers.py`:
+   staggered rows that overlap one way down the back and over the wing coverts, smaller feathers on the
+   crown, soft ones on the breast, long flight feathers side by side; each vertex is pushed out by the feather on top of it and coloured from that feather), and bakes the
    heavy owl's colour, tangent-space normals and ambient occlusion onto the game mesh with Cycles
    (selected to active, one part at a time). The occlusion is painted into the colour as a deeper, cooler
    shade, with a dark-to-light gradient up the body. `OWL_PREVIEW=1` renders the heavy owl (`preview.py`)
