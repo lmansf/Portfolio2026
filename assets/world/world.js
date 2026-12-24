@@ -1944,6 +1944,11 @@ export async function init(root) {
       for (const e of ex.list) { if (e.group.userData.i !== cur) continue; const d = Math.hypot(e.world.x - owl.position.x, e.world.z - owl.position.z); if (d < bd) { bd = d; lookEx = e; } }
     }
     anim.lookAt(lookEx ? v.set(lookEx.world.x, lookEx.world.y + .8, lookEx.world.z) : null);
+    { // owl v5: how much the camera sees the owl from behind (1) or the front (0); the open flight wings
+      // tilt their feather rows towards the camera only when it is behind, so from the front they keep their full spread
+      const ou = owl.userData, cd = camera.getWorldDirection(ou._cd || (ou._cd = new THREE.Vector3())), hl = Math.hypot(cd.x, cd.z) || 1;
+      const d = (Math.sin(owl.rotation.y) * cd.x + Math.cos(owl.rotation.y) * cd.z) / hl, k = Math.min(1, Math.max(0, (d + .1) / .7));
+      ou.viewBack = ou.viewBack === undefined ? k : ou.viewBack + (k - ou.viewBack) * Math.min(1, dt * 4); }
     anim.update(dt, t, aState);
     { // hero pose (C&P 09:45): on while the owl stands still at the data arrival spot, off as soon as it moves
       const pw = perchWorld(0), dx = owl.position.x - pw.x, dz = owl.position.z - pw.z;
