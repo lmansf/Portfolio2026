@@ -250,6 +250,7 @@ function buildV4() {
   const spreadW = [];
   for (const [k, b, at] of [['WingSpreadL', wingL, piv.wingL], ['WingSpreadR', wingR, piv.wingR]]) {
     if (!parts[k]) continue; const g = parts[k].g.clone().translate(-at.x, -at.y, -at.z);
+    if (skin.blink && !parts[k].mat.userData.warm) { const wm = parts[k].mat; wm.userData.warm = true; wm.metalness = 0; wm.roughness = .9; wm.emissive = new THREE.Color('#ffe2c4'); wm.emissiveMap = wm.map; wm.emissiveIntensity = .3; wm.side = THREE.DoubleSide; }
     const w = new THREE.Mesh(g, skin.blink ? parts[k].mat : skin.mat); w.name = k; w.visible = false; w.scale.set(1, .2, .6); b.add(w); spreadW.push(w);
   }
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
