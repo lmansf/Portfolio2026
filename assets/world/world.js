@@ -444,14 +444,14 @@ export async function init(root) {
   const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); if(o) closeGuide(); };
   function closeGuide(restore=false) { card.classList.remove('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','false'); if(restore)whereBtn.focus({preventScroll:true}); }
   function fillWhere(d) { whereOpen(false); whereList.innerHTML = `<li class="tw-where__heading">Explore this island</li><li class="tw-where__teaser">${guideTeaser[d.id] || ''}</li><li><button type="button" class="tw-guidebtn">Island overview <span>↗</span></button></li>`;
-    if(CRESCENT){const li=document.createElement('li');li.className='tw-where__heading';li.textContent='Flight routes';whereList.append(li);for(const pair of CRESCENT_LINKS.filter(p=>p.includes(d.id))){const j=ISLANDS.findIndex(x=>x.id===pair.find(y=>y!==d.id)),l=document.createElement('li'),b=document.createElement('button');b.type='button';b.dataset.flightTo=j;b.textContent='Fly to '+ISLANDS[j].label+' ↗';l.append(b);whereList.append(l);}const h=document.createElement('li');h.className='tw-where__heading';h.textContent='Projects';whereList.append(h);}
+    if(CRESCENT){const li=document.createElement('li');li.className='tw-where__heading';li.textContent='Flight routes';whereList.append(li);const free=document.createElement('li');free.innerHTML='<button type="button" data-free-flight>Take flight freely ↗</button>';whereList.append(free);for(const pair of CRESCENT_LINKS.filter(p=>p.includes(d.id))){const j=ISLANDS.findIndex(x=>x.id===pair.find(y=>y!==d.id)),l=document.createElement('li'),b=document.createElement('button');b.type='button';b.dataset.flightTo=j;b.textContent='Fly to '+ISLANDS[j].label+' ↗';l.append(b);whereList.append(l);}const h=document.createElement('li');h.className='tw-where__heading';h.textContent='Projects';whereList.append(h);}
     for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; b.dataset.id = x.id; li.append(b); whereList.append(li); } }
   whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
-  whereList.addEventListener('click', ev => { const f=ev.target.closest('[data-flight-to]');if(f){whereOpen(false);if(mode==='map')setMode('walk');requestFlight(+f.dataset.flightTo);return;}if(ev.target.closest('.tw-guidebtn')) { whereOpen(false); if(mode==='map')setMode('walk'); card.classList.add('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','true'); card.querySelector('.tw-card__head')?.focus({preventScroll:true}); return; } const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) { whereBtn.focus({preventScroll:true}); walkToExhibit(e); } });
+  whereList.addEventListener('click', ev => {if(ev.target.closest('[data-free-flight]')){whereOpen(false);if(mode==='map')setMode('walk');startFreeFlight();return;} const f=ev.target.closest('[data-flight-to]');if(f){whereOpen(false);if(mode==='map')setMode('walk');requestFlight(+f.dataset.flightTo);return;}if(ev.target.closest('.tw-guidebtn')) { whereOpen(false); if(mode==='map')setMode('walk'); card.classList.add('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','true'); card.querySelector('.tw-card__head')?.focus({preventScroll:true}); return; } const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) { whereBtn.focus({preventScroll:true}); walkToExhibit(e); } });
   wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if(!whereList.hidden) { whereOpen(false); whereBtn.focus(); } else if(card.classList.contains('open')) closeGuide(true); } });
   wrap.addEventListener('pointerdown', ev => { if (!whereList.hidden && !where.contains(ev.target)) whereOpen(false); });
   const menu = wrap.querySelector('.tw-menu'), menuBtn = wrap.querySelector('.tw-menubtn');
-  menuBtn.addEventListener('click', () => { if(CRESCENT)clearGuidance(true);whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; shiftHeld = false; clearRoll(); stopAirActions(); menu.showModal(); });
+  menuBtn.addEventListener('click', () => { if(CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();dockIntent=null;}whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; shiftHeld = false; clearRoll(); stopAirActions(); menu.showModal(); });
   menu.querySelector('.tw-menu__close').addEventListener('click', () => menu.close());
   menu.addEventListener('click', e => { if(e.target===menu) { const r=menu.getBoundingClientRect(); if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)menu.close(); } });
   menu.addEventListener('close', () => menuBtn.focus({preventScroll:true}));
@@ -1038,7 +1038,7 @@ export async function init(root) {
       if (fly >= 1 && keys.size && airborne && dashT < 0 && dashAvailable) dashRequested = true;
       else if (fly >= 1 && !airborne && launchT < 0) { shiftHeld = keys.size > 0; rollRequested = shiftHeld; }
     }
-    if (WALK[k] && !e.target.closest('button,a')) { if(CRESCENT&&guidance)clearGuidance(false);e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast = performance.now(); reducedWalkRaf = requestAnimationFrame(reducedWalkTick); } }
+    if (WALK[k] && !e.target.closest('button,a')) { if(CRESCENT){dockIntent=null;if(guidance)clearGuidance(false);}e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast = performance.now(); reducedWalkRaf = requestAnimationFrame(reducedWalkTick); } }
     if ((k === 'e' || (k === 'enter' && !e.target.closest('button,a'))) && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); } // E works even with focus on a name tag; Enter keeps its button meaning
     if (k === 'n' || k === ']') go((cur + 1) % isles.length);
     if (k === 'p' || k === '[') go((cur - 1 + isles.length) % isles.length);
@@ -1046,23 +1046,23 @@ export async function init(root) {
     if (k === ' ' && !e.target.closest('button,a')) { e.preventDefault(); shiftHeld = false; clearRoll(); stopAirActions(); if (mode !== 'walk') setMode('walk'); flap(); if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast=performance.now(); reducedWalkRaf=requestAnimationFrame(reducedWalkTick); } }
   });
   addEventListener('keyup', e => { const k = WALK[e.key.toLowerCase()]; if (k) keys.delete(k); if (e.key === 'Shift' && !e.shiftKey) shiftHeld = false; });
-  function clearMoveKeys() { keys.clear(); shiftHeld = false; clearRoll(); stopAirActions(); }
+  function clearMoveKeys() { if(CRESCENT)clearTouchFlight();keys.clear(); shiftHeld = false; clearRoll(); stopAirActions(); }
   addEventListener('blur', clearMoveKeys);
   document.addEventListener('focusin', e => { if (e.target.closest('input,textarea,select,[contenteditable],[role=dialog]')) clearMoveKeys(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearMoveKeys(); });
   // Reduced motion retains intentional keyboard locomotion, without restarting the scenic animation loop.
   function reducedWalkTick(now) {
     reducedWalkRaf = 0;
-    if (!reduce.matches || (!keys.size && !airborne) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+    if (!reduce.matches || (!keys.size && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
     const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
-    walk(dt, clock.elapsedTime); anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
+    walk(dt, clock.elapsedTime);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
     reducedWalkRaf = requestAnimationFrame(reducedWalkTick);
   }
   const mapBtn = wrap.querySelector('.tw-mapbtn');
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
-    if (m !== 'walk' && CRESCENT)clearGuidance(true);
+    if (m !== 'walk' && CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();}
     if (m !== 'walk') { shiftHeld = false; clearRoll(); stopAirActions(); }
     mode = m; if(m !== 'walk')course.hide(); wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
@@ -1553,6 +1553,7 @@ export async function init(root) {
   const perchWorld = i => isles[i].localToWorld(isles[i].userData.perch.clone());
   let fromP = new THREE.Vector3(), toP = new THREE.Vector3(), ctrlP = new THREE.Vector3(), fly = 1, flyDur = 1;
   function go(i) {
+    if(CRESCENT){clearTouchFlight();dockIntent=null;launchT=-1;}
     if(CRESCENT)clearGuidance(i===cur);
     if (i === cur) return;
     course.hide(); shiftHeld = false; clearRoll(); resetAirSession();
@@ -1740,15 +1741,62 @@ export async function init(root) {
 
   const flightGates=[],guideMat=new THREE.MeshBasicMaterial({color:'#e5c98b',toneMapped:false}),guideGeo=new THREE.TorusGeometry(.68,.022,5,32);
   const guideRings=new THREE.InstancedMesh(guideGeo,guideMat,3);guideRings.name='CrescentFlightGuide';guideRings.visible=false;guideRings.frustumCulled=false;guideRings.raycast=()=>{};if(CRESCENT)scene.add(guideRings);
-  let guidance=null;
+  let guidance=null,dockIntent=null,touchFlapHeld=false,touchFlapTimer=0;
+  const touchDirection=new THREE.Vector2();
   const flightHud=document.createElement('div');flightHud.hidden=true;flightHud.style.cssText='position:absolute;z-index:9;left:50%;bottom:max(76px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;width:max-content;padding:8px 12px;border:1px solid #b89a63;background:#14262be9;color:#f5dfb0;border-radius:14px;font:600 12px system-ui;display:none;align-items:center;gap:10px;box-shadow:0 6px 24px #0006';
-  flightHud.innerHTML='<span aria-live="polite"></span><button type="button" data-flight-dash style="color:inherit;background:none;border:1px solid #a48d62;border-radius:8px;padding:8px">Dash</button><button type="button" data-flight-cancel style="color:inherit;background:none;border:1px solid #a48d62;border-radius:8px;padding:8px">Return</button>';
+  flightHud.className='tw-flight-status';flightHud.innerHTML='<span aria-live="polite"></span><button type="button" data-flight-dash style="color:inherit;background:none;border:1px solid #a48d62;border-radius:8px;padding:8px;min-height:44px;min-width:44px">Dash</button><button type="button" data-flight-cancel style="color:inherit;background:none;border:1px solid #a48d62;border-radius:8px;padding:8px;min-height:44px;min-width:44px">Return</button>';
   if(CRESCENT){wrap.append(flightHud);flightHud.querySelector('[data-flight-cancel]').onclick=()=>clearGuidance(true);flightHud.querySelector('[data-flight-dash]').onclick=()=>{if(guidance?.phase==='flight'&&!guidance.dashed){guidance.dashed=true;guidance.burst=.32;refreshFlightHud();}};}
+
+  const dockPrompt=document.createElement('div');dockPrompt.className='tw-dock-prompt';dockPrompt.hidden=true;
+  dockPrompt.innerHTML='<div><small>FLIGHT DOCK</small><strong></strong></div><div class="tw-dock-actions"><button type="button" data-dock-guided>Follow rings ↗</button><button type="button" data-dock-free>Free flight</button></div>';
+  const freeFlightHud=document.createElement('div');freeFlightHud.className='tw-freeflight';freeFlightHud.hidden=true;
+  freeFlightHud.innerHTML='<div class="tw-flight-stick" role="group" aria-label="Flight steering"><button type="button" class="tw-flight-pad" aria-label="Drag to steer"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="M36 6l-5 7h10zm0 60 5-7H31zM6 36l7 5V31zm60 0-7-5v10z"/></svg><span></span></button><small>STEER</small></div><div class="tw-flight-actions"><button type="button" data-touch-flap aria-label="Hold to climb, release to descend">Flap ↑</button><button type="button" data-touch-dash aria-label="Air dash">Dash</button><button type="button" data-touch-return>Return</button></div>';
+  let dockShown=null,stickPointer=null,flapPointer=null;
+  const stick=freeFlightHud.querySelector('.tw-flight-pad'),stickKnob=stick.querySelector('span'),flapButton=freeFlightHud.querySelector('[data-touch-flap]');
+  function clearTouchFlight(){touchDirection.set(0,0);touchFlapHeld=false;touchFlapTimer=0;stickPointer=null;flapPointer=null;stickKnob.style.transform='translate(-50%,-50%)';flapButton.removeAttribute('data-held');}
+  function returnFromFreeFlight(){if(cur<0)return;const i=cur;clearTouchFlight();airborne=false;vy=0;launchT=-1;cur=-1;go(i);}
+  function startFreeFlight(gate=null){
+    if(!CRESCENT||fly<1||airborne||launchT>=0||mode!=='walk'||menu.open||ex.openEx)return;
+    clearGuidance(false);target=null;route=[];pendingEx=null;dockIntent=null;keys.clear();clearTouchFlight();closeGuide();whereOpen(false);
+    if(gate){const dest=flightGates.find(f=>f.from===gate.to&&f.to===gate.from),q=dest?gateWorld(dest):isles[gate.to].position,dx=q.x-owl.position.x,dz=q.z-owl.position.z;camYaw=Math.atan2(-dx,-dz);camSwing=null;}
+    flap();if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}
+    updateFlightControls();toastSay(phone?'Hold Flap to climb; release to glide down. Drag to steer.':'Space to climb; release to glide down. WASD to steer.');
+  }
+  function updateFlightControls(){
+    if(!CRESCENT)return;
+    const open=mode==='walk'&&fly>=1&&!menu.open&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open');
+    const mobileAir=phone&&open&&!guidance&&(airborne||launchT>=0);
+    if(freeFlightHud.hidden===mobileAir){freeFlightHud.hidden=!mobileAir;if(!mobileAir)clearTouchFlight();}
+    const db=freeFlightHud.querySelector('[data-touch-dash]'),disabled=!airborne||!dashAvailable;if(db.disabled!==disabled)db.disabled=disabled;
+    let best=null,dist=2.25;
+    if(open&&!airborne&&launchT<0&&!guidance&&!pendingEx&&!target){for(const f of flightGates){if(f.from!==cur)continue;const p=gateWorld(f),d=Math.hypot(p.x-owl.position.x,p.z-owl.position.z);if(d<dist){dist=d;best=f;}}if(dockIntent?.from===cur)best=dockIntent;}
+    // Project discovery has precedence if the owl is actually at a project.
+    if(ex.nearest&&Math.hypot(ex.nearest.world.x-owl.position.x,ex.nearest.world.z-owl.position.z)<.65)best=null;
+    if(best!==dockShown){dockShown=best;dockPrompt.hidden=!best;if(best)dockPrompt.querySelector('strong').textContent='To '+ISLANDS[best.to].label;}
+    if(!best)dockPrompt.hidden=true;
+  }
+  function updateStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),rr=r.width*.37,n=Math.max(rr,Math.hypot(dx,dy));touchDirection.set(dx/n,-dy/n);if(touchDirection.length()<.14)touchDirection.set(0,0);stickKnob.style.transform='translate(calc(-50% + '+(touchDirection.x*rr*.72)+'px),calc(-50% + '+(-touchDirection.y*rr*.72)+'px))';}
+  if(CRESCENT){
+    wrap.append(dockPrompt,freeFlightHud);
+    dockPrompt.querySelector('[data-dock-guided]').onclick=()=>{if(dockShown){const to=dockShown.to;dockIntent=null;requestFlight(to);}};
+    dockPrompt.querySelector('[data-dock-free]').onclick=()=>startFreeFlight(dockShown);
+    stick.onpointerdown=e=>{if(stickPointer!==null)return;e.preventDefault();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(e);};
+    stick.onpointermove=e=>{if(e.pointerId===stickPointer)updateStick(e);};
+    const releaseStick=e=>{if(e.pointerId!==stickPointer)return;stickPointer=null;touchDirection.set(0,0);stickKnob.style.transform='translate(-50%,-50%)';};
+    stick.onpointerup=releaseStick;stick.onpointercancel=releaseStick;stick.onlostpointercapture=releaseStick;
+    flapButton.onpointerdown=e=>{if(flapPointer!==null)return;e.preventDefault();flapPointer=e.pointerId;flapButton.setPointerCapture(e.pointerId);touchFlapHeld=true;touchFlapTimer=.32;flapButton.setAttribute('data-held','');flap();};
+    const releaseFlap=e=>{if(e.pointerId!==flapPointer)return;flapPointer=null;touchFlapHeld=false;flapButton.removeAttribute('data-held');};
+    flapButton.onpointerup=releaseFlap;flapButton.onpointercancel=releaseFlap;flapButton.onlostpointercapture=releaseFlap;
+    flapButton.onclick=e=>{if(e.detail===0)flap();}; // keyboard/assistive click
+    freeFlightHud.querySelector('[data-touch-dash]').onclick=()=>{if(airborne&&dashAvailable)dashRequested=true;};
+    freeFlightHud.querySelector('[data-touch-return]').onclick=returnFromFreeFlight;
+  }
   const guideM=new THREE.Matrix4(),guideQ=new THREE.Quaternion(),guideV=new THREE.Vector3(),guideS=new THREE.Vector3(1,1,1);
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
   function refreshFlightHud(){flightHud.style.display=guidance?'flex':'none';flightHud.hidden=!guidance;if(!guidance)return;flightHud.querySelector('span').textContent=(guidance.phase==='approach'?'Walking to • ':'Flying to • ')+ISLANDS[guidance.to].label;flightHud.querySelector('[data-flight-dash]').hidden=guidance.phase!=='flight'||guidance.dashed;}
-  function clearGuidance(returnHome){if(!guidance)return;const old=guidance;guidance=null;guideRings.visible=false;route=[];target=null;refreshFlightHud();if(returnHome&&old.phase==='flight'){airborne=false;vy=0;cur=-1;go(old.from);}}
+  function clearGuidance(returnHome){if(!guidance)return;dockIntent=null;const old=guidance;guidance=null;guideRings.visible=false;route=[];target=null;refreshFlightHud();if(returnHome&&old.phase==='flight'){airborne=false;vy=0;cur=-1;go(old.from);}}
   function requestFlight(to){
+    dockIntent=null;clearTouchFlight();
     if(!CRESCENT||cur<0||to===cur||airborne||fly<1)return false;
     clearGuidance(false);const f=flightGates.find(g=>g.from===cur&&g.to===to),b=flightGates.find(g=>g.from===to&&g.to===cur);
     if(!f||!b){toastSay('Flight route unavailable. Use Map.');return false;}
@@ -1781,9 +1829,9 @@ export async function init(root) {
       const vertical=(x,z)=>{const g=isles[from],ray=new THREE.Raycaster(new THREE.Vector3(g.position.x+x,g.position.y+.19,g.position.z+z),new THREE.Vector3(0,1,0),0,12);const meshes=[];g.updateMatrixWorld(true);g.traverse(o=>{if(o.isMesh&&!o.userData.ground&&!/^(LandingRing|FlightDock)/.test(o.name)&&o.visible)meshes.push(o);});return !ray.intersectObjects(meshes,false).length;};
       const local=chooseGate(d,ISLANDS[to],planner(from),colliders[from],[pp.x,pp.z],shape,vertical);if(!local){console.warn('No flight gate',a,b);continue;}
       const gate={from,to,local};flightGates.push(gate);
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.37,.019,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
     }
-    const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Open the island menu for guided flights, or use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space to flap · Shift to roll or dash · M for map. Scenic Flyover is separate and being recharted.';}
+    const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Start free flight from the island menu, or use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space to flap · Shift to roll or dash · M for map. Scenic Flyover is separate and being recharted.';}
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&guidance)clearGuidance(true);});
   }
 
@@ -1865,6 +1913,10 @@ export async function init(root) {
     if (keys.has('f')) { moveDir.x += fx; moveDir.z += fz; } if (keys.has('b')) { moveDir.x -= fx; moveDir.z -= fz; }
     if (keys.has('r')) { moveDir.x += -fz; moveDir.z += fx; } if (keys.has('l')) { moveDir.x -= -fz; moveDir.z -= fx; }
     if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08 || (moveDir.length() < .45 && catAt.i === cur && Math.hypot(target.x - catAt.x, target.z - catAt.z) < .32)) target = null; } // a waypoint the stopped cat sits on counts as reached
+    if(CRESCENT&&airborne&&touchDirection.lengthSq()>.01){
+      moveDir.x+=fx*touchDirection.y-fz*touchDirection.x;moveDir.z+=fz*touchDirection.y+fx*touchDirection.x;
+    }
+    if(CRESCENT&&airborne&&touchFlapHeld){touchFlapTimer-=dt;if(touchFlapTimer<=0){flap();touchFlapTimer=.32;}}
     const moving = moveDir.lengthSq() > 0;
     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
@@ -1874,7 +1926,7 @@ export async function init(root) {
       vy = Math.max(vy - 5 * dt, -1.7); owl.position.y += vy * dt; flapT -= dt;
       let wantBank = 0;
       // A fresh Shift press in manual flight is one short, non-teleporting burst.
-      const canDash = moving && keys.size && !target && !pendingEx && !menu.open && !ex.openEx;
+      const canDash = moving && (keys.size || (CRESCENT&&touchDirection.lengthSq()>.01)) && !target && !pendingEx && !menu.open && !ex.openEx;
       if (!canDash) clearDash();
       if (canDash && dashRequested && dashT < 0 && dashAvailable) { dashT = 0; dashRequested = false; dashAvailable=false; }
       if (moving) { moveDir.normalize();
@@ -2078,9 +2130,17 @@ export async function init(root) {
     lastDrag = performance.now();
     dragNow = false; const d = down; down = null; if (!d || d.moved > TAP) return; if (HEADSET) e = { clientX: d.x, clientY: d.y, pointerType: 'touch' };
     if (card.classList.contains('open') && !card.dataset.ducked) { card.classList.remove('open'); const hd = card.querySelector('.tw-card__head'); if (hd) hd.setAttribute('aria-expanded', 'false'); } // a tap on the world folds the card, so rings under it can be reached (Playtester 19:01)
-    if(CRESCENT&&guidance)return;
+    if(CRESCENT&&(guidance||airborne||launchT>=0))return;
     const h = pick(e), xh = pickExhibit();
-    if(CRESCENT&&h?.object.userData.flightGateTo!==undefined&&h.object.parent.userData.i===cur){requestFlight(h.object.userData.flightGateTo);return;}
+    if(CRESCENT&&mode==='walk'){
+      const r=canvas.getBoundingClientRect(),lim=e.pointerType==='mouse'?24:42,point=new THREE.Vector3();let chosen=null,best=lim;
+      for(const f of flightGates){if(f.from!==cur)continue;point.copy(gateWorld(f));point.y+=.06;const depth=point.distanceTo(camera.position);point.project(camera);if(point.z>1||point.z< -1)continue;
+        const d=Math.hypot((point.x+1)*r.width/2-(e.clientX-r.left),(1-point.y)*r.height/2-(e.clientY-r.top));
+        if(d<best&&(!h||h.distance+1.0>=depth)){chosen=f;best=d;}}
+      if(h?.object.userData.flightGateTo!==undefined&&h.object.parent.userData.i===cur)chosen=flightGates.find(f=>f.from===cur&&f.to===h.object.userData.flightGateTo);
+      if(chosen){dockIntent=chosen;updateFlightControls();return;}
+      dockIntent=null;
+    }
     // A finger-sized tap area: a tap within about 44 px (touch) or 22 px (mouse)
     // of a ring on this island picks the nearest such ring on screen, so a ring
     // near the screen's edge, or one beside another, opens the one you meant
@@ -2172,6 +2232,7 @@ export async function init(root) {
     }
   }
   function draw(dt) {
+    if(CRESCENT&&reduce.matches)updateFlightControls();
     streamOpacity.value=ARCHIPELAGO&&mode==='walk'?.43:1;
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
     mapDetail(mode === 'map' && dist > distTo * .6); // map view: drop sub-pixel detail once the camera is out
@@ -2343,7 +2404,7 @@ export async function init(root) {
       lookTmp.set(camera.position.x, owl.position.y, camera.position.z); owl.lookAt(lookTmp);
       aState = { onGround: true };
     }
-    if(CRESCENT)updateGuidance(dt);
+    if(CRESCENT){updateGuidance(dt);updateFlightControls();}
     const courseAir = !CRESCENT && ARCHIPELAGO && OAK_SLICE && mode === 'walk' && fly >= 1 && airborne && !target && !pendingEx && !menu.open && !ex.openEx;
     if(!CRESCENT && ARCHIPELAGO && OAK_SLICE && mode==='walk' && fly>=1 && !airborne && cur===0 && !courseLaunchHint && Math.abs(owl.position.x)<1.25 && owl.position.z>6.4 && !pendingEx) {
       courseLaunchHint=true; toastSay('Sky trail ahead · step off this rim, press Space to climb.');
