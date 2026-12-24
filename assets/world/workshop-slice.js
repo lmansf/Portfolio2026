@@ -156,6 +156,29 @@ function atlasUV(geo,kind,start=0,count=geo.attributes.position.count,uv=new Flo
  }
  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));return geo;
 }
+// Authored grove silhouettes: restrained tall birches behind buildings,
+// broad rounded orchard crowns, and a copper-leaf specimen at the edge.
+// Dense low beds frame the visitor's landing without obstructing the view.
+const groveSpecs=[
+ {p:[-5.2,3.2],h:2.15,type:'orchard',r:.32},
+ {p:[-5.6,.1],h:2.48,type:'birch',r:.27},
+ {p:[-4.2,-4.0],h:2.50,type:'beech',r:.31},
+ {p:[-1.9,-5.4],h:2.48,type:'birch',r:.27},
+ {p:[1.7,-5.1],h:2.32,type:'orchard',r:.32},
+ {p:[5.35,.7],h:2.4,type:'birch',r:.28},
+ {p:[3.6,4.6],h:1.85,type:'beech',r:.27},
+ {p:[-.15,5.5],h:1.55,type:'orchard',r:.29}
+];
+const frontBeds=[
+ {p:[-4.28,4.35],rx:.72,rz:.48,accent:'amber'},
+ {p:[-1.60,4.57],rx:.82,rz:.60,accent:'cream'},
+ {p:[-.28,4.08],rx:.68,rz:.48,accent:'amber'},
+ {p:[-4.45,1.00],rx:.46,rz:.64,accent:'cream'},
+ {p:[-2.10,-.13],rx:.34,rz:.48,accent:'amber'},
+ {p:[.75,1.10],rx:.52,rz:.40,accent:'cream'},
+ {p:[4.54,.52],rx:.48,rz:.76,accent:'amber'}
+];
+function usableTree({p,r},angles){const[x,z]=p;return Math.hypot(x,z)<R*shape(Math.atan2(z,x))*.89&&!clearings(angles).some(([a,b,rr])=>Math.hypot(x-a,z-b)<rr+r*.90);}
 function terrainMaterial(base){
  if(!turfMap){
   const c=canvas(1024),q=c.getContext('2d'),r=seeded(4913),S=1024,E=9.5,px=x=>(x+E)/(2*E)*S,py=z=>(E-z)/(2*E)*S;
@@ -184,6 +207,19 @@ function terrainMaterial(base){
       const h=3+r()*5;stroke(q,[[x-1,y],[x,y-h*.55],[x+1.4,y-h]],color,1.25+r()*.7);}
     if(i%6===0){for(let j=0;j<6;j++){const x=cx+(r()-.5)*rx,y=cy+(r()-.5)*ry;q.fillStyle='#b9985895';q.beginPath();q.ellipse(x,y,2.2+r()*1.6,.7+r()*.7,r()*6.28,0,6.283);q.fill();}}
   }
+  // Handpainted contact and dappled pools under the exact authored
+  // structures. This is an illusion of local light, not extra shadow passes.
+  function wash(x,z,rx,rz,core,outer){
+   q.save();q.translate(px(x),py(z));q.scale(px(rx)-px(0),px(rz)-px(0));
+   const g=q.createRadialGradient(0,0,.06,0,0,1);g.addColorStop(0,core);g.addColorStop(.58,core);g.addColorStop(1,outer);
+   q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore();
+  }
+  for(const [x,z,rx,rz] of [[-.6,-.4,1.28,1.04],[1.25,-.86,1.0,.95],[-1.65,-.58,.68,.46],[-4.84,-2.55,1.32,1.20],[-.58,-4.7,1.33,1.16],[4.65,-2.92,1.12,1.0],[4.78,3.02,1.12,1.0],[-3.76,3.93,.62,.35]])
+    wash(x,z,rx,rz,'#3e4b317a','#3e4b3100');
+  for(const tree of groveSpecs.filter(t=>usableTree(t,[2.840,-.596]))){const[x,z]=tree.p;wash(x+.25,z+.26,.82,.70,'#49613f83','#49613f00');wash(x,z,.38,.34,'#65563d88','#65563d00');}
+  for(const bed of frontBeds){const[x,z]=bed.p;wash(x,z,bed.rx*1.18,bed.rz*1.18,'#705736ae','#70573600');wash(x+.10,z-.05,bed.rx*.72,bed.rz*.72,'#60754190','#60754100');}
+  // Soft amber pools beyond the warm windows and the maker's threshold.
+  for(const [x,z] of [[-.6,.40],[-1.0,1.4],[-2.72,1.72],[3.05,2.5]])wash(x,z,.65,.48,'#e5be6b35','#e5be6b00');
   turfMap=tex(c);
  }
  base.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;
@@ -384,22 +420,48 @@ function pathsArt(dress,angles){
  for(const off of [-.30,.30])furniture.box(.09,.22,.20,'stone',X+off,.13,Z);
  // Tiny hand-built direction marker at the Maker Yard's western split.
  const postX=-3.16,postZ=2.43;furniture.box(.10,.93,.10,'dark',postX,.475,postZ).box(.15,.12,.15,'stone',postX,.075,postZ);
- for(let j=0;j<2;j++){furniture.box(.62,.14,.045,j?'patina':'wood',postX+.13,.73+j*.17,postZ,0,j*.4,0).box(.055,.14,.05,'gold',postX+.44,.73+j*.17,postZ);}
+ for(let j=0;j<2;j++){
+ const yaw=j*.4,Y=.73+j*.17,X=postX+.13;
+ furniture.box(.62,.14,.045,j?'patina':'wood',X,Y,postZ,0,yaw,0).box(.055,.14,.05,'gold',postX+.44,Y,postZ);
+ // Raised brass wayfinding arrows on both faces, legible from the landing
+ // and yard; the beam/board is the same already-batched sign.
+ for(const face of [-1,1]){
+  const tx=(u,v)=>[X+Math.cos(yaw)*u+Math.sin(yaw)*v,postZ-Math.sin(yaw)*u+Math.cos(yaw)*v],z=face*.027,dir=j?-1:1;
+  const [ax,az]=tx(-dir*.06,z);furniture.box(.28,.023,.012,'cream',ax,Y,az,0,yaw,0);
+  const [bx,bz]=tx(dir*.14,z);const arrow=new THREE.Shape();arrow.moveTo(-dir*.065,-.051);arrow.lineTo(dir*.065,0);arrow.lineTo(-dir*.065,.051);arrow.closePath();
+  furniture.add(new THREE.ShapeGeometry(arrow),'gold',bx,Y,bz,face===-1?Math.PI:0,yaw,0);
+ }
+ }
  furniture.parts.push(...stones.parts);stones.parts=[];furniture.finish(pth);lights.finish(pth,hot);
 }
 function landscaping(dress,angles){
  const s=new Batch('WorkshopSliceDetailWindbreakBase'),d=new Batch('WorkshopSliceDetailWindbreak'),out=[];
  const clear=clearings(angles),rnd=seeded(9473);
- for(const p of [[-5.2,3.2],[-5.6,.1],[-4.2,-4.0],[-1.9,-5.4],[1.7,-5.1],[5.35,.7],[3.6,4.6],[-.15,5.5],[-2.25,.65],[.9,-.85]]){
-  const [x,z]=p;if(Math.hypot(x,z)>R*shape(Math.atan2(z,x))*.89||clear.some(([a,b,r])=>Math.hypot(x-a,z-b)<r+.22))continue;
-  out.push([x,z,.31]);s.sphere(.37,'stone',x,.18,z,[1,.6,1.22]).sphere(.27,'shadow',x+.2,.10,z-.14,[1,.62,1]);
-  s.cyl(.073,.14,1.1,'dark',x,.55,z,9);s.beam([x,.72,z],[x-.34,1.31,z+.1],.10,'wood',true).beam([x,1.0,z],[x+.31,1.53,z-.15],.07,'dark',true);
-  for(const [X,Y,Z,r,k] of [[-.32,1.27,.1,.42,0],[.30,1.42,-.12,.44,1],[0,1.56,.06,.52,2],[.1,1.77,-.02,.35,1]])s.sphere(r,['#607b52','#819960','#9aac78'][k],x+X,Y,z+Z,[1,.83,.88],1);
-  for(let k=0;k<6;k++){const a=k*Math.PI/3;d.sphere(.15,k%2?'patina':'green',x+.42*Math.cos(a),.09,z+.42*Math.sin(a),[1,.68,1.25]);}
+ const palette={orchard:['#526e45','#789450','#9cae69','#c0c87f'],birch:['#576f48','#789554','#a1b56f','#c8cb86'],beech:['#6b7045','#9a8553','#bc995d','#d4ab6b']};
+ for(const spec of groveSpecs){
+  if(!usableTree(spec,angles))continue;
+  const [x,z]=spec.p,{h,type,r}=spec;out.push([x,z,r]);const birch=type==='birch',bark=birch?'#b9ab8c':'wood',c=palette[type],tw=birch?.12:.19;
+  const rootX=x+.06,rootZ=z-.08,lean=(rnd()-.5)*.16,top=[x+lean,h*.82,z+.05];
+  // Foot flares, crooked taper and articulated branches break the silhouette.
+  s.cyl(tw*.55,tw, h*.53,bark,x,h*.265,z,8);
+  s.beam([x,h*.45,z],top,tw*.9,bark,true);
+  for(let k=0;k<3;k++){const a=k*2.09+.4;s.beam([x,.23,z],[x+Math.cos(a)*.31,.07,z+Math.sin(a)*.31],tw*.45,'dark',true);}
+  if(birch)for(let i=0;i<4;i++){const y=.25+i*.25;s.torus(tw*.75-i*.009,.018,'dark',x,y,z,Math.PI/2,0,0,4.2,8,3);}
+  const branches=birch?[[ -.22,.63,.17,.28],[.20,.80,-.23,.30],[-.12,.93,.09,.27],[.21,.96,.15,.22]]:[[-.43,.66,.05,.40],[.41,.71,-.1,.45],[-.22,.84,-.31,.39],[.1,.88,.31,.44],[.10,.99,-.05,.39]];
+  branches.forEach(([bx,by,bz,rr],k)=>{
+   const br=[x+bx,h*by,z+bz];s.beam([x,h*(.43+k*.047),z],br,tw*.38,bark,true);
+   const scale=birch?[.85,1.0,.86]:[1,.68,.92];
+   const crown=new THREE.IcosahedronGeometry(rr,1),v=crown.attributes.position;
+   for(let n=0;n<v.count;n++){const x0=v.getX(n),y0=v.getY(n),z0=v.getZ(n),m=1+.12*Math.sin(x0*19+y0*11+z0*15+k*3);v.setXYZ(n,x0*m,y0*m,z0*m);}
+   crown.computeVertexNormals();s.add(crown,c[k%3],br[0],br[1],br[2],0,0,0,scale);
+   s.sphere(rr*.68,c[(k+1)%4],br[0]+.13,br[1]+rr*.26,br[2]-.11,scale,0);
+   s.sphere(rr*.43,c[3],br[0]-.10,br[1]+rr*.47,br[2]+.10,[1,.60,.82],0);
+  });
+  for(let k=0;k<3;k++){const a=k*2.1;d.sphere(.22,k%2?'stone':'shadow',rootX+.29*Math.cos(a),.09,rootZ+.29*Math.sin(a),[1,.50,.84]);}
  }
  // Low meadow pockets, broad-leaf ferns and tiny copper wildflowers. They
  // intentionally cluster along the route rather than blanket the entire lawn.
- for(let i=0;i<180;i++){let a=rnd()*Math.PI*2,r=1.2+rnd()*4.7,x=Math.cos(a)*r,z=Math.sin(a)*r;if(r>R*shape(a)*.88||clear.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<R+.12)||out.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<R+.25))continue;
+ for(let i=0;i<100;i++){let a=rnd()*Math.PI*2,r=1.2+rnd()*4.7,x=Math.cos(a)*r,z=Math.sin(a)*r;if(r>R*shape(a)*.88||clear.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<R+.12)||out.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<R+.25))continue;
   const h=.12+rnd()*.28;for(let k=0;k<4;k++){const b=k*1.57+rnd()*.4,dx=Math.cos(b)*h*.8,dz=Math.sin(b)*h*.8;d.add(new THREE.ConeGeometry(.055,h,3),'#95a879',x+dx*.47,.065+h*.24,z+dz*.47,Math.sin(b)*.85,0,-Math.cos(b)*.85,[1,1,.62]);}
   if(i%3===0){d.beam([x,.02,z],[x+.03,h,z+.02],.012,'green',true).sphere(.045,i%2?'#f8cf89':'#cc895b',x+.03,h,z+.02,[1,.48,1],0);}
   else d.sphere(.07,'#a1a08c',x+.19,.05,z-.09,[1,.5,.8]);
@@ -419,6 +481,24 @@ function gardenBeds(dress,angles){
    }
    if(i%5===0){B.beam([x,.03,z],[x+.022,.30,z+.01],.012,'green',true);for(let k=0;k<4;k++){const q=k*Math.PI*.5;B.sphere(.033,i%2?'#e6b86c':'#d79b65',x+.022+.031*Math.cos(q),.305,z+.01+.031*Math.sin(q),[1,.48,1]);}B.sphere(.023,'cream',x+.022,.311,z+.01,[1,.5,1]);}
   }
+ }
+ // Broad layered leaves, little flowering drifts and broken low stone edges
+ // make the landing feel tended. Keep all solid pieces well off the paths.
+ for(const bed of frontBeds){
+  const [X,Z]=bed.p,B=X<0?west:east,palette=['#5e7d43','#799a54','#9eaf65','#b4c17a'];
+  for(let i=0;i<33;i++){
+   const a=rng()*6.283,r=Math.sqrt(rng()),x=X+Math.cos(a)*bed.rx*r,z=Z+Math.sin(a)*bed.rz*r;
+   if(Math.hypot(x,z)>R*shape(Math.atan2(z,x))*.93||clear.some(([cx,cz,cr])=>Math.hypot(x-cx,z-cz)<cr+.045))continue;
+   const H=.12+rng()*.17;
+   for(let k=0;k<5;k++){
+    const th=k*6.283/5+rng()*.5,dx=Math.cos(th),dz=Math.sin(th),w=.045+rng()*.025,L=.15+rng()*.09;
+    const P=[[x,.035,z],[x+dx*L*.44-dz*w,.035+H*.55,z+dz*L*.44+dx*w],[x+dx*L,.035+H*.22,z+dz*L],[x+dx*L*.44+dz*w,.035+H*.55,z+dz*L*.44-dx*w],[x+dx*L*.47,.035+H*.75,z+dz*L*.47]];
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,1,4,1,2,4,2,3,4,3,0,4].flatMap(j=>P[j]),3));g.computeVertexNormals();B.add(g,palette[(i+k)%4]);
+   }
+   if(i%4===0){const h=H+.10,c=bed.accent==='amber'?'#dea75c':'#e9d6a0';B.beam([x,.035,z],[x+.02,h,z-.015],.012,'green',true).sphere(.041,c,x+.02,h,z-.015,[1,.66,1],0);}
+  }
+  // Irregular edge-stones: a short broken arc, never a ring of identical props.
+  for(let j=0;j<7;j++){const a=.35+j*.44,x=X+Math.cos(a)*bed.rx,z=Z+Math.sin(a)*bed.rz;if(clear.some(([cx,cz,cr])=>Math.hypot(x-cx,z-cz)<cr+.10))continue;const rr=.10+rng()*.07;B.sphere(rr,['stone','#9b9a79','#a9a282'][j%3],x,.065,z,[1.2,.53,.85],0);}
  }
  const g=new THREE.Group();g.name='WorkshopGardenBeds';g.userData.noCollide=true;dress.add(g);const grassMat=new THREE.MeshStandardMaterial({map:craftMaterial().map,vertexColors:true,side:THREE.DoubleSide,roughness:.94,emissive:0x2c4222,emissiveIntensity:.13});paintLit(grassMat,.27);west.finish(g,grassMat);east.finish(g,grassMat);
 }
@@ -464,6 +544,13 @@ function gableShed(shed){
  trim.box(.42,.075,.070,'dark',-.20,.62,.418).box(.36,.035,.08,'gold',-.20,.659,.422);
  for(const x of [.11,.39])trim.box(.043,.235,.035,'dark',x,.52,.424);
  trim.box(.32,.045,.042,'dark',.25,.635,.424).box(.34,.055,.052,'gold',.25,.402,.424);
+ // Brass foundry seal on the front gable, with a hand-cut cog
+ // and modest timber flower trough below the retained lamplit window.
+ trim.torus(.103,.014,'copper',0,.91,.447,0,0,0,6.283,16,4);
+ trim.cyl(.061,.061,.022,'patina',0,.91,.448,12,Math.PI/2);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;trim.box(.025,.037,.023,'gold',Math.cos(a)*.101,.91+Math.sin(a)*.101,.45,0,0,a);}
+ trim.box(.32,.075,.115,'wood',.25,.378,.468).box(.35,.022,.13,'copper',.25,.419,.468);
+ for(let i=0;i<4;i++){const x=.137+i*.076;trim.sphere(.064,i%2?'green':'#819960',x,.45,.48,[1,.60,1]);trim.sphere(.024,i%2?'#e6b86c':'cream',x,.49,.48,[1,.60,1]);}
  // The slates have a genuinely HIGH center ridge, with closed eaves and
  // courses flush to each roof plane. No upside-down V exists in any LOD.
  const ridge=1.16,pitch=Math.atan(.64),xMid=.31,mid=ridge-.64*xMid;
@@ -489,6 +576,18 @@ function shedCraft(dress){
  // log store on the west side, not the front door or shed cutaway.
  s.box(.62,.09,.44,'dark',-1.65,.15,-.58);
  for(let k=0;k<6;k++)d.cyl(.085,.086,.40,k%2?'wood':'gold',-1.8+(k%3)*.17,.27+Math.floor(k/3)*.16,-.58,7,Math.PI/2);
+ // Working storage: a shallow handcart parked just behind the log
+ // rack, its wooden load ready for the shed. The silhouette is readable
+ // from the arrival lane without crowding the porch or adding a draw.
+ const cx=-1.69,cz=-1.03;
+ s.box(.48,.09,.36,'wood',cx,.17,cz).box(.48,.11,.045,'dark',cx,.25,cz-.18).box(.48,.11,.045,'wood',cx,.25,cz+.18);
+ for(const dx of [-.28,.28]){
+  s.torus(.15,.026,'dark',cx+dx,.15,cz,0,Math.PI/2,0,6.283,12,4);
+  for(let k=0;k<5;k++){const a=k*6.283/5;s.beam([cx+dx,.15,cz],[cx+dx,.15+.135*Math.cos(a),cz+.135*Math.sin(a)],.025,'wood');}
+  s.cyl(.05,.05,.035,'gold',cx+dx,.15,cz,8,0,0,Math.PI/2);
+ }
+ s.beam([cx-.16,.18,cz-.12],[cx-.16,.21,cz-.34],.045,'dark').beam([cx+.16,.18,cz-.12],[cx+.16,.21,cz-.34],.045,'dark');
+ for(let i=0;i<3;i++)s.cyl(.06,.063,.34,i%2?'wood':'dark',cx-.13+i*.13,.26,cz,7,Math.PI/2);
  // The cooling tower is the arrival landmark: a repurposed copper tank
  // on a stone-and-timber derrick, with a distinctive brass weather-vane.
  const X=1.25,Z=-.86;
@@ -503,9 +602,9 @@ function shedCraft(dress){
  // A ridge ladder and raised inspection catwalk sell a functional machine.
  d.box(.09,1.45,.06,'dark',X-.28,.86,Z+.45).box(.09,1.45,.06,'dark',X+.28,.86,Z+.45);
  for(let k=0;k<7;k++)d.box(.54,.05,.06,'gold',X,.28+k*.19,Z+.45);
- const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[X,Z,.58]];dress.add(g);s.parts.push(...d.parts);d.parts=[];s.finish(g);
+ const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[-1.69,-1.03,.24],[X,Z,.58]];dress.add(g);s.parts.push(...d.parts);d.parts=[];s.finish(g);
 }
-function farArt(dress,groups){
+function farArt(dress,groups,angles){
  const b=new Batch('WorkshopSliceFarBuiltLandscape');
  const addWorld=(geo,col,g,x,y,z,rx=0,ry=0,rz=0)=>{g.updateMatrix();geo.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z).applyMatrix4(g.matrix);b.add(geo,col);};
  const box=(g,w,h,d,col,x,y,z,rx=0,rz=0)=>addWorld(new THREE.BoxGeometry(w,h,d),col,g,x,y,z,rx,0,rz);
@@ -516,6 +615,15 @@ function farArt(dress,groups){
  addWorld(new THREE.CylinderGeometry(.92,1.0,.16,10),'stone',key,0,.08,0);for(const x of [-.77,.77])box(key,.22,1.05,.22,'copper',x,.61,-.13);tube(key,.785,.10,'patina',0,1.16,-.13,0,Math.PI);
  addWorld(new THREE.CylinderGeometry(.85,1.0,.16,10),'stone',sig,0,.09,-.10);box(sig,.12,1.6,.12,'dark',0,.88,-.48);addWorld(new THREE.CylinderGeometry(.86,.14,.37,12),'patina',sig,0,2.12,-.21,Math.PI*.27);
  b.cyl(.20,.29,2.35,'rust',.79,1.19,-.98,6).cyl(.47,.54,1.0,'patina',1.25,2.21,-.86,10).cyl(.10,.57,.36,'rust',1.25,2.94,-.86,10).cyl(.04,.04,1.70,'dark',1.25,.89,-.86,6);
+ // Map and neighboring arrival preserve the silhouette of the inhabited
+ // grove; three low crowns represent each actual near tree in the same
+ // already-existing far draw.
+ for(const spec of groveSpecs){if(!usableTree(spec,angles))continue;
+  const [x,z]=spec.p,{h,type}=spec,birch=type==='birch',c=type==='beech'?['#8b804c','#b5a268']:['#718d52','#a3b66e'];
+  b.cyl(birch?.065:.09,birch?.105:.17,h*.67,birch?'#b9ab8c':'wood',x,h*.335,z,6);
+  const r=birch?.31:.44;
+  b.sphere(r,c[0],x-.21,h*.74,z+.09,[1,.80,1],0).sphere(r,c[0],x+.25,h*.79,z-.13,[1,.80,1],0).sphere(r*.88,c[1],x,h*.95,z+.05,[1,.78,1],0);
+ }
  const far=new THREE.Group();far.name='WorkshopFarGroup';far.userData.noCollide=true;dress.add(far);b.finish(far);
 }
 function legacyTextures(obj){
@@ -554,6 +662,6 @@ function build(dress,angles=[]){
  shedCraft(dress);landscaping(dress,angles);gardenBeds(dress,angles);
  // The near mesh and distant proxy never appear at the same time.
  for(const G of [tv,code,key,sig])G.traverse(o=>{if(o.isMesh&&/Silhouette$/.test(o.name))o.name='WorkshopSliceDetail'+o.name;});
- farArt(dress,[tv,code,key,sig]);legacyTextures(ws);legacyTextures(old.roku);
+ farArt(dress,[tv,code,key,sig],angles);legacyTextures(ws);legacyTextures(old.roku);
 }
 export const WORKSHOP_SLICE={id:'workshop',radius:R,shape,perch,spots,paths,clearings,build,terrainMaterial,views,arrivalYaw:-.55};
