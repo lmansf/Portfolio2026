@@ -369,7 +369,7 @@ export function createExhibits(opts) {
     const cxView = w >= 760 ? w * .62 : w * .5;
     for (const e of list) {
       e.d = e.world.distanceTo(owlPos);
-      v.set(e.world.x, e.world.y + (e.isle==='ai'?.76:1.02), e.world.z).project(camera);
+      v.set(e.world.x, e.world.y + (e.isle==='ai'?.76:e.isle==='oak'&&!/[?&]oak=classic\b/.test(location.search)?.48:1.02), e.world.z).project(camera);
       e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
       const th = e.tagEl.offsetHeight || 34;
       v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
@@ -389,7 +389,7 @@ export function createExhibits(opts) {
       if(relayCue && !cued && e!==nearest)show=false;
       // A ring hidden behind a building or tree on this island keeps its tag hidden too, so names don't
       // float through the scene (Cell B, Dec 22, Wren's brief). The one in reach is never hidden.
-      if (show && e !== nearest && e.isle !== 'oak' && occluded(e, frameN)) show = false; // the oak's rings sit inside the hollow tree: its tags name what's inside
+      if (show && e !== nearest && (e.isle !== 'oak' || !/[?&]oak=classic\b/.test(location.search)) && occluded(e, frameN)) show = false; // the oak's rings sit inside the hollow tree: its tags name what's inside
       // Never overlap visible HUD chrome (.tw-top, .tw-where, .tw-card, .tw-stops).
       if (show && chromeRects.some(([cl, ct, cr, cb]) => lx - 4 < cr && cl < rx + 4 && ty - 4 < cb && ct < by + 4)) show = false;
       // Never overlap another placed tag (measured bounding box + 6px breathing room).

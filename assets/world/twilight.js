@@ -16,6 +16,8 @@ export const TW = {
 };
 
 let seed = 3; const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// A single-island slice may generate a new territory without altering the seeded appearance of other islands.
+export function withTwilightSeed(local, fn) { const prior=seed; seed=local; try { return fn(); } finally { seed=prior; } }
 function canvasTex(w, h, paint, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
@@ -399,7 +401,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [], K)); }
   const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod'); let base0 = null;
   if (K && opts.native !== false && kind !== 'city') { // r5 L1: the rock is built along the outline (no warped round model); the data hub keeps its modelled base under the city's conduits
-    const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, 1), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0), mat);
+    const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, opts.nativeDetail??1), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0), mat);
     for (const mm of [h, l]) { mm.castShadow = mm.receiveShadow = false; mm.name = 'IslandUnderside'; }
     const base = underLOD(h, l, r, g); g.add(base); base0 = h;
   } else if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
@@ -495,10 +497,10 @@ export function nativeUnderside(r, K, seed = 0, detail = 1) {
   const M = 2048; let per = 0; const S = [0]; // arc length of the top edge, sampled finely, to place vertices at even spacing
   const edge = a => r * (K ? K(a) : 1); let px = edge(0), pz = 0;
   for (let i = 1; i <= M; i++) { const a = i / M * 6.2832, e = edge(a), x = Math.cos(a) * e, z = Math.sin(a) * e; per += Math.hypot(x - px, z - pz); S.push(per); px = x; pz = z; }
-  const N = Math.max(48, Math.round(per / (detail >= 1 ? .11 : .3))), A = []; // angles at even arc length
+  const N = Math.max(48, Math.round(per / (detail >= 1 ? .11 : detail >= .5 ? .18 : detail > 0 ? .24 : .3))), A = []; // angles at even arc length
   for (let k = 0, i = 0; k < N; k++) { const want = k / N * per; while (i < M && S[i + 1] < want) i++; const f = (want - S[i]) / Math.max(1e-6, S[i + 1] - S[i]); A.push((i + f) / M * 6.2832); }
   const d = r * 1.25, prof = [[1.0, -.2], [.995, -.42], [.975, -.62], [.94, -.86], [.88, -1.1], [.8, -1.32], [.7, -1.25 - d * .2], [.58, -1.25 - d * .38], [.45, -1.25 - d * .55], [.32, -1.25 - d * .72], [.18, -1.25 - d * .88]];
-  const rings = []; { const sub = detail >= 1 ? 2 : 1; for (let k = 0; k < prof.length - 1; k++) for (let t = 0; t < sub; t++) { const w = t / sub; rings.push([prof[k][0] + (prof[k + 1][0] - prof[k][0]) * w, prof[k][1] + (prof[k + 1][1] - prof[k][1]) * w]); } rings.push(prof[prof.length - 1]); }
+  const rings = []; { const sub = detail >= .5 ? 2 : 1; for (let k = 0; k < prof.length - 1; k++) for (let t = 0; t < sub; t++) { const w = t / sub; rings.push([prof[k][0] + (prof[k + 1][0] - prof[k][0]) * w, prof[k][1] + (prof[k + 1][1] - prof[k][1]) * w]); } rings.push(prof[prof.length - 1]); }
   const band = .24, P = [], C = [], U = [], I = [], cl = [new THREE.Color(TW.cliff[0]), new THREE.Color(TW.cliff[1]), new THREE.Color(TW.cliff[2])], c = new THREE.Color();
   rings.forEach(([f, y], j) => { const depth = (-.2 - y) / (d + 1.05), b = ((-y - .2) / band) % 1; // b: 0 at a ledge top, 1 at its undercut
     const ledge = Math.max(0, 1 - b / .24) * .068 - Math.max(0, (b - .72) / .28) * .054; // chiseled geological strata shelf + undercut
