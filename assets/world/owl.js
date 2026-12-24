@@ -128,16 +128,16 @@ function prepV4(root) {
     m.updateWorldMatrix(true, false); if (!m.matrixWorld.equals(new THREE.Matrix4())) { g.applyMatrix4(m.matrixWorld);
       const l3 = new THREE.Matrix3().setFromMatrix4(m.matrixWorld); for (const d of g.morphAttributes.position || []) d.applyMatrix3(l3); } // morph deltas take the scale, not the offset
     return { g, mat: m.material }; };
-  const skin = mesh('OwlSkin'), bw = skin.g.getAttribute('_bw'), n = skin.g.attributes.position.count;
-  // bones: 0 rig, 1 chest, 2 neck, 3 head, 4 wingL, 5 wingR
+  const skin = mesh('OwlSkin'), bw = skin.g.getAttribute('_bw'), lg = skin.g.getAttribute('_lg'), n = skin.g.attributes.position.count;
+  // bones: 0 rig, 1 chest, 2 neck, 3 head, 4 wingL, 5 wingR, 6 legL, 7 legR (the lower legs follow the feet)
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
-    const h = bw.getX(i), wl = bw.getY(i), wr = bw.getZ(i), ch = bw.getW(i), rest = Math.max(0, 1 - h - wl - wr - ch);
-    const ws = [[3, h], [4, wl], [5, wr], [1, ch], [0, rest]].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = ws.reduce((a, b) => a + b[1], 0) || 1;
+    const h = bw.getX(i), wl = bw.getY(i), wr = bw.getZ(i), ch = bw.getW(i), ll = lg ? lg.getX(i) : 0, lr = lg ? lg.getY(i) : 0, rest = Math.max(0, 1 - h - wl - wr - ch - ll - lr);
+    const ws = [[3, h], [4, wl], [5, wr], [1, ch], [6, ll], [7, lr], [0, rest]].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = ws.reduce((a, b) => a + b[1], 0) || 1;
     ws.forEach(([b, w], k) => { si[i * 4 + k] = b; sw[i * 4 + k] = w / tot; });
   }
   skin.g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); skin.g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  for (const a of ['_bw', 'color', 'color_1']) skin.g.deleteAttribute(a);
+  for (const a of ['_bw', '_lg', 'color', 'color_1']) skin.g.deleteAttribute(a);
   skin.g.computeBoundingSphere();
   const m = skin.mat; m.metalness = 0; m.vertexColors = false;
   // Character light: a soft warm fill (as if light passes through the down) and a warm sunset rim,
@@ -158,9 +158,13 @@ function buildV4() {
   const body = bone('OwlChest', rig);
   const neck = bone('OwlNeck', rig, piv.neck), head = bone('Head', neck, piv.head, piv.neck);
   const wingL = bone('OwlWingL', rig, piv.wingL), wingR = bone('OwlWingR', rig, piv.wingR);
+  // leg bones at the ankles (the same points anim.js pivots the feet on), so a stepping foot carries the leg with it
+  const legs = ['FootL', 'FootR'].map(k => { const b = new THREE.Bone(); b.name = 'Leg' + k.slice(4); const g = parts[k] && parts[k].g;
+    if (g) { g.computeBoundingBox(); const bb = g.boundingBox, c = new THREE.Vector3(); bb.getCenter(c); b.position.set(c.x, bb.max.y, c.z); }
+    b.userData.rest = b.position.clone(); rig.add(b); return b; });
   const sk = new THREE.SkinnedMesh(skin.g, skin.mat); sk.name = 'Body'; sk.castShadow = true; sk.frustumCulled = false;
   near.add(sk); owl.add(near); owl.updateMatrixWorld(true);
-  sk.bind(new THREE.Skeleton([rig, body, neck, head, wingL, wingR]));
+  sk.bind(new THREE.Skeleton([rig, body, neck, head, wingL, wingR, ...legs]));
   // rigid parts, re-centred on their pivots so they turn about the right point
   const rigid = (k, parent, origin, name = k) => { const p = parts[k]; if (!p) return null; const g = p.g.clone(); g.translate(-origin.x, -origin.y, -origin.z);
     const o = new THREE.Mesh(g, p.mat); o.name = name; o.position.copy(origin); o.castShadow = true; parent.add(o); return o; };
@@ -218,7 +222,7 @@ function buildV4() {
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
   const poseLids = closed => { for (const l of lids) l.rotation.x = -1.62 + closed * 3.35; for (const g of glints) g.visible = closed < .55; };
   poseLids(0);
-  Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, sculpted: true, v4: true, tail, spread, poseLids });
+  Object.assign(owl.userData, { neck, head, eyes, lids, body, wingL, wingR, rig, legs, sculpted: true, v4: true, tail, spread, poseLids });
   return owl;
 }
 
