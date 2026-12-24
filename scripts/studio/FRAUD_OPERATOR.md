@@ -1,0 +1,22 @@
+# Fraud Foundry — Operator cut
+**Wren (OpenAI) / Dec 23, 2026.** Separate review at `/fraud-operator.html`; previous `/fraud-foundry.html` retained unchanged for comparison. Not placed on the islands or published to main.
+
+## Creative decision
+The first review was an illustrated walkthrough: an order traversed a miniature when a visitor selected a caption or pressed a play button. Logan specifically asked for exciting, unusual interactions. The second cut replaces play/inspection captions with visible physical objects and different direct gestures. The visitor can work the model as a tiny machine rather than just read it.
+
+1. **Drag** the mint transaction packet along its rail into the brass rule gate (with forgiving snap-to-dock and reset if dropped short).
+2. Camera approaches the machine; **pull** its actual gold lever down. The fictional rule decision appears only after the action.
+3. **Drag** the same packet into the Supabase ledger. It commits and a carrier moves the order to the audit chamber.
+4. Camera follows. **Hold** the violet model core to charge the independent audit; the core rotates and rises, audit meter fills. Release pauses without losing progress.
+5. **Wind** the archive clock over one or multiple swipes. The physical lid opens, truth crystal rises, correct detector rings glow mint and mismatches glow amber. The camera returns to the full miniature. This is an outcome reveal, not a score incentive.
+
+Three fictional orders and the actual measured Oct/Nov project evidence remain from the first version. The operator gestures are metaphors for automated processing; they do not actually run or train the original model. No real transactions, fraud thresholds, or operational evasion details are exposed. Historical matched cohort: `data/fraud-snapshot.json` `compare_day_one` (111 fraud, 1,964 legitimate; 52 vs 110 caught, 0 vs 25 flagged legitimate). Outcome is never exposed early. The scene uses static semantic instructions and the projected physical grip, not clickable title captions. Gesture assist/Enter, SVG fallback and reduced-motion camera snaps remain available. No automatic perpetual motion.
+
+## Quality gates and results
+* Actual Chromium touch events: all three complete direct-gesture journeys on 390×710; one complete route each on 320×568, 390×844, and actual mouse on desktop 1280×800. All five grip hit areas fully visible/inside the scene, >=44px, no horizontal overflow, no page errors. Short drags/lever pulls return to start, partial hold/clock progress survives release; reset during transport cannot leak old results. Signup not required. The same transaction ID flows through all steps.
+* Keyboard assist completes the full sequence without WebGL in reduced motion. Focus returns to the active physical grip after every step and to Next at finish; starting the next order restores focus. Small-screen next click scrolls only if the new objective/grip would otherwise be offscreen.
+* Final render budget peak **33 draw calls / 10,876 triangles** in all hardware-emulated views. No new geometry imported into the world. Idle and released hold/clock measured zero redraws; single event-driven RAF for each camera/machine animation. Static scene batching, mobile DPR capped at 1.35, suppressed hidden-grip projections and redundant identical-camera renders.
+* Software-rendered Chromium actual measured camera/transfer/reveal windows, 390×710: 53.0, 54.5, 36.6, 45.0 rAF Hz; p95 33.3, 33.3, 49.9, 50 ms. Small phone 50.4–60.0 Hz, 390×844 34.0–54.4 Hz, desktop software 25.4–33.9 Hz. The larger close-up and opening animation naturally cost more than the original stationary walkthrough; no claim of physical-device FPS equivalence. Logan's phone is the final feel/performance review.
+* Review branch contains only new standalone operator page, scene and UI files, and test/docs — world, earlier HUD and loader, previous walkthrough and island geometry unchanged. Spatial layout/asset integration is explicitly deferred to after the larger islands are agreed; measure the existing scene budget with the miniature active before placing it.
+
+Reproduce `python scripts/studio/verify_fraud_operator.py --out /tmp/fraud-operator-review` with Playwright/Chromium. This test drives the actual projected grips through pointer events, does not activate the caption text, then checks keyboard and reduced SVG fallback. Use the same device/camera/interaction task and compare the two preview routes when judging whether the tactile experience is a real improvement. No self-awarded rubric score.
