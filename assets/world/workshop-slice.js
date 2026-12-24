@@ -1,0 +1,285 @@
+// Lantern Foundry: a maker's village on the Tinkering island.
+// Original stations and toys retain their runtime refs; the new architecture
+// and village landscape are spatially batched and independently cullable.
+import {THREE} from './kit.js';
+import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
+import {paintLit,coolShadow} from './models.js';
+
+const R=7.3;
+const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c'};
+const perch=[-2.8,3.77];
+const views={'roku-takeover':1.55,'owl-os':-.75,'ring-unlock':-1.8,'cat-finder':-1.45};
+const spots={'roku-takeover':[-3.62,-2.0],'owl-os':[-.65,-3.55],'ring-unlock':[3.60,-2.48],'cat-finder':[3.8,2.25]};
+const loop=[[-4.75,1.25],[-4.04,3.14],perch,[-.65,4.32],[1.75,4.06],spots['cat-finder'],[4.48,.14],spots['ring-unlock'],[2.0,-3.60],spots['owl-os'],[-2.25,-3.05],spots['roku-takeover'],[-4.50,-.75]];
+const closeLoop=loop.concat([loop[0]]);
+const centers={
+ tv:[-4.84,-2.55],desk:[-.58,-4.7],key:[4.65,-2.92],mast:[4.78,3.02],
+ cat:[2.19,1.47],shed:[-.6,-.4]
+};
+function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a))}
+function shape(a){return 1+.13*Math.cos(2*(a+.33))+.070*Math.cos(3*(a-.54))+.035*Math.sin(4*a)-.12*Math.exp(-((wrap(a-1.63)/.37)**2));}
+function entryPoint(a){return [Math.cos(a)*R*shape(a)*.93,Math.sin(a)*R*shape(a)*.93];}
+function closestLoop(p){return loop.reduce((best,q)=>Math.hypot(q[0]-p[0],q[1]-p[1])<Math.hypot(best[0]-p[0],best[1]-p[1])?q:best,loop[0]);}
+function paths(angles=[]){
+ // Entrance lanes meet the real ring, not an arbitrary forward vector.
+ const entrances=angles.map(a=>{const p=entryPoint(a),q=closestLoop(p),mid=[(p[0]+q[0])*.5,(p[1]+q[1])*.5];if(a<0&&p[0]>0)return [p,[4.43,-4.25],[3.45,-4.06],[2.0,-3.60]];return [p,mid,q]});
+ return [closeLoop,[perch,[-1.6,2.62],[-1.15,1.30],[-.62,.52]],[[-1.15,1.30],[.55,2.15],[1.75,4.06]],[[.55,2.15],[2.55,2.85],spots['cat-finder']],...entrances];
+}
+function clearings(angles=[]){
+ const out=[[...centers.tv,1.38],[...centers.desk,1.44],[...centers.key,1.35],[...centers.mast,1.2],[...centers.cat,1.15],[-.6,-.4,1.2],[...perch,.65]];
+ for(const line of paths(angles))for(let k=1;k<line.length;k++){let a=line[k-1],b=line[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.24);for(let j=0;j<=n;j++){let t=j/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.75]);}}
+ return out;
+}
+const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.06,emissive:0x382b1c,emissiveIntensity:.13});
+paintLit(mat,.38);coolShadow(mat,.012,.075,.27);
+const hot=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+const groundMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95});paintLit(groundMat,.36);
+function seeded(seed){return()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+let turfMap,clayMap,craftMap;
+function paintedTexture(base,cols,seed,detail=512){
+ const c=document.createElement('canvas');c.width=c.height=detail;const q=c.getContext('2d'),rand=seeded(seed);q.fillStyle=base;q.fillRect(0,0,detail,detail);
+ for(let i=0;i<80;i++){const x=rand()*detail,y=rand()*detail,r=15+rand()*90,h=.45+rand()*.45,a=rand()*6.28,col=cols[i%cols.length];for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){const X=x+u*detail,Y=y+v*detail;if(X+r<0||X-r>detail||Y+r<0||Y-r>detail)continue;q.save();q.translate(X,Y);q.rotate(a);q.scale(1,h);const grad=q.createRadialGradient(0,0,0,0,0,r);grad.addColorStop(0,col+'72');grad.addColorStop(1,col+'00');q.fillStyle=grad;q.fillRect(-r,-r,r*2,r*2);q.restore();}}
+ for(let i=0;i<1700;i++){let x=rand()*detail,y=rand()*detail;q.strokeStyle=i%4?cols[i%cols.length]+'69':'#e2d4ae6a';q.lineWidth=.45+rand()*.8;q.beginPath();q.moveTo(x,y);q.lineTo(x+1.2+rand()*4,y-1-rand()*3);q.stroke();}
+ const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;return map;
+}
+function terrainMaterial(base){
+ if(!turfMap)turfMap=paintedTexture('#83ad52',['#527b38','#729b45','#b1bd71','#8daa53','#6c8d3e','#bcad6d'],4913);
+ base.traverse(o=>{if(!o.isMesh||!o.userData.ground)return;const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)*.57;uv[i*2+1]=p.getZ(i)*.57;}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:turfMap,color:'#99bf70',emissive:'#254411',emissiveMap:turfMap,emissiveIntensity:.28,vertexColors:!!o.geometry.attributes.color,roughness:.94});});
+}
+function craftMaterial(){if(!craftMap)craftMap=paintedTexture('#f4ecdb',['#b5a892','#f3e0ca','#d7cbb4','#c7bba7','#faf1dd'],2331,256);mat.map=craftMap;mat.needsUpdate=true;return mat;}
+function pathMaterial(){if(!clayMap)clayMap=paintedTexture('#e0dbc7',['#d7cdb8','#bbb399','#e9e2d0','#c9bda5','#eee6d0'],4563,256);groundMat.map=clayMap;groundMat.needsUpdate=true;return groundMat;}
+
+function tint(n){return new THREE.Color(P[n]||n);}
+class Batch {
+ constructor(name){this.name=name;this.parts=[];}
+ add(geo,col,x=0,y=0,z=0,rx=0,ry=0,rz=0,scale=[1,1,1]){
+   if(geo.index)geo=geo.toNonIndexed();geo.scale(...scale);geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z);
+   for(const a of Object.keys(geo.attributes))if(!['position','normal'].includes(a))geo.deleteAttribute(a);
+   if(!geo.attributes.normal)geo.computeVertexNormals();
+   const p=geo.attributes.position,n=geo.attributes.normal,arr=new Float32Array(p.count*3),uv=new Float32Array(p.count*2),color=tint(col),v=new THREE.Color();
+   for(let i=0;i<p.count;i++){const grain=1+.047*Math.sin(p.getX(i)*18+p.getY(i)*9+p.getZ(i)*17);v.copy(color).multiplyScalar((.88+Math.max(0,n.getY(i))*.17-Math.max(0,-n.getY(i))*.13)*grain).toArray(arr,i*3);const x=p.getX(i),y=p.getY(i),z=p.getZ(i),ax=Math.abs(n.getX(i)),az=Math.abs(n.getZ(i)),ay=Math.abs(n.getY(i));uv[i*2]=(ax>az&&ax>ay?z:x)*.84;uv[i*2+1]=(ay>ax&&ay>az?z:y)*.84;}geo.setAttribute('color',new THREE.BufferAttribute(arr,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));this.parts.push(geo);return this;
+ }
+ box(w,h,d,col,x,y,z,rx=0,ry=0,rz=0){return this.add(new THREE.BoxGeometry(w,h,d),col,x,y,z,rx,ry,rz);}
+ cyl(rt,rb,h,col,x,y,z,N=10,rx=0,ry=0,rz=0){return this.add(new THREE.CylinderGeometry(rt,rb,h,N),col,x,y,z,rx,ry,rz);}
+ sphere(r,col,x,y,z,s=[1,1,1],detail=0){return this.add(new THREE.IcosahedronGeometry(r,detail),col,x,y,z,0,0,0,s);}
+ torus(r,t,col,x,y,z,rx=0,ry=0,rz=0,arc=6.283,N=18,n=5){return this.add(new THREE.TorusGeometry(r,t,n,N,arc),col,x,y,z,rx,ry,rz);}
+ beam(a,b,w,col,round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),L=d.length(),m=A.clone().lerp(B,.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()),g=round?new THREE.CylinderGeometry(w*.5,w*.5,L,6):new THREE.BoxGeometry(w,L,w);g.applyQuaternion(q);return this.add(g,col,m.x,m.y,m.z);}
+ finish(parent,material=mat,ground=false){if(!this.parts.length)return;if(material===mat)material=craftMaterial();const merged=mergeGeometries(this.parts);this.parts.forEach(p=>p.dispose());if(!merged)throw Error('workshop batch merge '+this.name);merged.computeBoundingSphere();const m=new THREE.Mesh(merged,material);m.name=this.name;m.castShadow=false;m.receiveShadow=ground;m.userData.noCollide=true;if(ground)m.userData.ground=true;parent.add(m);return m;}
+}
+function group(dress,name,center,yaw,colliders=[]){const g=new THREE.Group();g.name=name;g.position.set(center[0],0,center[1]);g.rotation.y=yaw;g.userData.colliders=colliders;dress.add(g);return g;}
+function station(dress,name,center,spot,colliders){
+ const g=group(dress,'Workshop'+name,center,Math.atan2(spot[0]-center[0],spot[1]-center[1]),colliders);
+ return {g,s:new Batch('Workshop'+name+'Silhouette'),d:new Batch('WorkshopSliceDetail'+name),l:new Batch('WorkshopSliceDetail'+name+'Lamp')};
+}
+let plaques=[];
+function plaque(g,name,kicker,y,z,w=1.15){
+ // A single texture/mesh per station: etched dark enamel with restrained cream.
+ const c=document.createElement('canvas');c.width=384;c.height=112;let q=c.getContext('2d');
+ q.fillStyle='#203337';q.fillRect(0,0,384,112);q.strokeStyle='#a78b60';q.lineWidth=4;q.strokeRect(7,7,370,98);q.textAlign='center';q.fillStyle='#f4dfba';q.font='bold 35px Georgia, serif';q.fillText(name,192,46);q.font='600 18px system-ui';q.fillStyle='#82bdb0';q.fillText(kicker,192,77);q.fillStyle='#c7a065';for(const x of [18,365]){q.beginPath();q.arc(x,55,4,0,Math.PI*2);q.fill();}
+ const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*.292),new THREE.MeshBasicMaterial({map,toneMapped:false}));
+ m.position.set(0,y,z);m.name='WorkshopSliceDetailPlaque'+name.replace(/\W/g,'');m.userData.noCollide=true;g.add(m);
+}
+function trimPost(b,x,z,H=1.9){
+ b.box(.14,H,.14,'dark',x,H/2,z).box(.19,.09,.19,'lime',x,.055,z).box(.18,.045,.18,'gold',x,H-.14,z).box(.20,.07,.20,'wood',x,H,z);
+}
+function lantern(s,l,x,y,z,t=.9){
+ s.box(.15*t,.04*t,.15*t,'dark',x,y-.095*t,z).box(.18*t,.045*t,.18*t,'copper',x,y+.10*t,z);
+ for(const i of [-1,1])for(const j of [-1,1])s.box(.013*t,.20*t,.013*t,'gold',x+i*.07*t,y,z+j*.07*t);
+ s.cyl(0,.13*t,.075*t,'dark',x,y+.16*t,z,4);l.box(.115*t,.16*t,.115*t,'light',x,y,z);
+}
+function finish(x,title,kicker,y,z,w){x.s.parts.push(...x.d.parts);x.d.parts=[];x.s.finish(x.g);x.l.finish(x.g,hot);plaque(x.g,title,kicker,y,z,w);}
+// West ridge — a little open-air theatre. Real Roku remote paces its screen,
+// surrounded by a monumental projector arch and scalloped copper marquee.
+function theatre(dress){
+ const a=station(dress,'SignalTheatre',centers.tv,spots['roku-takeover'],[[-.80,-.2,.16],[.80,-.2,.16],[-.60,-.76,.20],[.60,-.76,.20]]);
+ const {s,d,l,g}=a;
+ s.box(1.95,.115,1.40,'slate',0,.057,-.05).box(1.78,.08,1.24,'stone',0,.15,-.05).box(1.62,.075,.92,'ink',0,.24,-.25);
+ for(const sign of [-1,1]){s.box(.24,1.95,.28,'wood',sign*.80,1.18,-.3).box(.29,.15,.34,'lime',sign*.8,.28,-.3).box(.29,.10,.32,'gold',sign*.8,2.12,-.3);s.beam([sign*.8,1.8,-.30],[sign*.43,2.23,-.30],.18,'dark');s.box(.43,.18,.82,'rust',sign*.65,.43,-.55);}
+ // A terraced stone proscenium has a true arch rather than a generic sign.
+ s.box(1.92,.16,.66,'dark',0,2.10,-.29).box(2.05,.09,.72,'copper',0,2.22,-.29).box(1.74,.07,.08,'gold',0,2.06,.07);
+ const R=.89,cy=1.83;for(let k=0;k<13;k++){const a=(k+.5)*Math.PI/13;const X=Math.cos(a)*R,Y=cy+Math.sin(a)*R;s.box(.16,.225,.49,k%2?'patina':'copper',X,Y,-.30,0,0,a);d.box(.16,.18,.032,'gold',X,Y,-.035,0,0,a);}
+ s.box(.27,.52,.78,'slate',-.74,.39,-.35).box(.27,.52,.78,'slate',.74,.39,-.35);
+ for(const x of [-.74,.74]){d.box(.29,.06,.82,'copper',x,.69,-.35);d.box(.12,.30,.018,'wood',x,.38,.057);for(let j=0;j<3;j++)d.box(.095,.025,.018,'gold',x,.28+.10*j,.081);}
+ for(let i=0;i<9;i++){let x=(i-4)*.205;d.box(.10,.03,.43,i%2?'gold':'patina',x,2.282,-.30).box(.055,.045,.055,'gold',x,2.05,.14);}
+ for(const sign of [-1,1]){
+  for(let i=0;i<4;i++)d.box(.045,.21,.018,'gold',sign*.79,1.2+i*.16,-.135);
+  d.box(.24,.32,.24,'slate',sign*.57,.63,-.5); d.cyl(.10,.10,.03,'ink',sign*.57,.65,-.36,12,Math.PI/2); lantern(d,l,sign*.8,1.68,-.13,1);
+ }
+ l.box(1.66,.020,.04,'light',0,2.16,.11);
+ finish(a,'SIGNAL THEATRE','01  /  ROKU & ECP',1.96,.13,1.25);
+ return g;
+}
+// South ridge — the loggia is an open four-post carpentry bay. Its
+// enamel copper butterfly roof frames the original functioning Owl OS desk.
+function loggia(dress){
+ const a=station(dress,'CodeLoggia',centers.desk,spots['owl-os'],[[-.87,-.58,.14],[.87,-.58,.14],[-.87,.56,.15],[.87,.56,.15]]);
+ const {s,d,l,g}=a;
+ s.box(2.1,.105,1.45,'stone',0,.053,-.02).box(1.94,.065,1.28,'wood',0,.13,-.02);
+ for(const x of [-.87,.87])for(const z of [-.58,.56])trimPost(s,x,z,1.72);
+ s.box(2.14,.16,.16,'dark',0,1.73,.56).box(2.14,.16,.16,'dark',0,1.73,-.58);
+ for(const x of [-1,1]){s.box(1.25,.11,1.65,'patina',x*.49,1.93,-.015,0,0,x*.22).box(.055,.10,1.75,'copper',x*1.09,2.07,-.015).beam([x*.87,1.29,.55],[x*.57,1.69,.55],.075,'wood');}
+ s.box(.085,.09,1.68,'gold',0,1.80,-.015);
+ for(let i=0;i<7;i++){const z=-.77+i*.245;for(const x of [-1,1])d.box(1.06,.025,.032,i%2?'copper':'gold',x*.51,1.998,z,0,0,x*.22);}
+ // Open sides leave the original monitor visible from ground level.
+ for(const x of [-1,1]){
+  for(let k=0;k<3;k++){d.box(.032,.46,.28,'wood',x*.86,.60+k*.15,-.53+k*.17);}
+  lantern(d,l,x*.73,1.44,.55,.75);
+ }
+ d.box(.95,.09,.15,'dark',0,.60,-.63).box(.18,.25,.15,'copper',-.35,.77,-.61).cyl(.07,.07,.27,'patina',.26,.78,-.61,8);
+ finish(a,'CODE LOGGIA','02  /  OWL OS',1.64,.67,1.22);return g;
+}
+// East ridge — bronze key arch. Open center, carved lock-shaped silhouette,
+// brass electrical contacts and original collectible ring on an ivory cradle.
+function keyGuild(dress){
+ const a=station(dress,'KeyGuild',centers.key,spots['ring-unlock'],[[-.78,-.10,.16],[.78,-.10,.16],[0,.60,.14]]);
+ const {s,d,l,g}=a;
+ s.cyl(1.0,1.07,.10,'slate',0,.055,0,12).cyl(.91,.98,.05,'stone',0,.13,0,12).torus(.92,.027,'gold',0,.17,0,Math.PI/2,0,0,Math.PI*2,24,4);
+ for(const x of [-1,1]){s.cyl(.17,.25,.23,'stone',x*.77,.22,-.13,8).cyl(.12,.16,.79,'copper',x*.77,.70,-.13,8).cyl(.22,.17,.14,'patina',x*.77,1.14,-.13,8);}
+ // True curved metal arc; copper shell with contrast inlay. The opening
+ // remains uncluttered on approach; decorative cross-braces are overhead.
+ s.torus(.785,.105,'patina',0,1.16,-.13,0,0,0,Math.PI,20,6).torus(.785,.035,'gold',0,1.16,-.01,0,0,0,Math.PI,20,5);
+ s.cyl(.14,.21,.23,'copper',0,2.05,-.13,8).sphere(.12,'gold',0,2.23,-.13);
+ for(let i=0;i<9;i++){const th=(i+.5)*Math.PI/9,xx=.785*Math.cos(th),yy=1.16+.785*Math.sin(th);d.box(.11,.10,.025,'gold',xx,yy,.012,0,0,th);l.box(.020,.046,.019,'teal',xx,yy,.031,0,0,th);}
+ // Ivory cradle sits just outside the walkable exhibit ring; the actual ring
+ // moves and bobs here, and can be carried across to the Code Loggia.
+ s.cyl(.21,.29,.075,'stone',0,.22,.60,12).cyl(.145,.18,.28,'patina',0,.40,.60,8).cyl(.24,.18,.07,'gold',0,.57,.60,12).cyl(.19,.23,.045,'cream',0,.625,.60,12);
+ d.torus(.173,.012,'gold',0,.651,.60,Math.PI/2,0,0,6.283,16,4);l.torus(.14,.012,'teal',0,.654,.60,Math.PI/2,0,0,6.283,16,4);
+ for(const x of [-1,1]){d.box(.12,.32,.018,'dark',x*.77,.73,.015);for(let j=0;j<3;j++)d.box(.085,.02,.02,'gold',x*.77,.63+j*.07,.038);}
+ s.box(.99,.285,.10,'dark',0,.34,.83);finish(a,'KEY GUILD','03  /  RING UNLOCK',.35,.887,.94);return g;
+}
+// North-east ridge — a listening station, sculpted radio observatory with
+// a real legacy pulsing mast framed by an open air copper dish.
+function signalGarden(dress){
+ const a=station(dress,'ListeningGarden',centers.mast,spots['cat-finder'],[[-.62,-.48,.17],[.62,-.48,.17],[0,-.17,.18]]);
+ const {s,d,l,g}=a;
+ s.cyl(.94,1.06,.105,'stone',0,.055,-.10,12).cyl(.77,.85,.06,'slate',0,.14,-.10,12);
+ for(const x of [-1,1]){s.cyl(.075,.19,.82,'patina',x*.62,.52,-.48,8);s.beam([x*.62,.22,-.48],[x*.21,1.56,-.48],.10,'dark');s.beam([x*.60,.38,-.48],[x*.28,1.20,.1],.065,'gold');}
+ s.box(.75,.18,.52,'wood',0,.28,-.54).box(.70,.055,.48,'copper',0,.40,-.54);
+ // Parabolic concave dish profile made as rings, facing sky/front. The
+ // delicately segmented copper lip reads as a radio instrument from distance.
+ const prof=[[0,0],[.17,.012],[.39,.08],[.65,.21],[.84,.37],[.86,.405],[.86,.45],[.82,.42],[.61,.26],[.37,.13],[.17,.06],[0,.045]].map(([x,y])=>new THREE.Vector2(x,y));
+ s.add(new THREE.LatheGeometry(prof,24),'patina',0,1.85,-.48,Math.PI*.27,0,0);
+ s.torus(.855,.038,'copper',0,2.12,-.21,Math.PI/2+Math.PI*.27,0,0,Math.PI*2,24,5);
+ for(let i=0;i<8;i++){const t=i*Math.PI/4;const x=Math.cos(t)*.77,z=Math.sin(t)*.77;d.beam([x,2.08-z*.65,-.21+z*.58],[0,2.15,.1],.02,'gold',true);}
+ s.beam([-.38,1.98,-.35],[0,2.40,.22],.039,'dark',true).beam([.38,1.98,-.35],[0,2.40,.22],.039,'dark',true);l.sphere(.06,'teal',0,2.4,.22,[1,1,1],1);
+ for(const x of [-1,1]){d.box(.18,.19,.14,'ink',x*.59,.36,.22);l.box(.11,.035,.015,'teal',x*.59,.37,.295);d.cyl(.08,.09,.035,'gold',x*.59,.48,.22,8);}
+ finish(a,'LISTENING GARDEN','04  /  CAT FINDER',.63,.78,1.16);return g;
+}
+function pathGeometry(line,w,col,y){
+ const arr=line.map(p=>new THREE.Vector3(p[0],y,p[1])),curve=new THREE.CatmullRomCurve3(arr,false,'centripetal'),n=Math.max(3,Math.ceil(curve.getLength()/.20));
+ const P=[],C=[],UV=[],colr=tint(col),verts=[];
+ for(let i=0;i<=n;i++){const p=curve.getPoint(i/n),t=curve.getTangent(i/n);verts.push([[p.x-t.z*w*.5,y,p.z+t.x*w*.5],[p.x+t.z*w*.5,y,p.z-t.x*w*.5]]);}
+ function tri(a,b,c,i){P.push(...a,...b,...c);let v=colr.clone().multiplyScalar(.95+.045*Math.sin(i*2.2));for(const p of [a,b,c]){C.push(v.r,v.g,v.b);UV.push(p[0]*.75,p[2]*.75);}}
+ for(let j=1;j<verts.length;j++){const[a,b]=verts[j-1],[c,d]=verts[j];tri(a,c,b,j);tri(b,c,d,j);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.computeVertexNormals();return g;
+}
+function pathsArt(dress,angles){
+ const pth=new THREE.Group();pth.name='WorkshopTrail';pth.userData.noCollide=true;dress.add(pth);
+ const lines=paths(angles),pieces=[];
+ for(const line of lines){pieces.push(pathGeometry(line,1.02,'#6f6c54',.027));pieces.push(pathGeometry(line,.81,'#b6aa89',.032));}
+ const geo=mergeGeometries(pieces);pieces.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geo,pathMaterial());mesh.name='WorkshopPathWalk';mesh.userData.noCollide=true;mesh.userData.ground=true;pth.add(mesh);
+ const furniture=new Batch('WorkshopSliceDetailTrailFurniture'),lights=new Batch('WorkshopSliceDetailTrailGlow'),stones=new Batch('WorkshopSliceDetailTrailCobbles'),rnd=seeded(3962);
+ for(let i=0;i<loop.length;i+=2){const p=loop[i],x=p[0],z=p[1],L=Math.hypot(x,z)||1,px=x+x/L*.59,pz=z+z/L*.59;lantern(furniture,lights,px,.37,pz,.74);furniture.box(.12,.095,.12,'stone',px,.05,pz);}
+ for(const p of [[-1.15,1.30],[.55,2.15],perch,...Object.values(spots)]){furniture.torus(.27,.025,'gold',p[0],.042,p[1],Math.PI/2,0,0,Math.PI*2,12,4);}
+ // Irregular honey-coloured flagstones interrupt the earthen ribbon; taper
+ // the inlays in the longer open portions so it reads as a maintained trail.
+ for(const line of lines){const c=new THREE.CatmullRomCurve3(line.map(p=>new THREE.Vector3(p[0],.048,p[1])),false,'centripetal'),n=Math.ceil(c.getLength()/.47);for(let i=0;i<n;i++){if(i>1&&i<n-2&&i%5>1)continue;const p=c.getPoint((i+.5)/n),t=c.getTangent((i+.5)/n);for(let j=-1;j<=1;j++){const a=j*.24,xx=p.x-t.z*a,zz=p.z+t.x*a;stones.add(new THREE.CircleGeometry(.115+rnd()*.045,5),['#aaa890','#cbc2a4','#8e8f7a'][Math.floor(rnd()*3)],xx,.059,zz,-Math.PI/2,rnd()*2,0,[1,.82,1]);}}}
+ // A quiet bench and welcome board mark the lookout without adding a HUD.
+ const X=-3.76,Z=3.93;
+ furniture.box(.85,.12,.22,'wood',X,.25,Z).box(.85,.16,.065,'dark',X,.44,Z+.10);
+ for(const off of [-.30,.30])furniture.box(.09,.22,.20,'stone',X+off,.13,Z);
+ furniture.parts.push(...stones.parts);stones.parts=[];furniture.finish(pth);lights.finish(pth,hot);
+}
+function landscaping(dress,angles){
+ const s=new Batch('WorkshopSliceDetailWindbreakBase'),d=new Batch('WorkshopSliceDetailWindbreak'),out=[];
+ const clear=clearings(angles),rnd=seeded(9473);
+ for(const p of [[-5.2,3.2],[-5.6,.1],[-4.2,-4.0],[-1.9,-5.4],[1.7,-5.1],[5.35,.7],[3.6,4.6],[-.15,5.5],[-2.25,.65],[.9,-.85]]){
+  const [x,z]=p;if(Math.hypot(x,z)>R*shape(Math.atan2(z,x))*.89||clear.some(([a,b,r])=>Math.hypot(x-a,z-b)<r+.22))continue;
+  out.push([x,z,.31]);s.sphere(.37,'stone',x,.18,z,[1,.6,1.22]).sphere(.27,'shadow',x+.2,.10,z-.14,[1,.62,1]);
+  s.cyl(.073,.14,1.1,'dark',x,.55,z,9);s.beam([x,.72,z],[x-.34,1.31,z+.1],.10,'wood',true).beam([x,1.0,z],[x+.31,1.53,z-.15],.07,'dark',true);
+  for(const [X,Y,Z,r,k] of [[-.32,1.27,.1,.42,0],[.30,1.42,-.12,.44,1],[0,1.56,.06,.52,2],[.1,1.77,-.02,.35,1]])s.sphere(r,['#607b52','#819960','#9aac78'][k],x+X,Y,z+Z,[1,.83,.88],1);
+  for(let k=0;k<6;k++){const a=k*Math.PI/3;d.sphere(.15,k%2?'patina':'green',x+.42*Math.cos(a),.09,z+.42*Math.sin(a),[1,.68,1.25]);}
+ }
+ // Low meadow pockets, broad-leaf ferns and tiny copper wildflowers. They
+ // intentionally cluster along the route rather than blanket the entire lawn.
+ for(let i=0;i<180;i++){let a=rnd()*Math.PI*2,r=1.2+rnd()*4.7,x=Math.cos(a)*r,z=Math.sin(a)*r;if(r>R*shape(a)*.88||clear.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<R+.12)||out.some(([X,Z,R])=>Math.hypot(x-X,z-Z)<R+.25))continue;
+  const h=.12+rnd()*.28;for(let k=0;k<4;k++){const b=k*1.57+rnd()*.4,dx=Math.cos(b)*h*.8,dz=Math.sin(b)*h*.8;d.add(new THREE.ConeGeometry(.055,h,3),'#95a879',x+dx*.47,.065+h*.24,z+dz*.47,Math.sin(b)*.85,0,-Math.cos(b)*.85,[1,1,.62]);}
+  if(i%3===0){d.beam([x,.02,z],[x+.03,h,z+.02],.012,'green',true).sphere(.045,i%2?'#f8cf89':'#cc895b',x+.03,h,z+.02,[1,.48,1],0);}
+  else d.sphere(.07,'#a1a08c',x+.19,.05,z-.09,[1,.5,.8]);
+ }
+ const g=new THREE.Group();g.name='WorkshopTerracedWindbreak';g.userData.colliders=out;dress.add(g);s.parts.push(...d.parts);d.parts=[];s.finish(g);
+}
+function gardenBeds(dress,angles){
+ const clear=clearings(angles),rng=seeded(11821),west=new Batch('WorkshopSliceDetailWestBeds'),east=new Batch('WorkshopSliceDetailEastBeds');
+ const points=[[-4.6,2.3],[-3.65,1.25],[-2.9,2.0],[-2.1,.3],[-3.5,-.4],[-2.7,-1.65],[-1.2,-2.2],[.15,-2.0],[1.85,-1.95],[2.92,-.9],[3.2,.25],[1.78,.82],[.22,3.06],[2.95,3.82],[-1.25,5.0],[1.2,5.12],[-4.4,-3.57],[-5.65,-1.33],[5.15,1.58]];
+ for(const [X,Z] of points){const B=X<0?west:east;if(Math.hypot(X,Z)>R*shape(Math.atan2(Z,X))*.88)continue;
+  for(let i=0;i<19;i++){const a=rng()*Math.PI*2,r=.28+rng()*.38,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(clear.some(([x0,z0,r0])=>Math.hypot(x-x0,z-z0)<r0+.06))continue;
+   const shade=['#829b4e','#adc372','#98ae68','#628551'][i%4],h=.10+rng()*.19;
+   // Each grass fan is a tapered bent ribbon cluster, not a tall obstruction.
+   for(let k=0;k<3;k++){const a=k*2.09+rng()*.4,dx=Math.cos(a),dz=Math.sin(a),wx=dz*.036,wz=-dx*.036;
+    const p=[[x-wx,.035,z-wz],[x+wx,.035,z+wz],[x+dx*h*.23+wx*.65,.035+h*.55,z+dz*h*.23+wz*.65],[x+dx*h*.23-wx*.65,.035+h*.55,z+dz*h*.23-wz*.65],[x+dx*h*.65,.035+h,z+dz*h*.65]];
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([0,1,2,0,2,3,3,2,4].flatMap(j=>p[j]),3));g.computeVertexNormals();B.add(g,shade);
+   }
+   if(i%5===0){B.beam([x,.03,z],[x+.022,.30,z+.01],.012,'green',true);for(let k=0;k<4;k++){const q=k*Math.PI*.5;B.sphere(.033,i%2?'#e6b86c':'#d79b65',x+.022+.031*Math.cos(q),.305,z+.01+.031*Math.sin(q),[1,.48,1]);}B.sphere(.023,'cream',x+.022,.311,z+.01,[1,.5,1]);}
+  }
+ }
+ const g=new THREE.Group();g.name='WorkshopGardenBeds';g.userData.noCollide=true;dress.add(g);const grassMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.94,emissive:0x2c4222,emissiveIntensity:.13});paintLit(grassMat,.27);west.finish(g,grassMat);east.finish(g,grassMat);
+}
+function shedCraft(dress){
+ // Existing enterable shed stays a small iconic brick house: add a
+ // connected chimney and quiet courtyard, clear of the cutaway doorway.
+ const s=new Batch('WorkshopSliceDetailFoundryBase'),d=new Batch('WorkshopSliceDetailFoundry');
+ s.cyl(.29,.36,.22,'stone',.79,.11,-.98,8).cyl(.16,.22,2.1,'rust',.79,1.20,-.98,8).cyl(.25,.205,.11,'dark',.79,2.28,-.98,8).cyl(.16,.19,.11,'gold',.79,2.39,-.98,8);
+ for(let i=0;i<7;i++)d.torus(.19-i*.006,.016,i%2?'stone':'copper',.79,.42+i*.245,-.98,Math.PI/2,0,0,Math.PI*2,8,4);
+ // log store on the west side, not the front door or shed cutaway.
+ s.box(.62,.09,.44,'dark',-1.65,.15,-.58);
+ for(let k=0;k<6;k++)d.cyl(.085,.086,.40,k%2?'wood':'gold',-1.8+(k%3)*.17,.27+Math.floor(k/3)*.16,-.58,7,Math.PI/2);
+ // The cooling tower is the arrival landmark: a repurposed copper tank
+ // on a stone-and-timber derrick, with a distinctive brass weather-vane.
+ const X=1.25,Z=-.86;
+ s.cyl(.56,.67,.16,'stone',X,.08,Z,12);
+ for(const a of [-1,1])for(const b of [-1,1]){const x=X+a*.40,z=Z+b*.40;s.box(.12,1.62,.12,'dark',x,.86,z).box(.17,.15,.17,'lime',x,.18,z);s.beam([x,.28,z],[X+a*.25,1.5,Z+b*.25],.09,'wood');}
+ for(const a of [-1,1]){s.beam([X-a*.40,.36,Z-.40],[X+a*.40,1.53,Z-.40],.08,'wood');s.beam([X-a*.40,.36,Z+.40],[X+a*.40,1.53,Z+.40],.075,'wood');}
+ s.cyl(.55,.59,.11,'dark',X,1.68,Z,16).cyl(.51,.54,.95,'patina',X,2.21,Z,18).cyl(.58,.56,.10,'copper',X,2.72,Z,18).cyl(.10,.57,.36,'rust',X,2.94,Z,18).cyl(.035,.035,.42,'gold',X,3.33,Z,8);
+ s.box(.61,.08,.042,'gold',X,3.50,Z);s.add(new THREE.ConeGeometry(.14,.30,3),'gold',X+.37,3.50,Z,0,0,-Math.PI/2,[1,.70,.44]);
+ for(let i=0;i<12;i++){const t=i*6.283/12;d.box(.04,.82,.04,'copper',X+.515*Math.cos(t),2.21,Z+.515*Math.sin(t),0,-t,0);}
+ for(const y of [1.80,2.14,2.52,2.69])d.torus(.525,.024,'gold',X,y,Z,Math.PI/2,0,0,Math.PI*2,18,4);
+ d.cyl(.075,.09,.275,'patina',X+.43,1.58,Z+.29,8).beam([X+.43,1.52,Z+.29],[X+.65,1.12,Z+.54],.065,'copper',true).beam([X+.65,1.12,Z+.54],[X+.65,.15,Z+.54],.07,'patina',true);
+ // A ridge ladder and raised inspection catwalk sell a functional machine.
+ d.box(.09,1.45,.06,'dark',X-.28,.86,Z+.45).box(.09,1.45,.06,'dark',X+.28,.86,Z+.45);
+ for(let k=0;k<7;k++)d.box(.54,.05,.06,'gold',X,.28+k*.19,Z+.45);
+ const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[X,Z,.58]];dress.add(g);s.parts.push(...d.parts);d.parts=[];s.finish(g);
+}
+function farArt(dress,groups){
+ const b=new Batch('WorkshopSliceFarBuiltLandscape');
+ const addWorld=(geo,col,g,x,y,z,rx=0,ry=0,rz=0)=>{let v=new THREE.Vector3(x,y,z);g.updateMatrix();v.applyMatrix4(g.matrix);b.add(geo,col,v.x,v.y,v.z,rx,g.rotation.y+ry,rz);};
+ const box=(g,w,h,d,col,x,y,z,rx=0,rz=0)=>addWorld(new THREE.BoxGeometry(w,h,d),col,g,x,y,z,rx,0,rz);
+ const tube=(g,R,t,col,x,y,z,rx=0,arc=6.283)=>addWorld(new THREE.TorusGeometry(R,t,4,12,arc),col,g,x,y,z,rx);
+ const [tv,code,key,sig]=groups;
+ box(tv,1.9,.21,1.3,'stone',0,.11,0);for(let x of [-.8,.8])box(tv,.24,1.96,.28,'wood',x,1.13,-.3);box(tv,2.05,.16,.72,'copper',0,2.13,-.3);tube(tv,.89,.10,'patina',0,1.83,-.30,0,Math.PI);
+ box(code,2.05,.18,1.33,'stone',0,.09,0);for(const x of [-.87,.87])for(const z of [-.58,.56])box(code,.14,1.72,.14,'wood',x,.86,z);for(const x of [-1,1])box(code,1.25,.11,1.65,'patina',x*.49,1.93,0,0,x*.22);
+ addWorld(new THREE.CylinderGeometry(.92,1.0,.16,10),'stone',key,0,.08,0);for(const x of [-.77,.77])box(key,.22,1.05,.22,'copper',x,.61,-.13);tube(key,.785,.10,'patina',0,1.16,-.13,0,Math.PI);
+ addWorld(new THREE.CylinderGeometry(.85,1.0,.16,10),'stone',sig,0,.09,-.10);box(sig,.12,1.6,.12,'dark',0,.88,-.48);addWorld(new THREE.CylinderGeometry(.86,.14,.37,12),'patina',sig,0,2.12,-.21,Math.PI*.27);
+ b.cyl(.20,.29,2.35,'rust',.79,1.19,-.98,6).cyl(.47,.54,1.0,'patina',1.25,2.21,-.86,10).cyl(.10,.57,.36,'rust',1.25,2.94,-.86,10).cyl(.04,.04,1.70,'dark',1.25,.89,-.86,6);
+ const far=new THREE.Group();far.name='WorkshopFarGroup';far.userData.noCollide=true;dress.add(far);b.finish(far);
+}
+function build(dress,angles=[]){
+ const old=dress.userData, ws=old.ws,w=ws?.userData;
+ if(!w)throw Error('Workshop legacy room missing');
+ for(const ch of [...dress.children])if(ch!==ws&&ch!==old.roku)dress.remove(ch);
+ pathsArt(dress,angles);
+ // Keep real interactive objects: screen, scope, cat, pickup ring, and mast
+ // retain the pre-existing identity, raycasts, and animation references.
+ w.shed.position.set(-.6,0,-.4);w.shed.rotation.y=.0;w.shed.scale.setScalar(1.5);
+ const tv=theatre(dress); if(old.roku){old.roku.position.set(...[centers.tv[0],.24,centers.tv[1]]);old.roku.rotation.y=tv.rotation.y;old.roku.scale.setScalar(1.20);}
+ const code=loggia(dress);w.desk.position.set(centers.desk[0],.195,centers.desk[1]);w.desk.rotation.y=code.rotation.y;w.desk.scale.setScalar(1.18);
+ const key=keyGuild(dress);key.updateMatrix();const ringP=new THREE.Vector3(0,.714,.60).applyMatrix4(key.matrix);
+ ws.add(w.ring);w.ring.position.copy(ringP);w.ring.scale.multiplyScalar(1.2);w.ring.rotation.set(0,.45,0);w.ringHomeParent=ws;w.ringHome=ringP.clone();w.ringRot=w.ring.rotation.clone();
+ const sig=signalGarden(dress);const mast=w.rings?.[0]?.parent;if(mast){const p=new THREE.Vector3(.10,.18,.42).applyMatrix4((sig.updateMatrix(),sig.matrix));mast.position.copy(p);mast.rotation.y=sig.rotation.y;mast.scale.setScalar(1.04);}
+ w.catOrbit=[...centers.cat,.54];w.cat.position.set(centers.cat[0],0,centers.cat[1]);
+ shedCraft(dress);landscaping(dress,angles);gardenBeds(dress,angles);
+ // The near mesh and distant proxy never appear at the same time.
+ for(const G of [tv,code,key,sig])G.traverse(o=>{if(o.isMesh&&/Silhouette$/.test(o.name))o.name='WorkshopSliceDetail'+o.name;});
+ farArt(dress,[tv,code,key,sig]);
+}
+export const WORKSHOP_SLICE={id:'workshop',radius:R,shape,perch,spots,paths,clearings,build,terrainMaterial,views,arrivalYaw:-.55};

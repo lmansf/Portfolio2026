@@ -973,7 +973,8 @@ export function buildSkyBridges(isles, ISLANDS, outlineAt) {
     if (ia < 0 || ib < 0) continue;
     const A = ISLANDS[ia], B = ISLANDS[ib], gA = isles[ia], gB = isles[ib];
     const baseAng = Math.atan2(gB.position.z - gA.position.z, gB.position.x - gA.position.x);
-    const aA = baseAng + angOff, aB = baseAng + Math.PI - angOff;
+    const offset=A._slice||B._slice?0:angOff;
+    const aA = baseAng + offset, aB = baseAng + Math.PI - offset;
     const rA = A.r * .93 * outlineAt(A, aA), rB = B.r * .93 * outlineAt(B, aB);
     const p0 = new THREE.Vector3(gA.position.x + Math.cos(aA) * rA, gA.position.y + .02, gA.position.z + Math.sin(aA) * rA);
     const p1 = new THREE.Vector3(gB.position.x + Math.cos(aB) * rB, gB.position.y + .02, gB.position.z + Math.sin(aB) * rB);
@@ -1311,7 +1312,7 @@ export function buildFocalPlinths(isles, ISLANDS) {
   // thin cyan inlay round the planning table (props.js AiResearchHub). All 4 AI rings stay at r >= 1.05.
   makeAiDais(aiI);
   // Tinkering Workshop Shed compact warm timber porch step positioned cleanly outside the open doorway
-  makePlinth(wsI, -.49, .12, .20, .28, .032, 6, '#8a664f', '#4c3832', null);
+  if(ISLANDS[wsI]?._slice)makePlinth(wsI,-.90,.265,.25,.37,.032,6,'#8a664f','#4c3832',null);else makePlinth(wsI, -.49, .12, .20, .28, .032, 6, '#8a664f', '#4c3832', null);
   // Hollow Oak dressed twilight-stone threshold stepping pad outside its doorway
   makePlinth(oakI, 0, .92, .34, .46, .040, 8, '#8a84a4', '#4d4766', null);
 

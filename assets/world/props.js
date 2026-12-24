@@ -1167,7 +1167,7 @@ export function dressProps(id, g) {
     if (hasZooLod) attachPropLod(Z, 'ZooGateLod', 16);
     // Studio v3 r1 (Cell A, Wren lift 2): one material vocabulary for gate, cabinet, board and postbox, before the merge.
     careerVocabulary([Z, P, B, M].filter(Boolean).flatMap(r => r.children.filter(o => o.isMesh && /Static$/.test(o.name))));
-    mergeAcross(g, hasZooLod ? [P, B, M] : [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
+    if (!g.userData.aboutSlice) mergeAcross(g, hasZooLod ? [P, B, M] : [Z, P, B, M], 'CareerStatic');   // one static draw per look for the stations (round 3 Performance); EsportsCorner keeps its own: world.js reads its raised parts for a collider
   }
   swapLanterns(g);
 }

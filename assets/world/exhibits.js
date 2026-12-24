@@ -65,7 +65,7 @@ export const EXHIBITS = [
   { id: 'owl-os', isle: 'workshop', at: [-.2, .95], title: 'Owl OS', tag: 'Tinkering',
     text: 'A custom look for BlackArch Linux. Bring the ring to this computer and see what happens.', links: [] },
   { id: 'ring-unlock', isle: 'workshop', at: [1.05, .85], title: 'Crow / Black Bird Oura Ring Unlock', tag: 'Tinkering',
-    text: 'An Oura Ring as a Bluetooth proximity key for a Linux security tablet. Walk over the ring on the desk and bring it to Owl OS to wake the crow.',
+    text: 'An Oura Ring as a Bluetooth proximity key for a Linux security tablet. Pick up the ring at the Key Guild and bring it to Owl OS to wake the crow.',
     links: [['Presence demo on GitHub', 'https://github.com/lmansf/ring-vault-demo']] },
   { id: 'cat-finder', isle: 'workshop', at: [1.25, -.2], title: 'Wi-Fi Cat Finder', tag: 'In progress',
     text: 'Finding the cat through walls from Wi-Fi signals.', links: [] },

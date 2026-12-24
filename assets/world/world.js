@@ -21,10 +21,27 @@ import { oakScreens } from './oakscreens.js';
 import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, owlPush, catPush, twTree, twBush, twRock, twLantern, lanternString, fireflies, tickFlies, screen as twScreen, undersideDetail, osTex, crow as twCrow, goose as twGoose, islandBase, linkPaths, twCloud, twShed, cityTree, cityLanes, buildSkyBridges, buildSunShafts, buildShedInterior, buildFocalPlinths, featherShadowTex } from './twilight.js';
 import { createAudio } from './audio.js';
 import { withTwilightSeed } from './twilight.js';
-import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildElderCrown } from './oak-slice.js';
+import { DATA_SLICE } from './data-slice.js';
+import { AI_SLICE } from './ai-slice.js';
+import { WORKSHOP_SLICE } from './workshop-slice.js';
+import { ABOUT_SLICE } from './about-slice.js';
+import { makeTrailPlanner } from './archipelago-route.js';
+import { buildArchipelagoLight, paintArchipelagoTerrain } from './archipelago-light.js';
+import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, oakPaths, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildElderCrown } from './oak-slice.js';
 // Isolated vertical slice. ?oak=classic is a comparison escape hatch; other island layouts remain unchanged.
 const OAK_SLICE = !/[?&]oak=classic\b/.test(location.search);
 let oakExpanded = false;
+// Expanded review default with a deliberate comparison escape hatch. Legacy
+// construction runs first so all original interactive model references survive.
+const ARCHIPELAGO = !/[?&]archipelago=classic\b/.test(location.search);
+const SLICES = Object.fromEntries([DATA_SLICE,AI_SLICE,WORKSHOP_SLICE,ABOUT_SLICE].filter(Boolean).map(s=>[s.id,s]));
+const NEW_POS = {data:[0,0,0],ai:[8.4,.7,17.5],workshop:[18,.5,-5.6],about:[-17,-1.1,7]};
+const PAIRS = [['data','ai'],['data','workshop'],['workshop','oak'],['data','about']];
+const SLICE_DETAILS=/^(Data|Ai|Workshop|About)SliceDetail/;
+const SLICE_FAR=/^(Data|Ai|Workshop|About)SliceFar/;
+function prefixed(o,re,stop){for(let q=o;q&&q!==stop;q=q.parent){if(re.test(q.name))return true;}return false;}
+const sliceYaw = { data:.04, ai:.10, workshop:-.48, about:.86 };
+
 
 const ISLANDS = [
   { id: 'data', label: 'Data work', pos: [0, 0, 0], r: 3.6, kicker: 'Start here · the main work', title: 'Logan Mansfield, data work',
@@ -58,7 +75,7 @@ const ISLETS = [[3.9, 1.9, -3.6, .7], [-3.8, 2.2, -2.2, .6], [16.3, -2.0, -8.5, 
 // ── Layout v2 block-out (round 4 L1, Logan Dec 21: "make the islands larger, more spread out, so each project isn't
 // right on top of themselves ... not all be perfectly round"). Behind ?layout=v2 until the Studio Director switches it.
 // Plan: needs.md 14:40 UTC. Each island's edge sits at r * footprint(def, angle); the outline follows bible v1.3 sec. 14.
-export const LAYOUT2 = typeof location !== 'undefined' && /[?&]layout=v2\b/.test(location.search);
+export const LAYOUT2 = !ARCHIPELAGO && typeof location !== 'undefined' && /[?&]layout=v2\b/.test(location.search);
 export const FOOTPRINT_SPREAD = { data: 1.55, ai: 1.45, workshop: 1.6, about: 1.6, oak: 1 }; // ring (and, from C&P, station) spread from the island centre
 const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the island's one notch
   data: { r: 4.8, pos: [0, 0, 0], a2: .08, p2: -.31, a3: 0, p3: 0, a4: .06, bay: 0, pb: 0, bw: .4 },
@@ -68,7 +85,7 @@ const FP = { // a2/p2: long axis; a3/p3: lobes; a4: squareness; bay/pb/bw: the i
   about: { r: 3.6, pos: [-10.6, -1.1, 4.15], a2: .2, p2: 2.77, a3: .06, p3: 1.9, a4: 0, bay: .4, pb: -2.2, bw: .35 }, // r5: a real concave inlet (AD 15:05)
 };
 // outlineAt: named so it can't clash with the collider footprint(obj, isle) inside the world function.
-export function outlineAt(def, a) { if (oakExpanded && def.id === 'oak') return oakShape(a); const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
+export function outlineAt(def, a) { if (oakExpanded && def.id === 'oak') return oakShape(a); if(def._slice)return def._slice.shape(a); const f = LAYOUT2 && FP[def.id]; if (!f) return 1; let d = a - f.pb; d = Math.atan2(Math.sin(d), Math.cos(d));
   let e = 0; if (f.tip) { e = a - f.pt; e = Math.atan2(Math.sin(e), Math.cos(e)); e = f.tip * Math.exp(-(e * e) / (f.tw * f.tw)); } // a1/p1: one end narrower; tip/pt/tw: a soft leaf tip
   return 1 + (f.a1 || 0) * Math.cos(a - (f.p1 || 0)) + e + f.a2 * Math.cos(2 * (a - f.p2)) + f.a3 * Math.cos(3 * (a - f.p3)) + f.a4 * Math.cos(4 * a) - f.bay * Math.exp(-(d * d) / (f.bw * f.bw)); }
 // edge distance from the island centre toward local (x, z), as a fraction k of the edge
@@ -274,6 +291,7 @@ function bench() {
 function dress(def) {
   const g = new THREE.Group(), id = def.id, r = def.r;
   const perch = new THREE.Vector3(0, 0, 0);
+  if(ARCHIPELAGO&&id==='about'&&SLICES.about)g.userData.aboutSlice=true;
   if (id === 'about') {
     const t = homeTree(); { const tr = model('HomeTrunk'), cn = model('HomeCanopy'); if (tr && cn) { t.children.slice(0, 6).forEach(c => t.remove(c)); t.add(tr, cn); for (const [o, e, k] of [[tr, '#5a4238', .45], [cn, '#2f7a6a', .3]]) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(e); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = k; } } } // painted self-light so the trunk and canopy don't drop to near-black on the phone close-up (round 4)
     t.scale.setScalar(1.15); t.position.set(-1.36, 0, -1.36); g.add(t); g.userData.nest = t.userData.nest; g.userData.homeTree = t; // on the rim opposite the landing, about .8 r out (review 22/25), so the stations stand in the open
@@ -474,16 +492,18 @@ export async function init(root) {
   renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !phone;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(TW.fog, 26, 70);
-  const camera = new THREE.PerspectiveCamera(40, 1, .1, 200);
+  const camera = new THREE.PerspectiveCamera(40, 1, .1, ARCHIPELAGO ? 520 : 200);
   // Gentle bloom on lanterns, screens and sparks (fx.js); null means plain rendering.
   const fx = makeBloom(renderer, scene, camera, { phone }), bursts = [];
 
   // Sky dome: Lantern Twilight gradient with directional warm sunset horizon halo & subtle twinkling zenith stars.
-  const oakSky={value:0};
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uT: sway, uOak: oakSky },
+  const oakSky={value:0}, archSky={value:ARCHIPELAGO?1:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color();
+  const SKY_TINTS={data:'#6398b0',ai:'#797ab7',workshop:'#bd9a77',about:'#b18b87'};
+  const ATMO_FOG={data:'#718fa4',ai:'#777999',workshop:'#a1908c',about:'#b3a2a2'};
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(ARCHIPELAGO?300:90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { uT: sway, uOak: oakSky, uArch:archSky, uTint:archTint },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uT; uniform float uOak; varying vec3 vP;
+    fragmentShader: `uniform float uT; uniform float uOak; uniform float uArch; uniform vec3 uTint; varying vec3 vP;
       float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         vec3 d = normalize(vP); float h = d.y;
@@ -508,6 +528,16 @@ export async function init(root) {
             vec3 scol = mix(vec3(.78, .86, 1.), vec3(1., .88, .70), fract(rnd * 37.));
             c += scol * pt * tw * stZone * .62;
           }
+        }
+        // Each precinct's quiet local sky grade keeps the world legible while
+        // preserving shared twilight. Bright orange only remains in comparison.
+        if(uArch>.001){
+          vec3 bottom=.016+uTint*.15, horizon=.085+uTint*.38, middle=.022+uTint*.19, zenith=.009+uTint*.07;
+          vec3 ac=mix(bottom,horizon,smoothstep(-.40,-.018,h));
+          ac=mix(ac,middle,smoothstep(-.015,.28,h));
+          ac=mix(ac,zenith,smoothstep(.30,.80,h));
+          ac+=vec3(.16,.075,.027)*pow(sd,13.)*smoothstep(-.25,-.02,h)*(1.-smoothstep(.05,.35,h));
+          c=mix(c,ac,uArch);
         }
         // Elderwood: pale gold at the sunbreak, blue-green depth below.
         if(uOak>.001){vec3 oc = mix(vec3(.006,.028,.038), vec3(.022,.073,.079), smoothstep(-.34,-.02,h));
@@ -556,6 +586,54 @@ export async function init(root) {
     isles.push(grp);
     if (coveredBoot) await breathe();
   }
+  // Expand each authored landform in one pass after every old dress exists.
+  // Bridge endpoints and paths share the exact same center-to-center angles.
+  const expandedAngles = (id) => PAIRS.filter(p=>p.includes(id)).map(p=>{
+    const from=ISLANDS.find(d=>d.id===id),other=ISLANDS.find(d=>d.id===p.find(x=>x!==id));
+    return Math.atan2(other.pos[2]-from.pos[2],other.pos[0]-from.pos[0]);
+  });
+  if (ARCHIPELAGO) {
+    for (const def of ISLANDS) if(SLICES[def.id]){
+      def._slice=SLICES[def.id]; def.r=def._slice.radius; def.pos=NEW_POS[def.id].slice();
+      const grp=isles[ISLANDS.indexOf(def)];grp.position.set(...def.pos);
+    }
+    if(OAK_SLICE){const oak=ISLANDS.find(d=>d.id==='oak'),ws=ISLANDS.find(d=>d.id==='workshop'); const a=-.596, gap=18.8;
+      oak.pos=[ws.pos[0]+Math.cos(a)*gap,oak.pos[1],ws.pos[2]+Math.sin(a)*gap];}
+    // Scenery islands remain discrete; no collision with the enlarged content land.
+    const scenery=[[-10.5,2.2,-11.8,.75],[10.5,-2.4,-15.5,.7],[44,-2.0,-21.5,1.0],[-25,-2.4,11.5,.85],[25,2.3,11.5,.5]];
+    ISLETS.forEach((o,i)=>o.splice(0,4,...scenery[i]));
+    for(const def of ISLANDS){
+      const slice=def._slice;if(!slice)continue;
+      const i=ISLANDS.indexOf(def),grp=isles[i],g=grp.userData.dress,angles=expandedAngles(def.id),paths=slice.paths(angles);
+      def._angles=angles;def._paths=paths;
+      const clear=slice.clearings(angles).slice();
+      for(const e of EXHIBITS)if(e.isle===def.id&&slice.spots[e.id]){e.at=slice.spots[e.id].slice();clear.push([...e.at,.6]);}
+      clear.push([slice.perch[0],slice.perch[1],.68]);
+      for(const line of paths)for(let n=1;n<line.length;n++){const a=line[n-1],b=line[n],k=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.30);
+        for(let j=0;j<=k;j++)clear.push([a[0]+(b[0]-a[0])*j/Math.max(k,1),a[1]+(b[1]-a[1])*j/Math.max(k,1),.64]);}
+      for(const child of [...grp.children])if(child!==g)grp.remove(child);
+      const base=withTwilightSeed(19091+i*827,()=>islandBase(def.r,i,'grass',{footprint:slice.shape,clear,lawn:true,meadow:false,nativeDetail:.40}));
+      // Each author may replace the shared grass texture/vertex palette with a
+      // local material. Preserve baked-light tag and world-aligned UVs.
+      if(slice.terrainMaterial)slice.terrainMaterial(base);else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
+      // Larger land should not balloon the old rim-decoration instance count.
+      // The authored architecture/landscaping reads at map distance instead.
+      base.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots|OuterGrass)$/.test(m.name)){
+        if(m.isInstancedMesh){const nn=Math.min(m.count,Math.ceil(def.r*18)),old=m.count,mat=new THREE.Matrix4(),color=new THREE.Color();
+          for(let j=0;j<nn;j++){const at=Math.floor(j*old/nn);m.getMatrixAt(at,mat);m.setMatrixAt(j,mat);
+            if(m.instanceColor){m.getColorAt(at,color);m.setColorAt(j,color);}}m.count=nn;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+          m.name='ArchipelagoDetail'+m.name;
+      }});
+      const grass=withTwilightSeed(8871+i*718,()=>grassField(def.r*.9,Math.floor(def.r*23),base.userData.grassAvoid,0,def.r,.37,.16));
+      grass.name='ArchipelagoDetailGrass';grass.userData.grass=true;
+      if(grass.material){grass.material=grass.material.clone();grass.material.color.set(def.id==='workshop'?'#b3bc7e':def.id==='about'?'#bfcdaa':'#85997b');grass.material.emissive.set('#2f3929');grass.material.emissiveIntensity=.12;}
+      if(def.id==='data'||def.id==='ai')grass.count=0;
+      slice.build(g,angles);
+      g.traverse(o=>{if(prefixed(o,SLICE_FAR,g))o.userData.noCollide=true;});
+      grp.add(base,grass,g);grp.userData.perch.set(slice.perch[0],0,slice.perch[1]);grp.userData.slice=slice;
+      if(coveredBoot)await breathe();
+    }
+  }
   // Preserve the original seeded construction of every island, then replace
   // only Oak's terrain and scatter; its exact existing hollow and egg still work.
   if (OAK_SLICE) {
@@ -563,7 +641,7 @@ export async function init(root) {
     const grp=isles[ISLANDS.indexOf(def)], dress=grp.userData.dress, hero=dress.userData.oak;
     hero?.traverse(o=>{if(o.isPointLight)o.intensity*=.72;});buildElderCrown(hero);
     const dir=new THREE.Vector2(def.pos[0]-workshopDef.pos[0],def.pos[2]-workshopDef.pos[2]).normalize();
-    const gap=LAYOUT2?16.4:14.4;
+    const gap=ARCHIPELAGO?18.8:LAYOUT2?16.4:14.4;
     def.r=OAK_RADIUS;def.pos=[workshopDef.pos[0]+dir.x*gap,def.pos[1],workshopDef.pos[2]+dir.y*gap];grp.position.set(...def.pos);oakExpanded=true;
     const entranceAngle=Math.atan2(-dir.y,-dir.x);
     for(const c of [...dress.children])if(c!==hero)dress.remove(c);
@@ -623,7 +701,7 @@ export async function init(root) {
   const hubTop = new THREE.Vector3(...byId.data.pos).add(new THREE.Vector3(.35, 5.15, -1.3));
   ISLANDS.forEach((d, i) => { if (i === 0) return;
     const g = isles[i]; g.updateMatrixWorld(true);
-    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); const rimR = edgeR(d, hl.x, hl.z, .86) / (g.scale.x || 1);
+    const hl = g.worldToLocal(hubTop.clone()); hl.y = 0; hl.normalize(); if(ARCHIPELAGO&&d._slice){const a=Math.atan2(hl.z,hl.x)+.19;hl.set(Math.cos(a),0,Math.sin(a));} const rimR = edgeR(d, hl.x, hl.z, .86) / (g.scale.x || 1);
     let end;
     const rc = streamReceiver(d.id);
     if (rc) {
@@ -687,6 +765,31 @@ export async function init(root) {
   // Project doorways: walk into a glowing ring (or tap it, or its name tag)
   // and the project opens in a panel with its links.
   let pendingEx = null, route = [];
+  let routeRetries=0, routeProgressT=0, routeDistance=Infinity, routePoint=null;
+  const planners=new Map();
+  function planner(i){
+    if(planners.has(i))return planners.get(i);
+    const d=ISLANDS[i];let shape=d._slice?.shape,paths=d._paths;
+    if(d.id==='oak'&&OAK_SLICE){shape=oakShape;paths=oakPaths(expandedAngles('oak')[0]);}
+    if(!shape||!paths)return null;
+    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i]});planners.set(i,p);return p;
+  }
+  function assignProjectRoute(e){
+    const i=e.group.userData.i,g=isles[i],p=planner(i);
+    if(!ARCHIPELAGO||!p){route=[...oakRoute(e),...(e.isle==='about'?careerRoute(e):aroundRoute(e)),e.world.clone()];target=route.shift();return true;}
+    const here=g.worldToLocal(owl.position.clone());
+    let start=[here.x,here.z],egress=[];
+    if(e.isle==='oak'&&insideOak()){
+      const o=oakInfo();egress=[o.localToWorld(new THREE.Vector3(0,0,.5)),o.localToWorld(new THREE.Vector3(0,0,1.98))];
+    }else if(e.isle==='workshop'&&insideShed()){
+      const sh=shedInfo(),h=sh?.userData.shedHollow;
+      if(h)egress=[sh.localToWorld(new THREE.Vector3(h.doorX,0,h.hd-.02)),sh.localToWorld(new THREE.Vector3(h.doorX,0,h.hd+.22))];
+    }
+    if(egress.length){const z=g.worldToLocal(egress.at(-1).clone());start=[z.x,z.z];}
+    const nodes=p.route(start,e.at);
+    if(!nodes){pendingEx=null;target=null;route=[];toastSay('The path is blocked. Try the nearby path, then choose the project again.');emit('walk-end',{id:e.id,how:'blocked'});return false;}
+    route=[...egress,...nodes.map(([x,z])=>g.localToWorld(new THREE.Vector3(x,0,z)))];target=route.shift();routeProgressT=0;routeDistance=Infinity;routePoint=null;return true;
+  }
   // Projects inside the hollow oak: walk to the door, through it, then to the alcove.
   function oakRoute(e) {
     const o = e.isle === 'oak' && isles[ISLANDS.findIndex(d => d.id === 'oak')].userData.dress.userData.oak; if (!o || !o.userData.hollow) return [];
@@ -791,10 +894,11 @@ export async function init(root) {
       let best = null, bd = 1e9; for (const c of colliders[i]) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]) - c[2]; if (d < bd) { bd = d; best = c; } }
       if (best) camYaw = Math.atan2(e.at[0] - best[0], e.at[1] - best[1]);
       if(OAK_SLICE&&e.isle==='oak')camYaw=({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??camYaw);
+      if(ARCHIPELAGO&&ISLANDS[i]._slice&&Number.isFinite(ISLANDS[i]._slice.views?.[e.id]))camYaw=ISLANDS[i]._slice.views[e.id];
       draw(); ex.open(e); draw(); return;
     }
-    pendingEx = e;
-    if (e.group.userData.i !== cur) go(e.group.userData.i); else { route = [...oakRoute(e), ...(e.isle === 'about' ? careerRoute(e) : aroundRoute(e)), e.world.clone()]; target = route.shift(); }
+    pendingEx = e; routeRetries=0;
+    if (e.group.userData.i !== cur) go(e.group.userData.i); else assignProjectRoute(e);
   }
 
   // Career island arrival (Cell B, Dec 22, Wren's brief: arrival connects to the first career exhibit).
@@ -802,6 +906,7 @@ export async function init(root) {
   // (shown even beyond the usual three, marked), and the status line names it for screen readers.
   function careerArrival() {
     const L = ex.list.filter(x => x.group.userData.i === cur); if (!L.length) return;
+    if(ARCHIPELAGO&&ISLANDS[cur]._slice){camSwing=sliceYaw.about;emit('career-cue',{id:'esports'});return;}
     let first = L[0], bd = 1e9; for (const x of L) { const d = Math.hypot(x.world.x - owl.position.x, x.world.z - owl.position.z); if (d < bd) { bd = d; first = x; } }
     if (bd > .3) camSwing = Math.atan2(owl.position.x - first.world.x, owl.position.z - first.world.z);
     ex.cue(first, 6); toastSay(`First stop: ${first.title}. Tap its ring, or pick it from the list.`); emit('career-cue', { id: first.id });
@@ -852,7 +957,7 @@ export async function init(root) {
     new THREE.PointsMaterial({ map: glowTex(), color: '#ffcf6a', size: .32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   ringGlow.renderOrder = 5; ws.ring.add(ringGlow);
   const ringHud = wrap.querySelector('.tw-ringhud');
-  function returnRing() { tk.holding = false; ws.desk.add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
+  function returnRing() { tk.holding = false; (ws.ringHomeParent || ws.desk).add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
   function setOn(on, t) { tk.on = on; ws.scr.material.map = on ? ws.onT : ws.offT; ws.glow.color.set(on ? '#ff3048' : '#5a8cff'); crowGo(on);
     audio.playOwlOS(on); if (on) audio.playCrow(); else audio.playGeese();
     // Geese cross the top third of the screen as you see it now (they used to fly above the frame when the camera looked down).
@@ -931,7 +1036,7 @@ export async function init(root) {
     mode = m; wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
-    whereOpen(false); closeGuide();
+    whereOpen(false); closeGuide();if(m==='map')toast.classList.remove('on');
     size(); if (m === 'map') aimFor(Math.max(cur, 0));
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
@@ -982,6 +1087,7 @@ export async function init(root) {
     if (on === !!mapHid) return;
     if (!on) { for (const [o, m] of mapHid) if (o.layers.mask === 1 << 30) o.layers.mask = m; mapHid = null; return; } // skip any the oak-interior switch moved meanwhile
     mapHid = []; scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible) return;
+      if (ARCHIPELAGO && (SLICE_DETAILS.test(o.name)||/^ArchipelagoDetail/.test(o.name))) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
       if (OAK_SLICE && /^(OakTrailStones|OakTrailFurniture|OakTrailSign|OakPavingInlays|OakWayfindingPlaque|OakBridgeGateGlow|OakBridgeGateFoliage|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/.test(o.name)) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
       if (o.isInstancedMesh) { if (o.userData.grass && dist > 18) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } return; }
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
@@ -992,14 +1098,19 @@ export async function init(root) {
   // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
   // the top bar, the island card and the stops bar), and take the yaw that gives the biggest chain.
   const mapCam = new THREE.PerspectiveCamera(), mv = new THREE.Vector3();
+  function mapAnchor(d){return d.id==='oak'?(OAK_SLICE?7.15:4.6):d._slice?(d._slice.labelHeight||({data:5.4,ai:3.6,workshop:3.0,about:3.6}[d.id]||3.4)):d.id==='data'?3:2.4;}
   function aimChain() {
     // Sample points: each island's rim at 16 angles of its real outline, at turf height and 1.2 below (the cliff), and
     // its name tag's anchor. (A bounding box per island group pulls in streams and clouds and frames the chain too small.)
     const pts = [], tags = [], c = new THREE.Vector3(); let n = 0;
     isles.forEach((g, i) => { const d = ISLANDS[i]; c.add(g.position); n++;
       for (let a = 0; a < 6.283; a += .3927) { const r = d.r * outlineAt(d, a); for (const y of [.2, -1.2]) pts.push(new THREE.Vector3(g.position.x + Math.cos(a) * r, g.position.y + y, g.position.z + Math.sin(a) * r)); }
-      tags.push(new THREE.Vector3(g.position.x, g.position.y + (d.id === 'oak' ? (OAK_SLICE?7.15:4.6) : d.id === 'data' ? 3 : 2.4), g.position.z)); });
-    c.divideScalar(n); focusTo.set(c.x, c.y + .7, c.z);
+      tags.push(new THREE.Vector3(g.position.x, g.position.y + mapAnchor(d), g.position.z)); });
+    c.divideScalar(n);
+    if(ARCHIPELAGO){let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+      for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
+      c.x=(minX+maxX)*.5;c.z=(minZ+maxZ)*.5;
+    }focusTo.set(c.x,c.y+.7,c.z);
     // Safe part of the screen, from the page itself: below the top bar and the "You're on" line, above the stops bar
     // (and the card on tall screens), right of the card on wide ones. Name tags are centred on their point, so they
     // keep about half a tag's width (70 px) from the sides.
@@ -1018,16 +1129,34 @@ export async function init(root) {
     const tagDims=labels.map(el=>[el.offsetWidth || 130, el.offsetHeight || 28]);
     mapCam.fov = camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = 400; mapCam.updateProjectionMatrix();
     const mapPitch = tall ? .56 : pitch;
-    const fits = (yw, dd) => { mapCam.position.set(focusTo.x + Math.sin(yw) * Math.cos(mapPitch) * dd, focusTo.y + Math.sin(mapPitch) * dd, focusTo.z + Math.cos(yw) * Math.cos(mapPitch) * dd);
-      mapCam.lookAt(focusTo); mapCam.updateMatrixWorld();
-      for (const q of pts) { mv.copy(q).project(mapCam); if (mv.z > 1 || mv.x < X0 || mv.x > X1 || mv.y > Yt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2,6,6)) return false; }
-      for (let i=0;i<tags.length;i++) { mv.copy(tags[i]).project(mapCam); const tx=(tagDims[i][0]+8)/W; if (mv.z > 1 || mv.x < X0 + tx || mv.x > X1 - tx || mv.y > Ytt || mv.y < Yb || cardHits((mv.x+1)*W/2,(1-mv.y)*H/2-tagDims[i][1]/2,tagDims[i][0]/2,tagDims[i][1]/2)) return false; } return true; };
+    let lastShift=[0,0],lastArea=0;
+    const fits = (yw, dd) => {
+      mapCam.position.set(focusTo.x+Math.sin(yw)*Math.cos(mapPitch)*dd,focusTo.y+Math.sin(mapPitch)*dd,focusTo.z+Math.cos(yw)*Math.cos(mapPitch)*dd);
+      mapCam.lookAt(focusTo);mapCam.updateMatrixWorld();mapCam.clearViewOffset();
+      if(ARCHIPELAGO){
+        // Exact projected content bounds (including label dimensions) rather
+        // than centring a vacant patch of sky. Offset the map lens so the
+        // chain uses the full space between top-level HUD and destination list.
+        let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+        const take=(x,y,hw=0,hh=0)=>{minX=Math.min(minX,x-hw);maxX=Math.max(maxX,x+hw);minY=Math.min(minY,y-hh);maxY=Math.max(maxY,y);};
+        for(const q of pts){mv.copy(q).project(mapCam);if(mv.z>1)return false;take((mv.x+1)*W/2,(1-mv.y)*H/2,3,3);}
+        for(let i=0;i<tags.length;i++){mv.copy(tags[i]).project(mapCam);if(mv.z>1)return false;take((mv.x+1)*W/2,(1-mv.y)*H/2,tagDims[i][0]*.5+4,tagDims[i][1]+7);}
+        const dx=(left+W-12-minX-maxX)*.5,dy=(top+bot-minY-maxY)*.5;
+        if(maxX-minX>W-left-12||maxY-minY>bot-top)return false;
+        lastShift=[dx,dy];lastArea=(maxX-minX)*(maxY-minY);
+        mapCam.setViewOffset(W,H,-dx,-dy,W,H);
+      }
+      for(const q of pts){mv.copy(q).project(mapCam);if(mv.z>1||mv.x<X0||mv.x>X1||mv.y>Yt||mv.y<Yb||cardHits((mv.x+1)*W/2,(1-mv.y)*H/2,6,6))return false;}
+      for(let i=0;i<tags.length;i++){mv.copy(tags[i]).project(mapCam);const tx=(tagDims[i][0]+8)/W;
+        if(mv.z>1||mv.x<X0+tx||mv.x>X1-tx||mv.y>Ytt||mv.y<Yb||cardHits((mv.x+1)*W/2,(1-mv.y)*H/2-tagDims[i][1]/2,tagDims[i][0]/2,tagDims[i][1]/2))return false;}
+      return true;
+    };
     // The fit is off-centre when the safe box is (card on the left): shift the look-at point after the search.
     // For each yaw, the shortest fitting distance and how far apart the closest pair of islands sits on screen (px).
     // End-on views fit closest but stack the islands; side-on views spread them but shrink them.
     const cand = [], ctr = isles.map(g => g.position.clone().setY(g.position.y + .2));
     const yLo = tall ? -3.1 : -1.5, yHi = tall ? 3.11 : 1.51, yStep = tall ? .15 : .1;
-    for (let yo = yLo; yo <= yHi; yo += yStep) { const yw = .25 + yo; let lo = 2, hi = 200; if (!fits(yw, hi)) continue;
+    for (let yo = yLo; yo <= yHi; yo += yStep) { const yw = .25 + yo; let lo = 2, hi = ARCHIPELAGO?270:200; if (!fits(yw, hi)) continue;
       for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (fits(yw, m)) hi = m; else lo = m; }
       fits(yw, hi); const P = ctr.map(q => mv.copy(q).project(mapCam).clone()); let sep = 1e9;
       for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) sep = Math.min(sep, Math.hypot((P[i].x - P[j].x) * W / 2, (P[i].y - P[j].y) * H / 2));
@@ -1036,16 +1165,21 @@ export async function init(root) {
       let clash = false; for (let i = 0; i < T.length && !clash; i++) for (let j = i + 1; j < T.length; j++) if (T[i][0] < T[j][1] && T[j][0] < T[i][1] && T[i][2] < T[j][3] && T[j][2] < T[i][3]) { clash = true; break; }
       // Every name tag whole on screen and below the top bar (Cell B, Dec 22: phone map labels fit).
       const out = T.some(([l, r, t, b]) => l < 4 || r > W - 4 || t < top || b > bot);
-      cand.push({ d: hi, yo, yw, sep, clash, out }); }
+      cand.push({ d: hi, yo, yw, sep, clash, out, area:lastArea }); }
     // Rule: stay inside the sky dome and clear of the fog (distance under 80), with no two name tags overlapping; among those, islands at least 44 px apart
     // (centre to centre), take the closest view. With none that far apart, the widest spread.
-    const ok0 = cand.filter(c => c.d < 80), ok2 = ok0.filter(c => !c.clash && !c.out), ok1 = ok2.length ? ok2 : ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
-    if (far.length) { for (const c of far) if (!best || c.d < best.d - .05 || (Math.abs(c.d - best.d) <= .05 && Math.abs(c.yo) < Math.abs(best.yo))) best = c; }
+    const ok0 = cand.filter(c => c.d < (ARCHIPELAGO?220:80)), ok2 = ok0.filter(c => !c.clash && !c.out), ok1 = ok2.length ? ok2 : ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
+    if (far.length) {
+      if(ARCHIPELAGO){const D=Math.min(...far.map(c=>c.d));for(const c of far.filter(c=>c.d<=D*1.14)){if(!best||c.area>best.area+8||(Math.abs(c.area-best.area)<=8&&c.d<best.d))best=c;}}
+      else for(const c of far)if(!best||c.d<best.d-.05||(Math.abs(c.d-best.d)<=.05&&Math.abs(c.yo)<Math.abs(best.yo)))best=c;
+    }
     else for (const c of pool) if (!best || c.sep > best.sep) best = c;
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapcands = cand.map(c => `${c.yw.toFixed(2)}:${c.d.toFixed(0)}:${c.sep.toFixed(0)}${c.clash ? 'x' : ''}${c.out ? 'o' : ''}`).join(" ");
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px${best.out ? ' tags-off-screen' : ''}` : 'none';
     { const m = /[?&]debug\b/.test(location.search) && location.search.match(/[?&]mapyaw=(-?[\d.]+)/); if (m) { const c = cand.reduce((a, c) => !a || Math.abs(c.yw - +m[1]) < Math.abs(a.yw - +m[1]) ? c : a, null); if (c) best = c; } } // debug: test one yaw
-    if (best) { distTo = best.d * 1.03; yawTo = best.yw; yawOff = 0; pitch = mapPitch; }
+    if(best){distTo=best.d*1.04;yawTo=best.yw;yawOff=0;pitch=mapPitch;
+      if(ARCHIPELAGO){fits(best.yw,distTo);camera.setViewOffset(W,H,-lastShift[0],-lastShift[1],W,H);}
+    }
   }
 
   // The ring pickup is a 2 to 3 s beat (camera lean, toast, screen turns red,
@@ -1106,9 +1240,13 @@ export async function init(root) {
       const framed=oakArrivalFraming&&oakArrive&&fly>=1;
       if(framed){let a=-.77-camYaw;a=Math.atan2(Math.sin(a),Math.cos(a));camYaw+=a*Math.min(1,reduce.matches?1:dt*6);camSwing=null;}
       const inRoom = inOak || inShed;
-      const baseD = inShed ? 2.55 : inOak ? 3.0 : (innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?10.7:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?12.0:7.4) : 6.2));
+      const expandedView=ARCHIPELAGO&&cur>=0&&!!ISLANDS[cur]._slice;
+      const atPerch=expandedView&&Math.hypot(owl.position.x-isles[cur].position.x-isles[cur].userData.perch.x,owl.position.z-isles[cur].position.z-isles[cur].userData.perch.z)<1.0;
+      const inOuterData=expandedView&&dataView&&Math.hypot(owl.position.x-isles[cur].position.x,owl.position.z-isles[cur].position.z)>3.7;
+      const nearStation=expandedView&&ex.list.some(e=>e.group.userData.i===cur&&Math.hypot(owl.position.x-e.world.x,owl.position.z-e.world.z)<.72);
+      const baseD = inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?10.7:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?12.0:7.4) : 6.2));
       const d = baseD * (1 + arrEase * .46) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = inShed ? .38 : inOak ? .45 : dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.7:.94) : .45;
+      const eyeY = inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.7:.94) : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1123,12 +1261,12 @@ export async function init(root) {
       if (camSwing !== null) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow) camSwing = null; }
       camLift += (((camBlocked && !framed) ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
       if (!inRoom) fadeCanopies(dt);
-      const P = inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22);
+      const P = inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
       if (!inRoom) camClip(camGoal, d, dt);
       const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed){camAt.x+=(isles[cur].position.x-owl.position.x)*.17;camAt.z+=(isles[cur].position.z-owl.position.z)*.17;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed){at.x+=(isles[cur].position.x-owl.position.x)*.17;at.z+=(isles[cur].position.z-owl.position.z)*.17;}camAt.lerp(at, k); }
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}camAt.lerp(at, k); }
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
       keepCamOut();
@@ -1238,6 +1376,18 @@ export async function init(root) {
     setSub(aiIdx, /^(AiAgentDrone|AiSwarmScout|AiMotes|AiFactoryScreen|AiLearningScreen|AiLighthouseScreen|AiQuackScreen|AiQuackGlow|AiCoreHalo|AiLighthouseHalo|CredBoardCert\d|PosCorner(Screen|ReaderScreen)|EsportsCorner.*Screen|CityFloorRing|CityFloorRingOuter)/);
     setSub(aboutIdx, /^(CredBoardCert\d|PosCorner(Led\d|Screen|ReaderScreen)|EsportsCorner.*Screen|ZooGate(Globe.*Halo|Spinner)|PostboxFlag|NestBox|PathStones)/);
     if(OAK_SLICE)setSub(oakIdx,/^(OakWayfindingPlaque|OakTrailStones|OakTrailFurnitureGlow|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/);
+    if(ARCHIPELAGO)for(const g of isles){
+      const d=g.userData.def;if(!d._slice)continue;
+      const near=mode==='walk'&&cur===g.userData.i;
+      g.traverse(o=>{
+        // The authored far proxy must actually become visible, not merely
+        // change camera layers. Some modules initialize it hidden.
+        if(SLICE_FAR.test(o.name))o.visible=!near;
+        if(!o.isMesh&&!o.isPoints&&!o.isSprite)return;
+        if(prefixed(o,SLICE_DETAILS,g)||/^ArchipelagoDetail/.test(o.name))o.layers.set(near?0:31);
+        else if(prefixed(o,SLICE_FAR,g))o.layers.set(near?31:0);
+      });
+    }
     setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|RokuTvScreen|RokuGlow|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static)|ShedInteriorStatic|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|WorkshopShedRoofJoinery|WorkshopWindowMullion|ShedDoorPlanks)/);
   }
   function cloneMatKeep(m) {
@@ -1370,9 +1520,9 @@ export async function init(root) {
   function go(i) {
     if (i === cur) return;
     oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;
-    const prev = cur; cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
+    const prev = cur; toast.classList.remove('on');cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
-    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=-.77;camSwing=null;} }
+    if (prev < 0 || reduce.matches) { owl.position.copy(toP); fly = 1; if(ARCHIPELAGO&&ISLANDS[i]._slice&&!pendingEx){camYaw=ISLANDS[i]._slice.arrivalYaw??sliceYaw[ISLANDS[i].id]??0;camSwing=null;}else if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=-.77;camSwing=null;} }
     else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .02; anim.crouch(); launchT = -1; audio.playTravel(); }
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
@@ -1863,11 +2013,19 @@ export async function init(root) {
   function draw(dt) {
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
     mapDetail(mode === 'map' && dist > distTo * .6); // map view: drop sub-pixel detail once the camera is out
-    { const m = mode === 'map'; scene.fog.near = m ? Math.max(26, dist - 8) : 26; scene.fog.far = m ? Math.max(70, dist + 40) : 70; } // map sits further out: keep its islands out of the fog
+    { const m = mode === 'map'; scene.fog.near = m ? (ARCHIPELAGO?dist+65:Math.max(26, dist-8)) : 26; scene.fog.far = m ? (ARCHIPELAGO?dist+120:Math.max(70,dist+40)) : 70; } // map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     const oakGrade=OAK_SLICE&&mode==='walk'&&cur===oakIdx?1:0;
     oakSky.value+=(oakGrade-oakSky.value)*((reduce.matches||/[?&]stepped\b/.test(location.search))?1:1-Math.pow(.009,dt||1));
-    scene.fog.color.copy(DUSK).lerp(OAK_FOG,oakSky.value);if(mode==='walk'){scene.fog.near=26-10*oakSky.value;scene.fog.far=70-32*oakSky.value;}
+    if(ARCHIPELAGO){
+      const id=mode==='walk'&&cur>=0?ISLANDS[cur].id:'map',k=(reduce.matches||/[?&]stepped\b/.test(location.search))?1:1-Math.pow(.009,dt||1);
+      tintTarget.set(SKY_TINTS[id]||'#556c8c');archTint.value.lerp(tintTarget,k);
+      scene.fog.color.set(ATMO_FOG[id]||'#657691').lerp(OAK_FOG,oakSky.value);
+      if(mode==='walk'){scene.fog.near=20-4*oakSky.value;scene.fog.far=48-10*oakSky.value;}
+      // Active content islands and bridges are the map's hero. Keep clouds low
+      // and behind the walk; nothing should occlude the selected route.
+      for(const c of clouds)c.visible=mode==='walk'&&(c.position.y < -4 || (cur>=0&&c.position.distanceTo(isles[cur].position)>12));
+    }else{scene.fog.color.copy(DUSK).lerp(OAK_FOG,oakSky.value);if(mode==='walk'){scene.fog.near=26-10*oakSky.value;scene.fog.far=70-32*oakSky.value;}}
     if(OAK_SLICE&&islets[4])islets[4].visible=!(oakGrade&&oakArrivalFraming&&camera.position.distanceTo(islets[4].position)<6);
     if (reduce.matches) { syncStatic(); ex.update(.016, 0, owl.position, mode === 'walk' ? cur : -1, mode === 'walk' && fly >= 1 && !airborne); }
     // Focus desktop shadow frustum tightly on the active island (and update only on island switch or every 3rd moving frame).
@@ -1897,7 +2055,7 @@ export async function init(root) {
         if (lbl._op !== 0) { lbl._op = 0; lbl.style.opacity = '0'; }
         return;
       }
-      v.copy(g.position); v.y += (ISLANDS[i].id === 'oak' ? (OAK_SLICE?7.15:4.6) : ISLANDS[i].id === 'data' ? 3 : 2.4); v.project(camera);
+      v.copy(g.position); v.y += mapAnchor(ISLANDS[i]); v.project(camera);
       const show = v.z < 1;
       const op = show ? (i === hover ? 1 : .85) : 0;
       if (lbl._op !== op) { lbl._op = op; lbl.style.opacity = String(op); }
@@ -1961,7 +2119,7 @@ export async function init(root) {
       catIsle.getWorldPosition(catV); const near = (owl.position.x - catV.x) ** 2 + (owl.position.z - catV.z) ** 2 < .45 ** 2; // it stops for the owl rather than walk through it (QA-42)
       const cu = catIsle.userData, walking = Math.sin(t * .2) > -.3 && !near; if (cu.a === undefined) { cu.a = t * .35; cu.w = 0; cu.ph = 0; cu.tailPh = 0; if (cu.tail) cu.tail0 = cu.tail.rotation.clone(); }
       cu.w += ((walking ? 1 : 0) - cu.w) * Math.min(1, dt * 4); cu.a += dt * .35 * cu.w; cu.ph += dt * 7.5 * cu.w; cu.tailPh += dt * (2.2 + 2.4 * cu.w); // eases into and out of the walk with integrated phases (no FM tail whip or cusp)
-      const a = cu.a, cx = LAYOUT2 ? .4 : .05, cz = LAYOUT2 ? 1.2 : .25, cr = LAYOUT2 ? .42 : .6;
+      const a=cu.a, [cx,cz,cr]=ws.catOrbit||[LAYOUT2?.4:.05,LAYOUT2?1.2:.25,LAYOUT2?.42:.6];
       const catBob = (.5 - .5 * Math.cos(cu.ph * 2)) * .016 * cu.w;
       catIsle.position.set(cx + Math.cos(a) * cr, catBob, cz + Math.sin(a) * cr);
       catIsle.rotation.set(Math.cos(cu.ph * 2) * .018 * cu.w, -a, Math.sin(cu.ph) * .045 * cu.w);
@@ -2005,12 +2163,13 @@ export async function init(root) {
       // Tall phone screens: on landing, turn the view so the island's projects
       // are centred in front of the owl (QA-37; Logan couldn't find the owl or
       // the content on his phone). Wider screens keep the flight's heading.
-      if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
+      if (fly >= 1 && !pendingEx && ARCHIPELAGO&&cur>=0&&ISLANDS[cur]._slice){if(!keys.size&&!dragNow)camSwing=ISLANDS[cur]._slice.arrivalYaw??sliceYaw[ISLANDS[cur].id]??0;}
+      else if (fly >= 1 && !pendingEx && camera.aspect < .8 && cur >= 0) { const L = ex.list.filter(x => x.group.userData.i === cur); if (L.length) { let cx = 0, cz = 0; for (const x of L) { cx += x.world.x; cz += x.world.z; } cx /= L.length; cz /= L.length;
         if (Math.hypot(owl.position.x - cx, owl.position.z - cz) > .4) camSwing = Math.atan2(owl.position.x - cx, owl.position.z - cz); } }
       if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'about') careerArrival();
       if (fly >= 1 && !pendingEx && OAK_SLICE && cur >= 0 && ISLANDS[cur].id === 'oak' && !keys.size && !dragNow) {camSwing=-.77;toastSay('Elderwood · follow the lantern trail');}
-      if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'ai') {wakeSignalLoom(t,reduce.matches);if(!keys.size&&!dragNow)camSwing = -Math.PI*.52;}
-      if (fly >= 1 && pendingEx) { route = [...oakRoute(pendingEx), ...(pendingEx.isle === 'about' ? careerRoute(pendingEx) : aroundRoute(pendingEx)), pendingEx.world.clone()]; target = route.shift(); }
+      if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'ai') {wakeSignalLoom(t,reduce.matches);if(!keys.size&&!dragNow)camSwing = ARCHIPELAGO?(ISLANDS[cur]._slice?.arrivalYaw??sliceYaw.ai):-Math.PI*.52;}
+      if (fly >= 1 && pendingEx) assignProjectRoute(pendingEx);
     } else if (mode === 'walk') {
       walk(dt, t);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45 };
@@ -2021,12 +2180,32 @@ export async function init(root) {
       aState = { onGround: true };
     }
     for (let i = bursts.length - 1; i >= 0; i--) if (!bursts[i](dt)) bursts.splice(i, 1);
-    // Arrived at (or stuck on the way to) a project you tapped: open it.
+    // A tapped project opens only after arrival in the enlarged review. A
+    // blocked walk replans twice; failing that the visitor remains in control.
     if (!pendingEx && !target && route.length && fly >= 1 && mode === 'walk' && !airborne) target = route.shift();
     if (pendingEx && fly >= 1 && mode === 'walk' && !airborne) {
-      const d = Math.hypot(pendingEx.world.x - owl.position.x, pendingEx.world.z - owl.position.z);
-      if (!target && route.length) target = route.shift();
-      else if (d < .12 || !target || (d < .45 && catAt.i === cur && Math.hypot(pendingEx.world.x - catAt.x, pendingEx.world.z - catAt.z) < .32)) { const e = pendingEx; /* the cat can stop on a ring (it pauses for the owl): next to it counts as there */ route = []; pendingEx = null; target = null; if(OAK_SLICE&&e.isle==='oak'&&d<.12&&!keys.size&&!dragNow)camSwing=({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??null); emit('walk-end', { id: e.id, how: d < .12 ? 'arrived' : 'stuck', d: +d.toFixed(2) }); ex.open(e, d < .12 ? {} : { stuck: true, from: owl.position }); } // stuck on the way: the tap still opens it
+      const d=Math.hypot(pendingEx.world.x-owl.position.x,pendingEx.world.z-owl.position.z);
+      const catNear=d<.45&&catAt.i===cur&&Math.hypot(pendingEx.world.x-catAt.x,pendingEx.world.z-catAt.z)<.32;
+      if(d<.12||catNear||(!ARCHIPELAGO&&!target&&!route.length)){
+        const e=pendingEx;route=[];pendingEx=null;target=null;
+        if(OAK_SLICE&&e.isle==='oak'&&d<.12&&!keys.size&&!dragNow)camSwing=({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??null);
+        else if(ARCHIPELAGO&&ISLANDS[cur]._slice&&!dragNow){
+          const i=cur;let nearest=null,dd=Infinity;for(const c of colliders[i]){const rr=Math.hypot(e.at[0]-c[0],e.at[1]-c[1])-c[2];if(rr<dd){dd=rr;nearest=c;}}
+          const station=ISLANDS[cur]._slice.stations?.find(s=>s.id===e.id),view=ISLANDS[cur]._slice.views?.[e.id];if(Number.isFinite(view))camSwing=view;else if(station?.pos)camSwing=Math.atan2(e.at[0]-station.pos[0],e.at[1]-station.pos[1]);else if(nearest&&dd<1.6)camSwing=Math.atan2(e.at[0]-nearest[0],e.at[1]-nearest[1]);
+        }
+        const ok=d<.12||catNear;emit('walk-end',{id:e.id,how:ok?'arrived':'stuck',d:+d.toFixed(2)});ex.open(e,ok?{}:{stuck:true,from:owl.position});
+      }else{
+        if(!target&&route.length){target=route.shift();routePoint=null;}
+        if(ARCHIPELAGO){
+          if(target){const td=Math.hypot(target.x-owl.position.x,target.z-owl.position.z);
+            if(routePoint!==target||td<routeDistance-.035){routePoint=target;routeDistance=td;routeProgressT=0;}else routeProgressT+=dt;
+          }
+          if((!target&&!route.length)||routeProgressT>2.5){
+            if(routeRetries++<2){assignProjectRoute(pendingEx);}
+            else {const e=pendingEx;pendingEx=null;target=null;route=[];emit('walk-end',{id:e.id,how:'blocked',d:+d.toFixed(2)});toastSay('The route is blocked. Choose a clear spot and try again.');}
+          }
+        }
+      }
     }
     if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(t);
     ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
@@ -2057,14 +2236,16 @@ export async function init(root) {
     await Promise.all(owners.map(async ([id, g, r]) => {
       // ?layout=v2: every content island's map baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp, studio/techart-qa-r5 9ae98c1).
       // Falls back to the plain map if the v2 file isn't there yet, so v2 never loses its bake.
-      const v2 = LAYOUT2 && id in V2_BAKE_R, oakBake = OAK_SLICE && id==='oak'; let tex, isV2 = false;
-      try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${oakBake ? '-elderwood' : v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (oakBake || !v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
+      const v2 = LAYOUT2 && id in V2_BAKE_R, oakBake = OAK_SLICE && id==='oak', expanded=ARCHIPELAGO&&!!g.userData.slice; let tex, isV2 = false;
+      const spatial = expanded ? buildArchipelagoLight(g.userData.def,g.userData.def._paths,colliders[g.userData.i]) : null;
+      if(expanded)tex=spatial.texture;else try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${oakBake ? '-elderwood' : v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (oakBake || !v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
-      const R = oakBake ? OAK_BAKE_R : isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
+      const R = expanded?spatial.radius:oakBake ? OAK_BAKE_R : isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
       g.traverse(o => {
         if (!o.isMesh || !o.userData.ground) return;
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
-        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
+        const local = expanded?g.matrixWorld.clone().invert().multiply(o.matrixWorld):o.matrix;
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(local); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
         o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors, ...(!o.material.map && !o.material.vertexColors && o.material.color ? { color: o.material.color } : {}) }); // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
@@ -2103,7 +2284,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
+  if (DEBUG_MODE) window.__world = { THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d._slice?.perch,shape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
@@ -2161,9 +2342,9 @@ export async function init(root) {
     // during the first visible visit. Bound waiting so a failed asset cannot trap visitors.
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await Promise.race([bakedReady, delay(2200)]);
-    if(OAK_SLICE){ // These small, shared canvas maps should not first upload mid-flight.
-      const maps=new Set();isles[oakIdx]?.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const k of ['map','bumpMap','lightMap'])if(m?.[k]?.isTexture)maps.add(m[k]);});
-      for(const map of maps){try{renderer.initTexture(map);}catch(_){}}
+    if(OAK_SLICE||ARCHIPELAGO){ // These small, shared canvas maps should not first upload mid-flight.
+      const maps=new Set();(ARCHIPELAGO?isles:[isles[oakIdx]]).forEach(isle=>isle?.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const k of ['map','bumpMap','lightMap'])if(m?.[k]?.isTexture)maps.add(m[k]);}));
+      let n=0;for(const map of maps){if(!map.isCanvasTexture)continue;try{renderer.initTexture(map);}catch(_){} if(++n%8===0)await breathe();}
     }
     if (fx) fx.prepare();
     await breathe();
