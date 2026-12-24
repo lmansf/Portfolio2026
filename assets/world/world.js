@@ -1265,12 +1265,21 @@ export async function init(root) {
       if(framed){let a=-.53-camYaw;a=Math.atan2(Math.sin(a),Math.cos(a));camYaw+=a*Math.min(1,reduce.matches?1:dt*6);camSwing=null;}
       const inRoom = inOak || inShed;
       const expandedView=ARCHIPELAGO&&cur>=0&&!!ISLANDS[cur]._slice;
-      const atPerch=expandedView&&Math.hypot(owl.position.x-isles[cur].position.x-isles[cur].userData.perch.x,owl.position.z-isles[cur].position.z-isles[cur].userData.perch.z)<1.0;
+      const perchDistance=expandedView?Math.hypot(owl.position.x-isles[cur].position.x-isles[cur].userData.perch.x,owl.position.z-isles[cur].position.z-isles[cur].userData.perch.z):Infinity;
+      const atPerch=expandedView&&perchDistance<1.0;
+      const gentleApproach=expandedView&&cur===aboutIdx&&fly<1&&!reduce.matches&&!pendingEx&&!dragNow&&!keys.size;
+      // The old binary perch flag changed zoom, pitch and look-ahead at once.
+      // Only during the last direct auto approach ease to the identical final
+      // perch framing; manual steering and all other camera branches stay put.
+      const perchMix=gentleApproach?1-THREE.MathUtils.smoothstep(perchDistance,.45,1.65):(atPerch?1:0);
       const inOuterData=expandedView&&dataView&&Math.hypot(owl.position.x-isles[cur].position.x,owl.position.z-isles[cur].position.z)>3.7;
       const nearStation=expandedView&&ex.list.some(e=>e.group.userData.i===cur&&Math.hypot(owl.position.x-e.world.x,owl.position.z-e.world.z)<.72);
-      const baseD = inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2));
+      const perchD=innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0);
+      const travelD=nearStation?5.4:inOuterData?5.9:innerWidth<760?(dataView?8.1:aiView?6.6:oakView?(oakArrive?8.9:7.5):7):(dataView?8.15:oakView?(oakArrive?10.2:7.4):6.2);
+      const baseD = inShed ? 2.55 : inOak ? 3.0 : THREE.MathUtils.lerp(travelD,perchD,perchMix);
       const d = baseD * (1 + arrEase * .46) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
+      const travelEye=nearStation?.72:inOuterData?.72:dataView?1.04:aiView?.80:oakView?(oakArrive?2.3:.94):.45;
+      const eyeY = inShed ? .38 : inOak ? .45 : THREE.MathUtils.lerp(travelEye,dataView?1.6:1.1,perchMix);
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1285,12 +1294,12 @@ export async function init(root) {
       if (camSwing !== null) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow) camSwing = null; }
       camLift += (((camBlocked && !framed) ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
       if (!inRoom) fadeCanopies(dt);
-      const P = inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
+      const P = inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + .10*perchMix);
       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
       if (!inRoom) camClip(camGoal, d, dt);
-      const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);} } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}camAt.lerp(at, k); }
+      const snap = snapCam > 0,centerPull=perchMix>0?.22*perchMix:framed?.17:0;
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(centerPull){camAt.x+=(isles[cur].position.x-owl.position.x)*centerPull;camAt.z+=(isles[cur].position.z-owl.position.z)*centerPull;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(centerPull){at.x+=(isles[cur].position.x-owl.position.x)*centerPull;at.z+=(isles[cur].position.z-owl.position.z)*centerPull;}camAt.lerp(at, k); }
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
       keepCamOut();
@@ -2251,7 +2260,12 @@ export async function init(root) {
     if (wasCourseAir) courseFrom.copy(owl.position);
     if (fly < 1) {
       const waiting = flyWait > 0;
-      if (waiting) flyWait -= dt; else fly = Math.min(1, fly + dt / flyDur);
+      if (waiting) flyWait -= dt;
+      else {
+        const gentle=ARCHIPELAGO&&cur===aboutIdx&&!reduce.matches&&!pendingEx&&!dragNow&&!keys.size&&mode==='walk';
+        const approach=gentle?.32*THREE.MathUtils.smoothstep(fly,.55,.78)*(1-THREE.MathUtils.smoothstep(fly,.96,1)):0;
+        fly = Math.min(1, fly + dt / flyDur * (1-approach));
+      }
       const e = fly < .5 ? 2 * fly * fly : 1 - Math.pow(-2 * fly + 2, 2) / 2, a = 1 - e;
       owl.position.set(a * a * fromP.x + 2 * a * e * ctrlP.x + e * e * toP.x, a * a * fromP.y + 2 * a * e * ctrlP.y + e * e * toP.y, a * a * fromP.z + 2 * a * e * ctrlP.z + e * e * toP.z);
       const e2 = Math.min(1, e + .02), a2 = 1 - e2;
