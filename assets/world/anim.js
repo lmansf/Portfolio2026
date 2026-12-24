@@ -81,7 +81,7 @@ function attachBarnShin(foot){
   for(let i=0;i<count;i++){
    const at=(start+i)*size,t=order[i][0]/SHIN_R;
    if(name==='uv'){arr[at]=.75;arr[at+1]=.25;}
-   else if(name==='color'){const c=new THREE.Color('#a89279').lerp(new THREE.Color('#ebd8b8'),Math.min(1,t*1.9));c.toArray(arr,at);}
+   else if(name==='color'){const c=new THREE.Color('#a18c73').lerp(new THREE.Color('#d5c3a5'),Math.min(1,t*1.9));c.toArray(arr,at);}
   }
   const attr=new THREE.BufferAttribute(arr,size,old.normalized);
   if(name==='position'||name==='normal')attr.setUsage(THREE.DynamicDrawUsage);
@@ -125,7 +125,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
 
-  function poseLids(closed) { for (const l of lids) l.rotation.x = u.barnOwl ? -1.60 + Math.min(1,closed*1.20) * 3.20 : -1.5 + closed * 1.85; }
+  function poseLids(closed) { for (const l of lids) { l.rotation.x = u.barnOwl ? -1.60 + Math.min(1,closed*1.20) * 3.20 : -1.5 + closed * 1.85; if(u.barnOwl&&l.userData.glints)l.userData.glints.visible=closed<.78; } }
 
   // s: { onGround, flapping, descending, heightAboveGround, arc (0..1 or -1), dt, t }
   let lookT = 0;
