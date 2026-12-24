@@ -53,17 +53,20 @@ const safe=(a,b)=>{
   return true;
 };
 function linkEntrance(a){
- const r=R*shape(a)*.93,ent=[Math.cos(a)*r,Math.sin(a)*r];
+ const radius=R*shape(a),r=radius*.93,ent=[Math.cos(a)*r,Math.sin(a)*r];
+ // Stay aligned with the bridge until the centre of the lane reaches solid
+ // ground. Turning at the outer .93 shoulder leaves the walk off the deck.
+ const nr=radius*.865,neck=[Math.cos(a)*nr,Math.sin(a)*nr];
  let best=null,len=Infinity;
- for(const b of civicNodes){if(safe(ent,b)){const L=norm(ent[0]-b[0],ent[1]-b[1]);if(L<len){best=[ent,b];len=L}}}
+ for(const b of civicNodes){if(safe(neck,b)){const L=norm(neck[0]-b[0],neck[1]-b[1]);if(L<len){best=[ent,neck,b];len=L}}}
  for(const delta of [-.26,.26,-.43,.43,-.58,.58,-.78,.78]){
   const k=a+delta,rr=R*shape(k)*.83,v=[Math.cos(k)*rr,Math.sin(k)*rr];
-  if(!safe(ent,v)) continue;
+  if(!safe(neck,v)) continue;
   for(const b of civicNodes)if(safe(v,b)){
-   const L=norm(ent[0]-v[0],ent[1]-v[1])+norm(v[0]-b[0],v[1]-b[1]);if(L<len){best=[ent,v,b];len=L}
+   const L=norm(neck[0]-v[0],neck[1]-v[1])+norm(v[0]-b[0],v[1]-b[1]);if(L<len){best=[ent,neck,v,b];len=L}
   }
  }
- return best||[ent,[...civicNodes].sort((b,c)=>norm(ent[0]-b[0],ent[1]-b[1])-norm(ent[0]-c[0],ent[1]-c[1]))[0]];
+ return best||[ent,neck,[...civicNodes].sort((b,c)=>norm(neck[0]-b[0],neck[1]-b[1])-norm(neck[0]-c[0],neck[1]-c[1]))[0]];
 }
 function streetSpecs(angles=[]){return [...streets,...angles.map(a=>({kind:'bridge',line:linkEntrance(a)}))]}
 function paths(angles=[]){return streetSpecs(angles).map(s=>s.line)}

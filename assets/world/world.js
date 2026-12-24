@@ -622,6 +622,9 @@ export async function init(root) {
       // Larger land should not balloon the old rim-decoration instance count.
       // The authored architecture/landscaping reads at map distance instead.
       base.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots|OuterGrass)$/.test(m.name)){
+        // The two garden islands have authored vegetation. Their old crossed
+        // card outer lawn also showed cyan X artifacts in their arrival views.
+        if(m.name==='OuterGrass'&&m.isInstancedMesh&&(def.id==='workshop'||def.id==='about')){m.count=0;m.name='ArchipelagoDetailOuterGrass';return;}
         if(m.isInstancedMesh){const nn=Math.min(m.count,Math.ceil(def.r*18)),old=m.count,mat=new THREE.Matrix4(),color=new THREE.Color();
           for(let j=0;j<nn;j++){const at=Math.floor(j*old/nn);m.getMatrixAt(at,mat);m.setMatrixAt(j,mat);
             if(m.instanceColor){m.getColorAt(at,color);m.setColorAt(j,color);}}m.count=nn;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}

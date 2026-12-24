@@ -312,7 +312,7 @@ function plaqueAtlas(dress){
  // One texture & draw call for five wayfinding plaques, high enough resolution
  // for a phone approach; no HTML overlays or live text layout in the renderer.
  const c=document.createElement('canvas');c.width=768;c.height=1024;const ctx=c.getContext('2d');ctx.clearRect(0,0,768,1024);
- const rows=[...STATIONS,{title:'ROSESTONE TERRACE',sub:'A CAREER IN FIVE STOPS',pos:[5.48,1.46],yaw:-1.15}];
+ const rows=[...STATIONS,{title:'ROSESTONE TERRACE',sub:'A CAREER IN FIVE STOPS',pos:[5.48,1.46],yaw:1.9915926536}];
  const H=160,planes=[];
  rows.forEach((s,i)=>{const Y=i*H;ctx.fillStyle='#304545';ctx.fillRect(0,Y,768,150);ctx.strokeStyle='#b89560';ctx.lineWidth=5;ctx.strokeRect(9,Y+9,750,130);ctx.textAlign='center';ctx.fillStyle='#f3e6cb';ctx.font='700 43px Georgia,serif';ctx.fillText(s.title,384,Y+63);ctx.fillStyle='#d5dbbf';ctx.font='600 26px system-ui,sans-serif';ctx.fillText(s.sub,384,Y+110);
  const tr=s.id?localTransform(s):{pos:[s.pos[0],0,s.pos[1]],yaw:s.yaw};
@@ -385,7 +385,7 @@ function build(dress,angles=[]){
  // Open arrival terrace. Side columns leave a 1.25-unit-wide passage in the path.
  for(let sign of [-1,1]){pillar(B,D,sign*.89,.02,1.0,arrivalT,'iron');lamp(B,D,G,sign*1.13,-.25,arrivalT,.7);}
  // The title sits on a side-mounted low frame, never above the player path.
- const signT={pos:[5.48,0,1.46],yaw:-1.15};D.box(1.49,.35,.07,'charcoal',0,.45,-.025,0,0,0,signT);
+ const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'charcoal',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
  pave(F,D,angles);garden(B,D,G,F,dress,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
