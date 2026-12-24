@@ -50,6 +50,25 @@
 @media(max-width:520px){.crew-header{padding:0 2px 10px}.crew-index{display:none}.crew-kicker{font-size:9px;letter-spacing:.17em}.crew-strip{padding:10px 2px;gap:6px}.crew-strip li{font-size:11px}.crew-strip small{display:none}.crew-foot{margin:10px 2px 0;grid-template-columns:1fr}.crew .tw-loading__alt{grid-column:1;grid-row:auto;justify-self:start;padding:0;min-height:44px}.crew.slow .tw-loading__alt{padding:0 10px}.crew-scene{border-radius:12px}}
 @media(max-height:660px) and (min-width:521px){.crew .tw-loading__card{max-width:min(960px,calc(215svh - 320px))}}
 @media(max-height:480px) and (min-width:521px){.tw-loading.crew{padding:8px 16px}.crew .tw-loading__card{max-width:min(580px,calc(215svh - 210px))}.crew-header{padding:0 2px 6px}.crew-kicker,.crew-strip{display:none}.crew-title{font-size:21px}.crew-index{padding:2px 0;font-size:9px}.crew-scene{border-radius:10px}.crew-foot{margin:6px 2px 0;gap:4px 12px}.crew .tw-loading__alt{min-height:36px}}
+/* Desktop gets a cinematic viewport rather than the old 960px postage stamp;
+   retain a strict height budget for browser chrome and the accessible controls. */
+@media(min-width:761px) and (min-height:481px) and (max-height:660px) and (pointer:fine){.crew .tw-loading__card{max-width:min(960px,calc(218svh - 490px))}}
+@media(min-width:761px) and (min-height:661px) and (pointer:fine){.crew .tw-loading__card{max-width:min(1360px,calc(100vw - 60px),calc(218svh - 358px))}}
+/* Static desktop viewfinder text stays crisp at any zoom and out of the
+   per-frame canvas raster path. The phone keeps its original painted overlay. */
+.crew-scene__chrome{display:none}
+@media(min-width:521px) and (pointer:fine){
+ .crew-scene:after{display:none}
+ .crew-scene__chrome{display:block;position:absolute;inset:0;pointer-events:none;contain:layout paint;color:#b6d5de;font:600 clamp(9px,1vw,14px)/1 system-ui,sans-serif;letter-spacing:.015em}
+ .crew-scene__chrome b{position:absolute;top:5.7%;font-weight:600;opacity:.82}
+ .crew-scene__chrome b:first-child{left:2.7%}
+ .crew-scene__chrome b:nth-child(2){right:2.7%}
+ .crew-scene__chrome i{position:absolute;width:2.3%;height:5.5%;border-color:#9bd5deaa;border-style:solid;border-width:0}
+ .crew-scene__chrome i:nth-of-type(1){top:3.2%;left:1.45%;border-top-width:2px;border-left-width:2px}
+ .crew-scene__chrome i:nth-of-type(2){top:3.2%;right:1.45%;border-top-width:2px;border-right-width:2px}
+ .crew-scene__chrome i:nth-of-type(3){bottom:3.2%;left:1.45%;border-bottom-width:2px;border-left-width:2px}
+ .crew-scene__chrome i:nth-of-type(4){bottom:3.2%;right:1.45%;border-bottom-width:2px;border-right-width:2px}
+}
 .crew.crew-lite .crew-scene{display:none}.crew.crew-lite .tw-loading__card{max-width:420px}
 @media(prefers-reduced-motion:reduce){.crew{transition:none!important}}
     </style>
@@ -79,6 +98,7 @@
         </header>
         <div class="crew-scene">
           <canvas id="crew-canvas" width="960" height="440" aria-hidden="true"></canvas>
+          <div class="crew-scene__chrome" aria-hidden="true"><b>SKY ISLANDS · LIVE 3D BLUEPRINT</b><b>FIG 01 / 5 ISLANDS</b><i></i><i></i><i></i><i></i></div>
         </div>
         <ul class="crew-strip" aria-label="The collaborating studios">
           <li style="--crew-dot:#99d9cc"><i aria-hidden="true"></i> Wren <small>OpenAI</small></li>
@@ -138,21 +158,26 @@
         window.__twLoaderOpaque = !(isDebug || reduced);
 
         // The same renderer serves the worker and the main-thread fallback. It never reads the load meter.
-        function createCrewPainter(canvas, isPhone, DPR, makeCanvas, loadImage) {
+        function createCrewPainter(canvas, isPhone, DPR, makeCanvas, loadImage, fastDesktop = false) {
         const W = isPhone ? 440 : 960;
         const H = isPhone ? 480 : 440;
-        const BASE_SCALE = isPhone ? 0.56 : 0.72;
+        const BASE_SCALE = isPhone ? 0.56 : fastDesktop ? 0.81 : 0.72;
 
         canvas.width = Math.round(W * DPR);
         canvas.height = Math.round(H * DPR);
         const ctx = canvas.getContext('2d', { alpha: false });
 
         // Quarter-res offscreen reveal mask canvas (4x fewer mask pixels -> <0.2ms/frame GPU composite!)
-        const mScale = 0.5;
+        const mScale = fastDesktop ? 1/3 : 0.5;
         const maskC = makeCanvas();
         maskC.width = Math.round(W * mScale);
         maskC.height = Math.round(H * mScale);
         const mCtx = maskC.getContext('2d');
+        // The soft mask can be low-resolution, but the artwork must not be.
+        // A native-resolution masked layer keeps the enlarged reveal sharp.
+        const revealC = fastDesktop ? makeCanvas() : null;
+        if (revealC) { revealC.width = W; revealC.height = H; }
+        const revealCtx = revealC?.getContext('2d');
 
         // Exact Three.js projected 3D coordinates of all 5 islands:
         // 0=Data Hub, 1=AI Island, 2=Tinkering, 3=Hollow Oak, 4=Career
@@ -316,10 +341,10 @@
           c.fill();
         }
 
-        function renderFrame(elapsedSec, inFiller, exitP, exitStartPoses) {
-          ctx.save();
-          ctx.scale(DPR, DPR);
-
+        // Cache fixed art and expensive brush effects only for desktop. The original
+        // phone renderer stays untouched. Raster working size never exceeds the
+        // 960 × 440 source artwork regardless of display density or CSS zoom.
+        function paintSky(ctx) {
           // 0. Deep starry twilight sky
           const skyG = ctx.createLinearGradient(0, 0, 0, H);
           skyG.addColorStop(0, '#1a223b');
@@ -333,6 +358,67 @@
             ctx.arc(sx * W, sy * H, sr, 0, Math.PI * 2);
             ctx.fill();
           }
+
+        }
+        function paintOverlay(ctx) {
+          // 6. Subtle viewfinder brackets & blueprint corner notes
+          ctx.save();
+          ctx.strokeStyle = 'rgba(155,213,222,0.68)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(14, 38); ctx.lineTo(14, 14); ctx.lineTo(36, 14);
+          ctx.moveTo(W - 14, 38); ctx.lineTo(W - 14, 14); ctx.lineTo(W - 36, 14);
+          ctx.moveTo(14, H - 38); ctx.lineTo(14, H - 14); ctx.lineTo(36, H - 14);
+          ctx.moveTo(W - 14, H - 38); ctx.lineTo(W - 14, H - 14); ctx.lineTo(W - 36, H - 14);
+          ctx.stroke();
+          ctx.font = '600 9.5px "Schibsted Grotesk", system-ui, sans-serif';
+          ctx.fillStyle = 'rgba(182,213,222,0.82)';
+          ctx.textAlign = 'left';
+          ctx.fillText('SKY ISLANDS · LIVE 3D BLUEPRINT', 26, 33);
+          ctx.textAlign = 'right';
+          ctx.fillText('FIG 01 / 5 ISLANDS', W - 26, 33);
+          ctx.restore();
+
+        }
+        function raster(w, h, paint) {
+          const c = makeCanvas(); c.width = w; c.height = h;
+          const g = c.getContext('2d'); paint(g);
+          return c;
+        }
+        const skyLayer = fastDesktop ? raster(W,H,paintSky) : null;
+        const brushes = Object.create(null);
+        if (fastDesktop) for (const [name,col] of Object.entries(BOT_COLORS)) {
+          const width = Math.ceil(BOT_ART[name].jetWidth * 2 + 4);
+          brushes[name] = {
+            flame: raster(width,40,c => drawJetFlame(c,width/2,0,col.rgb,36,BOT_ART[name].jetWidth)),
+            glow: raster(68,26,c => {
+              const g=c.createRadialGradient(34,13,2,34,13,32);
+              g.addColorStop(0,`rgba(${col.rgb},0.26)`); g.addColorStop(1,`rgba(${col.rgb},0)`);
+              c.fillStyle=g;c.beginPath();c.ellipse(34,13,32,11,0,0,Math.PI*2);c.fill();
+            }),
+            spark: raster(40,40,c => {
+              const g=c.createRadialGradient(20,20,1,20,20,19);
+              g.addColorStop(0,'rgba(255,248,220,1)');
+              g.addColorStop(.45,`rgba(${col.rgb},0.58)`);
+              g.addColorStop(1,`rgba(${col.rgb},0)`);
+              c.fillStyle=g;c.fillRect(0,0,40,40);
+            }),
+            label: raster(208,56,c => {
+              c.scale(2,2);
+              c.font='700 14px "Schibsted Grotesk", system-ui, sans-serif';
+              c.textAlign='center';c.lineWidth=3.5;c.strokeStyle='rgba(18,24,43,0.9)';
+              c.strokeText(col.label,52,20);c.fillStyle='#fff1d8';c.fillText(col.label,52,20);
+            }),
+          };
+        }
+        function renderFrame(elapsedSec, inFiller, exitP, exitStartPoses) {
+          ctx.save();
+          ctx.scale(DPR, DPR);
+
+          // On desktop the complete map is opaque; don't repaint a sky beneath it.
+          if (fastDesktop) {
+            if (!art.map || elapsedSec < 4.60) ctx.drawImage(skyLayer, 0, 0);
+          } else paintSky(ctx);
 
           // 1. Real-map Cyan Architectural Blueprint sweep (0.72s -> 1.65s)
           const bpProg = smooth((elapsedSec - T_SCOUT_IN) / (T_BLUEPRINT - T_SCOUT_IN));
@@ -389,9 +475,17 @@
                 mCtx.fillStyle = rg;
                 mCtx.beginPath(); mCtx.arc(cx, cy, rad, 0, Math.PI * 2); mCtx.fill();
               }
-              mCtx.globalCompositeOperation = 'source-in';
-              mCtx.drawImage(art.map, 0, 0, maskC.width, maskC.height);
-              ctx.drawImage(maskC, 0, 0, W, H);
+              if (fastDesktop) {
+                revealCtx.globalCompositeOperation = 'copy';
+                revealCtx.drawImage(art.map, 0, 0, W, H);
+                revealCtx.globalCompositeOperation = 'destination-in';
+                revealCtx.drawImage(maskC, 0, 0, W, H);
+                ctx.drawImage(revealC, 0, 0);
+              } else {
+                mCtx.globalCompositeOperation = 'source-in';
+                mCtx.drawImage(art.map, 0, 0, maskC.width, maskC.height);
+                ctx.drawImage(maskC, 0, 0, W, H);
+              }
             }
           }
 
@@ -472,13 +566,30 @@
             // Update & draw tapered gradient vapor trail (much smoother than flat SVG polyline!)
             const tr = trails[name];
             if (pose.op > 0.15) {
-              tr.push([pose.x - dir * 4 * sc, pose.y + 18 * sc]);
-              if (tr.length > 16) tr.shift();
+              tr.push([pose.x - dir * 4 * sc, pose.y + 18 * sc, elapsedSec]);
+              // A time-based tail keeps its length steady even when desktop frame rate varies.
+              if (fastDesktop) {
+                while (tr.length > 1 && (tr[0][2] < elapsedSec-.32 || tr.length > 24)) tr.shift();
+              } else if (tr.length > 16) tr.shift();
               if (tr.length > 1) {
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
                 ctx.lineCap = 'round';
-                for (let k = 1; k < tr.length; k++) {
+                // Four contiguous tapered paths instead of one blended stroke per
+                // sample. Preserve the same curve and color with much less raster work.
+                if (fastDesktop) {
+                  const n=tr.length-1;
+                  for (let band=0;band<4;band++) {
+                    const begin=Math.floor(band*n/4),end=Math.floor((band+1)*n/4);
+                    if (begin===end) continue;
+                    const frac=(begin+end+1)/(2*tr.length);
+                    ctx.strokeStyle=`rgba(${col.rgb},${(frac*(isBoost ? .85 : .45)*pose.op).toFixed(2)})`;
+                    ctx.lineWidth=(isBoost?5.5:3.4)*frac*sc;ctx.beginPath();
+                    ctx.moveTo(tr[begin][0],tr[begin][1]);
+                    for(let k=begin+1;k<=end;k++)ctx.lineTo(tr[k][0],tr[k][1]);
+                    ctx.stroke();
+                  }
+                } else for (let k = 1; k < tr.length; k++) {
                   const frac = k / tr.length;
                   ctx.strokeStyle = `rgba(${col.rgb},${(frac * (isBoost ? 0.85 : 0.45) * pose.op).toFixed(2)})`;
                   ctx.lineWidth = (isBoost ? 5.5 : 3.4) * frac * sc;
@@ -510,12 +621,17 @@
               ctx.lineWidth = 2.6;
               ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(tx, ty); ctx.stroke();
               const sr = 12 + 7 * pulse;
-              const sg = ctx.createRadialGradient(tx, ty, 1, tx, ty, sr);
-              sg.addColorStop(0, `rgba(255,248,220,${Math.min(1, alpha * 1.2).toFixed(2)})`);
-              sg.addColorStop(0.45, `rgba(${col.rgb},${(alpha * 0.7).toFixed(2)})`);
-              sg.addColorStop(1, `rgba(${col.rgb},0)`);
-              ctx.fillStyle = sg;
-              ctx.beginPath(); ctx.arc(tx, ty, sr, 0, Math.PI * 2); ctx.fill();
+              if (fastDesktop) {
+                ctx.globalAlpha=Math.min(1,alpha*1.2);
+                ctx.drawImage(brushes[name].spark,tx-sr,ty-sr,sr*2,sr*2);
+              } else {
+                const sg = ctx.createRadialGradient(tx, ty, 1, tx, ty, sr);
+                sg.addColorStop(0, `rgba(255,248,220,${Math.min(1, alpha * 1.2).toFixed(2)})`);
+                sg.addColorStop(0.45, `rgba(${col.rgb},${(alpha * 0.7).toFixed(2)})`);
+                sg.addColorStop(1, `rgba(${col.rgb},0)`);
+                ctx.fillStyle = sg;
+                ctx.beginPath(); ctx.arc(tx, ty, sr, 0, Math.PI * 2); ctx.fill();
+              }
               ctx.restore();
             }
 
@@ -527,11 +643,14 @@
               ctx.scale(sc, sc);
 
               // Soft subtle ground-free hover glow under thruster jets (zero expensive shadow filter!)
-              const hg = ctx.createRadialGradient(0, 26, 2, 0, 26, 32);
-              hg.addColorStop(0, `rgba(${col.rgb},0.26)`);
-              hg.addColorStop(1, `rgba(${col.rgb},0)`);
-              ctx.fillStyle = hg;
-              ctx.beginPath(); ctx.ellipse(0, 26, 32, 11, 0, 0, Math.PI * 2); ctx.fill();
+              if (fastDesktop) ctx.drawImage(brushes[name].glow,-34,13);
+              else {
+                const hg = ctx.createRadialGradient(0, 26, 2, 0, 26, 32);
+                hg.addColorStop(0, `rgba(${col.rgb},0.26)`);
+                hg.addColorStop(1, `rgba(${col.rgb},0)`);
+                ctx.fillStyle = hg;
+                ctx.beginPath(); ctx.ellipse(0, 26, 32, 11, 0, 0, Math.PI * 2); ctx.fill();
+              }
 
               ctx.save();
               ctx.rotate(angle);
@@ -540,8 +659,14 @@
               // Flickering / boosted twin thruster flames drawn live at 60fps
               const flick1 = isBoost ? 2.25 : 0.85 + 0.35 * Math.sin(elapsedSec * 36 + pose.x);
               const flick2 = isBoost ? 2.15 : 0.85 + 0.35 * Math.cos(elapsedSec * 34 + pose.y);
-              drawJetFlame(ctx, sprite.jets[0][0], sprite.jets[0][1], col.rgb, 36 * flick1, sprite.jetWidth);
-              drawJetFlame(ctx, sprite.jets[1][0], sprite.jets[1][1], col.rgb, 36 * flick2, sprite.jetWidth);
+              if (fastDesktop) {
+                const f=brushes[name].flame;
+                ctx.drawImage(f,sprite.jets[0][0]-f.width/2,sprite.jets[0][1],f.width,f.height*flick1);
+                ctx.drawImage(f,sprite.jets[1][0]-f.width/2,sprite.jets[1][1],f.width,f.height*flick2);
+              } else {
+                drawJetFlame(ctx, sprite.jets[0][0], sprite.jets[0][1], col.rgb, 36 * flick1, sprite.jetWidth);
+                drawJetFlame(ctx, sprite.jets[1][0], sprite.jets[1][1], col.rgb, 36 * flick2, sprite.jetWidth);
+              }
 
               // Pre-rasterized 2x crisp robot sprite (viewBox: -56 -82 140 106)
               const spr = art[name];
@@ -551,34 +676,22 @@
               ctx.restore();
 
               // Crisp studio nameplate moving cleanly with robot
-              ctx.font = '700 13px "Schibsted Grotesk", system-ui, sans-serif';
-              ctx.textAlign = 'center';
-              ctx.lineWidth = 3.5;
-              ctx.strokeStyle = 'rgba(18,24,43,0.9)';
-              ctx.strokeText(col.label, 0, 36);
-              ctx.fillStyle = '#fff1d8';
-              ctx.fillText(col.label, 0, 36);
+              if (fastDesktop) ctx.drawImage(brushes[name].label,-52,16,104,28);
+              else {
+                ctx.font = '700 13px "Schibsted Grotesk", system-ui, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = 'rgba(18,24,43,0.9)';
+                ctx.strokeText(col.label, 0, 36);
+                ctx.fillStyle = '#fff1d8';
+                ctx.fillText(col.label, 0, 36);
+              }
               ctx.restore();
             }
           }
 
-          // 6. Subtle viewfinder brackets & blueprint corner notes
-          ctx.save();
-          ctx.strokeStyle = 'rgba(155,213,222,0.68)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(14, 38); ctx.lineTo(14, 14); ctx.lineTo(36, 14);
-          ctx.moveTo(W - 14, 38); ctx.lineTo(W - 14, 14); ctx.lineTo(W - 36, 14);
-          ctx.moveTo(14, H - 38); ctx.lineTo(14, H - 14); ctx.lineTo(36, H - 14);
-          ctx.moveTo(W - 14, H - 38); ctx.lineTo(W - 14, H - 14); ctx.lineTo(W - 36, H - 14);
-          ctx.stroke();
-          ctx.font = '600 9.5px "Schibsted Grotesk", system-ui, sans-serif';
-          ctx.fillStyle = 'rgba(182,213,222,0.82)';
-          ctx.textAlign = 'left';
-          ctx.fillText('SKY ISLANDS · LIVE 3D BLUEPRINT', 26, 33);
-          ctx.textAlign = 'right';
-          ctx.fillText('FIG 01 / 5 ISLANDS', W - 26, 33);
-          ctx.restore();
+          // 6. Fixed viewfinder glass. Keep it above the moving foreground.
+          if (!fastDesktop) paintOverlay(ctx);
 
           ctx.restore();
 
@@ -614,7 +727,10 @@
 
         const startEpoch = performance.timeOrigin + performance.now();
         const isPhone = matchMedia('(max-width: 520px)').matches;
-        const DPR = Math.min(devicePixelRatio || 1, (isPhone || isTouchPhone) ? 1.25 : 1.5);
+        const fastDesktop = !isPhone && !isTouchPhone && matchMedia('(pointer: fine)').matches;
+        // One native artwork-resolution buffer, enlarged by the compositor instead
+        // of multiplying the per-frame pixel count by high-DPI desktop scaling.
+        const DPR = Math.min(devicePixelRatio || 1, fastDesktop ? ((devicePixelRatio || 1) > 1.25 ? 1 : .875) : (isPhone || isTouchPhone) ? 1.25 : 1.5);
         const W = isPhone ? 440 : 960, H = isPhone ? 480 : 440;
         canvas.style.aspectRatio = `${W} / ${H}`;
         let activeCanvas = canvas, worldReady = false, doneFired = false, worker = null, timeline = null;
@@ -675,7 +791,7 @@
         const mainLoad = url => new Promise((resolve, reject) => {
           const image = new Image(); image.decoding = 'async'; image.onload = () => resolve(image); image.onerror = reject; image.src = url;
         });
-        const mainPainter = () => createCrewPainter(activeCanvas, isPhone, DPR, () => document.createElement('canvas'), mainLoad);
+        const mainPainter = () => createCrewPainter(activeCanvas, isPhone, DPR, () => document.createElement('canvas'), mainLoad, fastDesktop);
         // Diagnostic snapshot mode remains deterministic, bypasses worker, and does not start the world.
         if (previewT !== null) {
           window.__twLoaderOpaque = true;
@@ -724,8 +840,8 @@
                     if (!response.ok) throw Error('Failed intro image');
                     return createImageBitmap(await response.blob());
                   };
-                  const painter = createCrewPainter(data.canvas, data.isPhone, data.DPR, () => new OffscreenCanvas(1,1), load);
-                  const schedule = typeof self.requestAnimationFrame === 'function' ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), 33);
+                  const painter = createCrewPainter(data.canvas, data.isPhone, data.DPR, () => new OffscreenCanvas(1,1), load, data.fastDesktop);
+                  const schedule = typeof self.requestAnimationFrame === 'function' ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), data.fastDesktop ? 16 : 33);
                   timeline = runCrewTimeline(painter, data.startEpoch, () => self.postMessage({type:'finish'}), (now,phase) => {
                     frames++; if(last) gaps.push(now-last); last=now;
                     if (!lastPost || now-lastPost >= 250) {
@@ -748,7 +864,7 @@
             };
             worker.onerror = () => fallback(transferred);
             const offscreen = canvas.transferControlToOffscreen(); transferred = true;
-            worker.postMessage({type:'start',canvas:offscreen,isPhone,DPR,origin:location.origin,startEpoch,stats:params.has('loader_stats')},[offscreen]);
+            worker.postMessage({type:'start',canvas:offscreen,isPhone,DPR,fastDesktop,origin:location.origin,startEpoch,stats:params.has('loader_stats')},[offscreen]);
             probeTimeout = setTimeout(() => fallback(true), 3000);
             if (worldReady) worker.postMessage({type:'ready'});
           } catch (_) { fallback(transferred); }
