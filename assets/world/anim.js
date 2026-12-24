@@ -134,7 +134,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
       const u01 = (((ph / (Math.PI * 2)) + (i ? .5 : 0)) % 1 + 1) % 1;
       const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
       const h = f.userData.home, P = f.userData.plant || (f.userData.plant = { on: false, w: new THREE.Vector3(), end: new THREE.Vector3(), endK: 0 });
-      f.position.set(h.x, h.y + lift * (u.v4 ? .09 : .13) * g + footAir * .12 + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * .18 + footFlare * .24);
+      f.position.set(h.x, h.y + lift * (u.v4 ? .09 : .13) * g + footAir * (u.v4 ? .17 : .12) + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * (u.v4 ? .13 : .18) + footFlare * .24);
       f.rotation.x = -lift * .5 * g - footAir * 1.0 + footFlare * .75;
       // Lock stance foot while moving, and both feet while standing/landing so starts and squash recovery have 0 drift.
       P.stance = onGround && (movingGround ? u01 < .5 : true);
@@ -205,7 +205,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (lockd) { const ly = lockd.userData.plant.w.y, sy = Math.max(1e-3, owl.scale.y * rig.scale.y);
       for (const f of feet) if (f !== lockd && !f.userData.plant.on) { tmp.copy(f.position).applyMatrix4(rig.matrixWorld); if (tmp.y < ly + .004) f.position.y += (ly + .004 - tmp.y) / sy; } }
     // the lower legs follow the feet (owl v4 leg bones), so a lifted foot never leaves its leg behind
-    if (u.legs) u.legs.forEach((b, i) => { const f = feet[i]; if (f) { tmp.subVectors(f.position, f.userData.home); if (tmp.length() > .16) tmp.setLength(.16); b.position.copy(b.userData.rest).add(tmp); } });
+    if (u.legs) u.legs.forEach((b, i) => { const f = feet[i]; if (f) { tmp.subVectors(f.position, f.userData.home); if (tmp.length() > .23) tmp.setLength(.23); b.position.copy(b.userData.rest).add(tmp); } });
     if (tail) {
       tail.rotation.set(st.air * -.22 + st.glide * .08 + st.flare * .44, 0, -st.waddle * 1.4);
       tail.scale.set(1 + st.glide * .18 + st.flare * .28, 1, 1);
@@ -225,7 +225,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.wingA = damp(st.wingA, wingTo, onGround ? 12 : 20, dt);
     st.wingX = damp(st.wingX, st.air * .15 + st.crouch * .32 * (1 - st.air), 12, dt);
     wingL.rotation.set(st.wingX, 0, st.wingA); wingR.rotation.set(st.wingX, 0, -st.wingA);
-    if (u.spread) { st.spread = damp(st.spread || 0, clamp(st.air * 1.15 + cheer * .7, 0, 1), onGround ? 22 : 7, dt); u.spread(st.spread); } // owl v4: wings unfold in the air
+    if (u.spread) { const sg = clamp(st.air * 1.15 + cheer * .7, 0, 1), sp = st.spread || 0; st.spread = damp(sp, sg, sg > sp ? 8 : (onGround ? 22 : 7), dt); u.spread(st.spread); } // owl v4: wings unfold in the air
 
     // Head: level against the waddle; in idle, turn and hold like an owl,
     // with a curious tilt now and then; glance at the look target if given.

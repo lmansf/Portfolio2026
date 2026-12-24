@@ -185,7 +185,7 @@ function prepV4(root) {
     '#include <emissivemap_fragment>\nfloat owlFr4 = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.95, 0.62, 0.40) * owlFr4 * 0.30;'); };
   m.customProgramCacheKey = () => 'owlV4'; }
   m.needsUpdate = true;
-  const parts = {}; for (const k of ['Beak', 'FootL', 'FootR', 'EyeL', 'EyeR', 'Tail', 'OwlEyeLid', 'OwlGlint', 'OwlGlintSmall', 'WingSpreadL', 'WingSpreadR']) parts[k] = mesh(k);
+  const parts = {}; for (const k of ['Beak', 'FootL', 'FootR', 'EyeL', 'EyeR', 'Tail', 'OwlEyeLid', 'OwlGlint', 'OwlGlintSmall', 'WingSpreadL', 'WingSpreadR', 'MantleSpread']) parts[k] = mesh(k);
   const lod = get('OwlLod'); if (lod) lod.removeFromParent();
   return { skin, parts, lod, piv: { neck: pos('PivotNeck'), head: pos('PivotHead'), wingL: pos('PivotWingL'), wingR: pos('PivotWingR'), eyeL: pos('PivotEyeL'), eyeR: pos('PivotEyeR') } };
 }
@@ -202,7 +202,13 @@ function buildV4() {
     b.userData.rest = b.position.clone(); rig.add(b); return b; });
   const sk = new THREE.SkinnedMesh(skin.g, skin.mat); sk.name = 'Body'; sk.castShadow = true; sk.frustumCulled = false;
   near.add(sk); owl.add(near); owl.updateMatrixWorld(true);
-  sk.bind(new THREE.Skeleton([rig, body, neck, head, wingL, wingR, ...legs]));
+  // Owl v5 (flight mantle): the skin's folded wings follow proxy bones. On the ground they copy the
+  // wing bones exactly; in the air they stay still while the folded wings tuck in (the 'Spread' key),
+  // so the swung-out wing bone never drags folded feathers out from the body.
+  const flightRig = !!(parts.WingSpreadL && parts.WingSpreadR && parts.MantleSpread);
+  const skinWL = flightRig ? bone('OwlWingSkinL', rig, piv.wingL) : wingL, skinWR = flightRig ? bone('OwlWingSkinR', rig, piv.wingR) : wingR;
+  owl.updateMatrixWorld(true);
+  sk.bind(new THREE.Skeleton([rig, body, neck, head, skinWL, skinWR, ...legs]));
   // rigid parts, re-centred on their pivots so they turn about the right point
   const rigid = (k, parent, origin, name = k) => { const p = parts[k]; if (!p) return null; const g = p.g.clone(); g.translate(-origin.x, -origin.y, -origin.z);
     const o = new THREE.Mesh(g, p.mat); o.name = name; o.position.copy(origin); o.castShadow = true; parent.add(o); return o; };
@@ -251,8 +257,13 @@ function buildV4() {
   for (const [k, b, at] of [['WingSpreadL', wingL, piv.wingL], ['WingSpreadR', wingR, piv.wingR]]) {
     if (!parts[k]) continue; const g = parts[k].g.clone().translate(-at.x, -at.y, -at.z);
     if (skin.blink && !parts[k].mat.userData.warm) { const wm = parts[k].mat; wm.userData.warm = true; wm.metalness = 0; wm.roughness = .9; wm.emissive = new THREE.Color('#f6ece2'); wm.emissiveMap = wm.map; wm.emissiveIntensity = .28; wm.side = THREE.DoubleSide; }
-    const w = new THREE.Mesh(g, skin.blink ? parts[k].mat : skin.mat); w.name = k; w.visible = false; w.scale.set(1, .2, .6); b.add(w); spreadW.push(w);
+    const w = new THREE.Mesh(g, skin.blink ? parts[k].mat : skin.mat); w.name = k; w.visible = false; w.scale.set(1, .3, .2); b.add(w); spreadW.push(w);
   }
+  // Flight mantle (owl v5): a smooth shell of back feathers that settles over the tucked folded
+  // wings in the air, so the back reads clean from the follow camera. It grows out from inside the body.
+  let mantle = null;
+  if (parts.MantleSpread && spreadW.length) { const mc = new THREE.Vector3(0, .7527, .0965);
+    mantle = rigid('MantleSpread', rig, mc, 'MantleSpread'); if (mantle) { mantle.material = spreadW[0].material; mantle.visible = false; mantle.scale.setScalar(.9); } }
   owl.traverse(o => { if (o.isMesh) o.castShadow = true; });
   if (V4.lod) {
     owl.remove(near);
@@ -273,8 +284,10 @@ function buildV4() {
     // and only while the wing is swung out: as it folds back down at a landing, the folded wing returns
     // and the flight wing shrinks away, so no flat flight wing hangs beside the body
     const out = Math.min(Math.abs(wingL.rotation.z), Math.abs(wingR.rotation.z)), g = ss(.4, .8, v) * ss(.25, .5, out);
-    sk.morphTargetInfluences[si] = spreadW.length ? ss(.25, .6, v) * ss(.2, .45, out) : v;
-    for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .2 + .8 * g, .6 + .4 * g); } };
+    const m = spreadW.length ? ss(.25, .6, v) * ss(.2, .45, out) : v; sk.morphTargetInfluences[si] = m;
+    if (flightRig) for (const [p, b] of [[skinWL, wingL], [skinWR, wingR]]) p.rotation.set(b.rotation.x * (1 - m), b.rotation.y * (1 - m), b.rotation.z * (1 - m));
+    for (const w of spreadW) { w.visible = g > .02; w.scale.set(1, .3 + .7 * g, .2 + .8 * g); }
+    if (mantle) { const mg = ss(.3, .7, v) * ss(.2, .45, out); mantle.visible = mg > .02; mantle.scale.setScalar(.9 + .1 * mg); } };
   // v4 lids are full caps: open they sit rolled back inside the head, closed they cover the whole lens.
   const glints = []; for (const e of eyes) e.traverse(o => { if (o.isMesh && o.material === hl) glints.push(o); });
   const LID_REST = .2;   // gentle: the upper lid rests a little over the top of each eye
