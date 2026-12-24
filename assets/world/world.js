@@ -962,7 +962,7 @@ export async function init(root) {
     if (on === !!mapHid) return;
     if (!on) { for (const [o, m] of mapHid) if (o.layers.mask === 1 << 30) o.layers.mask = m; mapHid = null; return; } // skip any the oak-interior switch moved meanwhile
     mapHid = []; scene.traverse(o => { if (!o.isMesh || !o.geometry || !o.visible) return;
-      if (OAK_SLICE && /^(OakTrailStones|OakTrailFurniture|OakTrailSign|OakWayfindingPlaque|OakBridgeGateGlow|OakBridgeGateFoliage|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/.test(o.name)) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
+      if (OAK_SLICE && /^(OakTrailStones|OakTrailFurniture|OakTrailSign|OakPavingInlays|OakWayfindingPlaque|OakBridgeGateGlow|OakBridgeGateFoliage|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/.test(o.name)) { mapHid.push([o,o.layers.mask]);o.layers.set(30);return; }
       if (o.isInstancedMesh) { if (o.userData.grass && dist > 18) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } return; }
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       mapSp.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (mapSp.radius < .15) { mapHid.push([o, o.layers.mask]); o.layers.set(30); } });
@@ -1190,7 +1190,17 @@ export async function init(root) {
     interiorFor = cur; interiorMode = mode;
     const o = oakInfo();
     if (o) { // The full archipelago map needs the oak's complete silhouette, not a floating canopy.
-      const onOak = mode === 'map' || (ISLANDS[cur] && ISLANDS[cur].id === 'oak'); o.traverse(m => { if (m.isMesh && /^(HollowOak(Wall|Static|Alcove|Arcade|Lantern|DoorLantern)|Crow(Wing|Static))/.test(m.name)) m.layers.set(onOak ? 0 : 31); }); }
+      const onOak = mode === 'map' || (ISLANDS[cur] && ISLANDS[cur].id === 'oak');
+      // The near shell contains exterior walls. Off-island, the old layer filter
+      // hid them while automatic LOD could select that shell: a floating crown.
+      // Keep the full far trunk selected until the camera actually enters Oak.
+      const shell=OAK_SLICE && o.getObjectByName('HollowOakLOD');
+      const distant=OAK_SLICE && o.getObjectByName('ElderwoodDistantBase');if(distant)distant.visible=!onOak&&!shell;
+      if(shell?.isLOD && shell.levels.length>1){
+        shell.autoUpdate=!!onOak;
+        if(!onOak)shell.levels.forEach((level,i)=>{level.object.visible=i===shell.levels.length-1});
+      }
+      o.traverse(m => { if (m.isMesh && /^(HollowOak(Wall|Static|Alcove|Arcade|Lantern|DoorLantern)|Crow(Wing|Static))/.test(m.name)) m.layers.set(onOak ? 0 : 31); }); }
     const setSub = (idx, re) => {
       const g = isles[idx]; if (!g) return;
       const on = cur === idx || mode === 'map';
@@ -2130,6 +2140,10 @@ export async function init(root) {
     // during the first visible visit. Bound waiting so a failed asset cannot trap visitors.
     const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     await Promise.race([bakedReady, delay(2200)]);
+    if(OAK_SLICE){ // These small, shared canvas maps should not first upload mid-flight.
+      const maps=new Set();isles[oakIdx]?.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))for(const k of ['map','bumpMap','lightMap'])if(m?.[k]?.isTexture)maps.add(m[k]);});
+      for(const map of maps){try{renderer.initTexture(map);}catch(_){}}
+    }
     if (fx) fx.prepare();
     await breathe();
     if (renderer.compileAsync) {

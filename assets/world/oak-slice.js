@@ -32,14 +32,20 @@ const solidMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,m
 paintLit(solidMat,.36);coolShadow(solidMat,.012,.055,.30);
 let leafMaterial;function leafMat(){if(leafMaterial)return leafMaterial;const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d'),r=rng(1264);q.fillStyle='#bfc6ad';q.fillRect(0,0,256,256);for(let i=0;i<2200;i++){let X=r()*256,Y=r()*256,w=2+r()*7,h=w*.48,a=r()*6.28;const g=['#d0d6bd','#b2bca2','#a8b39a','#d8dbc6','#a6b298'][i%5];for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const xx=X+dx*256,yy=Y+dz*256;if(xx+w<0||xx-w>256||yy+w<0||yy-w>256)continue;q.save();q.translate(xx,yy);q.rotate(a);q.fillStyle=g;q.beginPath();q.moveTo(-w,0);q.quadraticCurveTo(0,-h,w,0);q.quadraticCurveTo(0,h,-w,0);q.fill();q.strokeStyle='#8e9c804b';q.lineWidth=.38;q.beginPath();q.moveTo(-w,0);q.lineTo(w*.82,0);q.stroke();q.restore();}}const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2,2);tex.anisotropy=4;leafMaterial=new THREE.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.96,emissive:0x203b2c,emissiveIntensity:.18});paintLit(leafMaterial,.25);return leafMaterial;}
 let barkMaterial;function barkMat(){if(barkMaterial)return barkMaterial;const c=document.createElement('canvas');c.width=256;c.height=128;const q=c.getContext('2d'),r=rng(82617);q.fillStyle='#c5b7a3';q.fillRect(0,0,256,128);for(let i=0;i<48;i++){const v=i/48*128+2*r(),w=.8+r()*2.4; q.strokeStyle=i%3?'#8075688c':'#e9d8b58c';q.lineWidth=w;q.beginPath();q.moveTo(0,v);q.bezierCurveTo(64,v+2*(r()-.5),192,v+4*(r()-.5),256,v);q.stroke();}for(let i=0;i<170;i++){let x=r()*256,y=r()*128,l=7+r()*42;q.strokeStyle=i%4?'#64584b70':'#eee0c299';q.lineWidth=.3+r()*.8;q.beginPath();q.moveTo(x,y);q.lineTo(x+l,y+(r()-.5)*2.0);q.stroke();}const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2.6,1);tex.anisotropy=4;barkMaterial=new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.055,vertexColors:true,roughness:.95});paintLit(barkMaterial,.19);return barkMaterial;}
+let sanctuaryStone,sanctuaryBronze;
+function stoneMat(){if(sanctuaryStone)return sanctuaryStone;const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d'),r=rng(81274);q.fillStyle='#dad3bf';q.fillRect(0,0,256,256);const shades=['#b2b3a1','#e4dcc4','#c5bfab','#d9d0b7','#adae98'];
+ for(let i=0;i<105;i++){let x=r()*256,y=r()*256,w=9+r()*65,h=4+r()*23;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){let X=x+a*256,Y=y+b*256;if(X+w<0||X-w>256||Y+h<0||Y-h>256)continue;q.save();q.translate(X,Y);q.scale(1,h/w);let g=q.createRadialGradient(0,0,0,0,0,w);g.addColorStop(0,shades[i%5]+'8a');g.addColorStop(1,shades[i%5]+'00');q.fillStyle=g;q.fillRect(-w,-w,2*w,2*w);q.restore();}}
+ for(let i=0;i<900;i++){let x=r()*256,y=r()*256;q.fillStyle=i%4?'#858e7850':'#f6e7be99';q.fillRect(x,y,.6+r()*1.6,.6+r()*1.5);}for(let i=0;i<27;i++){let x=r()*256,y=r()*256;q.strokeStyle=i%3?'#a6a48f70':'#fff5d790';q.lineWidth=.40+r()*.55;q.beginPath();q.moveTo(x,y);q.quadraticCurveTo(x+9,y+(r()-.5)*5,x+24+r()*11,y+(r()-.5)*4);q.stroke();}
+ const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(2,2);map.anisotropy=4;sanctuaryStone=new THREE.MeshStandardMaterial({map,bumpMap:map,bumpScale:.025,vertexColors:true,roughness:.86,metalness:.05,emissive:0x514e3f,emissiveIntensity:.10});paintLit(sanctuaryStone,.28);return sanctuaryStone;}
+function bronzeMat(){if(!sanctuaryBronze){sanctuaryBronze=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.45,roughness:.42,emissive:0x59401c,emissiveIntensity:.17});paintLit(sanctuaryBronze,.27);}return sanctuaryBronze;}
 const glowMat=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 class Batch{
- constructor(name){this.g=new THREE.Group();this.g.name=name;this.opaque=[];this.glow=[];this.leaves=[];this.bark=[];this.r=rng(name.split('').reduce((s,c)=>s+c.charCodeAt(0),199));}
+ constructor(name){this.g=new THREE.Group();this.g.name=name;this.opaque=[];this.glow=[];this.leaves=[];this.bark=[];this.sculpt=[];this.bronze=[];this.r=rng(name.split('').reduce((s,c)=>s+c.charCodeAt(0),199));}
  geom(geo,col,x=0,y=0,z=0,rx=0,ry=0,rz=0,sc=[1,1,1],glow=false,foliage=false){
    geo=geo.index?geo.toNonIndexed():geo;geo.scale(...sc);geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z);for(const a of Object.keys(geo.attributes))if(!['position','normal',...(foliage?['uv']:[])].includes(a))geo.deleteAttribute(a);
    if(!geo.attributes.normal)geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,arr=new Float32Array(p.count*3),base=new THREE.Color(C(col)),c=new THREE.Color();
    for(let k=0;k<p.count;k++){const ny=n.getY(k),grain=1+(Math.sin(p.getX(k)*18+p.getY(k)*5+p.getZ(k)*13)*.055),v=glow?1:(.86+Math.max(0,ny)*.22-Math.max(0,-ny)*.15)*grain;c.copy(base).multiplyScalar(v).toArray(arr,k*3);}
-   geo.setAttribute('color',new THREE.BufferAttribute(arr,3));(glow?this.glow:foliage==='bark'?this.bark:foliage?this.leaves:this.opaque).push(geo);return this;
+   geo.setAttribute('color',new THREE.BufferAttribute(arr,3));(glow?this.glow:foliage==='bark'?this.bark:foliage==='stone'?this.sculpt:foliage==='bronze'?this.bronze:foliage?this.leaves:this.opaque).push(geo);return this;
  }
  box(w,h,d,col,x,y,z,rz=0,ry=0,rx=0,glow=false){return this.geom(new THREE.BoxGeometry(w,h,d),col,x,y,z,rx,ry,rz,[1,1,1],glow);}
  cyl(rt,rb,h,col,x,y,z,seg=12,rx=0,ry=0,rz=0,glow=false){return this.geom(new THREE.CylinderGeometry(rt,rb,h,seg),col,x,y,z,rx,ry,rz,[1,1,1],glow);}
@@ -47,7 +53,7 @@ class Batch{
  beam(a,b,w,col,round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=B.clone().sub(A),len=dir.length(),mid=A.clone().lerp(B,.5),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()),e=new THREE.Euler().setFromQuaternion(q,'XYZ');const geo=round?new THREE.CylinderGeometry(w*.45,w*.56,len,7):new THREE.BoxGeometry(w,len,w);geo.applyQuaternion(q);return this.geom(geo,col,mid.x,mid.y,mid.z);}
  tube(points,r,col,seg=12){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));return this.geom(new THREE.TubeGeometry(curve,seg,r,7,false),col);}
  torus(r,t,col,x,y,z,rx=0,ry=0,rz=0,arc=Math.PI*2,glow=false){return this.geom(new THREE.TorusGeometry(r,t,6,24,arc),col,x,y,z,rx,ry,rz,[1,1,1],glow);}
- finish(cols=[]){for(const [geos,mat,suffix] of [[this.opaque,solidMat,'Craft'],[this.glow,glowMat,'Glow'],[this.leaves,this.leaves.length?leafMat():solidMat,'Foliage'],[this.bark,this.bark.length?barkMat():solidMat,'Bark']]){if(!geos.length)continue;const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());if(!g)throw new Error('oak mesh merge failed');g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.name=this.g.name+suffix;m.castShadow=false;m.receiveShadow=false;this.g.add(m);}this.g.userData.colliders=cols;return this.g;}
+ finish(cols=[]){for(const [geos,mat,suffix] of [[this.opaque,solidMat,'Craft'],[this.glow,glowMat,'Glow'],[this.leaves,this.leaves.length?leafMat():solidMat,'Foliage'],[this.bark,this.bark.length?barkMat():solidMat,'Bark'],[this.sculpt,this.sculpt.length?stoneMat():solidMat,'Stone'],[this.bronze,this.bronze.length?bronzeMat():solidMat,'Bronze']]){if(!geos.length)continue;const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());if(!g)throw new Error('oak mesh merge failed');g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.name=this.g.name+suffix;m.castShadow=false;m.receiveShadow=false;this.g.add(m);}this.g.userData.colliders=cols;return this.g;}
 }
 function plaque(parent,title,subtitle,x,y,z,w=1.28,h=.32,yaw=0){const c=document.createElement('canvas');c.width=384;c.height=100;const q=c.getContext('2d');q.fillStyle='#352b38';q.fillRect(0,0,384,100);q.strokeStyle='#c39c62';q.lineWidth=4;q.strokeRect(6,6,372,88);q.fillStyle='#f5e2bb';q.textAlign='center';q.font='750 35px Georgia, serif';q.fillText(title,192,43);q.font='600 19px system-ui,sans-serif';q.fillStyle='#c5d9ce';q.fillText(subtitle,192,75);q.fillStyle='#d6aa66';q.beginPath();q.arc(20,50,3,0,6.28);q.arc(364,50,3,0,6.28);q.fill();const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));m.position.set(x,y,z);m.rotation.y=yaw;m.name='OakWayfindingPlaque';m.userData.noCollide=true;parent.add(m);return m;}
 function lantern(b,x,y,z,s=1){b.box(.16*s,.045*s,.16*s,'darkwood',x,y-.08*s,z).box(.13*s,.16*s,.13*s,'warm',x,y,z,0,0,0,true);for(const a of [-1,1])for(const c of [-1,1])b.box(.018*s,.18*s,.018*s,'gold',x+a*.067*s,y,z+c*.067*s);b.cyl(0,.12*s,.085*s,'darkwood',x,y+.11*s,z,4).sphere(.022*s,'gold',x,y+.16*s,z);}
@@ -58,51 +64,144 @@ function roof(b,w,d,y){ // shingled, layered silhouette; one merged mesh, not se
  for(const side of [-1,1]){b.box(w,.085,l+.15,'darkwood',0,y+slope*.5,side*d*.25,0,0,side*ang);for(let row=0;row<5;row++)for(let j=0;j<9;j++){const x=(j-4)*w/9+(row%2?.022:0),z=side*(.10+row*(d*.48-.10)/4),h=y+slope*(1-Math.abs(z)/(d/2));b.box(w/9*.95,.045,.20,['slate','#55706b','#6f8071'][Math.floor(b.r()*3)],x,h+.05,z,0,0,side*ang);}}
  b.box(w+.08,.075,.09,'gold',0,y+slope+.09,0);for(const a of [-1,1])b.beam([a*w/2,y+.06,-d*.54],[a*w/2,y+slope+.10,0],.07,'lightwood').beam([a*w/2,y+slope+.1,0],[a*w/2,y+.06,d*.54],.07,'lightwood');
 }
-function owlPark(){const b=new Batch('OakSanctuary'); // sheltered observation kiosk / miniature garden
- b.cyl(.93,.97,.14,'slate',0,.07,0,20).cyl(.89,.92,.07,'wood',0,.165,0,20);
- for(let j=-4;j<=4;j++)b.box(.145,.045,.99,'lightwood',j*.16,.215,0,0,0,0);
- for(const x of [-.62,.62])for(const z of [-.48,.48]){timbPost(b,x,z,1.08);b.beam([x,.83,z],[x*.65,1.05,z],.055,'lightwood');}
- for(const x of [-.62,.62]){b.beam([x,.49,.49],[x*.64,.83,.49],.055,'gold');b.beam([x,.83,.49],[x*.66,1.05,.49],.055,'lightwood');b.box(.18,.08,.18,'stone',x,.23,.48);}
- b.box(1.47,.12,.11,'wood',0,1.06,.49).box(1.47,.12,.11,'wood',0,1.06,-.49);roof(b,1.55,1.20,1.12);
- // Rail with open front, a tiny leafy diorama and carved owl sculpture.
- for(const x of [-.58,.58]){b.box(.065,.23,.80,'wood',x,.32,0);for(let z=-.37;z<.4;z+=.18)b.box(.025,.32,.035,'gold',x,.37,z);}
- b.box(.87,.07,.74,'darkwood',0,.31,-.12).box(.78,.055,.65,'moss',0,.35,-.12);b.cyl(.23,.25,.025,'teal',0,.396,-.22,18);b.torus(.22,.016,'stone',0,.414,-.22,-Math.PI/2);
- for(const [x,z,s] of [[-.28,-.24,.8],[.31,-.25,1],[.28,.04,.6]]){b.cyl(.026*s,.052*s,.22*s,'wood',x,.47,z,7);b.sphere(.15*s,'leaf',x,.64,z,[1,.9,1],1);b.sphere(.10*s,'moss',x+.07,.71,z-.01,[1,1,1],1);}
- b.cyl(.10,.12,.12,'slate',-.20,.404,.09,10);b.sphere(.105,'cream',-.20,.56,.09,[.8,1.18,.75],1);b.sphere(.082,'cream',-.20,.67,.105,[1,.92,.82],2);
- for(const x of [-.24,-.16]){b.sphere(.024,'darkwood',x,.68,.17,[1,1,.5],1);b.sphere(.008,'warm',x,.684,.184,[1,1,1],1,true);}
- b.geom(new THREE.ConeGeometry(.017,.04,5),'gold',-.2,.648,.19,Math.PI/2);lantern(b,-.62,.87,.52,.78);lantern(b,.62,.87,.52,.78);
- const g=b.finish([[0,0,.84]]);plaque(g,'OWL PARK','THE SANCTUARY',0,1.09,.65,1.17,.29);return g;}
-function crowGame(){const b=new Batch('OakUnderpass'); // romantic ruined Miami storm drain, a small crow story vignette
- b.cyl(.84,.9,.12,'slate',0,.06,0,18).box(1.41,.12,1.04,'darkwood',0,.13,-.04);
- // tunnel section formed of staggered arch stones; dark tunnel terminus set back behind the arch.
- b.box(1.33,.74,.10,'soot',0,.51,-.37);const R=.53;
- for(const x of [-.56,.56])for(let j=0;j<4;j++){b.box(.27,.16,.61,j%2?'slate':'stone',x,.20+j*.157,-.14,0,(j%2-.5)*.025);}
- for(let k=0;k<3;k++){arch(b,R,.79,-.24+k*.21,.18,['slate','stone','#77788a']);}
- b.box(1.35,.085,.69,'slate',0,1.32,-.15);b.box(1.31,.04,.68,'moss',0,1.39,-.16);for(const x of [-.66,.66])for(const y of [.25,.59,1.04])b.box(.12,.045,.66,'slate',x,y,-.13);
- // Recessed brickwork, carved culvert keystone and brass rivets.
- b.box(.16,.19,.07,'gold',0,1.30,.36);b.box(.112,.14,.018,'stone',0,1.30,.403);for(const x of [-.55,.55])for(const y of [.42,.78])b.sphere(.023,'gold',x,y,.23,[1,1,.7],1);
- b.cyl(.11,.11,.82,'rust',-.77,.48,-.16,10);b.tube([[-.77,.78,-.16],[-.77,1.05,-.15],[-.64,1.13,-.11],[-.41,1.15,-.08]],.10,'rust');b.torus(.12,.022,'gold',-.77,.36,-.16,Math.PI/2);b.torus(.12,.022,'darkwood',-.77,.71,-.16,Math.PI/2);
- for(let k=0;k<5;k++){b.box(.05,.52,.04,'gold',-.27+k*.135,.43,.13);b.box(.88,.035,.04,'slate',0,.2,.17);}
- b.box(.78,.09,.42,'slate',0,.18,.57);for(let k=0;k<9;k++){b.box(.055,.024,.34,'darkwood',-.33+k*.082,.24,.58);}b.box(.75,.018,.16,'teal',0,.25,.42,0,0,0,true);
- // crow model posed on ledge (beak, wing panels, separate legs, eyes)
- b.sphere(.14,'soot',.32,1.48,-.03,[.8,.75,1.3],2).sphere(.093,'#42435a',.29,1.60,.07,[.95,1,1],2);b.geom(new THREE.ConeGeometry(.035,.15,6),'gold',.27,1.58,.18,Math.PI/2);
- for(const x of [-.071,.071]){b.sphere(.075,'#393a55',.32+x,1.48,-.03,[.4,.9,1.6],1);b.box(.022,.095,.022,'gold',.32+x*.58,1.36,.02);b.sphere(.018,'warm',.29+x*.8,1.62,.124,[1,1,1],1,true);}
- b.geom(new THREE.ConeGeometry(.077,.22,4),'darkwood',.35,1.43,-.19,-Math.PI/2);lantern(b,.63,.93,.28,.83);
- for(let i=0;i<8;i++){const x=(b.r()-.5)*1.22,z=-.43+b.r()*.54;b.sphere(.073+b.r()*.09,'moss',x,1.36,z,[1,.33,.8],0);}
- const g=b.finish([[0,0,.80],[-.77,-.16,.13],[0,.55,.38]]);plaque(g,'CROW GAME','THE UNDERPASS',0,1.27,.34,1.19,.28);return g;}
-function patchBoard(){const b=new Batch('OakWatchpost'); // utility tower, brass status dial and weatherproof board
- b.cyl(.77,.83,.14,'slate',0,.07,0,16).cyl(.68,.74,.045,'wood',0,.165,0,16);for(const x of [-.47,.47]){timbPost(b,x,-.24,1.08);b.beam([x,.25,-.24],[x*.5,.82,-.24],.07,'lightwood');}
- b.box(1.04,.78,.14,'darkwood',0,.69,-.22).box(.92,.65,.04,'stone',0,.69,-.13).box(.84,.57,.042,'soot',0,.69,-.10);
- // Status strips: not live CVE counts. Embossed sample report bars and inspection tabs.
- const widths=[.59,.42,.31,.49];for(let i=0;i<4;i++){const y=.49+i*.115;b.box(.75,.079,.025,'slate',0,y,-.068);b.box(widths[i],.035,.032,i===2?'rust':'teal',-.30+widths[i]/2,y,-.045,0,0,0,true);b.box(.068,.046,.03,i===2?'warm':'gold',.34,y,-.041,0,0,0,i===2);}
- for(const x of [-.49,.49]){b.box(.025,.66,.025,'gold',x,.69,-.055);for(const y of [.41,.69,.99])b.sphere(.024,'gold',x,y,-.032,[1,1,.55],1);}
- b.box(1.12,.09,.50,'wood',0,1.09,-.21);roof(b,1.14,.65,1.16);
- // Distinct high silhouette: brass circular watch dial / compass with ribs, separate antenna.
- b.cyl(.31,.38,.16,'slate',0,1.28,-.36,10);b.cyl(.06,.10,.48,'gold',0,1.65,-.36,8);b.torus(.29,.028,'gold',0,1.70,-.29,0,0,0);b.torus(.245,.011,'teal',0,1.70,-.286,0,0,0,Math.PI*2,true);
- for(let k=0;k<8;k++){const a=k*Math.PI/4;b.box(.023,.062,.015,'cream',Math.sin(a)*.24,1.70+Math.cos(a)*.24,-.257,-a);}
- b.beam([0,1.70,-.26],[.17,1.83,-.26],.034,'gold');b.sphere(.039,'warm',0,1.70,-.25,[1,1,.8],1,true);b.cyl(.035,.065,.23,'gold',0,2.1,-.36,7);b.sphere(.047,'warm',0,2.24,-.36,[1,1,1],1,true);
- b.box(.69,.065,.36,'darkwood',0,.29,.38);for(const x of [-.27,.27])b.box(.06,.15,.065,'wood',x,.205,.38);b.box(.42,.045,.20,'cream',-.06,.34,.38);b.box(.022,.050,.22,'gold',.18,.35,.37);lantern(b,-.48,.95,.13,.82);
- const g=b.finish([[0,-.15,.60],[0,.42,.36]]);plaque(g,'PATCH BOARD','THE WATCHPOST',0,1.08,.10,1.02,.26);return g;}
+function sculptPart(b,g,col,x=0,y=0,z=0,s=[1,1,1],rx=0,ry=0,rz=0,kind='stone'){return b.geom(g,col,x,y,z,rx,ry,rz,s,false,kind);}
+function stoneBox(b,w,h,d,col,x,y,z){return sculptPart(b,new THREE.BoxGeometry(w,h,d),col,x,y,z)}
+function stoneCyl(b,rt,rb,h,col,x,y,z,n=16){return sculptPart(b,new THREE.CylinderGeometry(rt,rb,h,n),col,x,y,z)}
+function roundedArch(b,{cx=0,cy=.69,rx=.62,ry=.87,w=.20,z=.00,d=.23,segments=9,low=false,colors=['#9ea797','#c0bea4','#acb29f']}={}){
+ // Individual bevelled radial stones catch a gold rim and show actual depth.
+ // The shell is open and remains a distinct icon in the far LOD.
+ for(let j=0;j<segments;j++){const a=j*Math.PI/segments+.014,bb=(j+1)*Math.PI/segments-.014,shape=new THREE.Shape(),n=low?Math.max(2,Math.ceil(6/segments)):4;
+   for(let k=0;k<=n;k++){let t=a+(bb-a)*k/n,x=cx+Math.cos(t)*(rx+w),y=cy+Math.sin(t)*(ry+w*.80);if(k===0)shape.moveTo(x,y);else shape.lineTo(x,y);}
+   for(let k=n;k>=0;k--){let t=a+(bb-a)*k/n;shape.lineTo(cx+Math.cos(t)*rx,cy+Math.sin(t)*ry);}shape.closePath();
+   const geo=new THREE.ExtrudeGeometry(shape,{depth:d,bevelEnabled:!low,bevelThickness:.018,bevelSize:.011,bevelSegments:1,steps:1,curveSegments:2});geo.translate(0,0,-d*.5);
+   if(low)b.geom(geo,colors[j%colors.length],0,0,z);else sculptPart(b,geo,colors[j%colors.length],0,0,z);
+ }
+}
+function guardian(b,low=false){
+ const mat=low?'#a9b29d':'#bfc4ac',M=(geo,c,x,y,z,s=[1,1,1],rx=0,ry=0,rz=0,kind='stone')=>low?b.geom(geo.type==='SphereGeometry'?(geo.dispose(),new THREE.IcosahedronGeometry(1,0)):geo,c,x,y,z,rx,ry,rz,s):sculptPart(b,geo,c,x,y,z,s,rx,ry,rz,kind);
+ // The sanctuary mascot is a carved seated owl with tucked wings. Shape reads
+ // from across the grove: a rounded heart-face, tapered wing lobes, beak.
+ M(new THREE.SphereGeometry(1,low?9:20,low?7:12),mat,0,.79,-.13,[.31,.40,.225]);
+ M(new THREE.SphereGeometry(1,low?10:20,low?7:12),'#d4d3b2',0,1.095,-.058,[.36,.29,.245]);
+ M(new THREE.SphereGeometry(1,low?8:16,low?6:10),'#e2dfbd',-.135,1.08,.112,[.182,.190,.075],0,-.20);
+ M(new THREE.SphereGeometry(1,low?8:16,low?6:10),'#e2dfbd',.135,1.08,.112,[.182,.190,.075],0,.20);
+ for(const side of [-1,1]){
+  M(new THREE.SphereGeometry(1,low?8:14,low?6:8),'#8f9e87',side*.29,.79,-.065,[.16,.31,.14],-.10,side*.20,side*.28);
+  M(new THREE.SphereGeometry(1,low?8:12,low?6:7),'#314038',side*.132,1.095,.185,[.085,.085,.040]);
+  if(!low){const eye=new THREE.TorusGeometry(.083,.012,5,16);M(eye,'#9e8553',side*.132,1.095,.211,[1,1,1],0,side*.1,0,'bronze');
+    M(new THREE.SphereGeometry(1,10,6),'#ddbf77',side*.133,1.095,.216,[.035,.042,.022],0,0,0,'bronze');
+    // Fine eyelid and overlapping feather relief, not a toy face.
+    for(let j=0;j<4;j++){const sh=new THREE.Shape(),X=side*(.245+j*.022),Y=.91-j*.105;sh.moveTo(X-.052,Y+.055);sh.quadraticCurveTo(X+.006,Y+.087,X+.06,Y+.035);sh.quadraticCurveTo(X+.075,Y-.032,X+.025,Y-.072);sh.quadraticCurveTo(X-.035,Y-.035,X-.052,Y+.055);const g=new THREE.ExtrudeGeometry(sh,{depth:.029,bevelEnabled:true,bevelSize:.008,bevelThickness:.006,bevelSegments:1,curveSegments:3});sculptPart(b,g,j%2?'#c3c5ad':'#9da992',0,0,.114);}
+    for(let j=0;j<3;j++)M(new THREE.SphereGeometry(1,8,6),'#d6d7b8',side*(.065+j*.060),.55,.059,[.036,.038,.085]);
+  }
+ }
+ M(new THREE.ConeGeometry(.071,.13,6),'#bd9656',0,.988,.196,[.80,.80,1],Math.PI/2,0,0,low?'stone':'bronze');
+ if(!low){for(let j=0;j<5;j++){const y=.72+j*.058,r=.035+(.15-y%1)*.01;M(new THREE.SphereGeometry(1,8,5),'#a9b29c',0,y,.101+(.04*Math.sin(j*.4)),[.032,.06,.015]);}}
+}
+function owlPark(){const b=new Batch('OakSanctuary');
+ // THE OWL SANCTUARY. Instead of another roofed kiosk, enter a limestone
+ // memorial arch, its elliptical sun-disc framing a carved guardian.
+ // Base and threshold stay inside old station collider/interaction clearance.
+ stoneCyl(b,.92,.95,.105,'#788d80',0,.0525,0,24);stoneCyl(b,.81,.90,.105,'#c5c6a8',0,.155,0,24);stoneCyl(b,.78,.80,.055,'#96ad91',0,.235,0,24);
+ for(const [w,h,d,X,Y,Z] of [[.78,.06,.26,0,.055,.91],[.73,.052,.20,0,.113,.80],[.68,.045,.19,0,.160,.68]])stoneBox(b,w,h,d,'#b9c2ac',X,Y,Z);
+ // Weathered pillar plinths with brass inlaid carved feather bands.
+ for(const side of [-1,1]){const X=.72*side;
+   stoneBox(b,.29,.48,.36,'#b0b8a5',X,.49,0);stoneCyl(b,.188,.19,.08,'#859c8b',X,.245,0,12);stoneBox(b,.34,.075,.40,'#d4cfb1',X,.74,0);
+   sculptPart(b,new THREE.BoxGeometry(.18,.27,.04),'#a68d55',X,.48,.205,[1,1,1],0,0,0,'bronze');
+   for(let j=0;j<3;j++){b.box(.116,.012,.02,'#e2cf8d',X,.40+j*.055,.239,side*.21);}
+   // Rooted fern, aged stone and tiny votive lanterns frame the opening.
+   fern(b,X*1.08,-.04,.43,681+side);lantern(b,X*.88, .84,.38,.82);
+ }
+ roundedArch(b,{cy:.75,rx:.61,ry:.87,w:.18,z:0,d:.24,segments:8});
+ // A single bronze line traces the arch inside the stone lip.
+ const curve=[];for(let j=0;j<=20;j++){let a=j*Math.PI/20;curve.push(new THREE.Vector3(Math.cos(a)*.62,.75+Math.sin(a)*.885,.143));}
+ sculptPart(b,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curve),20,.018,5,false),'#b89456',0,0,0,[1,1,1],0,0,0,'bronze');
+ // A relief-carved keystone sun medallion and flanking foliage.
+ sculptPart(b,new THREE.CylinderGeometry(.17,.17,.082,16),'#bfa66d',0,1.75,.135,[1,1,1],Math.PI/2,0,0,'bronze');
+ sculptPart(b,new THREE.TorusGeometry(.119,.012,5,16),'#d1c185',0,1.75,.19,[1,1,1],0,0,0,'bronze');
+ b.sphere(.032,'warm',0,1.75,.207,[1,1,.65],1,true);
+ // The owl lives inside the circular arch, on a carved low pedestal.
+ stoneCyl(b,.34,.43,.18,'#b5bdab',0,.30,-.10,20);stoneCyl(b,.35,.35,.045,'#d6d0b2',0,.409,-.10,20);
+ guardian(b);
+ // Calm, ornamental garden behind the sculpture: minimal water inlay, no
+ // expensive reflection or fake magical portal; an inner moonlit basin.
+ b.cyl(.49,.52,.018,'#659b8e',0,.27,-.09,22);b.torus(.52,.015,'gold',0,.287,-.10,Math.PI/2);
+ const g=b.finish([[0,0,.84]]);
+ plaque(g,'OWL PARK','SANCTUARY',0,.30,.65,.62,.14);return g;
+}
+function crowSculpt(b,low=false){
+ const c='#243237',shine='#425357',M=(g,col,x,y,z,s=[1,1,1],rx=0,ry=0,rz=0)=>{if(low&&g.type==='SphereGeometry'){g.dispose();g=new THREE.IcosahedronGeometry(1,0)}return b.geom(g,col,x,y,z,rx,ry,rz,s);};
+ const y=1.60;
+ // One poised corvid: compact head, long tapered bill, neck shoulders,
+ // layered pointed wing feathers and an asymmetrical tail.
+ M(new THREE.SphereGeometry(1,low?8:16,low?6:10),c,.08,y+.18,-.02,[.17,.19,.24],.22);
+ M(new THREE.SphereGeometry(1,low?8:14,low?6:9),shine,.046,y+.39,.105,[.135,.145,.147],0,0,-.10);
+ M(new THREE.ConeGeometry(.056,.24,low?5:8),c,.046,y+.381,.319,[.84,1,.7],Math.PI/2+.07);
+ for(const side of [-1,1]){
+  M(new THREE.SphereGeometry(1,low?8:12,low?5:8),c,.08+side*.16,y+.16,-.04,[.088,.19,.26],.19,side*.27,side*.35);
+  M(new THREE.SphereGeometry(1,7,5),'#b9aa76',.046+side*.09,y+.42,.193,[.022,.022,.013]);
+  b.beam([.08+side*.075,y+.07,-.01],[.085+side*.068,y-.015,.06],.032,'#524839',true);
+  if(!low)for(let j=0;j<4;j++){const x=.08+side*(.17-j*.022),z=-.07-j*.032,Y=y+.18-j*.058;const shape=new THREE.Shape();shape.moveTo(-.045,0);shape.quadraticCurveTo(-.045,.11,0,.114);shape.quadraticCurveTo(.043,.08,.035,0);shape.lineTo(-.012,-.18-j*.014);shape.closePath();let geo=new THREE.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:true,bevelSize:.006,bevelThickness:.005,bevelSegments:1,curveSegments:3});M(geo,j%2?'#435458':'#304246',x,Y,z,[1,1,1],-.64,side*.35,side*.20);}
+ }
+ M(new THREE.ConeGeometry(.086,.36,low?5:8),'#29393e',.09,y+.07,-.285,[1,.8,.85],-Math.PI/2-.28);
+ if(!low){M(new THREE.ConeGeometry(.055,.28,6),'#31454c',.16,y+.09,-.26,[.75,.9,1],-Math.PI/2-.18);}
+}
+function crowGame(){const b=new Batch('OakUnderpass');
+ // THE FORGOTTEN CULVERT: weathered basalt voussoirs around a recessed,
+ // moonlit drainage vault, with a sentinel crow above its cracked lintel.
+ stoneCyl(b,.90,.93,.102,'#536d67',0,.052,0,18);stoneBox(b,1.40,.10,1.03,'#75887b',0,.14,-.08);
+ for(const side of [-1,1]){const X=.68*side;for(let j=0;j<3;j++){stoneBox(b,.30+.025*(2-j),.205,.72,'#62786f',X,.24+j*.207,-.13);}stoneBox(b,.39,.082,.80,'#849687',X,.80,-.13);}
+ // Arch is deep, not just a flat black face: two spaced masonry collars
+ // and a dark terminated interior keep the silhouette readable.
+ const dark=['#617872','#52675f','#7b8b7d'];
+ roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.20,z:-.12,d:.20,segments:7,colors:dark});
+ roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.15,z:-.37,d:.17,segments:5,colors:dark,low:true});
+ const shape=new THREE.Shape();shape.moveTo(-.51,.20);shape.lineTo(-.51,.75);for(let j=0;j<=20;j++){let a=Math.PI-j*Math.PI/20;shape.lineTo(Math.cos(a)*.51,.75+Math.sin(a)*.55);}shape.lineTo(.51,.20);shape.closePath();
+ b.geom(new THREE.ShapeGeometry(shape),'#142729',0,0,-.48);
+ for(const side of [-1,1])b.box(.05,.55,.10,'#657c6f',side*.485,.49,-.18);
+ for(let j=0;j<5;j++)b.box(.04,.49,.05,'#927448',-.33+j*.165,.43,.125);
+ // Keel of the stone channel: old iron grating, quiet turquoise undertow.
+ stoneBox(b,.83,.075,.51,'#61766d',0,.20,.57);b.box(.69,.022,.35,'#273a37',0,.251,.57);for(let j=0;j<7;j++)sculptPart(b,new THREE.BoxGeometry(.043,.024,.33),'#988154',-.29+j*.097,.268,.57,[1,1,1],0,0,0,'bronze');
+ b.box(.68,.014,.13,'teal',0,.267,.73,0,0,0,true);
+ // Weathering and a broken brass drain pipe, not a roof.
+ const pts=[[-.75,.29,-.25],[-.75,.69,-.27],[-.69,1.00,-.29],[-.45,1.17,-.31]].map(p=>new THREE.Vector3(...p));
+ sculptPart(b,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),12,.086,9,false),'#967554',0,0,0,[1,1,1],0,0,0,'bronze');b.torus(.091,.025,'#6d624b',-.75,.53,-.27,Math.PI/2);
+ stoneBox(b,.36,.115,.32,'#a5a18a',0,1.43,-.11);
+ // Moss follows the arch's uneven silhouette. Painterly low-detail leaves,
+ // never a flat lawn roof. Crow stands on a weathered split keystone.
+ for(let j=0;j<8;j++){let a=.24+j*.365,x=Math.cos(a)*.71,Y=.75+Math.sin(a)*.72;b.sphere(.10+b.r()*.06,j%2?'moss':'#82945d',x,Y+.048,-.20,[1.1,.34,.9],1);}
+ stoneBox(b,.52,.105,.30,'#849587',.08,1.52,-.08);crowSculpt(b);
+ lantern(b,.72,1.03,.22,.90);
+ const g=b.finish([[0,0,.80],[-.77,-.16,.13],[0,.55,.38]]);plaque(g,'CROW GAME','THE CULVERT',0,.93,-.012,.82,.20);return g;
+}
+function bevelPanel(w,h,depth,r=.10,low=false){let s=new THREE.Shape(),a=w/2,b=h/2;s.moveTo(-a+r,-b);s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r);s.lineTo(a,b-r);s.quadraticCurveTo(a,b,a-r,b);s.lineTo(-a+r,b);s.quadraticCurveTo(-a,b,-a,b-r);s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:!low,bevelSize:.018,bevelThickness:.015,bevelSegments:1,curveSegments:low?2:3});g.translate(0,0,-depth*.5);return g}
+function patchBoard(){const b=new Batch('OakWatchpost');
+ // THE WATCH BEACON. A bronze-and-slate observation instrument, not a hut
+ // with a screen. Its silhouette is an upright shield and a ringed signal.
+ stoneCyl(b,.78,.84,.13,'#637a73',0,.065,0,12);stoneCyl(b,.62,.73,.10,'#a4b09a',0,.18,0,12);stoneCyl(b,.50,.57,.14,'#788d7c',0,.30,-.10,12);
+ // An elegant curved stone spine holds the weather-shield display.
+ tapered(b,[[-.35,.35,-.22],[-.41,.76,-.24],[-.39,1.06,-.22],[-.18,1.47,-.16],[.0,1.60,-.14]],.105,.043,'#526a64',12,8);
+ tapered(b,[[.35,.35,-.22],[.41,.76,-.24],[.39,1.06,-.22],[.18,1.47,-.16],[.0,1.60,-.14]],.105,.043,'#526a64',12,8);
+ sculptPart(b,bevelPanel(.94,1.10,.22,.19),'#7b9b8b',0,.95,-.12,[1,1,1],0,0,0);
+ sculptPart(b,bevelPanel(.86,.94,.064,.12),'#9d8049',0,.95,.024,[1,1,1],0,0,0,'bronze');
+ b.geom(bevelPanel(.78,.865,.035,.10),'#1c3537',0,.95,.075);
+ // Four distinct engraved status channels, no unsupported numerical claims.
+ for(let j=0;j<4;j++){const y=.73+j*.153,bw=[.43,.53,.29,.48][j];b.box(.65,.098,.027,'#355655',0,y,.104);b.box(bw,.037,.035,j===2?'#e2b073':'#8ac8b0',-.274+bw/2,y,.121,0,0,0,true);b.sphere(.029,j===2?'warm':'teal',.29,y,.134,[1,1,.6],1,true);}
+ // Brass compass-strut posts and inset corners, sculptural feet.
+ for(const side of [-1,1]){sculptPart(b,new THREE.CylinderGeometry(.045,.065,.93,8),'#ad925b',side*.485,.84,-.02,[1,1,1],0,0,side*.045,'bronze');sculptPart(b,new THREE.CylinderGeometry(.093,.115,.11,10),'#927647',side*.464,.39,-.02,[1,1,1],0,0,0,'bronze');
+  b.sphere(.035,'gold',side*.42,1.33,.07,[1,1,.75],1);}
+ // Open instrument: nested bronze rings and a softly lit diamond.
+ stoneCyl(b,.20,.25,.12,'#879d8d',0,1.49,-.13,10);
+ sculptPart(b,new THREE.TorusGeometry(.34,.035,6,24),'#b4975b',0,1.94,-.12,[1,1,1],0,0,0,'bronze');
+ sculptPart(b,new THREE.TorusGeometry(.25,.021,5,20),'#8cb4a0',0,1.94,-.12,[1,1,1],0,.55,0,'bronze');
+ sculptPart(b,new THREE.TorusGeometry(.25,.020,4,16),'#b69b60',0,1.94,-.11,[1,1,1],0,-.55,Math.PI*.16,'bronze');
+ b.geom(new THREE.OctahedronGeometry(.096),'warm',0,1.94,-.08,0,Math.PI*.22,0,[.76,1.30,.76],true);
+ for(let k=0;k<8;k++){let a=k*Math.PI/4;b.box(.019,.052,.022,'#dac388',Math.sin(a)*.295,1.94+Math.cos(a)*.295,-.071,-a);}
+ sculptPart(b,new THREE.CylinderGeometry(.055,.073,.35,9),'#a29362',0,1.61,-.13,[1,1,1],0,0,0,'bronze');
+ // An understated front threshold and lantern framed by ferns.
+ stoneBox(b,.66,.08,.34,'#859c8c',0,.235,.34);fern(b,-.50,.25,.46,812);fern(b,.50,.25,.46,813);lantern(b,-.55,.59,.27,.76);
+ const g=b.finish([[0,-.15,.60],[0,.42,.36]]);plaque(g,'PATCH BOARD','WATCH BEACON',0,.39,.36,.68,.18);return g;
+}
 function trailRibbon(points,closed=false,width=1.08){const pp=points.map(([x,z])=>new THREE.Vector3(x,.034,z)),curve=new THREE.CatmullRomCurve3(pp,closed,'centripetal'),n=Math.max(12,Math.ceil(curve.getLength()/.18)),pos=[],norm=[],colors=[],idx=[],c0=new THREE.Color('#8f805d'),c1=new THREE.Color('#c9b68b'),c2=new THREE.Color('#8b9a6a'),v=new THREE.Vector3(),t=new THREE.Vector3(),side=new THREE.Vector3(),c=new THREE.Color();
  for(let i=0;i<=n;i++){let u=i/n;curve.getPoint(u,v);curve.getTangent(u,t);side.set(-t.z,0,t.x).normalize();let w=width*(.5+.04*Math.sin(i*.7));for(const [j,f] of [-1,-.72,0,.72,1].entries()){let p=v.clone().addScaledVector(side,w*f);pos.push(p.x,p.y+(1-Math.abs(f))*.004,p.z);norm.push(0,1,0);c.copy(Math.abs(f)>.9?c2:c0).lerp(c1,(1-Math.abs(f))*.45+Math.sin(i*1.8+j*1.2)*.06);colors.push(c.r,c.g,c.b);}if(i<n)for(let j=0;j<4;j++){let k=i*5+j;idx.push(k,k+1,k+5,k+1,k+6,k+5);}}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);return g;}
@@ -158,6 +257,12 @@ export function buildElderCrown(hero){
  for(const c of [...hero.children])if(c.name==='OakCanopy')hero.remove(c);
  const bark=new Batch('ElderwoodBark'),canopy=new Batch('ElderwoodCrown'),seed=7346,R=rng(seed);
  elderTrunk(bark);
+ // Continuous low-cost exterior shell for views from neighboring islands.
+ // The shipped props file has no HollowOak LOD; real interior remains unchanged.
+ const foot=new Batch('ElderwoodDistantBase');
+ foot.cyl(.98,1.36,1.84,'#6b5144',0,.92,0,18);
+ for(let j=0;j<9;j++){const a=j*6.283/9;const x=Math.cos(a),z=Math.sin(a);tapered(foot,[[x*.91,1.75,z*.91],[x*1.10,.62,z*1.10],[x*1.50,.055,z*1.50]],.13,.034,'#5b463d',6,5);}
+ const distant=foot.finish();distant.userData.noCollide=true;distant.visible=false;hero.add(distant);
  const limbs=[[-.2,2.54,.1,-2.85,4.12,1.38,.40],[-.08,2.70,-.1,2.82,4.15,-.63,.39],[.12,3.12,-.25,.62,4.70,-2.58,.31],[-.05,3.26,.18,-.64,4.73,2.75,.30],[-.13,4.02,-.05,-1.97,5.48,-1.70,.28],[.0,4.13,.2,1.95,5.45,1.62,.25]];
  for(let j=0;j<limbs.length;j++){
    const [sx,sy,sz,ex,ey,ez,r0]=limbs[j],vx=ex-sx,vz=ez-sz;
@@ -179,11 +284,11 @@ export function buildElderCrown(hero){
 // Each district has a large, medium and small story silhouette, not a row of
 // copied huts. New structures remain behind the project rings.
 function gardenRuins(){
- const b=new Batch('OakOwlGarden'),x=-5.55,z=-3.85,cols=[];
+ const b=new Batch('OakOwlGarden'),x=-5.70,z=-3.95,cols=[];
  // sanctuary horseshoe: curved pergola with weathered upright slate piers
- for(let i=0;i<6;i++){let a=Math.PI*.87+i*Math.PI*.23,X=x+Math.sin(a)*1.8,Z=z+Math.cos(a)*1.62,H=1.05+.20*Math.cos(i*1.68);
+ for(let i=0;i<4;i++){let a=Math.PI*.89+i*Math.PI*.22,X=x+Math.sin(a)*1.8,Z=z+Math.cos(a)*1.62,H=1.05+.20*Math.cos(i*1.68);
    b.box(.25,H,.27,'stone',X,H*.5,Z,.025*Math.sin(i),a).box(.34,.11,.35,'slate',X,H+.05,Z,0,a);b.box(.38,.14,.39,'moss',X,.07,Z,0,a);cols.push([X,Z,.18]);
-   if(i<5){let a2=a+Math.PI*.23,X2=x+Math.sin(a2)*1.8,Z2=z+Math.cos(a2)*1.62;b.beam([X,H+.08,Z],[X2,1.08+.20*Math.cos((i+1)*1.68),Z2],.17,'wood');for(let j=0;j<4;j++){let d=(j+.5)/4,xx=X+(X2-X)*d,zz=Z+(Z2-Z)*d;b.sphere(.17,'moss',xx,H+.17,zz,[1,.50,.9],1);}}
+   if(i<3){let a2=a+Math.PI*.22,X2=x+Math.sin(a2)*1.8,Z2=z+Math.cos(a2)*1.62;b.beam([X,H+.08,Z],[X2,1.08+.20*Math.cos((i+1)*1.68),Z2],.17,'wood');for(let j=0;j<4;j++){let d=(j+.5)/4,xx=X+(X2-X)*d,zz=Z+(Z2-Z)*d;b.sphere(.17,'moss',xx,H+.17,zz,[1,.50,.9],1);}}
  }
  for(const [i,[X,Z]] of [[-6.84,-2.35],[-6.9,-3.10],[-4.84,-4.75],[-4.24,-4.18]].entries()){fern(b,X,Z,1.24,88+i*32);b.sphere(.16,'stone',X,.07,Z,[1.2,.46,.9],0);}
  return b.finish(cols)
@@ -277,7 +382,7 @@ function treeArchive(){const b=new Batch('OakArchiveDetail');const cs=[];
  for(const [a,y,s] of [[3.0,.37,.30],[3.1,.50,.21],[4.85,.49,.28],[.36,.35,.22],[.55,.65,.16]]){
   const x=Math.cos(a)*1.16,z=-.2+Math.sin(a)*1.16;b.geom(new THREE.SphereGeometry(s,11,5,0,Math.PI*2,0,Math.PI/2),'rust',x,y,z,0,0,0,[1,.25,.72]);b.geom(new THREE.CylinderGeometry(s*.90,s*.70,.025,12),'cream',x,y+.004,z,0,0,0,[1,.7,.72]);}
  const g=b.finish(cs);return g;}
-function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);b.cyl(.82,.88,.14,'slate',0,.07,0,12);if(i===0){for(const x of [-.60,.60])for(const z of [-.45,.45])b.box(.15,1.05,.15,'wood',x,.58,z);for(const side of [-1,1])b.box(1.54,.12,.75,'slate',0,1.3,side*.3,0,0,side*.59);b.box(1.55,.065,.1,'gold',0,1.61,0);b.box(.8,.10,.7,'moss',0,.35,0);for(const x of [-.26,.26])b.sphere(.17,'leaf',x,.55,0,[1,.9,1],0);}else if(i===1){b.box(1.32,.75,.1,'soot',0,.52,-.36);for(const x of [-.56,.56])b.box(.27,.76,.64,'stone',x,.50,-.12);arch(b,.53,.79,0,.18,['slate','stone'],0,Math.PI,7);b.box(1.38,.10,.7,'moss',0,1.35,-.1);b.cyl(.11,.11,.95,'rust',-.77,.55,-.15,6);b.sphere(.16,'soot',.32,1.51,-.04,[.8,.8,1.2],0);}else{b.box(1.02,.78,.22,'darkwood',0,.69,-.22).box(.87,.56,.025,'teal',0,.69,-.09);for(const s of [-1,1])b.box(1.12,.09,.42,'slate',0,1.24,s*.16,0,0,s*.5);b.cyl(.065,.09,.68,'gold',0,1.76,-.36,6);b.torus(.29,.035,'gold',0,1.70,-.29);b.sphere(.047,'warm',0,2.24,-.36,[1,1,1],0,true);}return b.finish();}
+function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);b.cyl(.82,.88,.14,'slate',0,.07,0,8);if(i===0){b.cyl(.80,.85,.11,'stone',0,.21,0,8);for(const side of [-1,1])b.box(.30,.50,.36,'stone',side*.72,.49,0);roundedArch(b,{cy:.75,rx:.61,ry:.87,w:.18,z:0,d:.22,segments:1,low:true});b.cyl(.31,.34,.17,'stone',0,.34,-.09,9);guardian(b,true);b.sphere(.10,'gold',0,1.74,.14,[1,1,.7],0);}else if(i===1){for(const side of [-1,1])b.box(.32,.64,.70,'#60776e',side*.68,.48,-.12);roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.20,z:-.12,d:.30,segments:1,low:true,colors:['#647a73']});b.box(1.0,.51,.06,'soot',0,.50,-.48);b.box(.5,.10,.31,'stone',.08,1.52,-.08);crowSculpt(b,true);b.cyl(.086,.086,.8,'rust',-.75,.69,-.25,6);}else{b.cyl(.60,.70,.11,'stone',0,.20,0,10);b.geom(bevelPanel(.94,1.10,.17,.15,true),'#789283',0,.95,-.12);b.box(.75,.83,.045,'#223e3d',0,.95,.018);for(let j=0;j<4;j++)b.box(.43,.045,.023,j===2?'warm':'teal',-.05,.73+j*.15,.059,0,0,0,true);b.cyl(.06,.09,.42,'gold',0,1.61,-.14,6);b.geom(new THREE.TorusGeometry(.34,.032,3,8),'gold',0,1.94,-.12);b.geom(new THREE.OctahedronGeometry(.09),'warm',0,1.94,-.08,0,0,0,[.70,1.3,.70],true);}return b.finish();}
 function lodGroup(high,low,dist){const g=new THREE.LOD();g.name=high.name+'LOD';g.userData.colliders=high.userData.colliders;g.addLevel(high,0);g.addLevel(low,dist,.12);return g;}
 export function buildOakSlice(angle){const group=new THREE.Group();group.name='OakVerticalSlice';
  // Paths are opaque authored surfaces, not high-overdraw alpha ribbons; one batch.

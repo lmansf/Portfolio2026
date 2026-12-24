@@ -369,7 +369,7 @@ export function createExhibits(opts) {
     const cxView = w >= 760 ? w * .62 : w * .5;
     for (const e of list) {
       e.d = e.world.distanceTo(owlPos);
-      v.set(e.world.x, e.world.y + (e.isle==='ai'?.76:1.02), e.world.z).project(camera);
+      v.set(e.world.x, e.world.y + (e.isle==='ai'?.76:e.isle==='oak'&&!/[?&]oak=classic\b/.test(location.search)?.48:1.02), e.world.z).project(camera);
       e._sx = (v.x + 1) / 2 * w; e._sy = (1 - v.y) / 2 * h; e._sz = v.z;
       const th = e.tagEl.offsetHeight || 34;
       v.set(e.world.x, e.world.y + .3, e.world.z).project(camera); const ry = (1 - v.y) / 2 * h; // the ring itself
