@@ -68,6 +68,6 @@ export function buildArtisanScout(){
  };
  const setScoutSpread=v=>{spread=THREE.MathUtils.clamp(v,0,1)};
  const setScoutBlink=v=>{blinkMesh.morphTargetInfluences[0]=THREE.MathUtils.clamp(v,0,1);lids[0].rotation.x=-1.5+v*1.85;};
- Object.assign(owl.userData,{rig,body,neck,head,wingL:wings[0],wingR:wings[1],eyes:[],lids,riggedFeet:feet,tail,lod,sculpted:true,artisanScout:true,syncScout,setScoutSpread,setScoutBlink,scoutBones:{neckBase,headBone,wingBones,footBones,tail},scoutMeshes:{blinkMesh,wingMeshes,plumage:actual('ScoutPlumage')}});
+ Object.assign(owl.userData,{rig,body,neck,head,wingL:wings[0],wingR:wings[1],eyes:[],lids,riggedFeet:feet,tail,lod,sculpted:true,artisanScout:true,naturalistScout:true,syncScout,setScoutSpread,setScoutBlink,scoutBones:{neckBase,headBone,wingBones,footBones,tail},scoutMeshes:{blinkMesh,wingMeshes,plumage:actual('ScoutPlumage')}});
  syncScout();return owl;
 }

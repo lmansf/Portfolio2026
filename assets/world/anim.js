@@ -213,7 +213,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     // spread in the air, out for a cheer, a quick ruffle now and then.
     st.ruffleT -= dt; if (st.ruffleT < 0 && !walking && onGround) { st.ruffle = 1; st.ruffleT = 7 + Math.random() * 7; }
     st.ruffle = damp(st.ruffle, 0, 5, dt);
-    const ruff = Math.sin(t * 38) * .12 * st.ruffle;
+    const ruff = u.naturalistScout ? Math.sin(t * 20) * .095 * st.ruffle : Math.sin(t * 38) * .12 * st.ruffle;
     const ground = -.14 - step * .1 * g - st.crouch * .40 - cheer * 1.1 + ruff;
     const flapA = -.85 - wave * .95, glideA = -1.32 + Math.sin(t * 3) * .05;
     const airA = flapA * st.flap + glideA * (1 - st.flap);
@@ -236,11 +236,12 @@ export function createOwlAnim(owl, { reduce } = {}) {
       // with a look back to centre (or nearby exhibit) now and then. The side alternates by count, not by chance.
       st.nextLook = 1.4 + Math.random() * 2.6; st.looks++;
       st.headYawTo = walking ? 0 : (st.looks % 3 === 0 ? (st.look ? lookYaw() : 0) : (st.looks % 2 ? 1 : -1) * (.4 + Math.random() * .75));
-      st.headTiltTo = !walking && Math.random() < .25 ? (Math.random() < .5 ? -.28 : .28) : 0;
+      st.headTiltTo = u.naturalistScout ? (!walking && st.looks % 3 !== 0 ? (st.looks % 2 ? -.115 : .085) : (!walking && st.looks % 3 === 0 ? .04 : 0)) : !walking && Math.random() < .25 ? (Math.random() < .5 ? -.28 : .28) : 0;
+      if(u.naturalistScout && !walking) st.headYawTo = clamp(st.headYawTo,-.86,.86);
     }
     if (walking || !onGround) { st.headTiltTo = 0; if (!st.look) st.headYawTo = 0; }
     st.headYaw = angDamp(st.headYaw, st.headYawTo, 12, dt);   // quick snap, then hold
-    st.headTilt = damp(st.headTilt, st.headTiltTo, 6, dt);
+    st.headTilt = damp(st.headTilt, st.headTiltTo, u.naturalistScout ? 8 : 6, dt);
     neck.rotation.set(-st.pitch * .7, st.headYaw, -(st.waddle + st.roll) * .8 + st.headTilt);
 
     // Blinks: close fast, open a little slower; sometimes twice.
