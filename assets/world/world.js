@@ -1850,6 +1850,9 @@ export async function init(root) {
   // ── Pointer: drag to look, tap to pick ──
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let down = null, hover = -1;
+  // A headset's hand pointer wobbles a degree or two during a click, about 15 px each, so a click there may move further
+  // before it counts as a drag, the view holds still until it does, and the click lands where it began.
+  const HEADSET = /OculusBrowser/.test(navigator.userAgent), TAP = HEADSET ? 40 : 6;
   function pick(e) {
     const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     ray.setFromCamera(ndc, camera); return ray.intersectObjects([...isles, ...(skyBr.deckMesh ? [skyBr.deckMesh] : [])], true).find(h => !h.object.isPoints && !h.object.isLine && h.object.visible && !(h.object.userData && h.object.userData.cutFading)); // fireflies, hidden and fading walls never block a tap
@@ -1882,6 +1885,7 @@ export async function init(root) {
   canvas.addEventListener('pointermove', e => {
     if (down) {
       const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.hypot(dx, dy));
+      if (HEADSET && !down.drag) { if (down.moved > TAP) { down.drag = true; down.x = e.clientX; down.y = e.clientY; } return; }
       if (mode === 'walk') { camYaw = down.cy - dx * .008; camPitch = Math.max(.08, Math.min(1.1, down.cp + dy * .004)); }
       else { yawOff = down.yaw - dx * .006; pitch = Math.max(.12, Math.min(1.05, down.pitch + dy * .004)); }
       if (reduce.matches) draw();
@@ -1923,7 +1927,7 @@ export async function init(root) {
   let lastDrag = 0; canvas.addEventListener('pointercancel', () => { dragNow = false; });
   canvas.addEventListener('pointerup', e => {
     lastDrag = performance.now();
-    dragNow = false; const d = down; down = null; if (!d || d.moved > 6) return;
+    dragNow = false; const d = down; down = null; if (!d || d.moved > TAP) return; if (HEADSET) e = { clientX: d.x, clientY: d.y, pointerType: 'touch' };
     if (card.classList.contains('open') && !card.dataset.ducked) { card.classList.remove('open'); const hd = card.querySelector('.tw-card__head'); if (hd) hd.setAttribute('aria-expanded', 'false'); } // a tap on the world folds the card, so rings under it can be reached (Playtester 19:01)
     const h = pick(e), xh = pickExhibit();
     // A finger-sized tap area: a tap within about 44 px (touch) or 22 px (mouse)
