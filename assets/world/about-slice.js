@@ -316,13 +316,19 @@ function plaqueAtlas(dress){
  const H=160,planes=[];
  rows.forEach((s,i)=>{const Y=i*H;ctx.fillStyle='#304545';ctx.fillRect(0,Y,768,150);ctx.strokeStyle='#b89560';ctx.lineWidth=5;ctx.strokeRect(9,Y+9,750,130);ctx.textAlign='center';ctx.fillStyle='#f3e6cb';ctx.font='700 43px Georgia,serif';ctx.fillText(s.title,384,Y+63);ctx.fillStyle='#d5dbbf';ctx.font='600 26px system-ui,sans-serif';ctx.fillText(s.sub,384,Y+110);
  const tr=s.id?localTransform(s):{pos:[s.pos[0],0,s.pos[1]],yaw:s.yaw};
- const g=new THREE.PlaneGeometry(s.id?1.32:1.44,s.id?.26:.30);g.translate(0,s.id?.57:.45,s.id?.77:0);
+ const g=new THREE.PlaneGeometry(s.id?1.32:1.44,s.id?.26:.30);g.translate(0,s.id?.57:.45,s.id?.77:.035);
  if(s.id){ // Place beside the station's approach, never in front of the legacy model.
     g.translate(-.77,0,0);
  }
- g.rotateY(tr.yaw);g.translate(...tr.pos);const uv=g.attributes.uv;
- for(let j=0;j<uv.count;j++){const v=uv.getY(j);uv.setXY(j,uv.getX(j),1-(Y+150-v*150)/1024);}
- planes.push(g);});
+ const faces=[g];
+ if(!s.id){ // Board ends at z=.01/-0.06: the old z=0 plaque was INSIDE it.
+   // Both faces read correctly from either arrival; same atlas and draw call.
+   const reverse=new THREE.PlaneGeometry(1.44,.30);reverse.rotateY(Math.PI);reverse.translate(0,.45,-.075);faces.push(reverse);
+ }
+ for(const face of faces){face.rotateY(tr.yaw);face.translate(...tr.pos);const uv=face.attributes.uv;
+   for(let j=0;j<uv.count;j++){const v=uv.getY(j);uv.setXY(j,uv.getX(j),1-(Y+150-v*150)/1024);}
+   planes.push(face);}
+ });
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=2;
  const m=new THREE.Mesh(mergeGeometries(planes),new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));planes.forEach(p=>p.dispose());m.name='AboutSliceDetailWayfinding';m.userData.noCollide=true;m.castShadow=false;dress.add(m);
 }
