@@ -720,7 +720,7 @@ export async function init(root) {
       if (j === i ? rr < o.r * .8 : j === 0 ? (k > 12 && rr < o.r * .95) : rr < o.r + .3) bad++; }); } return bad; };
     let curve = curveFor(0), worst = overLand(curve); for (const off of [1, -1, 2, -2, 3, -3, 4, -4]) { if (!worst) break; const c = curveFor(off), b = overLand(c); if (b < worst) { curve = c; worst = b; } }
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: streamT, opacity:streamOpacity, s0: { value: 0 }, s1: { value: 0 } }, vertexShader: streamVS, fragmentShader: streamFS });
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, .028, 6), mat); tube.frustumCulled = false; scene.add(tube);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, ARCHIPELAGO?32:64, .028, ARCHIPELAGO?4:6), mat); tube.frustumCulled = false; scene.add(tube);
     streams.push({ mat, i, y0: g.position.y, h0: isles[0].position.y });
   });
   // Clouds below and among the islands.
