@@ -41,6 +41,9 @@
     <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/assets/shell.min.css">
     <link rel="stylesheet" href="/assets/pages.min.css">
+    <link rel="stylesheet" href="/assets/exhibits/quiet-signal/gateway.css">
+    <link rel="preload" as="image" href="/assets/exhibits/quiet-signal/gateway-phone.webp" media="(max-width: 620px)">
+    <link rel="preload" as="image" href="/assets/exhibits/quiet-signal/gateway-desktop.webp" media="(min-width: 621px)">
     <script>
         window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     </script>
@@ -121,7 +124,7 @@
             <a href="/" aria-current="page">Home</a>
             <a href="/projects">Projects</a>
             <a href="/assets/loganmansfield.pdf" target="_blank" rel="noopener">Résumé</a>
-            <a href="/?view=world">3D world</a>
+            <a href="/world">3D world</a>
         </nav>
         <button class="mode-toggle" type="button" data-text-mode-toggle aria-pressed="false" aria-label="Text mode: no animation" title="Text mode: no animation" hidden><span class="mode-toggle__dot" aria-hidden="true"></span>Text<span class="mode-toggle__more"> mode</span></button>
         <button class="burger" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav" data-burger>
@@ -135,7 +138,7 @@
             <a class="site-nav__item" href="/" aria-current="page">Home</a>
             <a class="site-nav__item" href="/projects">Projects</a>
             <a class="site-nav__item" href="/assets/loganmansfield.pdf" target="_blank" rel="noopener">Résumé</a>
-            <a class="site-nav__item" href="/?view=world">3D world</a>
+            <a class="site-nav__item" href="/world">3D world</a>
         </div>
     </nav>
 
@@ -143,17 +146,28 @@
 
         <!-- Intro -->
         <section class="hero" aria-labelledby="home-name">
-            <!-- Pipeline hero: a replay of the real-time model's first 24 hours live (fraud pipeline snapshot), hidden until assets/hero-pipeline.js draws it (the h1 below stays the real heading) -->
-            <div class="hero-pipe" data-hero-pipe hidden>
-                <canvas class="hero-pipe__canvas" aria-hidden="true"></canvas>
-                <div class="hero-pipe__labels">
-                    <a class="hero-pipe__stage" href="/projects#owl-park"><span class="hero-pipe__kind">Ingest</span><span class="hero-pipe__what">Owl Park webstore</span><span class="hero-pipe__num" data-hero-num="ingest"></span></a>
-                    <a class="hero-pipe__stage" href="/projects#fraud"><span class="hero-pipe__kind">Transform</span><span class="hero-pipe__what">Real-time model</span><span class="hero-pipe__num" data-hero-num="transform"></span></a>
-                    <a class="hero-pipe__stage" href="/live"><span class="hero-pipe__kind">Serve</span><span class="hero-pipe__what">Final numbers</span><span class="hero-pipe__num" data-hero-num="serve"></span></a>
+            <!-- Optional 3D front door; the Classic portfolio remains the primary page. -->
+            <section class="wren-gateway" id="wren-gateway" aria-labelledby="wren-gateway-title">
+                <div class="gateway-stage" id="gateway-stage">
+                    <div class="gateway-poster" id="gateway-poster">
+                        <picture class="gateway-art" aria-hidden="true">
+                            <source media="(max-width: 620px)" srcset="/assets/exhibits/quiet-signal/gateway-phone.webp">
+                            <img src="/assets/exhibits/quiet-signal/gateway-desktop.webp" alt="" width="1000" height="460" fetchpriority="high" decoding="sync">
+                        </picture>
+                        <div class="gateway-shade"></div>
+                        <div class="gateway-copy">
+                            <span class="gateway-kicker"><i></i> A MESSAGE FROM THE SCOUT</span>
+                            <h2 id="wren-gateway-title">Meet Wren.</h2>
+                            <p>My AI assistant Wren invites you to explore my 3D world.</p>
+                            <a id="gateway-start" class="gateway-start" href="/quiet-signal.html">Follow Wren <span aria-hidden="true">→</span></a>
+                            <a class="gateway-skip" href="/world">Skip to 3D world <span aria-hidden="true">↗</span></a>
+                        </div>
+                        <span class="gateway-note">A SHORT, THREE-STEP ADVENTURE</span>
+                    </div>
+                    <iframe id="gateway-encounter" title="Meet Wren, a three-step interactive invitation to the 3D world" hidden allow="fullscreen"></iframe>
+                    <div id="gateway-busy" class="gateway-busy" hidden role="status"><span>Wren is getting ready…</span><a href="/world">Enter the world directly ↗</a></div>
                 </div>
-                <p class="hero-pipe__note" data-hero-note hidden></p>
-                <button type="button" class="hero-pipe__replay" data-hero-replay hidden>Replay</button>
-            </div>
+            </section>
             <div class="hero__card">
                 <img class="hero__avatar" src="/assets/profilepicture.webp" alt="Logan Mansfield" width="172" height="172" decoding="async" fetchpriority="high">
                 <div class="hero__intro">
@@ -763,7 +777,7 @@ ORDER BY min(sort_order);</code></pre>
         </div>
     </footer>
 
-    <script defer src="/assets/hero-pipeline.min.js"></script>
+    <script defer src="/assets/exhibits/quiet-signal/gateway.js"></script>
     <script defer src="/assets/transition.min.js"></script>
     <script defer src="/assets/pipeline.min.js"></script>
     <script defer src="/assets/motion.min.js"></script>

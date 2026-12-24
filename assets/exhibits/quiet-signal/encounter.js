@@ -7,6 +7,9 @@ const copy=a=>a.slice(),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const lerp=(a,b,t)=>a+(b-a)*t,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),ease=t=>t*t*(3-2*t);
 function angle(a,b){return Math.atan2(b[0]-a[0],b[1]-a[1])}
 function turn(a,b,p){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*p}
+const embedded=params.get("embed")==="home"&&parent!==window;
+const relayToParent=(type,payload={})=>{if(embedded)parent.postMessage({type,...payload},location.origin)};
+let portalSent=false;
 let S,scene=null,raf=0,last=0,idle=0,clock=0,point=null,keys=new Set(),fallback=false,points={};
 let messages=[
  'A scout is waiting. Tap the path beside her.',
@@ -25,17 +28,17 @@ function safe(p){
 }
 function fresh(){
  S={stage:0,t:0,player:copy(P.start),wren:[P.meet[0]-.3,P.meet[1]-.35],height:1.18,owlYaw:angle(P.start,P.meet),wrenYaw:angle(P.meet,P.start),moving:false,bank:0,tilt:0,blink:false,effect:0,relayTime:0,discovery:false};
- point=null;keys.clear();idle=0;clock=0;last=0;updateUI();wake()
+ portalSent=false;document.body.classList.remove("portal-open");point=null;keys.clear();idle=0;clock=0;last=0;updateUI();wake()
 }
 function updateUI(){
  $('hintText').textContent=messages[S.stage];$('status').textContent=messages[S.stage];
- const done=S.stage===6;$('discovery').hidden=!done;$('hint').hidden=done||fallback;
+ const done=S.stage===6;$('discovery').hidden=!done||embedded;$('hint').hidden=done||fallback;
  [...$('progress').children].forEach((v,i)=>{let n=S.stage===6?3:S.stage>=4?2:S.stage>=2?1:0;v.className=i<n?'done':i===n?'current':''});
  $('assist').hidden=done||fallback;$('assist').innerHTML=S.stage>=4?'To the outlook <span>→</span>':'Follow Wren <span>→</span>';
  if(fallback){let idx=S.stage===0?0:S.stage<4?1:S.stage<6?2:3;$('fallback-content').textContent=[messages[0],'Wren dips her wings, glides to an unlit stone relay, and wakes its mint signal.','The path lights up. Wren leads you to a brass observatory.','A constellation of five islands emerges above the observatory. The crew’s work is all connected.'][idx];$('fallback-next').textContent=['Approach Wren','Follow the light','Visit the outlook','Restart encounter'][idx];$('fallback-next').focus()}
 }
 function phase(n){
- S.stage=n;S.t=0;S.effect=0;S.from=copy(S.wren);S.fromHeight=S.height;idle=0;updateUI()
+ S.stage=n;S.t=0;S.effect=0;if(embedded&&n===6){S.portal=true;S.portalProgress=0;document.body.classList.add('portal-open');$('status').textContent='Entering the 3D world.';}S.from=copy(S.wren);S.fromHeight=S.height;idle=0;updateUI()
 }
 function wake(){if(fallback||!scene||document.hidden)return;idle=0;if(!raf){last=0;raf=requestAnimationFrame(frame)}}
 function target(){return S.stage===0?P.meet:S.stage<4?P.relay:P.outlook}
@@ -73,6 +76,9 @@ function tick(dt){
    if(S.t>=2&&dist(S.player,P.outlook)<1.33)phase(5)
  }else if(S.stage===5){
    S.effect=ease(clamp(S.t/2.2,0,1));S.wrenYaw=turn(S.wrenYaw,angle(S.wren,P.outlook),.16);S.height=1.31+.4*Math.sin(S.effect*Math.PI);S.tilt=reduce?0:.08*Math.sin(S.t*4);if(S.t>=2.2){S.discovery=true;phase(6)}
+ }else if(embedded){
+  S.portalProgress=ease(clamp(S.t/1.38,0,1));S.portalReady=S.t>=1.38||reduce;
+  if(S.t<1.2)fly(P.perch,1.2,1.19,.16);
  }else{
   // Wren now returns to a nearby perch. A visitor can stay, move, or leave.
   if(S.t<1.7)fly(P.perch,1.7,1.18,.26);else{S.wrenYaw=turn(S.wrenYaw,angle(S.wren,S.player),.12);S.bank=0;S.tilt=0}
@@ -85,7 +91,7 @@ function tick(dt){
 }
 function paint(dt){
  points=scene.draw(S,dt,clock);
- const p=points.wren,tag=$('nameplate');tag.style.display=p.visible?'':'none';tag.style.left=p.x+'px';tag.style.top=(p.y-8)+'px';
+ const p=points.wren,tag=$('nameplate');tag.style.display=p.visible?'':'none';tag.style.left=p.x+'px';tag.style.top=(embedded?Math.max(29,p.y-8):p.y-8)+'px';
  // Nameplate is recognition only, never a click target.
  if(params.has('debug'))window.__quiet={get state(){return S},get points(){return points},get stats(){return scene.stats},get idle(){return !raf}, get ground(){return nextPoint()}}
 }
@@ -93,12 +99,14 @@ function frame(now){
  if(!scene||fallback||document.hidden){raf=0;last=0;return}
  let dt=last?Math.min(.065,(now-last)/1000):1/60;last=now;
  const active=tick(dt);paint(dt);
+ if(embedded&&S.portalReady&&!portalSent){portalSent=true;let snapshot=null;try{snapshot=canvas.toDataURL('image/webp',.85)}catch{}relayToParent('wren:portal',{snapshot});raf=0;last=0;return}
  if(active)raf=requestAnimationFrame(frame);else{raf=0;last=0}
 }
 function fallbackMode(){
- if(fallback)return;fallback=true;cancelAnimationFrame(raf);raf=0;scene?.dispose();$('load').hidden=true;$('fallback').hidden=false;canvas.hidden=true;$('nameplate').hidden=true;$('hint').hidden=true;$('assist').hidden=true;updateUI();
- $('fallback-next').onclick=()=>{if(S.stage===0)phase(2);else if(S.stage<4)phase(4);else if(S.stage<6){S.discovery=true;phase(6)}else{fresh();updateUI()}$('assist').hidden=true;$('hint').hidden=true}
+ if(fallback)return;fallback=true;relayToParent('wren:ready');cancelAnimationFrame(raf);raf=0;scene?.dispose();$('load').hidden=true;$('fallback').hidden=false;canvas.hidden=true;$('nameplate').hidden=true;$('hint').hidden=true;$('assist').hidden=true;updateUI();
+ $('fallback-next').onclick=()=>{if(S.stage===0)phase(2);else if(S.stage<4)phase(4);else if(S.stage<6){S.discovery=true;phase(6);if(embedded)relayToParent('wren:portal')}else{fresh();updateUI()}$('assist').hidden=true;$('hint').hidden=true}
 }
+if(embedded){const link=document.querySelector('.home');link.setAttribute('aria-label','Skip to the 3D world');link.innerHTML='↗ <span>Skip</span>';link.onclick=e=>{e.preventDefault();relayToParent('wren:direct')}}
 $('assist').onclick=()=>{if(fallback)return;moveTo(nextPoint())};
 $('stay').onclick=()=>{$('discovery').hidden=true;if(!fallback){$('hint').hidden=false;$('hintText').textContent='The lookout is yours. Wren will stay nearby.';canvas.focus({preventScroll:true})}else $('fallback-next').focus()};
 $('restart').onclick=()=>{fresh();if(fallback){$('hint').hidden=true;$('assist').hidden=true}};
@@ -112,6 +120,6 @@ canvas.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCas
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;last=0;keys.clear()}else wake()});
 try{
  if(params.has('fallback'))throw Error('fallback requested');
- scene=makeScene(canvas,reduce,fallbackMode);$('load').hidden=true;fresh();
+ scene=makeScene(canvas,reduce,fallbackMode);$('load').hidden=true;fresh();relayToParent('wren:ready');
  new ResizeObserver(()=>{if(scene&&!fallback){scene.resize();wake()}}).observe(canvas)
 }catch(err){console.warn('Wren encounter fallback',err);fresh();fallbackMode()}

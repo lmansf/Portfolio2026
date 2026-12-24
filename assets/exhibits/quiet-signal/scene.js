@@ -94,8 +94,9 @@ export function makeScene(canvas,reduce,onLost){
   let player=S.player,w=S.wren,stage=S.stage;
   const goal=stage===0?positions.meet:stage<=3?positions.relay:positions.outlook;
   const near=Math.hypot(player[0]-w[0],player[1]-w[1])<4.2;const focusTarget=stage===4?goal:(near?w:goal);const fx=player[0]*.49+focusTarget[0]*.51-.08,fz=player[1]*.49+focusTarget[1]*.51-.42;
-  let rate=reduce?1:1-Math.exp(-dt*5);focus.x+=(fx-focus.x)*rate;focus.z+=(fz-focus.z)*rate;focus.y=.34;
-  const aspect=cw/ch,desired=aspect<.85?(stage===4?6.35:5.8):Math.max(7.0,Math.min(9.3,aspect*6.0));const scale=desired/2;camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-scale/aspect;camera.position.set(focus.x+6.4,8.2,focus.z+9.6);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  let rate=reduce?1:1-Math.exp(-dt*5);let portal=S.portal?S.portalProgress||0:0;const focusX=S.portal?fx+(ox-fx)*portal:fx;
+  focus.x+=(focusX-focus.x)*rate;focus.z+=(fz+(S.portal?(oz-fz)*portal:0)-focus.z)*rate;focus.y=.34+(S.portal?portal*1.15:0);
+  const aspect=cw/ch,desired=aspect<.85?(stage===4?6.35:5.8):Math.max(7.0,Math.min(9.3,aspect*6.0));const portalWidth=Math.max(2.5,aspect*1.60);const scale=(desired+(portalWidth-desired)*portal)/2;camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-scale/aspect;camera.position.set(focus.x+6.4,8.2,focus.z+9.6);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   owl.position.set(player[0],.055,player[1]);owl.rotation.y=S.owlYaw;owShadow.position.x=player[0];owShadow.position.z=player[1];
   // Existing owl rig is optional; update only the motion state and preserve its scale.
   if(typeof animator==='function')animator(dt,{speed:S.moving?1.65:0,state:S.moving?'walk':'idle'});
