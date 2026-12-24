@@ -252,6 +252,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     const PREEN = 2.6, sm = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
     if (st.preenT === undefined) { st.preenT = 9 + Math.random() * 6; st.preen = 0; st.preenSide = 1; }
     st.preenT -= dt; if (st.preenT < 0 && !walking && onGround && !st.look && u.v4) { st.preenK = PREEN; st.preenSide = -st.preenSide; st.preenT = 14 + Math.random() * 10; st.preenShook = false; }
+    if (u._preenNow && !walking && onGround) { u._preenNow = false; st.preenK = PREEN; st.preenShook = false; } // test hook (?debug captures)
     if (walking || !onGround) st.preenK = 0;
     st.preenK = Math.max(0, (st.preenK || 0) - dt);
     const pt = st.preenK > 0 ? PREEN - st.preenK : -1, side = st.preenSide;
