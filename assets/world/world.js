@@ -497,23 +497,35 @@ export async function init(root) {
   const fx = makeBloom(renderer, scene, camera, { phone, archipelago:ARCHIPELAGO }), bursts = [];
 
   // Sky dome: Lantern Twilight gradient with directional warm sunset horizon halo & subtle twinkling zenith stars.
-  const oakSky={value:0}, archSky={value:ARCHIPELAGO?1:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color();
+  const oakSky={value:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color();
   const SKY_TINTS={data:'#6398b0',ai:'#797ab7',workshop:'#bd9a77',about:'#b18b87'};
   const ATMO_FOG={data:'#718fa4',ai:'#777999',workshop:'#a1908c',about:'#b3a2a2'};
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(ARCHIPELAGO?300:90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uT: sway, uOak: oakSky, uArch:archSky, uTint:archTint },
+    uniforms: { uT: sway, uOak: oakSky, uTint:archTint },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: `uniform float uT; uniform float uOak; uniform float uArch; uniform vec3 uTint; varying vec3 vP;
+    fragmentShader: `uniform float uT; uniform float uOak; uniform vec3 uTint; varying vec3 vP;
+      #define ARCHIPELAGO_SKY ${ARCHIPELAGO?1:0}
       float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         vec3 d = normalize(vP); float h = d.y;
+        vec3 sunD = normalize(vec3(-.78, .08, -.56));
+        float sd = max(0., dot(d, sunD));
+        vec3 c;
+        #if ARCHIPELAGO_SKY
+          // The selected archipelago sky used to overwrite the entire old
+          // gradient and star calculation with mix(c,ac,1). Compile only
+          // the chosen sky so no discarded per-fragment work is issued.
+          vec3 bottom=.016+uTint*.15, horizon=.085+uTint*.38, middle=.022+uTint*.19, zenith=.009+uTint*.07;
+          c=mix(bottom,horizon,smoothstep(-.40,-.018,h));
+          c=mix(c,middle,smoothstep(-.015,.28,h));
+          c=mix(c,zenith,smoothstep(.30,.80,h));
+          c+=vec3(.16,.075,.027)*pow(sd,13.)*smoothstep(-.25,-.02,h)*(1.-smoothstep(.05,.35,h));
+        #else
         vec3 low = vec3(.1175,.1338,.2157), hor = vec3(1.677,.3442,.1111), mid = vec3(.1357,.1492,.3487), top = vec3(.0295,.033,.0938);
-        vec3 c = mix(low, hor, smoothstep(-.35,-.02,h));
+        c = mix(low, hor, smoothstep(-.35,-.02,h));
         c = mix(c, mid, smoothstep(-.02,.16,h));
         c = mix(c, top, smoothstep(.16,.75,h));
         // Soft sunset horizon halo aligned with the directional sun (-14, 9, -10)
-        vec3 sunD = normalize(vec3(-.78, .08, -.56));
-        float sd = max(0., dot(d, sunD));
         c += vec3(.52, .20, .09) * pow(sd, 6.) * smoothstep(-.15, .04, h) * (1. - smoothstep(.04, .38, h));
         // Subtle twinkling zenith stars in the deep upper twilight sky
         float stZone = smoothstep(.20, .48, h);
@@ -529,16 +541,7 @@ export async function init(root) {
             c += scol * pt * tw * stZone * .62;
           }
         }
-        // Each precinct's quiet local sky grade keeps the world legible while
-        // preserving shared twilight. Bright orange only remains in comparison.
-        if(uArch>.001){
-          vec3 bottom=.016+uTint*.15, horizon=.085+uTint*.38, middle=.022+uTint*.19, zenith=.009+uTint*.07;
-          vec3 ac=mix(bottom,horizon,smoothstep(-.40,-.018,h));
-          ac=mix(ac,middle,smoothstep(-.015,.28,h));
-          ac=mix(ac,zenith,smoothstep(.30,.80,h));
-          ac+=vec3(.16,.075,.027)*pow(sd,13.)*smoothstep(-.25,-.02,h)*(1.-smoothstep(.05,.35,h));
-          c=mix(c,ac,uArch);
-        }
+        #endif
         // Elderwood: pale gold at the sunbreak, blue-green depth below.
         if(uOak>.001){vec3 oc = mix(vec3(.006,.028,.038), vec3(.022,.073,.079), smoothstep(-.34,-.02,h));
         oc = mix(oc, vec3(.012,.053,.080), smoothstep(.05,.42,h));
