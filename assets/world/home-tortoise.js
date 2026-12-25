@@ -46,7 +46,7 @@ function legGeometry(){const p=[];piece(p,new THREE.SphereGeometry(1,7,4),'#3c33
 }
 export function createHomeTortoise(dress,wrap,request){
  const root=new THREE.Group();root.name='HomeTortoise';root.userData.noCollide=true;root.userData.live=true;root.visible=false;root.scale.setScalar(.86);root.position.set(...[TORTOISE_HOME[0],.025,TORTOISE_HOME[1]]);dress.add(root);
- const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,emissive:0x31251e,emissiveIntensity:.12,side:THREE.DoubleSide});
+ const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:0,emissive:0x31251e,emissiveIntensity:.12});
  const shell=new THREE.Mesh(shellGeometry(),mat);shell.name='TortoiseCarapace';shell.castShadow=false;shell.receiveShadow=false;root.add(shell);
  const head=new THREE.Mesh(headGeometry(),mat);head.name='TortoiseHead';head.position.set(0,.052,.15);head.raycast=()=>{};root.add(head);
  const legs=new THREE.InstancedMesh(legGeometry(),mat,4);legs.name='TortoiseFeet';legs.raycast=()=>{};legs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);root.add(legs);

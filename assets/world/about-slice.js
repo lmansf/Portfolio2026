@@ -115,7 +115,7 @@ function craftMap(){
 
 function yawFor(s){return Math.atan2(SPOTS[s.id][0]-s.pos[0],SPOTS[s.id][1]-s.pos[1]);}
 class Batch{
- constructor(ground=false){this.parts=[];this.ground=ground;}
+ constructor(ground=false,petals=false){this.parts=[];this.ground=ground;this.petals=petals;}
  geom(g,c,x=0,y=0,z=0,rx=0,ry=0,rz=0,scale=[1,1,1],tr=null,shade=true){
    const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();
    geo.scale(...scale);geo.computeBoundingBox();const bb=geo.boundingBox,localP=geo.attributes.position,localN=geo.attributes.normal;
@@ -136,7 +136,7 @@ class Batch{
  }
  box(w,h,d,c,x,y,z,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
  cyl(rt,rb,h,c,x,y,z,n=12,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.CylinderGeometry(rt,rb,h,n),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
- ico(r,c,x,y,z,s=[1,1,1],n=0,tr=null){return this.geom(new THREE.IcosahedronGeometry(r,n),c,x,y,z,0,0,0,s,tr);}
+ ico(r,c,x,y,z,s=[1,1,1],n=0,tr=null){return this.geom(this.petals&&HEADLAND&&r<=.12&&n===0?new THREE.OctahedronGeometry(r*1.07,0):new THREE.IcosahedronGeometry(r,n),c,x,y,z,0,0,0,s,tr);}
  beam(a,b,w,c,tr=null,round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length(),mid=A.clone().lerp(B,.5);const g=round?new THREE.CylinderGeometry(w*.44,w*.52,l,6):new THREE.BoxGeometry(w,l,w);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));return this.geom(g,c,...mid.toArray(),0,0,0,[1,1,1],tr);}
  torus(r,t,c,x,y,z,tr=null,rx=0,arc=Math.PI*2,segments=18){return this.geom(new THREE.TorusGeometry(r,t,4,segments,arc),c,x,y,z,rx,0,0,[1,1,1],tr);}
  finish(parent,name,mat=solid,ground=false){if(!this.parts.length)return;const merged=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!merged)throw Error('Rosestone merge failed');const geo=HEADLAND?mergeVertices(merged,1e-6):merged;if(geo!==merged)merged.dispose();geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
@@ -153,7 +153,7 @@ function pillar(B,D,x,z,h,tr,style='classic'){
  D.cyl(.184,.184,.032,'gold',x,.135,z,12,0,0,0,tr).cyl(.184,.184,.035,'bronze',x,h-.03,z,12,0,0,0,tr);
 }
 function panelCap(b,w,h,d,c,x,y,z,tr){b.box(w,h,d,c,x,y,z,0,0,0,tr).box(w+.06,.036,d+.06,'gold',x,y+h*.5+.016,z,0,0,0,tr);}
-function groundDisc(b,r,c,tr,scale=[1,1,1],y=.021){b.geom(new THREE.CylinderGeometry(r,r,.022,20),c,0,y,0,0,0,0,scale,tr);}
+function groundDisc(b,r,c,tr,scale=[1,1,1],y=.021){b.geom(new THREE.CylinderGeometry(r,r,.022,HEADLAND&&r<.6?12:20),c,0,y,0,0,0,0,scale,tr);}
 function localTransform(s){return {pos:[s.pos[0],0,s.pos[1]],yaw:yawFor(s)};}
 function rearColliders(s){const tr=localTransform(s),[x0,x1,z0,z1]=HOME_REAR[s.id],out=[];for(let x=x0+.20;x<=x1-.1;x+=.38)for(let z=z0+.18;z<=z1-.1;z+=.36)out.push([...convert(tr,x,z),.28]);return out;}
 // A moving vehicle needs dense collision circles, but the baked shadow does
@@ -593,7 +593,7 @@ function build(dress,angles=[]){
  for(const c of [...dress.children])if(!keep.has(c))dress.remove(c);
  if(u.homeTree){u.homeTree.position.set(TREE[0],0,TREE[1]);u.homeTree.scale.setScalar(1.36);u.homeTree.traverse(o=>{if(!o.isMesh||!/^Home(Trunk|Canopy)/.test(o.name)||!o.material?.color)return;const m=o.material.clone();m.color.set(/^HomeCanopy/.test(o.name)?'#b5bd93':'#bca083');if(m.emissive){m.emissive.set(/^HomeCanopy/.test(o.name)?'#587e43':'#6f4c36');m.emissiveMap=null;m.emissiveIntensity=.55;}paintLit(m,.54);o.material=m;});}
  solid.map=craftMap();solid.needsUpdate=true;groundMat.map=craftMap();groundMat.needsUpdate=true;
- const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch();
+ const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch(false,true);
  for(const s of STATIONS){
   const tr=localTransform(s),legacy=career[s.ref];if(legacy){legacy.position.set(s.pos[0],.04,s.pos[1]);legacy.rotation.y=tr.yaw;legacy.scale.setScalar(s.scale);}
   const near=new Batch();({esports:amphitheater,zootampa:arboretum,itpos:systems,resume:archive,contact:posthouse}[s.id])(B,near,G,F,tr);// Wayfinding plaque is physically mounted beside the entrance.
