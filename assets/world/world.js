@@ -2385,7 +2385,7 @@ export async function init(root) {
   // One-time visual initializers & static sync for prefers-reduced-motion: reduce
   // (runs without starting any animation loop).
   function syncStatic() {
-    farInterior();homeTortoise?.tick(0,clock.elapsedTime,mode==='walk'&&cur===aboutIdx,owl.position,true);homeTortoise?.update(0,clock.elapsedTime,canTortoiseScratch(),owl.position,true);chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,clock.elapsedTime,true,fly>=1&&!airborne);
+    farInterior();homeTortoise?.tick(0,clock.elapsedTime,mode==='walk'&&(cur===aboutIdx||presentation===aboutIdx&&presentStage===3),owl.position,true);homeTortoise?.update(0,clock.elapsedTime,canTortoiseScratch(),owl.position,true);chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,clock.elapsedTime,true,fly>=1&&!airborne);
     if (!oakScr) { const o = oakInfo(); if (o) oakScr = oakScreens(o.userData.screens, setScreen); }
     if (!oakDoorGlow) { const o = oakInfo(); if (o) oakDoorGlow = addDoorGlow(o); }
     if (oakDoorGlow) { oakDoorGlow.visible = !wasInOak; const near = Math.min(1, Math.max(.2, (camera.position.distanceTo(oakDoorGlow.getWorldPosition(tv)) - 1) / 2)); oakDoorGlow.material.opacity = near * .8; }
@@ -2541,7 +2541,9 @@ export async function init(root) {
     clouds.forEach(c => { c.userData.a += c.userData.speed * dt * .05; c.position.x = Math.cos(c.userData.a) * c.userData.d; c.position.z = Math.sin(c.userData.a) * c.userData.d; });
     tickBirds(t);
 
-    homeTortoise?.tick(dt,t,mode==='walk'&&cur===aboutIdx,owl.position,reduce.matches);
+    // A tiny resident belongs to the completed presentation on approach,
+    // not the landing event. Interaction remains ground/cur gated separately.
+    homeTortoise?.tick(dt,t,mode==='walk'&&(cur===aboutIdx&&!airborne||presentation===aboutIdx&&presentStage===3),owl.position,reduce.matches);
     // Safari truck moves on the island before player movement. Only confirmed
     // passengers inherit its short local-frame transform; map/travel never do.
     safariCarry.set(0,0,0);
