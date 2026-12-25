@@ -64,3 +64,14 @@ assert.equal(motion.state.key,'large');assert.equal(motion.state.queued,null);as
 assert(minWall>.002&&minPair>.002,'collision margins must remain strictly positive');
 assert(motion.request('blue',true));assert.deepEqual(motion.state.positions,resultBerths(ids('blue'),DUCKS));assert.equal(motion.state.age,1);
 console.log('PASS: all 9 transitions',segments,'exact swept segments,',steps,'sampled poses; conservative minimum wall gap',minWall.toFixed(4),'pair gap',minPair.toFixed(4),'max motion',maxTime.toFixed(2)+'s; queued latest retoggle and reduced-motion final state');
+// Verified deployed legacy welcome lamp at (-5.012675,1.766218) was
+// inside the wet plane. Its corrected shore position is outside swept
+// water/stone and preserves the existing western dock center.
+const oldPost=[-5.012675468834016,1.7662183000667895],post=[-5.55,2.10],postR=.20;
+const localPost=p=>[QUACK_CENTER[1]-p[1],p[0]-QUACK_CENTER[0]];
+const waterGap=p=>{const [x,z]=localPost(p);return Math.hypot(Math.max(WATER.minX-x,0,x-WATER.maxX),Math.max(WATER.minZ-z,0,z-WATER.maxZ));};
+assert(waterGap(oldPost)===0,'baseline lamp collision no longer reproduced');
+assert(waterGap(post)>postR+.08,'relocated lamp still overlaps water');
+assert(7.1*.9*shape(Math.atan2(post[1],post[0]))-Math.hypot(...post)>.18);
+assert(Math.hypot(post[0]+5.737505915384174,post[1]-1.1850117770559874)>.85,'lamp obstructs existing dock');
+console.log('PASS: legacy lamp moved clear of entire wet plane by',waterGap(post).toFixed(3),'units before radius');

@@ -681,7 +681,11 @@ function bridgeGate(angles){
  for(const a of angles){
    const r=radius*shape(a)*.77,p=[Math.cos(a)*r,Math.sin(a)*r],sx=-Math.sin(a),sz=Math.cos(a);
    for(const side of [-1,1]){
-     const x=p[0]+sx*side*.82,z=p[1]+sz*side*.82;
+     let x=p[0]+sx*side*.82,z=p[1]+sz*side*.82;
+     // A legacy welcome lamp was actually standing in the Query Canal's
+     // left rear basin. Move only that decorative post outward along the
+     // shore; its paired flight dock/route position remains untouched.
+     if(Math.abs(z-QUACK_CENTER[1])<1.21&&Math.abs(x-QUACK_CENTER[0])<.83){x=-5.55;z=2.10;}
      b.cy(.13,.20,.10,'stone',x,.065,z,6,'detail').cy(.09,.13,.82,'slate',x,.50,z,7,'detail');
      b.cy(.135,.11,.07,'brass',x,.94,z,8,'detail');
      b.ico(.11,'warm',x,1.06,z,[.75,1.15,.75],'light',1);
