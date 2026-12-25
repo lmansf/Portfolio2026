@@ -4,8 +4,8 @@
 // at the same behind-POS lay-by is used for boarding and one-lap disembark.
 import { THREE as T } from './kit.js';
 const OWNER='itPenguin',STOP_WORLD=[-10.011827593651214,3.0729318557894407],EPS=.018;
-const START_EXIT=[-.68,-.50],A=[-.205,-.52],B=[-.205,.49],C=[.66,.49],GATE=[-.68,.10],ACROSS=[-.35,.49],WANDER=[1.02,.76];
-const sideWay=[[1.456,-.338],[1.351,-2.55]];
+const INSIDE=[1.55,.49],GATE=[1.04,.49],LANE=[.80,.49],WANDER=[1.02,1.03];
+const sideWay=[[1.55,-.338],[1.351,-2.55]];
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{const t=clamp(x);return t*t*(3-2*t);};
 const v=new T.Vector3(),w=new T.Vector3();
 export function createTicketSafariRide(group,actor,{onEvent=()=>{},onPhase=()=>{},onPileFade=()=>{},onGate=()=>{},onDone=()=>{}}={}){
@@ -18,15 +18,15 @@ export function createTicketSafariRide(group,actor,{onEvent=()=>{},onPhase=()=>{
   safari=truck;island=isle;groundHeight=ground;if(!safari?.npcLayby)return false;
   layby=safari.npcLayby(STOP_WORLD,-1,1.05,-.30);if(!layby)return false;
   const q=toGroup(layby.wait);const goal=[q[0],q[2]];
-  const localPath=[C,...sideWay,goal];const worldPath=localPath.map(toHome).map(p=>[p[0],p[2]]),road=safari.route.points;
+  const localPath=[INSIDE,...sideWay,goal];const worldPath=localPath.map(toHome).map(p=>[p[0],p[2]]),road=safari.route.points;
   let minCircle=Infinity,minRoad=Infinity;
   for(let i=1;i<worldPath.length;i++){const a=worldPath[i-1],b=worldPath[i],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.045);for(let k=0;k<=n;k++){
    const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
    const cm=Math.min(...colliders.map(([cx,cz,r])=>Math.hypot(x-cx,z-cz)-r));const rm=Math.min(...road.map(p=>Math.hypot(x-p.x,z-p.z)));minCircle=Math.min(minCircle,cm);minRoad=Math.min(minRoad,rm);
    if(cm<.175||rm<.78||terrain?.height(x,z)===null)return false;
   }}
-  path=[A,B,C,...sideWay,goal];
-  outPath=[...sideWay.slice().reverse(),C,B,A,START_EXIT,GATE,ACROSS,C,WANDER];
+  path=[...sideWay,goal];
+  outPath=[...sideWay.slice().reverse(),INSIDE,GATE,LANE,[.83,.83],WANDER];
   valid=true;rideLength=safari.passengerState.length;layby={...layby,goal,minCircle,minRoad};return true;
  }
  function reset(){safari?.releaseNpcStop?.(OWNER);phase='idle';index=0;clock=0;boardOdo=0;lapTravel=0;hop=null;fade=1;usedStop=false;boarded=false;completed=false;paused=false;}
@@ -78,7 +78,7 @@ export function createTicketSafariRide(group,actor,{onEvent=()=>{},onPhase=()=>{
   if(phase==='exit-park'){
     // Open turnstile for the return crossing only; visitor is never required
     // to follow and the prop remains nonblocking for the player.
-    onGate(index>=5&&index<=7?-.5*Math.PI:0);
+    onGate(index>=2&&index<=3?-.5*Math.PI:0);
     walkPath(outPath,dt,()=>{completed=true;onGate(0);phaseTo('ready-reset');onDone();},false);
   }
  }

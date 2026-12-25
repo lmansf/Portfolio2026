@@ -49,13 +49,18 @@ export function createPenguinCharacter(parent,MAT){
  painted(a,wedge(bill,[0,3,4,0,4,6,3,2,5,3,5,4,2,1,5,1,6,5,4,5,6,0,6,1]),'bill',0,0,0,[1,1,1],[0,0,0],(v,x,y,z)=>v.lerp(color('billTip'),.45*smooth((z-.08)/.09)));
  painted(a,wedge([[-.028,.448,.083],[.028,.448,.083],[0,.442,.183],[0,.435,.089]],[0,1,2,0,3,1,1,3,2,2,3,0]),'billTip');
  end(head);
+ // Little-penguin reference (SEA LIFE Sydney animal-passport photograph):
+ // dark lateral eye set into blue feathers, subtle iris/lid, no pale goggles.
+ // Place the dark oval along the actual head's side normal, not forward of it.
  const eyes=[];
  for(const sign of [-1,1]){
-  const p=begin('eye'+sign,[sign*.067,.492,.070]);const x=sign*.067;
-  ell(a,.028,'shoulder',x,.492,.073,[.72,.88,.54],1);
-  ell(a,.020,'white',x,.492,.086,[.72,.81,.43],1);
-  ell(a,.0145,'eye',x+sign*.003,.492,.096,[.72,1,.42],1);
-  ell(a,.0045,'white',x-sign*.001,.497,.103,[.9,.85,.50],0);
+  const x=sign*.066,y=.494,z=.064,nx=sign*.68,nz=.73;
+  const p=begin('eye'+sign,[x,y,z]);
+  const yaw=Math.atan2(nx,nz);
+  painted(a,new T.IcosahedronGeometry(.019,1),'#384953',x,y,z,[1.05,.86,.29],[0,yaw,0]);
+  painted(a,new T.IcosahedronGeometry(.015,1),'#535650',x+nx*.0035,y,z+nz*.0035,[1,.91,.25],[0,yaw,0]);
+  painted(a,new T.IcosahedronGeometry(.0125,1),'#101920',x+nx*.0058,y,z+nz*.0058,[1,.94,.34],[0,yaw,0]);
+  painted(a,new T.IcosahedronGeometry(.0031,0),'#aaa79a',x+nx*.009,y+.003,z+nz*.009,[.9,.85,.40],[0,yaw,0]);
   eyes.push(end(p));
  }
  const flippers=[];
@@ -96,7 +101,7 @@ export function createPenguinCharacter(parent,MAT){
   const gait=reduced||mode==='ride'||mode==='boarding'?0:Math.min(1,delta/Math.max(.004,dt*.28)),clock=dist/.165,theta=clock*Math.PI*2;
   const lean=gait*.05+pick*.28,roll=gait*Math.sin(theta)*.085,side=gait*Math.sin(theta)*.011,bodyY=gait*(.004+.004*Math.cos(theta*2))-pick*.038;
   bodyQ.setFromEuler(E.set(lean,0,roll));headQ.setFromEuler(E.set(pick*.22-take*.10+(mode==='idle'&&!reduced?.018*Math.sin(t*2.7):0),gait?-.035*Math.sin(theta):take*.05, -take*.11-roll*.60));
-  eyeOpen=1+take*.30;
+  eyeOpen=1+take*.16;
   const idleBlink=!reduced&&gait<.1&&Math.sin(t*1.41+.2)>.995&&!take&&!pick;const eyelid=idleBlink?.24:eyeOpen;
   // Update only while walking, animated expression, or occasional idle
   // blink. A paused/reduced motion tableau is not re-uploaded each frame.
@@ -109,7 +114,7 @@ export function createPenguinCharacter(parent,MAT){
      if(f<.62){fz=lerp(span,-span,f/.62)*gait;fy=0;}else{const u=(f-.62)/.38;fz=lerp(-span,span,smooth(u))*gait;fy=Math.sin(Math.PI*u)*.029*gait;}
      feetLift[left?0:1]=fy;partQ.setFromEuler(E.set(foot&&fy>0?-.10*Math.sin(Math.PI*(f-.62)/.38)*gait:0,0,0));}
     for(let i=offsets[part.start];i<offsets[part.end];i++){const j=i*3;V.set(P0[j],P0[j+1],P0[j+2]);N.set(N0[j],N0[j+1],N0[j+2]);
-     if(isEye){V.x=origin.x+(V.x-origin.x)*(1+take*.11);V.y=origin.y+(V.y-origin.y)*eyelid;V.z=origin.z+(V.z-origin.z)*(1+take*.08);}
+     if(isEye){V.x=origin.x+(V.x-origin.x)*(1+take*.035);V.y=origin.y+(V.y-origin.y)*eyelid;V.z=origin.z+(V.z-origin.z)*(1+take*.02);}
      if(fl||foot){pivot(V,origin,partQ);N.applyQuaternion(partQ);}
      if(foot){V.x+=fx;V.y+=fy+air*.025;V.z+=fz;}
      else{if(part.name==='head'||isEye){pivot(V,headPivot,headQ);N.applyQuaternion(headQ);}else if(part.name==='body'&&V.y>.35){const blend=smooth((V.y-.35)/.09);V2.copy(V);N2.copy(N);pivot(V2,headPivot,headQ);N2.applyQuaternion(headQ);V.lerp(V2,blend);N.lerp(N2,blend).normalize();}pivot(V,bodyPivot,bodyQ);N.applyQuaternion(bodyQ);V.x+=side;V.y+=bodyY;}

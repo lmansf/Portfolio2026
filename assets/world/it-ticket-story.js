@@ -25,21 +25,25 @@ function device(g){
  box(a,.21,.032,.12,'gold',.20,.46,.29);
  // Ticket tray and service door inset (the technician fixes this pretend machine).
  box(a,.25,.19,.014,'bronze',.20,.285,.239);box(a,.22,.157,.012,'blue',.20,.285,.251);box(a,.06,.017,.016,'gold',.24,.31,.266);
- // Tiny turnstile: familiar entrance gate silhouette, not a second station.
- for(const x of [-.94,-.42]){box(a,.18,.07,.27,'stone',x,.095,-.22);box(a,.095,.63,.10,'ink',x,.39,-.22);box(a,.13,.042,.14,'gold',x,.72,-.22);}
- box(a,.67,.087,.13,'bronze',-.68,.78,-.22);box(a,.50,.038,.10,'cream',-.68,.83,-.22);
- // One small chevron in the arch to suggest the open gate, no text billboard.
- box(a,.10,.024,.025,'green',-.72,.79,-.145,[0,0,-.55]);box(a,.10,.024,.025,'green',-.64,.79,-.145,[0,0,.55]);
+ // Park entry at the east edge of the porch; the visitor travels through
+ // the aperture toward +X, then continues around the pavilion to Safari.
+ // The original gate pointed the visitor into a dead end behind a sign.
+ for(const z of [.18,.80]){box(a,.18,.07,.18,'stone',1.22,.095,z);box(a,.10,.63,.095,'ink',1.22,.39,z);box(a,.14,.042,.13,'gold',1.22,.72,z);}
+ box(a,.13,.087,.76,'bronze',1.22,.78,.49);box(a,.10,.038,.58,'cream',1.22,.83,.49);
+ // Painted forward chevron, mounted on the visible entry face; no second UI.
+ box(a,.025,.024,.10,'green',1.143,.79,.45,[.55,0,0]);box(a,.025,.024,.10,'green',1.143,.79,.53,[-.55,0,0]);
  // A compact service/waste paper tray in front of kiosk.
  box(a,.44,.065,.26,'bronze', .20,.11,.80);box(a,.39,.045,.21,'ink',.20,.15,.80);
  for(const x of [-.018,.418])box(a,.035,.18,.26,'blue',x,.13,.80);
  box(a,.41,.16,.035,'blue',.20,.13,.936);
- // Door of the technician's tiny recessed workshop, flush to rear pillar.
- box(a,.25,.54,.21,'ink',.72,.33,-.43);box(a,.20,.44,.035,'blue',.72,.33,-.309);box(a,.034,.08,.026,'gold',.77,.31,-.286);
+ // Wren's parked hover pad on the opposite side of the printer. A service
+ // hatch lies on the left wall, aligned with Wren's actual integrated tool.
+ box(a,.31,.035,.27,'stone',-.60,.075,.18);box(a,.24,.013,.20,'blue',-.60,.099,.18);
+ box(a,.02,.18,.18,'bronze',-.027,.698,.14);box(a,.015,.147,.14,'blue',-.038,.698,.14);box(a,.014,.025,.04,'gold',-.048,.698,.14);
  const m=batch(a,'Kiosk',g);m.userData.ticketControl=true;
  const b=[];ico(b,.055,'cream',0,0,0,[1,1,.44]);const signal=batch(b,'Signal',g);signal.position.set(.405,.72,.25);
  // One moving turnstile arm and a service access panel.
- const c=[];box(c,.40,.035,.045,'gold',-.185,0,0);const arm=batch(c,'GateArm',g);arm.position.set(-.42,.41,-.22);
+ const c=[];box(c,.045,.035,.46,'gold',0,0,.20);const arm=batch(c,'GateArm',g);arm.position.set(1.22,.41,.18);
  return{m,signal,arm};
 }
 function penguin(g){return createPenguinCharacter(g,MAT);}
@@ -50,20 +54,24 @@ function mechanic(g){
 }
 function pile(g){
  const parts=[];box(parts,.20,.007,.081,'ivory',0,0,0);box(parts,.033,.008,.081,'cream',-.101,.009,0,[0,0,-.25]);box(parts,.032,.008,.081,'cream',.100,.009,0,[0,0,.26]);box(parts,.11,.010,.012,'gold',0,.008,.021);
- const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthWrite:true,toneMapped:false}),N=22,m=new T.InstancedMesh(geo,mat,N);
+ const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:1,depthWrite:true,toneMapped:true});const N=20,m=new T.InstancedMesh(geo,mat,N);
  m.name='AboutSliceDetailITStoryTicketPile';m.userData.noCollide=true;m.raycast=()=>{};m.frustumCulled=false;m.count=0;m.visible=false;g.add(m);
  const dummy=new T.Object3D(),last=new T.Matrix4(),base=[];const tint=new T.Color();
  for(let i=0;i<N;i++){
   // The paper strips have visible separate edges, warm registration bands,
   // slight creases and alternating directions, rather than a white cube.
   const u=i===N-1?1:Math.sin(i*2.399),v=i===N-1?0:Math.cos(i*2.399);
-  dummy.position.set(i===N-1?.40:.20+.085*u,i===N-1?.424:.181+i*.0108,.80+.083*v);dummy.rotation.set(.08*Math.sin(i*1.8),i===N-1?0:i*2.39,.07*Math.cos(i*1.65));dummy.scale.setScalar(1);dummy.updateMatrix();base.push(dummy.matrix.clone());m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,tint.set(i%4===0?'#e5d5aa':'#fff1d9'));
+  dummy.position.set(i===N-1?.306:.20+.055*u,i===N-1?.424:.181+i*.0125,.80+.041*v);dummy.rotation.set(.045*Math.sin(i*1.8),i===N-1?0:.92*Math.sin(i*2.39),.055*Math.cos(i*1.65));dummy.scale.setScalar(1);dummy.updateMatrix();base.push(dummy.matrix.clone());m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,tint.set(i%4===0?'#d8ccb2':'#e8dec9'));
  }
  m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;last.copy(base.at(-1));
  let taken=false;
- function fill(t,rip=0){
-  let n=Math.max(0,Math.min(N,Math.floor((t-8.18)/2.0*N)));if(t>=10.28)n=N;
-  if(rip>0&&rip<1&&!taken){dummy.position.set(.40+.045*rip,.424+.026*rip,.80);dummy.rotation.set(0,-.15*rip,-.48*rip);dummy.scale.setScalar(1);dummy.updateMatrix();m.setMatrixAt(N-1,dummy.matrix);m.instanceMatrix.needsUpdate=true;}
+ function fill(t,rip=0,bill=null){
+  const raw=Math.max(0,Math.min(N,(t-8.86)/1.72*N));let n=Math.floor(raw);if(t>=10.58)n=N;
+  // The head of the printer ribbon feeds the heap. A new sheet slides down
+  // the final short arc and settles against the preceding sheet, not in mid-air.
+  if(n<N&&raw>0){const u=raw-n;dummy.matrix.copy(base[n]);dummy.matrix.decompose(dummy.position,dummy.quaternion,dummy.scale);dummy.position.x=mix(.20,dummy.position.x,ease(u));dummy.position.z=mix(.72,dummy.position.z,ease(u));dummy.position.y+=.065*(1-ease(u));dummy.updateMatrix();m.setMatrixAt(n,dummy.matrix);if(n>0)m.setMatrixAt(n-1,base[n-1]);n++;m.instanceMatrix.needsUpdate=true;}
+  if(n>=N&&!taken&&rip<=0){m.setMatrixAt(N-1,last);m.instanceMatrix.needsUpdate=true;}
+  if(rip>0&&rip<1&&!taken){const v=ease(rip);dummy.position.set(mix(.306,bill?.x??.40,v),mix(.424,bill?.y??.416,v),mix(.80,bill?.z??.80,v));dummy.rotation.set(0,-Math.PI*.5*v,-.10*Math.sin(Math.PI*v));dummy.scale.set(mix(1,.63,v),1,mix(1,.87,v));dummy.updateMatrix();m.setMatrixAt(N-1,dummy.matrix);m.instanceMatrix.needsUpdate=true;}
   else if(rip>=1&&!taken){taken=true;m.setMatrixAt(N-1,last);m.instanceMatrix.needsUpdate=true;}
   m.count=Math.max(0,n-(taken?1:0));m.visible=m.count>0;mat.opacity=1;mat.depthWrite=true;
  }
@@ -72,16 +80,14 @@ function pile(g){
  return{fill,fade,reset,get state(){return{count:m.count,visible:m.visible,opacity:mat.opacity,taken};}};
 }
 function paper(g){
- // Opaque paper front/back, no alpha sprites, deterministic accordion strip.
- // One dynamic mesh is uploaded only while the gag is running.
+ // Real paper slot -> rounded feed -> soft small pleats -> tray. One shaded
+ // opaque dynamic mesh, same palette as the kiosk; no huge luminous ribbons.
  const N=42,arr=new Float32Array(N*12*3),cs=new Float32Array(arr.length),geo=new T.BufferGeometry(),p=new T.BufferAttribute(arr,3).setUsage(T.DynamicDrawUsage);geo.setAttribute('position',p);
- const light=new T.Color('#f6e7bf'),ink=new T.Color('#9e674b');for(let j=0;j<N;j++){for(let k=0;k<12;k++)(j%5===4?ink:light).toArray(cs,(j*12+k)*3);}geo.setAttribute('color',new T.BufferAttribute(cs,3));geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(.20,.42,.43),1.18);
- const m=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}));m.name='AboutSliceDetailITStoryPaper';m.userData.noCollide=true;m.raycast=()=>{};m.visible=false;g.add(m);
- function update(f,t){const n=Math.max(0,Math.min(N,Math.round(f*N)));m.visible=n>0;geo.setDrawRange(0,n*12);if(!n)return;
-  // Paper runs from slot down over the waste tray, ribbon rising into a
-  // cartoon accordion before cascading down. Long strip, tiny footprint.
-  const fall=ease((t-9.75)/1.05),point=(u,side)=>{const x=.20+.18*Math.sin(u*13.2)+side*.075,y=.52+Math.sin(u*Math.PI)*.79+Math.sin(u*24-t*7)*.052*u-.33*u,z=.29+.40*u+.055*Math.sin(u*19);return [mix(x,.20+.10*Math.sin(u*13)+side*.075,fall),mix(y,.18+.045*Math.sin(u*21),fall),mix(z,.80+.065*Math.sin(u*17),fall)];};
-  let k=0;for(let j=0;j<n;j++){const a=point(j/N,-1),b=point(j/N,1),c=point((j+1)/N,-1),d=point((j+1)/N,1);for(const q of [a,b,c,b,d,c,a,c,b,b,c,d]){arr[k++]=q[0];arr[k++]=q[1];arr[k++]=q[2];}}p.needsUpdate=true;
+ const light=new T.Color('#e5d8b7'),ink=new T.Color('#b6a182');for(let j=0;j<N;j++){for(let k=0;k<12;k++)(j%7===5?ink:light).toArray(cs,(j*12+k)*3);}geo.setAttribute('color',new T.BufferAttribute(cs,3));geo.setDrawRange(0,0);geo.boundingSphere=new T.Sphere(new T.Vector3(.20,.42,.55),.55);
+ const mat=new T.MeshBasicMaterial({vertexColors:true,toneMapped:true});const m=new T.Mesh(geo,mat);m.name='AboutSliceDetailITStoryPaper';m.userData.noCollide=true;m.raycast=()=>{};m.visible=false;g.add(m);
+ function update(f,t){const from=ease((t-10.53)/.27),to=clamp(f),n=Math.max(0,Math.min(N,Math.round((to-from)*N)));m.visible=n>0;geo.setDrawRange(0,n*12);if(!n)return;
+  const top=.199+.212*clamp((t-8.86)/1.72);const point=(u,side)=>{const edge=Math.sin(Math.PI*u),x=.20+.032*Math.sin(u*16-t*5)*edge+side*.060,y=mix(.521,top,u)+.13*edge+.044*Math.sin(u*24-t*9)*edge,z=.304+.483*u;return[x,y,z];};
+  let k=0;for(let j=0;j<n;j++){const u=from+(to-from)*j/n,v=from+(to-from)*(j+1)/n,a=point(u,-1),b=point(u,1),c=point(v,-1),d=point(v,1);for(const q of [a,b,c,b,d,c,a,c,b,b,c,d]){arr[k++]=q[0];arr[k++]=q[1];arr[k++]=q[2];}}p.needsUpdate=true;
  }
  return update;
 }
@@ -105,34 +111,33 @@ export function createTicketStory(parent,wrap,{isReduced=()=>false,requestDraw=(
  ui.style.display='none';wrap.append(ui);
  let elapsed=0,running=false,near=false,active=false,allowed=false,phase='ready',plays=0,priorPrompt=null,screenVisible=false,priorTag=null,reducedBeat=0,ready=false,queued=false,interested=false,localDistance=Infinity,idleClock=0,waypoint=1,fallback=false;
  const anchor=new T.Vector3(),projected=new T.Vector3();
- const start=[.76,.66],wait=[.62,.49],pickup=[.64,.80],lane=[.66,.49],across=[-.35,.49],gate=[-.68,.10],exit=[-.68,-.50],worker=[.72,-.24],repair=[.48,.27];
+ const start=[.76,.66],wait=[.69,.54],pickup=[.64,.80],lane=[.80,.49],gate=[1.04,.49],inside=[1.55,.49],worker=[-.60,.18],repair=[-.286,.125];
  // The penguin belongs to this place. Its small walkable loop lies beside
  // the pavilion, out of the player promenade and Safari lane.
- const wander=[[1.02,.76],[.98,1.04],[.72,1.02],[.84,.83]],returnA=[-.205,-.52],returnB=[-.205,.49],returnC=[.66,.49];
+ const wander=[[1.02,1.03],[.93,1.13],[.70,1.08],[.80,.85]],returnA=[1.04,.49],returnB=[.80,.49],returnC=[.83,.83];
  const ride=createTicketSafariRide(group,p,{onEvent,onPhase:next=>{phase=next;label();},onPileFade:x=>paperPile.fade(x),onGate:y=>{k.arm.rotation.y=y;},onDone:()=>{finish();onEvent('it-ticket-story-complete',{fictional:true,lap:true});}});
- function moveRobot(a,b,f,t,reduce){travel(r.m,a,b,f,t,0);r.m.position.y=.43+(reduce?0:.016*Math.sin(t*7));r.m.rotation.x=reduce?0:.035*Math.sin(t*5);}
+ function moveRobot(a,b,f,t,reduce){const q=ease(f);pos(r.m,mix(a[0],b[0],q),mix(a[1],b[1],q),mix(a===worker?.32:.78,b===worker?.32:.78,q)+(reduce?0:.005*Math.sin(t*7)));r.m.rotation.set(0,.65,0);}
  function pose(t,reduce=false,dt=.033){
-  pos(p.m,...start);p.m.rotation.set(0,-2.2,0);pos(r.m,...worker,.43);r.m.rotation.set(0,0,0);r.m.visible=false;k.arm.rotation.y=0;let f=0,signalReady=true,take=0,pick=0,ticket=false,react=false,rip=0;
+  pos(p.m,...start);p.m.rotation.set(0,-2.2,0);pos(r.m,...worker,.32);r.m.rotation.set(0,.65,0);r.m.visible=true;k.arm.rotation.y=0;let f=0,signalReady=true,take=0,pick=0,ticket=false,react=false,rip=0;
   const facePrinter=(xy)=>Math.atan2(.20-xy[0],.29-xy[1]);
   if(t>0&&t<2.2){phase='arrival';travel(p.m,start,wait,t/2.2,t,0);}
   else if(t>=2.2&&t<4.2){phase='jam';pos(p.m,...wait);p.m.rotation.y=facePrinter(wait)+1.25*ease((t-2.6)/.5)*(1-ease((t-3.75)/.45));signalReady=false;}
   else if(t>=4.2&&t<6){phase='repair';pos(p.m,...wait);p.m.rotation.y=facePrinter(wait);signalReady=false;r.m.visible=true;moveRobot(worker,repair,(t-4.2)/1.8,t,reduce);}
-  else if(t>=6&&t<8){phase='repair';pos(p.m,...wait);p.m.rotation.y=facePrinter(wait);r.m.visible=true;pos(r.m,...repair,.43+(reduce?0:.025*Math.sin(t*12)));r.m.rotation.y=-2.30;r.m.rotation.z=reduce?0:.08*Math.sin(t*12);r.m.rotation.x=reduce?-.07:.12*Math.sin(t*12)-.08;signalReady=false;}
-  else if(t>=8&&t<10.8){phase='payoff';pos(p.m,...wait);take=ease((t-8.32)/.29)*(1-ease((t-9.22)/.32));p.m.rotation.y=facePrinter(wait)+(2.14*take);react=t>=8.55&&t<9.24;r.m.visible=true;if(t>10.25)moveRobot(repair,worker,(t-10.25)/1.2,t,reduce);else{pos(r.m,...repair,.43);r.m.rotation.y=-2.30;}f=ease((t-8)/1.3);if(t>10.72)f=1-ease((t-10.72)/.08);}
-  else if(t>=10.8&&t<END){phase='admission';r.m.visible=t<11.45;if(r.m.visible)moveRobot(repair,worker,(t-10.25)/1.2,t,reduce);
+  else if(t>=6&&t<8){phase='repair';pos(p.m,...wait);p.m.rotation.y=facePrinter(wait);r.m.visible=true;pos(r.m,...repair,.78+(reduce?0:.006*Math.sin(t*12)));r.m.rotation.y=.65;r.m.rotation.z=reduce?0:.012*Math.sin(t*12);r.m.rotation.x=reduce?0:.012*Math.sin(t*12);signalReady=false;}
+  else if(t>=8&&t<10.8){phase='payoff';pos(p.m,...wait);take=ease((t-8.32)/.29)*(1-ease((t-9.22)/.32));p.m.rotation.y=facePrinter(wait)+(2.14*take);react=t>=8.55&&t<9.24;r.m.visible=true;if(t>10.25)moveRobot(repair,worker,(t-10.25)/1.2,t,reduce);else{pos(r.m,...repair,.78);r.m.rotation.y=.65;}f=ease((t-8)/.86);}
+  else if(t>=10.8&&t<END){phase='admission';if(t<11.45)moveRobot(repair,worker,(t-10.25)/1.2,t,reduce);
    // Pull one visible paper ticket from the top of the fallen pile.
    if(t<11.65)travel(p.m,wait,pickup,(t-10.8)/.85,t,0);
    else if(t<12.25){pos(p.m,...pickup);p.m.rotation.y=-Math.PI/2;pick=.66*ease((t-11.65)/.23)*(1-ease((t-11.98)/.27));rip=clamp((t-11.83)/.14);ticket=rip>=1;}
    else if(t<12.90){pos(p.m,...pickup);p.m.rotation.y=.42;ticket=true;rip=1;}
    else if(t<13.42){travel(p.m,pickup,lane,(t-12.90)/.52,t,0);ticket=true;rip=1;}
-   else if(t<14.46){travel(p.m,lane,across,(t-13.42)/1.04,t,0);ticket=true;rip=1;}
-   else if(t<15.10){travel(p.m,across,gate,(t-14.46)/.64,t,0);ticket=true;rip=1;}
-   else{travel(p.m,gate,exit,(t-15.10)/(END-15.10),t,0);k.arm.rotation.y=-Math.PI/2*ease((t-15.10)/.46);ticket=true;rip=1;}
+   else if(t<14.46){travel(p.m,lane,gate,(t-13.42)/1.04,t,0);k.arm.rotation.y=Math.PI/2*ease((t-13.55)/.55);ticket=true;rip=1;}
+   else{travel(p.m,gate,inside,(t-14.46)/(END-14.46),t,0);k.arm.rotation.y=Math.PI/2;ticket=true;rip=1;}
   }
-  else if(t>=END&&fallback){phase='reset';rip=1;const q=t-END;if(q<.78)travel(p.m,exit,returnA,q/.78,t,0);else if(q<1.96)travel(p.m,returnA,returnB,(q-.78)/1.18,t,0);else if(q<3.14)travel(p.m,returnB,returnC,(q-1.96)/1.18,t,0);else travel(p.m,returnC,wander[0],(q-3.14)/.86,t,0);}
+  else if(t>=END&&fallback){phase='reset';rip=1;const q=t-END;if(q<.78)travel(p.m,inside,returnA,q/.78,t,0);else if(q<1.96)travel(p.m,returnA,returnB,(q-.78)/1.18,t,0);else if(q<3.14)travel(p.m,returnB,returnC,(q-1.96)/1.18,t,0);else travel(p.m,returnC,wander[0],(q-3.14)/.86,t,0);}
   else phase='ready';
-  if(t>=8)paperPile.fill(t,rip);else paperPile.reset();
-  p.animate({dt,t,mode:phase,reduced:reduce,take,pick,ticket,react});k.signal.material=signalReady?green:red;print(f,reduce?0:t);
+  p.animate({dt,t,mode:phase,reduced:reduce,take,pick,ticket,react});
+  if(t>=8)paperPile.fill(t,rip,rip>0&&rip<1?group.worldToLocal(p.m.localToWorld(p.tk.position.clone())):null);else paperPile.reset();k.signal.material=signalReady?green:red;print(f,t);
  }
  function label(){const v=running?phase==='jam'?'Printer jam…':phase==='repair'?'Wren to the rescue…':phase==='payoff'?'That’s a lot of tickets!':phase==='admission'?'One ticket, please.':phase==='walk-to-safari'?'Headed for the Safari…':phase==='waiting-safari'?'Waiting for the Safari truck…':phase==='boarding-safari'?'All aboard!':phase==='riding-safari'?'Enjoying one Safari lap…':phase==='disembark-safari'?'Back from the Safari…':phase==='exit-park'?'Heading home…':phase==='reset'?'Ready for the next visitor…':'A visitor arrives…':ready?'Watch ticket story · F':queued?'Penguin coming over…':'Penguin approaching…';if(action.textContent!==v)action.textContent=v;action.disabled=running;action.style.opacity=running?'.85':'1';}
  function finish(){ride.reset();paperPile.reset();fallback=false;elapsed=0;running=false;ready=false;queued=false;reducedBeat=0;pose(0,isReduced());pos(p.m,...wander[0]);phase='wandering';waypoint=1;label();}
@@ -163,7 +168,7 @@ export function createTicketStory(parent,wrap,{isReduced=()=>false,requestDraw=(
   if(!on||reduced)return;dt=Math.min(.10,Math.max(0,dt));idleClock+=dt;
   if(running){
    if(ride.state.active){ride.tick(dt,player,true);return;}
-   if(!fallback&&elapsed>=END){if(ride.start())return;fallback=true;}
+   if(!fallback&&elapsed>=END){if(ride.start()){k.arm.rotation.y=0;return;}fallback=true;}
    elapsed+=dt;if(!fallback&&elapsed>=END){pose(END-.00001,false,dt);elapsed=END;label();return;}
    if(fallback&&elapsed>=END+4){finish();onEvent('it-ticket-story-complete',{fictional:true,lap:false,reason:'layby-unavailable'});return;}
    pose(elapsed,false,dt);label();return;

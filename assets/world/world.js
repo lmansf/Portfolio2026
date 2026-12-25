@@ -1363,14 +1363,14 @@ export async function init(root) {
       // A deliberate Watch action frames the miniature from its open side.
       // Any steering/orbit/drag, panel, flight or departure ends inspection.
       let ticketCenter=null,ticketClose=false;
-      if(ticketFocus&&ticketStory){if(ISLANDS[cur]?.id!=='about'||airborne||fly<1||dragNow||keys.size||viewKeys.size||pendingEx||ex.openEx||safari?.riding)ticketFocus=false;else{ticketCenter=ticketStory.group.localToWorld(new THREE.Vector3(0,0,.22));const md=Math.hypot(owl.position.x-ticketCenter.x,owl.position.z-ticketCenter.z);if(!target&&!route.length&&md>2.0)ticketFocus=false;ticketClose=ticketFocus&&!target&&!route.length&&md<2.0;}}
-      if(ticketClose){const a=Math.atan2(owl.position.x-ticketCenter.x,owl.position.z-ticketCenter.z)+.52;camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
+      if(ticketFocus&&ticketStory){if(ISLANDS[cur]?.id!=='about'||airborne||fly<1||dragNow||keys.size||viewKeys.size||pendingEx||ex.openEx||safari?.riding)ticketFocus=false;else{ticketCenter=ticketStory.group.localToWorld(new THREE.Vector3(.38+.18*Math.max(0,Math.min(1,(ticketStory.state.elapsed-12.8)/1.5)),0,.37));const md=Math.hypot(owl.position.x-ticketCenter.x,owl.position.z-ticketCenter.z);if(!target&&!route.length&&md>2.0)ticketFocus=false;ticketClose=ticketFocus&&!target&&!route.length&&md<2.0;}}
+      if(ticketClose){const a=ticketStory.group.rotation.y-.52;camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
       // Query Canal inspection is voluntary and immediately relinquishes
       // camera on walking, orbit, drag, project or departure.
       let quackCenter=null,quackClose=false;
       if(quackFocus&&quackSluice){if(!aiView||airborne||fly<1||dragNow||keys.size||orbitActive()||pendingEx||ex.openEx)quackFocus=false;else{quackCenter=quackSluice.group.getWorldPosition(new THREE.Vector3());const qd=Math.hypot(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);if(!target&&!route.length&&qd>2)quackFocus=false;quackClose=quackFocus&&!target&&!route.length&&qd<2;}}
       if(quackClose){const a=Math.atan2(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
-      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?.70:1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?(innerWidth<760?.86:.78):1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
       const eyeY = parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
