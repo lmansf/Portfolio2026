@@ -3,7 +3,7 @@
 // remain intact. The silhouette batch is always visible; finer craft is
 // suppressed off-island by the shared AiSliceDetail layer.
 import { THREE } from './kit.js';
-import { QUACK_CENTER,QUACK_APPROACH } from './quack-sluice.js';
+import { QUACK_CENTER,QUACK_APPROACH,QUACK_INFO } from './quack-sluice.js';
 import { paintLit } from './models.js';
 import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
@@ -16,7 +16,7 @@ const perch = [-.1,3.7];
 const stations = [
  {id:'software-factory', pos:[-4.35,-3.15], ring:[-3.20,-2.28], title:'SOFTWARE FACTORY', sub:'01 · ORCHESTRATION', angle:-2.51},
  {id:'learning-labs', pos:[3.05,-4.32], ring:[2.13,-3.02], title:'LEARNING LABS', sub:'02 · SKILLS ARCHIVE', angle:-.94},
- {id:'quack-query', pos:[-4.18,3.31], ring:[-2.95,2.37], title:'QUACK QUERY', sub:'03 · THE QUERY MILL', angle:2.46},
+ {id:'quack-query', pos:QUACK_CENTER, ring:QUACK_INFO, title:'QUACK QUERY', sub:'03 · THE QUERY MILL', angle:2.46},
  {id:'lighthouse', pos:[4.40,2.40], ring:[3.0,1.62], title:'LIGHTHOUSE', sub:'04 · LOCAL KNOWLEDGE', angle:.51},
 ];
 const spots = Object.fromEntries(stations.map(s=>[s.id,s.ring]));
@@ -27,8 +27,7 @@ const branches=[
  [[-1.78,-3.14],[-2.38,-2.90],spots['software-factory']],
  [[-.25,-3.3],[.84,-3.40],spots['learning-labs']],
  [[0,2.4],[1.44,2.55],[2.3,2.14],spots.lighthouse],
- [[0,2.4],[-1.52,2.65],spots['quack-query']],
- [[-1.52,2.65],[-2.28,1.40],QUACK_APPROACH]
+ [[0,2.4],[-1.52,2.65],[-2.28,1.40],spots['quack-query'],QUACK_APPROACH]
 ];
 const gates=[[-1.78,-3.14],[-.25,-3.3],[0,2.4],perch];
 const entry = a => [Math.cos(a)*radius*shape(a)*.93,Math.sin(a)*radius*shape(a)*.93];
@@ -166,7 +165,7 @@ function terrainMaterial(base){
   for(const path of paths([-2.0189])){const curve=new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'catmullrom',.08),pts=curve.getPoints(90).map(v=>[X(v.x),Y(v.z)]);
    q.lineCap='round';q.lineJoin='round';line(q,pts,'#5e786857',42);line(q,pts,'#b2b8a078',29);}
   for(const st of stations){let x=X(st.pos[0]),y=Y(st.pos[1]);wash(q,x+3,y+4,50,'#395c4b8b','#395c4b00');wash(q,x,y,31,'#b1ba9b85','#b1ba9b00')}
-  const grove=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-5.62,-.20]];
+  const grove=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.18,3.31]];
   for(const [x,z] of grove){wash(q,X(x+.24),Y(z+.22),32,'#355c4591','#355c4500');wash(q,X(x),Y(z),16,'#5d755283','#5d755200')}
   // Short brush clusters are sparing; avoid green scribble on paths.
   const lanes=paths([-2.0189]).flatMap(path=>new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(75));
@@ -467,41 +466,6 @@ function library(){
  postLamp(b,-.91,.49,.62);postLamp(b,.91,.49,.62);
  return b.finish([[-.79,0,.30],[.79,0,.30],[0,-.52,.53]]);
 }
-// QUERY MILL: open stone rotunda with a duck automaton and concentric water/
-// data channels. Form and material contrast with the metal factory.
-function quarry(){
- const b=new Batch('AiQuackMill');
- b.cy(1.08,1.14,.10,'ink',0,.05,0,14).cy(1.00,1.08,.085,'stone',0,.14,0,14).cy(.92,.97,.05,'slate',0,.208,0,14);
- b.cy(.74,.79,.11,'teal',0,.267,0,16).cy(.64,.69,.055,'glass',0,.35,0,16);
- // Stone bench arc, three shallow brass tracks in the basin.
- for(let j=0;j<12;j++){const a=j*Math.PI/6;b.b(.27,.055,.19,j%3===0?'limestone':'stone',Math.sin(a)*.88,.28,Math.cos(a)*.88,'detail',[0,a,0]);}
- for(const [r,col] of [[.39,'brass'],[.55,'brass'],[.69,'cyan']])b.tor(r,.022,col,0,.385,0,[Math.PI/2,0,0],col==='cyan'?'light':'detail',24);
- // Duck-shaped cast-metal query engine with faceted, softly lit surface and
- // slightly raised wings. Broad beak + poised neck create a proud silhouette.
- b.sp(.54,'#9b7046',0,.82,-.09,[1.12,.75,1.10],'solid',10);
- b.sp(.29,'#a27d48',0,1.17,.18,[.92,1.35,.88],'solid',10);
- b.sp(.28,'brass',0,1.44,.27,[1,.94,1.10],'solid',10);
- b.sp(.22,'gold',0,1.38,.50,[.94,.30,1.20],'solid',10);
- b.ico(.22,'gold',0,.86,-.57,[.80,.70,1.3],'solid',0,[.38,0,0]);
- for(const s of [-1,1]){
-  b.sp(.32,'brass',s*.43,.84,-.12,[.46,.72,1.12],'detail',14,[.05,s*.14,0]);
-  b.ico(.062,'ink',s*.225,1.48,.41,[.45,1,1],'detail',1);
-  b.ico(.058,'aqua',s*.247,1.48,.415,[.32,.47,.48],'light',0);
-  for(let j=0;j<3;j++){
-   b.sp(.13,j%2?'gold':'bronze',s*.545,.89-j*.052,-.23+j*.11,[.22,.62,1.08],'detail',7,[.25,s*.12,0]);
- }
- }
- b.cy(.24,.30,.23,'bronze',0,.48,-.08,8).cy(.33,.27,.045,'brass',0,.61,-.08,10,'detail');
- // Two "sluice gates" leading out of the basin, backed by a half-arch frame.
- for(const s of [-1,1]){
-  b.b(.15,.83,.34,'stone',s*.82,.65,-.56).b(.23,.065,.43,'bronze',s*.82,1.09,-.56);
-  b.b(.20,.045,.55,'cyan',s*.62,.315,.21,'detail',[0,s*.52,0]);
- }
- b.arch(0,1.04,.79,.48,-.7,.12,'slate','solid',8,.11);
- b.arch(0,1.04,.75,.44,-.56,.035,'brass','detail',10,.025);
- postLamp(b,-.80,.54,.62);postLamp(b,.80,.54,.62);
- return b.finish([[0,0,1.01]]);
-}
 // Original concept-first Knowledge Beacon: actual high-source sculpt,
 // purpose-built game topology, one painted atlas and one vertex-colored
 // prism group. Preserve the old station as a load-failure fallback.
@@ -589,7 +553,7 @@ function gardens(){
  const b=new Batch('AiResearchGardens'),cols=[];
  // Small cultivated groves frame the two discovery crossroads and bridge,
  // leaving broad natural meadow pockets. Mixed foliage, not an evenly spaced ring.
- const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-5.62,-.20]];
+ const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.18,3.31]];
  for(const [i,[x,z]] of plants.entries()){
    const s=i%3===1?1.14:.9,h=(i===0||i===2||i===4||i===6)?1.72:1.12;
    b.cy(.30*s,.34*s,.08,'ink',x,.04,z,7,'detail').cy(.28*s,.31*s,.10,'stone',x,.13,z,7,'detail').cy(.25*s,.25*s,.025,'reed',x,.19,z,7,'detail');
@@ -706,7 +670,7 @@ function signs(legacy){
  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=2;
  const geos=[];
  for(let i=0;i<stations.length;i++){
-  const s=stations[i],yaw=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]),dx=Math.sin(yaw),dz=Math.cos(yaw);
+  const s=stations[i];if(s.id==='quack-query')continue;const yaw=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]),dx=Math.sin(yaw),dz=Math.cos(yaw);
   const archiveRecess=s.id==='learning-labs'&&!!archiveArt,recessed=(s.id==='lighthouse'&&!!beaconArt)||archiveRecess;
   const geo=new THREE.PlaneGeometry(recessed?1.20:1.26,recessed?.265:.315);const uv=geo.attributes.uv;
   for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/4);
@@ -730,8 +694,8 @@ function build(legacy,entranceAngles,{phone=false}={}){
  // relay screens, animations, core and station transforms remain untouched.
  const oldTree=legacy.children.find(o=>Math.abs(o.position.x-.28)<.015&&Math.abs(o.position.z+1.78)<.015);
  if(oldTree&&!oldTree.userData.live&&!oldTree.userData.toy)oldTree.position.set(.86,0,-2.0);
- const fns=[factory,library,quarry,light];
- for(let i=0;i<stations.length;i++){const s=stations[i],g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);if(s.id==='lighthouse')g.scale.y=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ const fns=[factory,library,null,light];
+ for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);if(s.id==='lighthouse')g.scale.y=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
  legacy.add(observatory(),gardens(),bridgeGate(entranceAngles),pathMesh(entranceAngles),farPath(entranceAngles));signs(legacy);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.

@@ -319,9 +319,9 @@ export function createExhibits(opts) {
     // Prompt for the nearest one in reach.
     if (best !== nearest) {
       nearest = best;
-      if (best) { prompt.querySelector('b').textContent = best.title; prompt.classList.add('on'); }
-      else prompt.classList.remove('on');
+      if (best) prompt.querySelector('b').textContent = best.title;
     }
+    prompt.classList.toggle('on',!!best&&!opts.hideTag?.(best));
     // Walking away closes it: more than 1.2 from where the owl stood when it opened.
     if (openEx) { if (!openOwl) openOwl = openAt.copy(owlPos); else if (Math.hypot(openAt.x - owlPos.x, openAt.z - owlPos.z) > 1.2) close(); }
 
@@ -376,6 +376,7 @@ export function createExhibits(opts) {
       const relayCue = e.isle==='ai' && cueEx?.isle==='ai' && cueUntil>t;
       let show = onIsle && e._sz < 1 && (e._on || e === nearest || cued) && (d < TAG_RANGE || cued) && e !== openEx && (e === nearest || cued || placed.length < (e.isle==='ai' ? (w<760?1:2) : 3));
       if(relayCue && !cued && e!==nearest)show=false;
+      if(show&&opts.hideTag?.(e))show=false; // contextual details button already visible at the unified canal
       // A ring hidden behind a building or tree on this island keeps its tag hidden too, so names don't
       // float through the scene (Cell B, Dec 22, Wren's brief). The one in reach is never hidden.
       if (show && e !== nearest && (e.isle !== 'oak' || !/[?&]oak=classic\b/.test(location.search)) && occluded(e, frameN)) show = false; // the oak's rings sit inside the hollow tree: its tags name what's inside

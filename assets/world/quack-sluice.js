@@ -19,7 +19,7 @@ export function resultFor(key){
  if(key==='large')rows.sort((a,b)=>b.size-a.size||a.id-b.id);
  return {sql:p.sql,rows};
 }
-export const QUACK_CENTER=[-4.80,1.12], QUACK_FACING=Math.PI/2, QUACK_APPROACH=[-3.12,1.12];
+export const QUACK_CENTER=[-4.80,1.12], QUACK_FACING=Math.PI/2, QUACK_APPROACH=[-3.12,1.12], QUACK_INFO=[-3.10,1.77];
 export const QUACK_COLLIDERS=[[-.66,0,.45],[0,0,.50],[.66,0,.45]];
 const q=new T.Quaternion(),m=new T.Matrix4(),p=new T.Vector3(),s=new T.Vector3(),yaw=new T.Vector3(0,1,0);
 function batch(parts){
@@ -42,7 +42,7 @@ function tileTexture(){
  for(let i=0;i<3;i++){const a=i*256;x.fillStyle='#d1b47c';x.fillRect(a,0,256,192);x.fillStyle='#293b40';x.fillRect(a+9,9,238,174);x.strokeStyle='#bfa16c';x.lineWidth=3;x.strokeRect(a+16,16,224,160);x.fillStyle='#e8dfbd';x.textAlign='center';x.font='bold 38px Georgia';const lines=[['ALL','DUCKS'],['ONLY','BLUE'],['BIGGEST','FIRST']][i];x.fillText(lines[0],a+128,81);x.fillText(lines[1],a+128,125);x.fillStyle='#b8c8be';x.font='bold 20px sans-serif';x.fillText(String(i+1),a+128,159);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
-export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
+export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent,onDetails,onApproach}){
  const g=new T.Group();g.name='QuackSluice';g.position.set(QUACK_CENTER[0],0,QUACK_CENTER[1]);g.rotation.y=QUACK_FACING;g.userData.colliders=QUACK_COLLIDERS;dress.add(g);
  const live=new T.Group();live.name='QuackCanalActivity';live.userData.live=true;live.userData.noCollide=true;g.add(live);live.visible=false;
  const palette={blue:'#75cbdb',gold:'#f3c880'};const tint=new T.Color();
@@ -72,9 +72,16 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  for(const x of [.66,.94])box(.13,.65,.16,'#85958f',x,.46,-.62);
  box(.36,.07,.22,'#b6915b',.80,.80,-.62);
  for(const x of [-.57,.29])box(.045,.30,.045,'#7b664a',x,.62,-.52);
+ // A small cast-brass duck crest, mounted on the single Quack Query
+ // nameplate rather than another monument. Entirely behind the wet plane.
+ parts.push([new T.SphereGeometry(.13,9,6),'#b38a51',-.45,.965,-.57,1.24,.64,.44],
+ [new T.SphereGeometry(.082,9,6),'#c4a36a',-.365,1.04,-.57,.95,1.16,.48],
+ [new T.SphereGeometry(.055,8,5),'#edc17a',-.285,1.013,-.57,1.1,.42,.55],
+ [new T.IcosahedronGeometry(.055,0),'#b38a51',-.59,.98,-.57,1,.64,.43],
+ [new T.SphereGeometry(.012,5,4),'#213343',-.346,1.063,-.527]);
  for(const x of [-.98,.98]){cyl(.052,.08,.33,'#847051',x,.30,-.45,8);cyl(.10,.10,.04,'#b59c66',x,.49,-.45,8);}
  const frame=batch(parts);
- const surface=new T.Mesh(frame,new T.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.05,emissive:'#30474d',emissiveIntensity:.12}));surface.userData.noCollide=true;surface.raycast=()=>{};g.add(surface);
+ const surface=new T.Mesh(frame,new T.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.05,emissive:'#30474d',emissiveIntensity:.12}));surface.userData.noCollide=true;surface.userData.quackLandmark=true;const surfaceRay=surface.raycast;surface.raycast=function(...args){if(active)surfaceRay.apply(this,args);};g.add(surface);
  // A little water wheel, animated only for the duration of each request.
  const wp=[];wp.push([new T.TorusGeometry(.21,.035,5,12),'#ae915e',0,0,0]);
  for(let i=0;i<8;i++){const a=i*Math.PI/4,b=new T.BoxGeometry(.07,.12,.09);b.rotateZ(a);wp.push([b,'#7f7150',Math.sin(a)*.165,Math.cos(a)*.165,0]);}
@@ -83,12 +90,12 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  // A permanent engraved sign and three basin labels share a single atlas.
  const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=256;const ctx=signCanvas.getContext('2d');
  ctx.fillStyle='#243c42';ctx.fillRect(0,0,768,256);ctx.fillStyle='#c1aa79';ctx.fillRect(6,6,756,244);ctx.fillStyle='#253e43';ctx.fillRect(12,12,744,232);
- ctx.fillStyle='#f1dfb7';ctx.textAlign='center';ctx.font='700 48px Georgia';ctx.fillText('QUERY CANAL',384,68);ctx.font='600 27px sans-serif';ctx.fillText('WORDS MOVE ROWS',384,105);ctx.font='700 31px Georgia';
+ ctx.fillStyle='#f1dfb7';ctx.textAlign='center';ctx.font='700 48px Georgia';ctx.fillText('QUACK QUERY',384,68);ctx.font='600 27px sans-serif';ctx.fillText('QUERY CANAL · WORDS MOVE ROWS',384,105);ctx.font='700 31px Georgia';
  for(const [i,label] of ['HELD','SOURCE','RESULT'].entries())ctx.fillText(label,128+256*i,204);
  const signTex=new T.CanvasTexture(signCanvas);signTex.colorSpace=T.SRGBColorSpace;const signMat=new T.MeshBasicMaterial({map:signTex,toneMapped:false,side:T.DoubleSide});
  const sg=[];const plate=(w,h,x,y,z,u0,u1,v0,v1,rot=0)=>{const a=new T.PlaneGeometry(w,h),uv=a.attributes.uv;for(let i=0;i<uv.count;i++){uv.setX(i,u0+uv.getX(i)*(u1-u0));uv.setY(i,v0+uv.getY(i)*(v1-v0));}a.rotateX(rot);a.translate(x,y,z);sg.push(a);};
  plate(1.05,.20,-.13,.82,-.50,0,1,.51,1);plate(.37,.085,-.59,.386,-.105,0,1/3,0,.49,-Math.PI/2);plate(.43,.085,.08,.542,-.52,1/3,2/3,0,.49,-.86);plate(.45,.085,.30,.542,.51,2/3,1,0,.49,-.86);
- const sign=new T.Mesh(mergeGeometries(sg),signMat);sg.forEach(x=>x.dispose());sign.userData.noCollide=true;sign.raycast=()=>{};g.add(sign);
+ const sign=new T.Mesh(mergeGeometries(sg),signMat);sg.forEach(x=>x.dispose());sign.userData.noCollide=true;sign.userData.quackLandmark=true;const signRay=sign.raycast;sign.raycast=function(...args){if(active)signRay.apply(this,args);};g.add(sign);
  // One instanced draw for all six original duck figurines, with ceramic
  // white base geometry tinted by per-instance color and contrasting beak.
  const duckGeo=buildDuckGeometry();
@@ -98,11 +105,12 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  const tile=new T.Mesh(geo,tileMat);tile.position.set((i-1)*.60,.40,.65);tile.name='QuackPhrase'+phrase.key;tile.userData.noCollide=true;tile.userData.phrase=phrase.key;const raycast=tile.raycast;tile.raycast=function(...args){if(near)raycast.apply(this,args);};live.add(tile);return tile;});
  const panel=document.createElement('section');panel.className='tw-quack-sluice';panel.setAttribute('aria-label','Query Mill demo');
  panel.style.cssText='position:absolute;z-index:8;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));width:max-content;max-width:min(94%,440px);padding:9px 12px;border:1px solid #c3a775;background:#172c32ee;color:#efe1b9;border-radius:10px;box-shadow:0 6px 22px #0004;font:500 12px system-ui;text-align:center;display:none';
- const title=document.createElement('strong');title.textContent='QUERY CANAL · WORDS MOVE ROWS';title.style.cssText='font:700 12px Georgia;letter-spacing:.07em';panel.append(title);
+ const header=document.createElement('div');header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:9px';panel.append(header);const title=document.createElement('strong');title.textContent='QUACK QUERY · QUERY CANAL';title.style.cssText='font:700 12px Georgia;letter-spacing:.04em';header.append(title);
  const line=document.createElement('div');line.style.cssText='display:flex;justify-content:center;gap:5px;margin:6px 0';panel.append(line);
  const status=document.createElement('div');status.setAttribute('role','status');status.style.cssText='font-size:11px;color:#cfe3db';panel.append(status);
  const code=document.createElement('code');code.style.cssText='display:block;font-size:10px;overflow-wrap:anywhere;margin-top:4px;color:#f5d69b';panel.append(code);
  const disclaimer=document.createElement('small');disclaimer.textContent='Illustrative fixed records · not a live AI or database query';disclaimer.style.cssText='display:block;color:#b9c8c4;margin-top:4px';panel.append(disclaimer);
+ const details=document.createElement('button');details.type='button';details.className='tw-quack-details';details.textContent='Project details ↗';details.style.cssText='display:block;flex:none;min-height:44px;color:#f1dbad;background:transparent;border:1px solid #a88f62;border-radius:5px;padding:5px 10px;font:600 11px system-ui;cursor:pointer';details.addEventListener('click',()=>{if(near)onDetails?.()});header.append(details);
  let active=false,near=false;
  const motion=createQuackMotion(DUCKS,resultFor);let lastKey=null,lastQueued=undefined,lastMoving=-2;
  function updateStatus(st,announce=false){
@@ -138,5 +146,5 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  panel.style.display=near?'block':'none';
  if(near){const wide=wrap.clientWidth>=760;panel.style.left=wide?'18px':'50%';panel.style.transform=wide?'none':'translateX(-50%)';}
  if(near)for(const b of line.children)b.style.background=b.dataset.key===(motion.state.queued||motion.state.key)?'#647d70':'#324c4d';}
- return {group:g,get near(){return near;},approach:()=>g.localToWorld(new T.Vector3(0,0,1.66)),sync,tick(dt){if(active&&live.visible&&motion.state.moving>=0)update(dt);},hit(o){if(!near||!tiles.includes(o))return false;return choose(o.userData.phrase);},get state(){const st=motion.state;return{active,near,key:st.key,rows:st.ids,age:st.age,positions:st.positions.map(v=>[v[0],.398,v[1]]),heading:st.heading,queued:st.queued,moving:st.moving}}};
+ return {group:g,get near(){return near;},approach:()=>g.localToWorld(new T.Vector3(0,0,1.66)),sync,tick(dt){if(active&&live.visible&&motion.state.moving>=0)update(dt);},hit(o,ringAhead=false){if(!active)return false;if(near&&tiles.includes(o))return choose(o.userData.phrase);if(o?.userData?.quackLandmark&&!ringAhead){if(!near)onApproach?.();return true;}return false;},get state(){const st=motion.state;return{active,near,key:st.key,rows:st.ids,age:st.age,positions:st.positions.map(v=>[v[0],.398,v[1]]),heading:st.heading,queued:st.queued,moving:st.moving}}};
 }

@@ -75,3 +75,8 @@ assert(waterGap(post)>postR+.08,'relocated lamp still overlaps water');
 assert(7.1*.9*shape(Math.atan2(post[1],post[0]))-Math.hypot(...post)>.18);
 assert(Math.hypot(post[0]+5.737505915384174,post[1]-1.1850117770559874)>.85,'lamp obstructs existing dock');
 console.log('PASS: legacy lamp moved clear of entire wet plane by',waterGap(post).toFixed(3),'units before radius');
+import {QUACK_INFO} from '../assets/world/quack-sluice.js';
+const separation=Math.hypot(QUACK_INFO[0]-QUACK_APPROACH[0],QUACK_INFO[1]-QUACK_APPROACH[1]);
+assert(separation<.8&&separation>.45,'information ring is not part of same station apron');
+assert(Math.hypot(QUACK_INFO[0]-QUACK_CENTER[0],QUACK_INFO[1]-QUACK_CENTER[1])>1.5,'information point inside raised wet basin');
+console.log('PASS: one canal apron, direct details within',separation.toFixed(2),'units of interaction approach');
