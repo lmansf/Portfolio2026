@@ -1337,7 +1337,7 @@ export async function init(root) {
         if(!dataView||airborne||fly<1||dragNow||keys.size||orbitActive()||pendingEx||ex.openEx)attendanceFocus=false;
         else{parkCenter=attendancePark.group.getWorldPosition(new THREE.Vector3());const pd=Math.hypot(owl.position.x-parkCenter.x,owl.position.z-parkCenter.z);if(!target&&!route.length&&pd>2.15)attendanceFocus=false;parkClose=attendanceFocus&&!target&&!route.length&&pd<2.15;}
       }
-      if(parkClose){const a=Math.atan2(owl.position.x-parkCenter.x,owl.position.z-parkCenter.z);let delta=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw));camYaw+=delta*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
+      if(parkClose){const a=Math.atan2(owl.position.x-parkCenter.x,owl.position.z-parkCenter.z)+.43;let delta=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw));camYaw+=delta*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
       // Optional Atlas inspection follows the same user-led camera contract
       // as the workyard: only explicit interaction enables it; movement,
       // orbit, project or flight immediately restores the normal camera.
