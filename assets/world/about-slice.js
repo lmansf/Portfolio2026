@@ -620,7 +620,10 @@ function garden(B,D,G,F,dress,flora){
   }
  }
  // Thin seats and lantern edging signal resting places between career precincts.
- for(const [x,z,yaw] of [[3.55,.72,-1.05],[-2.55,-.45,2.45],[.30,-4.9,0],[-3.22,2.77,-.65]]){
+ // Seats use +Z as their open front; each faces the nearest walk instead
+ // of presenting its back to guests. The old southern bench was directly
+ // on the new Workshop dock lane, so move it into the adjacent garden.
+ for(const [x,z,yaw] of [[3.55,.72,-1.73],[-2.55,-.45,-1.16],[-.68,-4.63,1.57],[-3.22,2.77,2.78]]){
  const T={pos:[x,0,z],yaw};D.box(.65,.06,.26,'darkwood',0,.26,0,0,0,0,T);for(let i=0;i<3;i++)D.box(.65,.035,.075,'wood',0,.30,(i-1)*.085,0,0,0,T);for(let i=0;i<2;i++)D.box(.64,.063,.055,'warmwood',0,.40+i*.075,-.11,0,0,0,T);
  for(let s of [-1,1])D.box(.07,.24,.20,'stone',s*.245,.13,0,0,0,0,T);
  }

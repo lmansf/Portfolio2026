@@ -626,7 +626,7 @@ function parkDressing(legacy,mass,D,G,ang,cs){
  // Asymmetric low turf berms with unlit stone benches along the edges of
  // districts, not walkable route geometry.
  const benches=[[-2.5,5.42],[2.9,5.85],[-5.72,1.43],[6.22,3.3],[3.9,-5.25],[-1.3,-5.95]];
- for(const [x,z] of benches){if(!ok(x,z,.34))continue;centers.push([x,z,.34]);cs.push([x,z,.28]);const yaw=Math.atan2(-x,-z),T={c:[x,z],yaw},d=local(D,T);d.box(.55,.046,.22,'stone',0,.25,0);d.box(.52,.07,.04,'bronze',0,.315,-.095);for(const side of [-1,1]){d.box(.06,.22,.20,'shade',side*.21,.13,0);d.box(.055,.18,.045,'bronze',side*.23,.32,-.11)}}
+ for(const [x,z] of benches){if(!ok(x,z,.34))continue;centers.push([x,z,.34]);cs.push([x,z,.28]);let aim=[0,0],dist=Infinity;for(const line of lines)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(d<dist){aim=q;dist=d;}}const yaw=Math.atan2(aim[0]-x,aim[1]-z),T={c:[x,z],yaw},d=local(D,T);d.box(.55,.046,.22,'stone',0,.25,0);d.box(.52,.07,.04,'bronze',0,.315,-.095);for(const side of [-1,1]){d.box(.06,.22,.20,'shade',side*.21,.13,0);d.box(.055,.18,.045,'bronze',side*.23,.32,-.11)}}
 
  // Small garden beds, ivy-like shrubs and sculpted granite seating in quiet coves.
  const beds=[[-2.0,5.87],[6.5,3.3],[-5.92,2.0],[-1.30,-6.1],[1.72,-6.2],[5.4,-2.75],[-5.85,-2.75],[3.85,5.9]];
