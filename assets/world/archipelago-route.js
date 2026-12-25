@@ -11,16 +11,17 @@ class MinQueue{
   pop(){const a=this.q,out=a[0],end=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].f<a[j].f)j++;if(a[j].f>=end.f)break;a[i]=a[j];i=j;}a[i]=end;}return out;}
   get length(){return this.q.length;}
 }
-export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22}){
-  // Use the same .90 safe land contour and .10 character collision footprint
-  // as ground(). An additional .015 margin makes interpolated segments robust.
+export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null}){
+  // Default to the same .90 safe land contour as ground(). Home may pass
+  // its exact sampled turf instead. The .115 character collision margin
+  // makes interpolated segments robust in either case.
   const edge=(x,z)=>radius*.899*shape(Math.atan2(z,x));
-  const onLand=(x,z)=>Math.hypot(x,z)<edge(x,z);
+  const onLand=terrain?(x,z)=>terrain.height(x,z)!==null:(x,z)=>Math.hypot(x,z)<edge(x,z);
   const circles=colliders.map(c=>[c[0],c[1],c[2]+.115]);
   const clear=(x,z)=>onLand(x,z)&&!circles.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r);
   const segments=paths.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b]));
   const pathDist=(x,z)=>segments.length?Math.min(...segments.map(([a,b])=>segmentDistance(x,z,a,b))):5;
-  const maxRadius=radius*Math.max(...Array.from({length:360},(_,i)=>shape(i*Math.PI/180)))+.25;
+  const maxRadius=Math.max(radius*Math.max(...Array.from({length:360},(_,i)=>shape(i*Math.PI/180))),terrain?.maxExtent??0)+.25;
   const N=Math.ceil(2*maxRadius/spacing)+1,off=-(N-1)*spacing*.5,L=N*N;
   const px=i=>off+(i%N)*spacing,pz=i=>off+Math.floor(i/N)*spacing;
   const good=new Uint8Array(L),weights=new Float32Array(L);

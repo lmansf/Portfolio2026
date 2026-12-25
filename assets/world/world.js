@@ -35,6 +35,7 @@ import { ABOUT_SLICE } from './about-slice.js';
 import { createChickenCampfire } from './chicken-campfire.js';
 import { createHomeTortoise } from './home-tortoise.js';
 import { makeTrailPlanner } from './archipelago-route.js';
+import { makeHomeTurfSupport } from './home-turf-support.js';
 import { buildArchipelagoLight, paintArchipelagoTerrain } from './archipelago-light.js';
 import { CRESCENT_POS, CRESCENT_LINKS, expandCrescentPosition, transferPath, chooseGate, chooseScenicGate, routePoint as flightRoutePoint, routeFractions } from './crescent-travel.js';
 import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, oakPaths, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildOakForestLight, buildElderCrown } from './oak-slice.js';
@@ -640,6 +641,7 @@ export async function init(root) {
       // Each author may replace the shared grass texture/vertex palette with a
       // local material. Preserve baked-light tag and world-aligned UVs.
       if(slice.terrainMaterial)slice.terrainMaterial(base);else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
+      if(slice.headland){const turf=base.children.find(o=>o.isMesh&&o.userData.ground);grp.userData.turfSupport=turf?makeHomeTurfSupport(turf.geometry):null;}
       // Larger land should not balloon the old rim-decoration instance count.
       // The authored architecture/landscaping reads at map distance instead.
       base.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots|OuterGrass)$/.test(m.name)){
@@ -803,7 +805,7 @@ export async function init(root) {
     const d=ISLANDS[i];let shape=d._slice?.shape,paths=d._paths;
     if(d.id==='oak'&&OAK_SLICE){shape=oakShape;paths=d._paths||oakPaths(expandedAngles('oak')[0]);}
     if(!shape||!paths)return null;
-    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i]});planners.set(i,p);return p;
+    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null});planners.set(i,p);return p;
   }
   function assignProjectRoute(e){
     const i=e.group.userData.i,g=isles[i],p=planner(i);
@@ -1802,14 +1804,18 @@ export async function init(root) {
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
       const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
-      if (dx * dx + dz * dz < r * r) {
+      const interior=dx*dx+dz*dz<r*r,terrain=g.userData.turfSupport;
+      // Only the expanded Home uses the actual rendered turf support; every
+      // other island keeps its original analytic footprint verbatim.
+      const supportY=terrain?terrain.height(dx,dz):null;
+      if (terrain?supportY!==null:interior) {
         const odx = ox - g.position.x, odz = oz - g.position.z;
         if ((ox !== x || oz !== z) && catAt.i === i) for (const [cx, cz, cr] of catAt.circles) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; } // live cat proxy is solid (QA-42, CAT_PROXY)
         if((ox!==x||oz!==z)&&i===aboutIdx&&homeTortoise?.blocks(x,z,ox,oz))return {blocked:true};
         if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
         // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
         const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
-        return { y: g.position.y + .02 + plinthHeight(i, dx, dz), isle: i };
+        return { y: g.position.y + (terrain&&!interior?supportY+.005:.02) + plinthHeight(i, dx, dz), isle: i };
       }
     }
     for (let i = 0; i < islets.length; i++) {
