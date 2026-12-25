@@ -87,50 +87,120 @@ function labels(parent){
  for(let i=0;i<2;i++){const [w,h,x,y,z]=specs[i],g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/2);g.translate(x,y,z);geos.push(g);}
  const m=new T.Mesh(mergeGeometries(geos),new T.MeshBasicMaterial({map:tex,toneMapped:false}));geos.forEach(g=>g.dispose());m.name='WorkshopSliceDetailAtlasPlaques';m.userData.noCollide=true;parent.add(m);
 }
-// The Workshop's orange RagaMuffin, rebuilt in miniature with a walking rather
-// than seated silhouette. All opaque body parts share one vertex-colour mesh;
-// deform only the light articulated ranges, not an additional draw per limb.
+// Ragamuffin V8 · sculpted tortoiseshell character, revised for dusk readability. One continuous broad
+// wedge head, eyelids inset on the actual skull surface, robust elongated
+// torso and a softly layered ruff. Animation ranges and physical scene
+// remain unchanged. The almond eyes are surface patches, not eyeball beads.
 function testSubject(parent){
- const a=[],parts=[],fur='#564035',dark='#302b2b',cream='#b98c62',nose='#382d2a',pink='#a56d65',iris='#b4c780';
- const darkF=color('#302a2a'),brownF=color('#74503b'),tanF=color('#d09c67'),creamF=color('#e2b888'),furC=new T.Color();
- // Irregular asymmetrical tortoiseshell fields, not repetitive stripes.
- function patch(g,soft=0){const p=g.attributes.position,c=g.attributes.color,n=g.attributes.normal;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),v=Math.sin(x*32+y*24+Math.sin(z*33)*1.7)+.73*Math.cos(z*43-x*19+y*11)+.35*Math.sin(y*71+z*23);furC.copy(v<-.28?darkF:v<.48?brownF:tanF);if(soft)furC.lerp(creamF,soft);furC.multiplyScalar(.91+.09*Math.max(0,n.getY(i)));c.setXYZ(i,furC.r,furC.g,furC.b);}}
- const begin=(pivot)=>({start:a.length,pivot}),end=(p)=>{p.end=a.length;parts.push(p);};
+ const a=[],parts=[],fur='#4a3932',dark='#362d2c',cream='#a57d60',nose='#31272b',pink='#8a6057';
+ const charcoal=color('#403638'),espresso=color('#5b4236'),chestnut=color('#8d6044'),tan=color('#bc895f'),ivory=color('#d2a77e'),furC=new T.Color();
+ // Broad softly irregular tortie regions. Mostly black/espresso and warm
+ // deep brown with small tan islands, never uniform stripes or bright noise.
+ function patch(g,soft=0){const p=g.attributes.position,c=g.attributes.color,n=g.attributes.normal;for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),v=Math.sin(x*22+y*18+Math.sin(z*24)*1.45)+.63*Math.cos(z*32-x*12+y*7)+.26*Math.sin(y*49+z*22)+.80*Math.exp(-((x+.085)**2+(y-.10)**2+(z-.045)**2)/.0024)+.43*Math.exp(-((x-.072)**2+(y-.135)**2+(z+.044)**2)/.0011);
+  const ramp=(v,a,b)=>T.MathUtils.smoothstep(v,a,b);
+  furC.copy(charcoal).lerp(espresso,ramp(v,-.85,-.24)).lerp(chestnut,ramp(v,.05,.70)).lerp(tan,ramp(v,1.04,1.60)*.82);
+  // Hand-painted warm underfur on limited cheek/neck shapes, while keeping
+  // the coat dark. Directional highlight reveals the plush shape at dusk.
+  if(soft)furC.lerp(ivory,soft*.69);
+  // Warm directional fur-lock accents: broad on the side facing a visitor,
+  // narrow on the chest and cheek; preserve dark base masses.
+  const edge=Math.pow(Math.max(0,Math.abs(n.getZ(i))*.60+n.getY(i)*.40),2);
+  furC.lerp(chestnut,edge*.075).multiplyScalar(.98+.13*Math.max(0,n.getY(i)));c.setXYZ(i,furC.r,furC.g,furC.b);
+ }}
+ const begin=pivot=>({start:a.length,pivot}),end=p=>{p.end=a.length;parts.push(p);};
  const shape=(r,c,x,y,z,scale,n=1)=>ico(a,r,c,x,y,z,scale,n);
- // RagaMuffin conformation (CFA 2026): substantial, elongated body and
- // silky plush medium-long coat, longer around the face and neck. Sculpt
- // a soft layered outline and broad cream ruff instead of hair particles.
- shape(.107,fur,-.011,.119,0,[1.13,.78,.56],2);patch(a.at(-1));
- shape(.070,fur,-.083,.113,0,[.79,1.04,.83]);patch(a.at(-1));
- shape(.069,cream,.063,.141,0,[.77,1.08,.88],1);patch(a.at(-1),.26);
- shape(.048,cream,.084,.09,0,[.77,1.10,.84],1);patch(a.at(-1),.35);
- for(const side of [-1,1]){shape(.046,fur,-.026,.091,side*.031,[1.15,.76,.63],1);patch(a.at(-1));shape(.041,cream,.051,.118,side*.034,[.75,.96,.64],1);patch(a.at(-1),.20);}
- const head=begin([.078,.149,0]);
- // Broad modified wedge with rounded forehead, heavy cheeks, short and
- // puffy muzzle; avoid the pointed ears and skinny face of the old cat.
- shape(.073,fur,.096,.176,0,[.82,.87,.84],2);patch(a.at(-1));
- for(const side of [-1,1]){
-  shape(.043,fur,.095,.151,side*.031,[.84,.81,.68],1);patch(a.at(-1),.12);
-  shape(.032,cream,.135,.148,side*.019,[.80,.70,.89],1);patch(a.at(-1),.35);
-  // Medium slightly flared, rounded ears with pale inner furnishing.
-  shape(.032,fur,.077,.232,side*.038,[.63,.91,.73],1);patch(a.at(-1));
-  shape(.020,pink,.090,.233,side*.039,[.48,.71,.69],1);
-  shape(.013,cream,.094,.220,side*.045,[.59,.60,.77],0);
-  // Walnut-shaped expressive eyes: warm green iris, dark pupil and a
-  // tiny highlight read sweetly under the asymmetric miniature lighting.
-  shape(.016,'#76543b',.121,.186,side*.050,[1.20,.89,.53],1);
-  shape(.013,iris,.124,.187,side*.055,[1.10,.87,.53],1);
-  shape(.008,'#3b342c',.127,.187,side*.059,[.78,.97,.42],0);
-  shape(.004,'#fff2d3',.129,.191,side*.062,[.9,1,.6],0);
+ // Continuous loft follows measured cat proportions with rounded wedge
+ // cross sections. Smooth normals across the ring: no ball-like seams.
+ function loft(profile,n=18){
+  const pos=[],index=[];
+  for(const [x,y,h,w] of profile)for(let i=0;i<n;i++){const t=i*Math.PI*2/n;pos.push(x,y+h*Math.cos(t),w*Math.sin(t));}
+  for(let k=0;k<profile.length-1;k++)for(let i=0;i<n;i++){const x=k*n+i,y=k*n+(i+1)%n,u=x+n,v=y+n;index.push(x,y,u,y,v,u);}
+  const cap0=pos.length/3;pos.push(profile[0][0],profile[0][1],0);const cap1=pos.length/3,p=profile.at(-1);pos.push(p[0],p[1],0);
+  for(let i=0;i<n;i++){const j=(i+1)%n;index.push(cap0,j,i,cap1,(profile.length-1)*n+i,(profile.length-1)*n+j);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);g.computeVertexNormals();return g;
  }
- shape(.026,cream,.139,.124,0,[.81,.64,1.05],1);shape(.010,nose,.165,.149,0,[.64,.63,1.13],0);end(head);
- const legs=[];for(const x of [-.082,.077])for(const z of [-.037,.037]){const leg=begin([x,.102,z]);shape(.032,fur,x,.067,z,[.68,1.38,.62],1);patch(a.at(-1));shape(.024,cream,x+.010,.024,z,[1.07,.56,.88],1);patch(a.at(-1),.18);end(leg);legs.push(leg);}
+ // Robust body with sloping shoulder and full chest, deliberately no
+ // floating separate hip spheres. Fur grows around the body via short,
+ // broad teardrop clumps at ruff, flanks and cheeks rather than spikes.
+ const torso=[[-.137,.119,.009,.009],[-.125,.119,.037,.035],[-.108,.122,.055,.050],[-.086,.124,.066,.058],[-.054,.132,.063,.058],[-.021,.133,.064,.056],[.012,.135,.061,.052],[.043,.140,.062,.050],[.068,.143,.060,.050],[.089,.146,.050,.042],[.101,.150,.026,.026]];
+ add(a,loft(torso,18),fur);patch(a.at(-1));
+ shape(.058,fur,.063,.143,0,[.75,1.04,.91],1);patch(a.at(-1),.20);
+ shape(.043,cream,.082,.091,0,[.69,1.06,.87],1);patch(a.at(-1),.37);
+ for(const s of [-1,1]){shape(.038,fur,-.060,.095,s*.029,[1.26,.80,.65],1);patch(a.at(-1));shape(.037,fur,.052,.120,s*.033,[.82,.97,.68],1);patch(a.at(-1),s===1?.20:.27);}
+ const head=begin([.078,.149,0]);
+ // Broad rounded forehead and substantial cheeks. Wedge width changes
+ // gradually into the tiny muzzle, which makes a convincing face profile.
+ const skull=[ [.047,.172,.030,.037],[.057,.176,.046,.055],[.070,.180,.056,.065],[.087,.180,.060,.071],[.104,.178,.058,.073],[.118,.174,.052,.069],[.129,.169,.046,.064],[.140,.161,.039,.055],[.148,.152,.028,.043],[.153,.146,.018,.028],[.157,.145,.006,.009] ];
+ const skullMesh=loft(skull,24),surface=skullMesh.index.array.slice(),sp=skullMesh.attributes.position.array.slice();
+ add(a,skullMesh,fur);patch(a.at(-1));
+ // Project the eye patch against the actual triangulated skull, not a
+ // guessed outer sphere. Barycentric interpolation chooses the visible
+ // surface, giving the lids a proper recessed impression.
+ function faceZ(x,y){
+  let best=-Infinity;
+  for(let i=0;i<surface.length;i+=3){
+   const a=surface[i]*3,b=surface[i+1]*3,c=surface[i+2]*3,ax=sp[a],ay=sp[a+1],ux=sp[b]-ax,uy=sp[b+1]-ay,vx=sp[c]-ax,vy=sp[c+1]-ay,det=ux*vy-uy*vx;
+   if(Math.abs(det)<1e-10)continue;
+   const dx=x-ax,dy=y-ay,u=(dx*vy-dy*vx)/det,v=(ux*dy-uy*dx)/det;
+   if(u<-.0001||v<-.0001||u+v>1.0001)continue;
+   best=Math.max(best,sp[a+2]+u*(sp[b+2]-sp[a+2])+v*(sp[c+2]-sp[a+2]));
+  }
+  return best===-Infinity?null:best;
+ }
+ // One nonoverlapping nested almond mesh. Dark espresso iris and eyelid
+ // boundary are shared vertices, so there are no stacked/bug-eyed beads.
+ function darkEye(side){
+  const N=24,cx=.130,cy=.1855,rx=.0142,ry=.0145,rad=[.14,.33,.55,.73,.88,1],pos=[],cols=[],idx=[];
+  const shades=['#29202a','#60443b','#63453b','#33262c','#473236',side===1?'#74604c':'#8e664f'].map(color);
+  const point=(f,t)=>{const u=Math.cos(t),v=Math.sin(t);let x=cx+rx*f*u,y=cy+ry*f*v*Math.pow(Math.max(0,1-Math.abs(u)),.10)+.10*(x-cx),z=faceZ(x,y);while(z===null){x=cx+(x-cx)*.94;y=cy+(y-cy)*.94;z=faceZ(x,y);}return [x,y,side*(z+.0023)]};
+  pos.push(cx,cy,side*(faceZ(cx,cy)+.0023));cols.push(shades[0].r,shades[0].g,shades[0].b);
+  for(let k=0;k<rad.length;k++)for(let i=0;i<N;i++){
+   const t=i*Math.PI*2/N,p=point(rad[k],t),C=shades[k].clone();
+   // Tiny warm reflection painted into the dark iris, not a glowing disk.
+   if(k===1&&i>=2&&i<=4)C.lerp(color('#dcc29a'),.78);
+   pos.push(...p);cols.push(C.r,C.g,C.b);
+  }
+  const tri=(a,b,c)=>side>0?idx.push(a,b,c):idx.push(a,c,b);
+  for(let i=0;i<N;i++)tri(0,1+i,1+(i+1)%N);
+  for(let k=0;k<rad.length-1;k++)for(let i=0;i<N;i++){const a=1+k*N+i,b=1+k*N+(i+1)%N;tri(a,a+N,b);tri(b,a+N,b+N);}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setIndex(idx);geo.computeVertexNormals();
+  const flat=geo.toNonIndexed();geo.dispose();flat.setAttribute('uv',new T.BufferAttribute(new Float32Array(flat.attributes.position.count*2),2));a.push(flat);
+ }
+ // Rounded triangular ear, long low-polygon furnishings and a soft edge.
+ function ear(side){
+  const points=[[.057,.213,.016],[.061,.239,.023],[.071,.268,.038],[.080,.273,.047],[.092,.265,.056],[.104,.239,.067],[.108,.215,.057],[.090,.213,.025]],
+    ring=points.map(([x,y,z])=>[x,y,side*z]),front=[.106,.240,side*.043],back=[.064,.242,side*.043],P=[];
+  const tri=(p,q,r)=>P.push(...p,...q,...r);
+  for(let i=0;i<ring.length;i++){const j=(i+1)%ring.length;if(side>0){tri(front,ring[i],ring[j]);tri(back,ring[j],ring[i]);}else{tri(front,ring[j],ring[i]);tri(back,ring[i],ring[j]);}}
+  const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(P,3));mesh.computeVertexNormals();add(a,mesh,fur);patch(a.at(-1));
+  shape(.016,'#77544b',.106,.242,side*.043,[.32,.98,.69],1);
+  shape(.014,fur,.107,.220,side*.050,[.50,.64,.82],1);patch(a.at(-1),.14);
+ }
+ for(const side of [-1,1]){
+  // Cheek fur sweeps backwards below eye socket, and the muzzle is
+  // deliberately subdued. The darker face has a little warm contrast.
+  shape(.039,fur,.098,.148,side*.046,[.82,.77,.72],1);patch(a.at(-1),side===1?.16:.31);
+  shape(.026,cream,.141,.138,side*.025,[.55,.72,.94],1);patch(a.at(-1),side===1?.27:.36);
+  ear(side);
+  darkEye(side);
+ }
+ // Short puffy muzzle, separate little triangular nose (not a black ball);
+ // fine mouth seam makes a coy, relaxed expression at close view.
+ shape(.024,cream,.140,.123,0,[.63,.64,1.02],1);patch(a.at(-1),.35);
+ const np=[.158,.152,-.011,.158,.152,.011,.161,.140,0,.165,.150,0],ng=new T.BufferGeometry();ng.setAttribute('position',new T.Float32BufferAttribute(np,3));ng.setIndex([0,2,3,3,2,1,0,3,1]);ng.computeVertexNormals();add(a,ng,nose);
+ for(const side of [-1,1]){const curve=new T.CatmullRomCurve3([[.161,.140,0],[.157,.133,side*.003],[.153,.129,side*.011],[.149,.132,side*.021]].map(p=>new T.Vector3(...p)));add(a,new T.TubeGeometry(curve,5,.0013,4,false),'#392a2b');}
+ end(head);
+ const legs=[];for(const x of [-.082,.077])for(const z of [-.037,.037]){const leg=begin([x,.102,z]);shape(.028,fur,x,.078,z,[.84,.98,.77],1);patch(a.at(-1));cyl(a,.018,.014,.054,fur,x,.045,z,9);patch(a.at(-1));shape(.022,cream,x+.010,.022,z,[1.12,.56,.93],1);patch(a.at(-1),.22);end(leg);legs.push(leg);}
  // A long plume, thicker through its middle and smoothly tapered at the
  // tip. Curved lift gives the character's slow tail sweep a distinct shape.
- const tail=begin([-.106,.139,0]);const curve=new T.CatmullRomCurve3([[-.106,.139,0],[-.141,.171,0],[-.151,.223,.004],[-.138,.274,.009],[-.104,.302,.012],[-.073,.301,.014]].map(p=>new T.Vector3(...p)));
- const segments=12,radial=8,plume=new T.TubeGeometry(curve,segments,.029,radial,false),pp=plume.attributes.position,pv=new T.Vector3();
- for(let i=0;i<=segments;i++){const f=i/segments,c=curve.getPointAt(f),k=.53+.61*Math.sin(Math.PI*Math.pow(f,.86));for(let j=0;j<=radial;j++){const n=i*(radial+1)+j;pv.fromBufferAttribute(pp,n).sub(c).multiplyScalar(k).add(c);pp.setXYZ(n,pv.x,pv.y,pv.z);}}plume.computeVertexNormals();add(a,plume,fur);patch(a.at(-1));shape(.016,cream,-.073,.301,.014,[.77,.88,.95],1);patch(a.at(-1),.12);end(tail);
- const counts=a.map(g=>g.attributes.position.count),offsets=[0];for(const n of counts)offsets.push(offsets.at(-1)+n);const m=finish(a,'TestSubject');m.userData.live=true;m.position.set(-.54,.49,-.14);parent.add(m);
+ const tail=begin([-.106,.139,0]);const curve=new T.CatmullRomCurve3([[-.106,.139,0],[-.145,.162,0],[-.170,.209,.004],[-.176,.246,.009],[-.159,.277,.012],[-.134,.288,.014]].map(p=>new T.Vector3(...p)));
+ const segments=12,radial=8,plume=new T.TubeGeometry(curve,segments,.024,radial,false),pp=plume.attributes.position,pv=new T.Vector3();
+ for(let i=0;i<=segments;i++){const f=i/segments,c=curve.getPointAt(f),k=.42+.68*Math.sin(Math.PI*Math.pow(f,.84));for(let j=0;j<=radial;j++){const n=i*(radial+1)+j;pv.fromBufferAttribute(pp,n).sub(c).multiplyScalar(k).add(c);pp.setXYZ(n,pv.x,pv.y,pv.z);}}plume.computeVertexNormals();add(a,plume,fur);patch(a.at(-1));shape(.011,fur,-.134,.288,.014,[.77,.88,.95],1);patch(a.at(-1),.04);end(tail);
+ const counts=a.map(g=>g.attributes.position.count),offsets=[0];for(const n of counts)offsets.push(offsets.at(-1)+n);const m=finish(a,'TestSubject');
+ // Single opaque character draw, no realtime lights. A slight warm painted
+ // fill makes dark fur readable under the actual dusk sky, not tan/white.
+ m.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.83,metalness:0,emissive:'#382d28',emissiveIntensity:.08});paintLit(m.material,.58);m.userData.live=true;m.position.set(-.54,.49,-.14);parent.add(m);
  const geo=m.geometry,pos=geo.attributes.position,normal=geo.attributes.normal,restP=pos.array.slice(),restN=normal.array.slice(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3();pos.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
  function rotate(part,x,y,z,stretch=1){q.setFromEuler(e.set(x,y,z));const [px,py,pz]=part.pivot;for(let i=offsets[part.start];i<offsets[part.end];i++){const j=i*3;v.set(restP[j]-px,(restP[j+1]-py)*stretch,restP[j+2]-pz).applyQuaternion(q);pos.setXYZ(i,v.x+px,v.y+py,v.z+pz);v.set(restN[j],restN[j+1]/stretch,restN[j+2]).normalize().applyQuaternion(q);normal.setXYZ(i,v.x,v.y,v.z);}}
  let last='';m.userData.animateCat=(mode,clock,gesture=0)=>{const dynamic=['walk','meerkat','crouch','jump','swat','hop','groom'].includes(mode),key=dynamic?mode+':'+clock+':'+gesture:mode;if(key===last)return;last=key;
