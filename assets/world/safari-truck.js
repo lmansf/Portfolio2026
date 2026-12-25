@@ -141,8 +141,8 @@ export function planSafariLoop(radius,shape,obstacles){
   if(coarse.every(p=>valid(p.x,p.z)))return {points:coarse,valid,smooth:false};
   return null;
 }
-export function createSafariTruck({island,index,radius,shape,colliders,exhibits,docks,groundHeight,reduce}){
-  const obstacles=[...colliders,...exhibits.map(p=>[p[0],p[1],.48]),...docks.map(p=>[p[0],p[1],.65]),SAFARI_CAMPFIRE];
+export function createSafariTruck({island,index,radius,shape,colliders,exhibits,docks,groundHeight,reduce,obstaclePadding=0}){
+  const obstacles=[...colliders,...exhibits.map(p=>[p[0],p[1],.48]),...docks.map(p=>[p[0],p[1],.65]),SAFARI_CAMPFIRE].map(([x,z,r])=>[x,z,r+obstaclePadding]);
   const route=planSafariLoop(radius,shape,obstacles);
   const off={root:null,riding:false,boarding:false,tick(){},release(){},land(){},leave(){},cancelBoard(){},surface(){return null},landing(){return null},blocks(){return false},owns(){return false},requestBoard(){return false},bedWorld(){return new THREE.Vector3()},boardWorld(){return new THREE.Vector3()},get state(){return {enabled:false,obstacles}}};
   if(!route)return off;

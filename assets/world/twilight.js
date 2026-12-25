@@ -401,7 +401,7 @@ export function islandBase(r, seed = 0, kind = 'grass', opts = {}) {
     g.add(cityLanes(r, opts.lanes || [])); g.add(cityKerb(pr, opts.lanes || [], K)); }
   const nm = Math.round(Math.abs(seed)) % 2 ? 'IslandBaseB' : 'IslandBaseA', hi = model(nm), lo = model(nm + 'Lod'); let base0 = null;
   if (K && opts.native !== false && kind !== 'city') { // r5 L1: the rock is built along the outline (no warped round model); the data hub keeps its modelled base under the city's conduits
-    const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, opts.nativeDetail??1), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0, opts.nativeFarSpacing??.30), mat);
+    const mat = nativeRockMat(), h = new THREE.Mesh(nativeUnderside(r, K, seed, opts.nativeDetail??1, .30, opts.nativeNearSpacing), mat), l = new THREE.Mesh(nativeUnderside(r, K, seed, 0, opts.nativeFarSpacing??.30), mat);
     for (const mm of [h, l]) { mm.castShadow = mm.receiveShadow = false; mm.name = 'IslandUnderside'; }
     const base = underLOD(h, l, r, g); g.add(base); base0 = h;
   } else if (hi) { // modelled at radius 1, top ring at 0; tucked under the earth band
@@ -493,11 +493,11 @@ export function meadow(r, K, avoid = [], seed = 0, o = {}) {
 function vnoise(x, y, seed) { const h = (i, j) => { const t = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return t - Math.floor(t); };
   const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
   return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }
-export function nativeUnderside(r, K, seed = 0, detail = 1, farSpacing = .30) {
+export function nativeUnderside(r, K, seed = 0, detail = 1, farSpacing = .30, nearSpacing) {
   const M = 2048; let per = 0; const S = [0]; // arc length of the top edge, sampled finely, to place vertices at even spacing
   const edge = a => r * (K ? K(a) : 1); let px = edge(0), pz = 0;
   for (let i = 1; i <= M; i++) { const a = i / M * 6.2832, e = edge(a), x = Math.cos(a) * e, z = Math.sin(a) * e; per += Math.hypot(x - px, z - pz); S.push(per); px = x; pz = z; }
-  const N = Math.max(48, Math.round(per / (detail >= 1 ? .11 : detail >= .5 ? .18 : detail > 0 ? .24 : farSpacing))), A = []; // angles at even arc length
+  const N = Math.max(48, Math.round(per / (detail > 0 && Number.isFinite(nearSpacing) ? nearSpacing : detail >= 1 ? .11 : detail >= .5 ? .18 : detail > 0 ? .24 : farSpacing))), A = []; // angles at even arc length
   for (let k = 0, i = 0; k < N; k++) { const want = k / N * per; while (i < M && S[i + 1] < want) i++; const f = (want - S[i]) / Math.max(1e-6, S[i + 1] - S[i]); A.push((i + f) / M * 6.2832); }
   const d = r * 1.25, prof = [[1.0, -.2], [.995, -.42], [.975, -.62], [.94, -.86], [.88, -1.1], [.8, -1.32], [.7, -1.25 - d * .2], [.58, -1.25 - d * .38], [.45, -1.25 - d * .55], [.32, -1.25 - d * .72], [.18, -1.25 - d * .88]];
   const rings = []; { const sub = detail >= .5 ? 2 : 1; for (let k = 0; k < prof.length - 1; k++) for (let t = 0; t < sub; t++) { const w = t / sub; rings.push([prof[k][0] + (prof[k + 1][0] - prof[k][0]) * w, prof[k][1] + (prof[k + 1][1] - prof[k][1]) * w]); } rings.push(prof[prof.length - 1]); }

@@ -3,10 +3,13 @@
 // is an architectural frame, not a replacement for the portfolio's factual content.
 import { THREE } from './kit.js';
 import { paintLit, coolShadow } from './models.js';
-import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from './vendor/jsm/BufferGeometryUtils.js';
+import { HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS,HOME_REAR,HOME_RESERVE } from './home-headland.js';
+import { buildHomeRear,buildHeadlandPockets } from './home-rear-art.js';
 
 // Broader scenic terrace: existing landmarks and paths stay in their authored coordinates.
-const R=11.2, PERCH=[4.4,-.55], TREE=[0,-.05];
+const HEADLAND=!/[?&](?:crescent|archipelago|oak)=classic\b/.test(location.search);
+const R=HEADLAND?HOME_R:11.2, PERCH=[4.4,-.55], TREE=[0,-.05];
 const SPOTS={esports:[2.5,3.0],zootampa:[-1.2,3.6],itpos:[-4.0,1.15],resume:[-2.8,-3.35],contact:[2,-3.65]};
 // The civic promenade is a deliberate sequence of discoveries through the
 // garden, not a circuit around the cliff edge. These are the actual navigation
@@ -28,9 +31,15 @@ const STATIONS=[
  {id:'contact', pos:[2.52,-5.05], title:'05 · THE POST HOUSE', sub:'GET IN TOUCH',ref:'postbox',scale:1.30}
 ];
 const C={wood:'#956744',warmwood:'#b48962',darkwood:'#644d3c',ivory:'#cfbd9e',stone:'#a6a28a',shade:'#626a5d',base:'#536b59',bronze:'#a37049',gold:'#ce955c',charcoal:'#384a4c',roof:'#a16355',tile:'#bf8267',rust:'#925647',warm:'#ffe1ad',sage:'#79967d',leaves:'#547961',darkleaf:'#345644',lime:'#b8c291',water:'#609d9f',ink:'#333943',amber:'#f7bc86',cyan:'#8dd3ca',pale:'#f4e7d4'};
-const SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
+const OLD_SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
+const SHAPE=HEADLAND?homeShape:OLD_SHAPE;
 const entrance=a=>[Math.cos(a)*R*SHAPE(a)*.93,Math.sin(a)*R*SHAPE(a)*.93];
-function paths(angles=[]){const p=CAREER_WALKS.slice();for(const a of angles){const e=entrance(a);let nearest=PROMENADE[0],dist=Infinity;for(const q of CAREER_WALKS.flat()){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
+function paths(angles=[]){const p=CAREER_WALKS.slice();if(HEADLAND)p.push([HOME_SCENIC_DOCKS.workshop,[8.35,-1.24],[6.25,-.95],PERCH]);for(const a of angles){
+ if(HEADLAND){const close=(x,y)=>Math.abs(Math.atan2(Math.sin(x-y),Math.cos(x-y)))<.09;
+  if(close(a,Math.atan2(-22.1,4.3))){p.push([HOME_DOCKS.workshop,[.62,-7.65],[.30,-6.1],[.40,-4.4],[.90,-3.30],SOUTH]);continue;}
+  if(close(a,Math.atan2(-10.1,-20.5))){p.push([HOME_DOCKS.data,[-7.8,-3.1],[-6.85,-1.9],[-6.68,-.48],[-4.85,-.45],[-3.8,.10],SPOTS.itpos]);continue;}
+ }
+ const e=entrance(a);let nearest=PROMENADE[0],dist=Infinity;for(const q of CAREER_WALKS.flat()){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
  // This is the existing bridge entry point; it alone joins the landing.
  if(Math.cos(a)>.55&&Math.sin(a)<.48&&Math.sin(a)>-.82){p.push([e,[5.15,-.76],PERCH]);}
  else p.push([e,nearest]);}
@@ -40,7 +49,7 @@ const cypresses=[[.97,5.75],[5.43,3.38],[-5.88,-1.18],[-.42,-5.68],[4.25,-4.22]]
 // Framed lawns and intimate garden rooms flank lanes, not the island edge.
 const bushes=[[-5.25,-1.85],[-1.05,-5.62],[4.73,-2.15],[4.02,1.45],[.08,5.38],[-3.63,3.25],[-2.90,-.06],[.92,1.02],[1.52,-.40],[-.92,-.88]];
 const laneWidth=i=>i===0?1.22:i===3?.94:i>=CAREER_WALKS.length?1.08:.88;
-function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}return out;}
+function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}if(HEADLAND){out.push(...HOME_RESERVE);for(const s of STATIONS)out.push(...rearColliders(s).map(([x,z,r])=>[x,z,r+.18]));}return out;}
 const solid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03,emissive:0x263c3a,emissiveIntensity:.13});
 paintLit(solid,.24);coolShadow(solid,.015,.08,.28,.7);
 const glow=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
@@ -130,7 +139,7 @@ class Batch{
  ico(r,c,x,y,z,s=[1,1,1],n=0,tr=null){return this.geom(new THREE.IcosahedronGeometry(r,n),c,x,y,z,0,0,0,s,tr);}
  beam(a,b,w,c,tr=null,round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length(),mid=A.clone().lerp(B,.5);const g=round?new THREE.CylinderGeometry(w*.44,w*.52,l,6):new THREE.BoxGeometry(w,l,w);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));return this.geom(g,c,...mid.toArray(),0,0,0,[1,1,1],tr);}
  torus(r,t,c,x,y,z,tr=null,rx=0,arc=Math.PI*2,segments=18){return this.geom(new THREE.TorusGeometry(r,t,4,segments,arc),c,x,y,z,rx,0,0,[1,1,1],tr);}
- finish(parent,name,mat=solid,ground=false){if(!this.parts.length)return;const geo=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!geo)throw Error('Rosestone merge failed');geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
+ finish(parent,name,mat=solid,ground=false){if(!this.parts.length)return;const merged=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!merged)throw Error('Rosestone merge failed');const geo=HEADLAND?mergeVertices(merged,1e-6):merged;if(geo!==merged)merged.dispose();geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
 }
 function arch(b,rX,rY,th,depth,y,z,c,tr,segments=12,bevel=false){
   const g=new THREE.Shape();for(let i=0;i<=segments;i++){const a=i*Math.PI/segments,x=(rX+th)*Math.cos(a),Y=(rY+th)*Math.sin(a);i?g.lineTo(x,Y):g.moveTo(x,Y);}
@@ -146,6 +155,11 @@ function pillar(B,D,x,z,h,tr,style='classic'){
 function panelCap(b,w,h,d,c,x,y,z,tr){b.box(w,h,d,c,x,y,z,0,0,0,tr).box(w+.06,.036,d+.06,'gold',x,y+h*.5+.016,z,0,0,0,tr);}
 function groundDisc(b,r,c,tr,scale=[1,1,1],y=.021){b.geom(new THREE.CylinderGeometry(r,r,.022,20),c,0,y,0,0,0,0,scale,tr);}
 function localTransform(s){return {pos:[s.pos[0],0,s.pos[1]],yaw:yawFor(s)};}
+function rearColliders(s){const tr=localTransform(s),[x0,x1,z0,z1]=HOME_REAR[s.id],out=[];for(let x=x0+.20;x<=x1-.1;x+=.38)for(let z=z0+.18;z<=z1-.1;z+=.36)out.push([...convert(tr,x,z),.28]);return out;}
+// A moving vehicle needs dense collision circles, but the baked shadow does
+// not. Use three broad approximations per rear structure so larger terrain
+// does not multiply the one-time lighting loop by every collision sample.
+function bakeColliders(cs){if(!HEADLAND)return cs;const key=(x,z)=>`${x.toFixed(4)},${z.toFixed(4)}`,dense=new Set(STATIONS.flatMap(s=>rearColliders(s).map(([x,z])=>key(x,z))));const out=cs.filter(([x,z])=>!dense.has(key(x,z)));for(const s of STATIONS){const tr=localTransform(s),[x0,x1,z0,z1]=HOME_REAR[s.id],z=(z0+z1)/2,r=Math.min(.86,Math.max(.55,(z1-z0)*.46));for(const x of [x0*.65,0,x1*.65])out.push([...convert(tr,x,z),r]);}return out;}
 function convert(tr,x,z){return [tr.pos[0]+x*Math.cos(tr.yaw)+z*Math.sin(tr.yaw),tr.pos[2]-x*Math.sin(tr.yaw)+z*Math.cos(tr.yaw)];}
 function coin(b,x,y,z,tr){
  b.cyl(.17,.17,.035,'bronze',x,y,z,12,Math.PI/2,0,0,tr).torus(.125,.012,'gold',x,y,z+.023,tr,0,Math.PI*2,16);
@@ -546,11 +560,13 @@ function farSilhouettes(dress,angles){
   if(s.id==='itpos'){for(const p of [-1,1])B.box(.24,1.47,.26,'charcoal',p*1.0,.76,-.50,0,0,0,T);B.box(2.52,.15,1.08,'charcoal',0,1.54,-.29,0,0,0,T).box(2.14,.10,.80,'roof',.10,1.65,-.34,0,0,0,T).cyl(.055,.12,.42,'charcoal',.75,1.91,-.52,6,0,0,0,T);}
   if(s.id==='resume'){for(let i=0;i<5;i++){const a=Math.PI+i*Math.PI/4;B.box(.23,1.30,.23,'ivory',1.03*Math.cos(a),.66,1.03*Math.sin(a),0,0,0,T);}domeRoof(B,T,10);}
   if(s.id==='contact'){postShell(B,T);postRoof(B,T);}
+  if(HEADLAND)buildHomeRear(B,B,B,F,T,s.id,true);
   F.geom(new THREE.CircleGeometry(1.23,12),'stone',0,.024,0,-Math.PI/2,0,0,[1.10,.9,1],T);
  }
  const T={pos:[5.45,0,-1.0],yaw:-1.48};for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*.89,.532,0,0,0,0,T);
  for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);
  for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);
+ if(HEADLAND)buildHeadlandPockets(B,B,B,true);
  B.finish(dress,'AboutSliceFarLandmarks');
  F.finish(dress,'AboutSliceFarWalks',groundMat,true);
 }
@@ -582,6 +598,10 @@ function build(dress,angles=[]){
   const tr=localTransform(s),legacy=career[s.ref];if(legacy){legacy.position.set(s.pos[0],.04,s.pos[1]);legacy.rotation.y=tr.yaw;legacy.scale.setScalar(s.scale);}
   const near=new Batch();({esports:amphitheater,zootampa:arboretum,itpos:systems,resume:archive,contact:posthouse}[s.id])(B,near,G,F,tr);// Wayfinding plaque is physically mounted beside the entrance.
   near.box(.07,.55,.07,'bronze',-.77,.24,.77,0,0,0,tr).box(.22,.045,.18,'stone',-.77,.045,.77,0,0,0,tr).box(1.37,.29,.035,'darkwood',-.77,.57,.746,0,0,0,tr).box(1.37,.035,.05,'ivory',-.77,.715,.743,0,0,0,tr);
+  // The rear shell shares the already existing per-station batch. Its tight
+  // bounds permit real frustum culling rather than submitting five façades
+  // whenever any other landmark is on screen. No additional draws or pop.
+  if(HEADLAND)buildHomeRear(near,near,G,F,tr,s.id);
   near.finish(dress,'AboutSliceDetail_'+s.id);
   // All decorative static art is non-colliding; protect the actual physical
   // pillars separately so the existing turnstile/booth and legacy props work.
@@ -590,6 +610,7 @@ function build(dress,angles=[]){
     s.id==='zootampa'?[[-1.2,.42],[1.2,.42],[-1.2,-.32],[1.2,-.32]]:
     s.id==='posthouse'?[[-.80,.32],[.80,.32]]:s.id==='contact'?[[-.80,.32],[.80,.32]]:[[-1.0,-.45],[1.0,-.45]];
   c.userData.colliders=positions.map(([x,z])=>[...convert(tr,x,z),.18]);dress.add(c);
+  if(HEADLAND){const rear=new THREE.Group();rear.name='TerraceRearColliders_'+s.id;rear.userData.colliders=rearColliders(s);dress.add(rear);}
  }
  const arrivalT={pos:[5.45,0,-1.0],yaw:-1.48};
  // Open arrival terrace. Side columns leave a 1.25-unit-wide passage in the path.
@@ -598,9 +619,9 @@ function build(dress,angles=[]){
  const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'darkwood',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
- pave(F,D,angles);garden(B,D,G,F,dress,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
+ pave(F,D,angles);garden(B,D,G,F,dress,flora);if(HEADLAND)buildHeadlandPockets(B,D,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
  plaqueAtlas(dress);farSilhouettes(dress,angles);
 }
-export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build};
+export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};
