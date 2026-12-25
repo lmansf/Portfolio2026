@@ -29,13 +29,14 @@ import { withTwilightSeed } from './twilight.js';
 import { DATA_SLICE } from './data-slice.js';
 import { AI_SLICE } from './ai-slice.js';
 import { createRobotYard, YARD_CENTER } from './robot-yard.js';
+import { HOME_RESERVE, HOME_EDGE_POCKETS } from './home-headland.js';
 import { WORKSHOP_SLICE } from './workshop-slice.js';
 import { ABOUT_SLICE } from './about-slice.js';
 import { createChickenCampfire } from './chicken-campfire.js';
 import { createHomeTortoise } from './home-tortoise.js';
 import { makeTrailPlanner } from './archipelago-route.js';
 import { buildArchipelagoLight, paintArchipelagoTerrain } from './archipelago-light.js';
-import { CRESCENT_POS, CRESCENT_LINKS, transferPath, chooseGate, routePoint as flightRoutePoint, routeFractions } from './crescent-travel.js';
+import { CRESCENT_POS, CRESCENT_LINKS, transferPath, chooseGate, chooseScenicGate, routePoint as flightRoutePoint, routeFractions } from './crescent-travel.js';
 import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, oakPaths, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildOakForestLight, buildElderCrown } from './oak-slice.js';
 // Isolated vertical slice. ?oak=classic is a comparison escape hatch; other island layouts remain unchanged.
 const OAK_SLICE = !/[?&]oak=classic\b/.test(location.search);
@@ -1955,17 +1956,31 @@ export async function init(root) {
     if(g.t>=duration){const p=gateWorld(g.dest);owl.position.copy(p);airborne=false;vy=0;resetAirSession();const to=g.to;clearGuidance(false);setIsland(to);audio.playLand();camSwing=Math.atan2(g.dest.local[0],g.dest.local[1]);toastSay(ISLANDS[to].label+' · explore the island');emit('transfer-end',{to:ISLANDS[to].id});}
   }
   if(CRESCENT){
+    // Direct dock selection and placement remain exactly the established
+    // short-route graph. Scenic docks are separately selected on flanks.
+    const dockChecks=new Map();
+    const info=(a,b)=>{const from=ISLANDS.findIndex(d=>d.id===a),to=ISLANDS.findIndex(d=>d.id===b),d=ISLANDS[from],shape=a==='oak'?oakShape:d._slice.shape,pp=isles[from].userData.perch,trail=planner(from);let vertical=dockChecks.get(from);
+      if(!vertical){const g=isles[from],meshes=[];g.updateMatrixWorld(true);g.traverse(o=>{if(o.isMesh&&!o.userData.ground&&!/^(LandingRing|FlightDock)/.test(o.name)&&o.visible)meshes.push(o);});
+        vertical=(x,z)=>{const ray=new THREE.Raycaster(new THREE.Vector3(g.position.x+x,g.position.y+.19,g.position.z+z),new THREE.Vector3(0,1,0),0,12);return !ray.intersectObjects(meshes,false).length;};dockChecks.set(from,vertical);}
+      return{from,to,d,shape,pp,trail,vertical};};
     for(const pair of CRESCENT_LINKS)for(const [a,b] of [pair,[pair[1],pair[0]]]){
-      const from=ISLANDS.findIndex(d=>d.id===a),to=ISLANDS.findIndex(d=>d.id===b),d=ISLANDS[from],shape=a==='oak'?oakShape:d._slice.shape,pp=isles[from].userData.perch;
-      const vertical=(x,z)=>{const g=isles[from],ray=new THREE.Raycaster(new THREE.Vector3(g.position.x+x,g.position.y+.19,g.position.z+z),new THREE.Vector3(0,1,0),0,12);const meshes=[];g.updateMatrixWorld(true);g.traverse(o=>{if(o.isMesh&&!o.userData.ground&&!/^(LandingRing|FlightDock)/.test(o.name)&&o.visible)meshes.push(o);});return !ray.intersectObjects(meshes,false).length;};
-      const fixed=d._slice?.docks?.[b],trail=planner(from);const local=fixed?(trail.clear(...fixed)&&vertical(...fixed)&&trail.route([pp.x,pp.z],fixed)?fixed.slice():null):chooseGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical);if(!local){console.warn('No flight gate',a,b);continue;}
-      const gate={from,to,local};flightGates.push(gate);
-      const special=(a==='about'&&b==='workshop')||(a==='workshop'&&b==='about');
-      const fixedSide=d._slice?.scenicDocks?.[b],side=fixedSide?(trail.clear(...fixedSide)&&vertical(...fixedSide)&&trail.route([pp.x,pp.z],fixedSide)?fixedSide.slice():null):special?chooseGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical,a==='about'?-.16:.49):null;if(fixedSide&&!side)console.warn('No fixed scenic gate',a,b);
-      const extraDock=!!side&&Math.hypot(side[0]-local[0],side[1]-local[1])>1.0;
-      const scenic={from,to,local:extraDock?side:local,scenic:true,extraDock};scenicGates.push(scenic);
-      if(extraDock){const sr=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),new THREE.MeshBasicMaterial({color:'#a0d8c8',toneMapped:false}));sr.name='FlightDockScenic';sr.rotation.x=Math.PI/2;sr.position.set(side[0],.052,side[1]);sr.userData.flightGateTo=to;sr.userData.flightScenic=true;sr.userData.noCollide=true;isles[from].add(sr);}
+      const {from,to,d,shape,pp,trail,vertical}=info(a,b);
+      const fixed=d._slice?.docks?.[b];const local=fixed?(trail.clear(...fixed)&&vertical(...fixed)&&trail.route([pp.x,pp.z],fixed)?fixed.slice():null):chooseGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical);if(!local){console.warn('No flight gate',a,b);continue;}
+      flightGates.push({from,to,local});
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
+    }
+    const scenicDockGeo=new THREE.TorusGeometry(.43,.030,5,28),scenicDockMat=new THREE.MeshBasicMaterial({color:'#a0d8c8',toneMapped:false});
+    for(const pair of CRESCENT_LINKS)for(const [a,b] of [pair,[pair[1],pair[0]]]){
+      const {from,to,d,shape,pp,trail,vertical}=info(a,b);
+      if(!flightGates.some(f=>f.from===from&&f.to===to))continue;
+      const avoid=[...flightGates,...scenicGates].filter(f=>f.from===from).map(f=>[...f.local,1.35]);
+      avoid.push(...ex.list.filter(e=>e.group.userData.i===from).map(e=>[...e.at,1.05]));
+      if(a==='ai')avoid.push([...YARD_CENTER,2.0]);
+      if(a==='about'&&d._slice?.headland){avoid.push(...HOME_RESERVE.map(([x,z,r])=>[x,z,r+.65]),...HOME_EDGE_POCKETS.map(p=>[...p,.95]));}
+      const side=chooseScenicGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical,avoid,d._slice?.scenicDocks?.[b]);
+      if(!side){console.warn('No reachable exterior scenic flank',a,b);continue;}
+      scenicGates.push({from,to,local:side,scenic:true,extraDock:true});
+      const sr=new THREE.Mesh(scenicDockGeo,scenicDockMat);sr.name='FlightDockScenic';sr.rotation.x=Math.PI/2;sr.position.set(side[0],.052,side[1]);sr.userData.flightGateTo=to;sr.userData.flightScenic=true;sr.userData.noCollide=true;isles[from].add(sr);
     }
     const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Gold rings mark direct routes; mint rings mark longer scenic routes. Both recharge Dash in free flight. Use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space: hold alone to climb, hold while steering to stay level · Shift to roll or dash · Q/E look · F interact · M for map. Scenic Flyover is separate and being recharted.';}
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&guidance)clearGuidance(true);});
@@ -1976,7 +1991,10 @@ export async function init(root) {
   const safari=ARCHIPELAGO?createSafariTruck({island:isles[safariIndex],index:safariIndex,radius:ISLANDS[safariIndex].r,
     shape:a=>outlineAt(ISLANDS[safariIndex],a),colliders:colliders[safariIndex],obstaclePadding:ISLANDS[safariIndex]._slice?.headland ? .20 : 0,
     exhibits:ex.list.filter(e=>e.isle==='about').map(e=>e.at),
-    docks:[...[...flightGates,...scenicGates.filter(g=>g.extraDock)].filter(f=>f.from===safariIndex).map(f=>f.local),[isles[safariIndex].userData.perch.x,isles[safariIndex].userData.perch.z]],
+    // Keep the old authored east terrace/spur as a pedestrian overlook even
+    // after its scenic dock shifts to the true flank; the established Safari
+    // lane must not suddenly drive across that walkway.
+    docks:[...[...flightGates,...scenicGates.filter(g=>g.extraDock)].filter(f=>f.from===safariIndex).map(f=>f.local),...Object.values(ISLANDS[safariIndex]._slice?.scenicDocks||{}),[isles[safariIndex].userData.perch.x,isles[safariIndex].userData.perch.z]],
     groundHeight:(x,z)=>ground(x,z)?.y,reduce}):null;
   // Pooled footstep & landing dust puffs (1 InstancedMesh draw call, zero per-step allocation)
   const PUFF_N = 24, puffs = Array.from({ length: PUFF_N }, () => ({ a: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, s: .06 }));

@@ -3,23 +3,47 @@
 export const CRESCENT_POS = {data:[-6.5,-.8,8.4],oak:[-18.6,5.8,-9.4],ai:[3.7,3.6,-21.4],workshop:[18.3,.4,-3.6],about:[14,-3.7,18.5]};
 export const CRESCENT_LINKS = [['data','oak'],['oak','ai'],['ai','workshop'],['workshop','about'],['about','data']];
 const smooth = t => { t=Math.max(0,Math.min(1,t));return t*t*(3-2*t); };
-// Direct travel remains the default. Scenic routes bow outward from the
-// archipelago, not across its crowded interior. Both directions trace the
-// same physical arc; sine-squared shoulders retain an easy dock departure.
+// Direct travel remains the default. Scenic travel uses the long chord
+// between true exterior flank docks. A shallow sine bow makes one broad,
+// continuously curved sweep instead of the old deep out-and-back hairpin.
 export const SCENIC_COUNT=6;
 export function routePoint(a,b,u,kind='direct',from='',to=''){
   const isArch=kind==='direct'&&[from,to].includes('about')&&[from,to].includes('data');
   const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1, mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
   let nx=-dz/L,nz=dx/L;if(nx*mx+nz*mz<0){nx=-nx;nz=-nz;}
-  const sin=Math.sin(Math.PI*u),ss=sin*sin;
-  if(kind==='scenic'||isArch){const bow=kind==='scenic'?10.1+Math.min(3.4,L*.18):1.85;
-    const lift=kind==='scenic'?1.45:1.30,arch=kind==='scenic'?4.5:1.45;
-    // The Data–Oak scenic route safely clears the old grove canopy before
-    // descending vertically at its open dock; symmetric both directions.
-    const oakLift=kind==='scenic'&&[from,to].includes('data')&&[from,to].includes('oak')?2.55*Math.pow(from==='oak'?1-u:u,1.4):0;
-    return {x:a.x+dx*u+nx*bow*ss,y:a.y+(b.y-a.y)*u+lift+arch*(kind==='scenic'?ss:sin)+oakLift,z:a.z+dz*u+nz*bow*ss};}
+  const sin=Math.sin(Math.PI*u);
+  if(kind==='scenic'){
+    // With bow <= .13 * chord, the total horizontal heading sweep stays
+    // below ~45° and the curvature radius remains generous. Endpoint
+    // tangents point gently outward from their flank, not into the island.
+    const bow=Math.min(4.0,L*.13),oakU=from==='oak'?1-u:to==='oak'?u:0;
+    const lift=1.85+2.15*oakU*oakU,arch=2.25;
+    return {x:a.x+dx*u+nx*bow*sin,y:a.y+(b.y-a.y)*u+lift+arch*sin,z:a.z+dz*u+nz*bow*sin};
+  }
+  if(isArch){const bow=1.85,lift=1.30,arch=1.45,ss=sin*sin;
+    return {x:a.x+dx*u+nx*bow*ss,y:a.y+(b.y-a.y)*u+lift+arch*sin,z:a.z+dz*u+nz*bow*ss};}
   const h=(1-u)*a.y+u*b.y,s=smooth(u);
   return {x:a.x+dx*u,y:Math.max(h,a.y*(1-s)+b.y*s)+1.45+.68*sin,z:a.z+dz*u};
+}
+
+// Exterior side normal, shared by both directions. A legal dock is on or
+// behind the perpendicular flank plane relative to its destination, never
+// on the face aimed at that island. Rank by flank alignment, outer-rim
+// position, footpath proximity and separation from other experiences.
+export function scenicFlank(d,other){const dx=other.pos[0]-d.pos[0],dz=other.pos[2]-d.pos[2],L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L;
+  let nx=-uz,nz=ux;if(nx*(d.pos[0]+other.pos[0])+nz*(d.pos[2]+other.pos[2])<0){nx=-nx;nz=-nz;}return{ux,uz,nx,nz};}
+export function flankQuality(d,other,p){const {ux,uz,nx,nz}=scenicFlank(d,other),L=Math.hypot(...p)||1;return {facing:(p[0]*ux+p[1]*uz)/L,exterior:(p[0]*nx+p[1]*nz)/L};}
+export function chooseScenicGate(d,other,planner,colliders,perch,shape,vertical=()=>true,avoid=[],preferred=null){
+  const {ux,uz,nx,nz}=scenicFlank(d,other),candidates=[];
+  function add(p,preferred=false){if(!p)return;const [x,z]=p,L=Math.hypot(x,z),a=Math.atan2(z,x),frac=L/(d.r*shape(a)),q=flankQuality(d,other,p);
+    if(q.facing>1e-7||q.exterior<.61||frac<.65||frac>.884)return;
+    if(avoid.some(([cx,cz,r])=>Math.hypot(x-cx,z-cz)<r)||!planner.clear(x,z)||colliders.some(c=>Math.hypot(x-c[0],z-c[1])<c[2]+.42))return;
+    const score=(1-q.exterior)*6+Math.abs(frac-.845)*4+Math.min(3,planner.pathDist(x,z))*.12-(preferred?.08:0);candidates.push({p:[x,z],score});
+  }
+  add(preferred,true);
+  for(const off of [0,.08,.16,.24,.33,.43,.55,.68,.81,.91])for(const frac of [.86,.83,.79,.75,.70,.66]){const x=nx*Math.cos(off)-ux*Math.sin(off),z=nz*Math.cos(off)-uz*Math.sin(off),a=Math.atan2(z,x),r=d.r*shape(a)*frac;add([x*r,z*r]);}
+  candidates.sort((a,b)=>a.score-b.score);for(const c of candidates){if(vertical(...c.p)&&planner.route(perch,c.p))return c.p;}
+  return null;
 }
 export function routeFractions(kind,from,to,a=null,b=null){
   if(kind!=='scenic')return ([from,to].includes('about')&&[from,to].includes('data'))?[.24,.76]:[.20,.38,.57,.76,.91];
