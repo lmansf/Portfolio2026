@@ -1776,7 +1776,7 @@ export async function init(root) {
     // Explicit petting can briefly discover a side view so the owl doesn't
     // obscure the emote. Existing voluntary orbit damping, obstruction
     // handling and manual movement/drag/Q/E cancellation remain authoritative.
-    if(ok&&!reduce.matches){const c=homeTortoise.root.getWorldPosition(new THREE.Vector3()),a=Math.atan2(owl.position.x-c.x,owl.position.z-c.z),rel=Math.atan2(Math.sin(camYaw-a),Math.cos(camYaw-a));if(Math.abs(rel)<.66){camSwing=a+(rel<0?-1:1)*1.04;}}
+    if(ok&&!reduce.matches){const c=homeTortoise.root.getWorldPosition(new THREE.Vector3()),a=Math.atan2(owl.position.x-c.x,owl.position.z-c.z),rel=Math.atan2(Math.sin(camYaw-a),Math.cos(camYaw-a));if(Math.abs(rel)<.66){camSwing=a-1.04;}}
     if(ok&&reduce.matches)draw();return ok;
   }
   const colliders = isles.map(g => {
@@ -2507,8 +2507,9 @@ export async function init(root) {
   const lookTmp = new THREE.Vector3();
   // One-time visual initializers & static sync for prefers-reduced-motion: reduce
   // (runs without starting any animation loop).
+  let staticScratch=false;
   function syncStatic() {
-    farInterior();homeTortoise?.tick(0,clock.elapsedTime,mode==='walk'&&(cur===aboutIdx||presentation===aboutIdx&&presentStage===3),owl.position,true,tortoiseActor());homeTortoise?.update(0,clock.elapsedTime,canTortoiseScratch(),owl.position,true,tortoiseActor());chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,clock.elapsedTime,true,fly>=1&&!airborne);
+    farInterior();homeTortoise?.tick(0,clock.elapsedTime,mode==='walk'&&(cur===aboutIdx||presentation===aboutIdx&&presentStage===3),owl.position,true,tortoiseActor());const scratch=homeTortoise?.update(0,clock.elapsedTime,canTortoiseScratch(),owl.position,true,tortoiseActor());if(scratch)owl.rotation.y=Math.atan2(scratch.look.x-owl.position.x,scratch.look.z-owl.position.z)+Math.PI/2*scratch.turn;if(scratch||staticScratch){anim.update(.016,clock.elapsedTime,{onGround:!airborne,scratch});staticScratch=!!scratch;}chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,clock.elapsedTime,true,fly>=1&&!airborne);
     if (!oakScr) { const o = oakInfo(); if (o) oakScr = oakScreens(o.userData.screens, setScreen); }
     if (!oakDoorGlow) { const o = oakInfo(); if (o) oakDoorGlow = addDoorGlow(o); }
     if (oakDoorGlow) { oakDoorGlow.visible = !wasInOak; const near = Math.min(1, Math.max(.2, (camera.position.distanceTo(oakDoorGlow.getWorldPosition(tv)) - 1) / 2)); oakDoorGlow.material.opacity = near * .8; }
@@ -2761,7 +2762,7 @@ export async function init(root) {
     chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,t,reduce.matches,fly>=1&&!airborne);
     ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
     const scratch=homeTortoise?.update(dt,t,canTortoiseScratch(),owl.position,reduce.matches,tortoiseActor())||null;
-    if(scratch)turnTo(owl,Math.atan2(scratch.look.x-owl.position.x,scratch.look.z-owl.position.z),dt*9);
+    if(scratch)turnTo(owl,Math.atan2(scratch.look.x-owl.position.x,scratch.look.z-owl.position.z)+Math.PI/2*scratch.turn,dt*12);
     let lookEx = ex.nearest;
     if (!lookEx && mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {
       let bd = 1.2;

@@ -100,7 +100,8 @@ export function createHomeTortoise(dress,wrap,request,{hiss=()=>{},requestDraw=(
  for(const [m,name] of [[fore,'TortoiseForefeet'],[hind,'TortoiseHindfeet']]){m.name=name;m.raycast=()=>{};m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;root.add(m);}
  const far=new THREE.Mesh(distantGeometry(),mat);far.name='TortoiseDistantSilhouette';far.raycast=()=>{};far.visible=false;root.add(far);
  const shadow=new THREE.Mesh(new THREE.PlaneGeometry(.48,.49).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:featherShadowTex(),transparent:true,opacity:.55,depthWrite:false}));shadow.name='TortoiseContactShadow';shadow.position.y=.002;shadow.renderOrder=2;shadow.raycast=()=>{};root.add(shadow);
- const pose=new THREE.Object3D(),local=new THREE.Vector3(),world=new THREE.Vector3(),rear=new THREE.Vector3(),touch=new THREE.Vector3(),q=new THREE.Vector3();
+ const contacts=Array.from({length:9},()=>new THREE.Vector3());
+ const pose=new THREE.Object3D(),local=new THREE.Vector3(),world=new THREE.Vector3(),rear=new THREE.Vector3(),q=new THREE.Vector3();
  let nav=null,route=[],pause=1.2,phase=0,walking=0,enabled=false,near=false,canScratch=false,wasReduced=false,age=0,state='idle',tuck=0,cooldown=0,prevDist=Infinity,frontTime=0,turnGoal=0,turnStart=0,petAge=-1,scratchWeight=0,lastFoot=-Infinity,hisses=0,travel=0,replans=0,goal=null,hold=0,feedbackTimer=0;
  const prompt=document.createElement('button');prompt.type='button';prompt.className='tw-prompt tw-tortoise-prompt';prompt.hidden=true;prompt.setAttribute('aria-label','Scratch the tortoise shell');prompt.innerHTML='<span class="tw-prompt__orb" aria-hidden="true"></span><span class="tw-prompt__txt">Scratch shell</span><kbd aria-hidden="true">F</kbd>';wrap.append(prompt);const text=prompt.querySelector('.tw-prompt__txt');
  prompt.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();if(request())wrap.focus({preventScroll:true});});
@@ -154,7 +155,7 @@ export function createHomeTortoise(dress,wrap,request,{hiss=()=>{},requestDraw=(
   if(state==='idle'&&!reduced&&rel.d>1.02&&rel.y<.7&&!actor.rolling)safeMove(dt,owl);
   else if(state==='idle')walking=lerp(walking,0,Math.min(1,dt*8));
   if(state==='turn'){age+=dt;root.rotation.y=turnStart+ang(turnStart,turnGoal)*smooth(age/.92);phase+=dt*TAU*1.1;walking=.45;
-   if(age>.38&&rel.d>.39&&nav){root.getWorldPosition(world);const dx=owl.x-world.x,dz=owl.z-world.z,L=Math.hypot(dx,dz),v=Math.min(rel.d-.39,dt*.24),x=root.position.x+dx/L*v,z=root.position.z+dz/L*v;if(nav.clear(x,z)&&nav.segmentClear([root.position.x,root.position.z],[x,z]))root.position.set(x,groundY(x,z),z);}
+   if(age>.20&&rel.d>.35&&nav){root.getWorldPosition(world);const dx=owl.x-world.x,dz=owl.z-world.z,L=Math.hypot(dx,dz),v=Math.min(rel.d-.35,dt*.36),x=root.position.x+dx/L*v,z=root.position.z+dz/L*v;if(nav.clear(x,z)&&nav.segmentClear([root.position.x,root.position.z],[x,z]))root.position.set(x,groundY(x,z),z);}
    if(age>=.92){root.rotation.y=turnGoal;state='scratch';age=0;walking=0;petAge=0;}}
   else if(state==='scratch'){age+=dt;petAge=age;walking=0;if(age>=2.0){state='idle';petAge=-1;age=0;pause=1.4;cooldown=1.4;frontTime=0;}}
   else if(state==='startled'){age+=dt;walking=0;if(age>=hold&&(rel.d>.76||rel.front>.58&&rel.d>.48&&!actor.rolling)){state='idle';age=0;pause=1.4;frontTime=0;}}
@@ -169,19 +170,31 @@ export function createHomeTortoise(dress,wrap,request,{hiss=()=>{},requestDraw=(
   if(state==='idle'&&cooldown<=0&&threat)startle();
   if(state==='turn'||state==='scratch'){
    if(!allow||rel.d>.84||rel.d<.17||rel.y>.25){cancel();return null;}
-   show(false);if(state==='turn')return null;
-   const w=scratchWeight;body.updateWorldMatrix(true,false);touch.set(.015*Math.sin(age*17),.127,-.146).applyMatrix4(body.matrixWorld);rear.set(0,.093,-.15).applyMatrix4(body.matrixWorld);return{target:touch,look:rear,weight:w,phase:age};
+   show(false);
+   const w=state==='turn'?0:scratchWeight,turn=state==='turn'?smooth(age/.8):1;body.updateWorldMatrix(true,false);
+   rear.set(0,.093,-.15).applyMatrix4(body.matrixWorld);
+   // Sweep across the rear scutes, from the rear margin to the upper rear
+   // dome. The rig chooses the point its fixed-length feather can touch.
+   const side=.26*Math.sin(age*13);for(let i=0;i<contacts.length;i++)contacts[i].fromArray(dome(side,-.94+i*.079,.007)).applyMatrix4(body.matrixWorld);
+   return{contacts,look:rear,weight:w,phase:age,turn};
   }
   if(state==='startled'){show(false);canScratch=false;return null;}
   const gentle=rel.y<.23&&rel.d>.23&&rel.d<.58&&rel.front>.52&&!actor.rolling;
   frontTime=gentle?Math.min(1,frontTime+dt):0;
   canScratch=gentle&&allow&&(reduced||frontTime>=.18)&&tuck<.12&&cooldown<=0;
+  // At the outside of the interaction radius, offer a scratch only when a
+  // small checked step toward the owl will actually put the shell in reach.
+  if(canScratch&&rel.d>.46&&nav){root.getWorldPosition(world);const dx=owl.x-world.x,dz=owl.z-world.z,L=Math.hypot(dx,dz),v=rel.d-.35,x=root.position.x+dx/L*v,z=root.position.z+dz/L*v;canScratch=nav.clear(x,z)&&nav.segmentClear([root.position.x,root.position.z],[x,z]);}
   show(canScratch);return null;
  }
  function pet(owl,reduced){
   if(!canScratch||!near||state!=='idle')return false;const rel=relation(owl);if(rel.front<.52||rel.d>.61)return false;
   canScratch=false;show(false);turnStart=root.rotation.y;root.getWorldPosition(world);turnGoal=Math.atan2(world.x-owl.x,world.z-owl.z);
-  if(reduced){root.rotation.y=turnGoal;state='scratch';age=.9;petAge=.9;applyPose(0,0,true);cooldown=2.0;feedbackTimer=setTimeout(()=>{cancel();requestDraw();},1200);return true;}
+  if(reduced){root.rotation.y=turnGoal;
+   // The same checked approach is represented as a single restful pose for
+   // reduced motion; the chosen position must remain on navigable ground.
+   if(nav&&rel.d>.35){root.getWorldPosition(world);const dx=owl.x-world.x,dz=owl.z-world.z,L=Math.hypot(dx,dz),v=Math.min(.23,rel.d-.35),x=root.position.x+dx/L*v,z=root.position.z+dz/L*v;if(nav.clear(x,z)&&nav.segmentClear([root.position.x,root.position.z],[x,z]))root.position.set(x,groundY(x,z),z);}
+   state='scratch';age=.9;petAge=.9;applyPose(0,0,true);cooldown=2.0;feedbackTimer=setTimeout(()=>{cancel();requestDraw();},2400);return true;}
   state='turn';age=0;walking=0;return true;
  }
  function blocks(x,z,ox,oz){if(!root.visible)return false;root.getWorldPosition(world);const d=(x-world.x)**2+(z-world.z)**2,old=(ox-world.x)**2+(oz-world.z)**2;return d<.235**2&&d<old-.000001;}

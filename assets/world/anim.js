@@ -81,6 +81,30 @@ export function createOwlAnim(owl, { reduce } = {}) {
     blinkT: 1.6, blink: 0, ruffleT: 7, ruffle: 0, look: null, pitch: 0, roll: 0,
   };
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
+  // A shell scratch uses the sculpted player's real shoulder-hinged wing.
+  // Cache the distal feather point in the pivot frame (also works on codeowl).
+  // No detached talons, mesh additions, scaling or limb translations.
+  const featherTip = new THREE.Vector3(), featherVertex = new THREE.Vector3();
+  const featherMesh = wingL.children.find(o=>o.isMesh);
+  if(featherMesh){featherMesh.updateMatrix();const p=featherMesh.geometry.attributes.position;let low=Infinity,count=0;
+    for(let i=0;i<p.count;i++){featherVertex.fromBufferAttribute(p,i).applyMatrix4(featherMesh.matrix);low=Math.min(low,featherVertex.y);}
+    for(let i=0;i<p.count;i++){featherVertex.fromBufferAttribute(p,i).applyMatrix4(featherMesh.matrix);if(featherVertex.y<low+.07){featherTip.add(featherVertex);count++;}}
+    if(count)featherTip.divideScalar(count);
+  }else featherTip.set(0,-.6,0);
+  const scratchDir=new THREE.Vector3(),scratchFrom=new THREE.Vector3(),scratchBest=new THREE.Vector3(),scratchQ=new THREE.Quaternion(),scratchRest=new THREE.Quaternion();
+  function scratchWing(a,k){
+    if(k<=0)return;
+    rig.updateWorldMatrix(true,false);
+    scratchRest.copy(wingL.quaternion);scratchFrom.copy(featherTip).applyQuaternion(scratchRest);
+    let err=Infinity;
+    // All candidates are on the actual curved carapace, not an arbitrary
+    // floating world point. Choose a feasible point without stretching a wing.
+    for(const v of a.contacts){scratchDir.copy(v);rig.worldToLocal(scratchDir).sub(wingL.position);const e=Math.abs(scratchDir.length()-featherTip.length());if(e<err){err=e;scratchBest.copy(scratchDir);}}
+    if(!Number.isFinite(err))return;
+    scratchQ.setFromUnitVectors(scratchFrom.normalize(),scratchBest.normalize()).multiply(scratchRest);
+    wingL.quaternion.slerp(scratchQ,k);
+    wingR.rotation.z+=.22*k; // opposite wing balances the lean
+  }
   let rollSupport = null, rolled = false;
   // Use the existing model's tucked silhouette, not a replacement sphere. Cache
   // vertices in the rig frame for its actual contact height during the tumble.
@@ -119,6 +143,11 @@ export function createOwlAnim(owl, { reduce } = {}) {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.scale.setScalar(1);
       wingL.rotation.set(0, 0, -.14); wingR.rotation.set(0, 0, .14); neck.rotation.set(0, 0, 0); poseLids(0);
       feet.forEach(f => { f.position.copy(f.userData.home); f.rotation.set(0, 0, 0); });
+      if(s.scratch?.weight>0){const k=clamp(s.scratch.weight,0,1);rig.rotation.z=.32*k;neck.rotation.set(.05,-1.15*k,-.23*k);rig.updateWorldMatrix(true,false);
+        // Both feet retain their neutral ground locations despite the body lean.
+        for(const f of feet){tmp.copy(f.userData.home).applyMatrix4(owl.matrixWorld);rig.worldToLocal(tmp);f.position.copy(tmp);f.rotation.z=-rig.rotation.z;}
+        scratchWing(s.scratch,k);
+      }
       st.rigY = 0; st.waddle = 0; st.sqSmooth = 0; st.wingA = -.14; st.wingX = 0;
       last.copy(owl.position); return;
     }
@@ -168,7 +197,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
       const sw = u01 < .5 ? 1 - u01 * 4 : -1 + smooth((u01 - .5) * 2) * 2, lift = u01 < .5 ? 0 : Math.sin((u01 - .5) * 2 * Math.PI);
       const h = f.userData.home, P = f.userData.plant || (f.userData.plant = { on: false, w: new THREE.Vector3(), end: new THREE.Vector3(), endK: 0 });
       f.position.set(h.x, h.y + lift * .13 * g + footAir * .12 + footFlare * .05, h.z + sw * (STRIDE / 4) * g - footAir * .18 + footFlare * .24);
-      f.rotation.x = -lift * .5 * g - footAir * 1.0 + footFlare * .75;
+      f.rotation.set(-lift * .5 * g - footAir * 1.0 + footFlare * .75,0,onGround&&s.scratch?-.32*clamp(s.scratch.weight,0,1):0);
       // Lock stance foot while moving, and both feet while standing/landing so starts and squash recovery have 0 drift.
       P.stance = onGround && (movingGround ? u01 < .5 : true);
       if (justLanded) { P.w.copy(h).applyMatrix4(owl.matrixWorld); P.y0 = P.w.y - owl.position.y; P.on = true; P.endK = 0; }
@@ -195,6 +224,7 @@ export function createOwlAnim(owl, { reduce } = {}) {
     st.pitch = damp(st.pitch, st.air * (.32 * forward - .48 * st.flare) + g * .06, 8, dt);
     st.roll = damp(st.roll, st.air * clamp(-st.yawRate * .25, -.5, .5), 6, dt);
     rig.rotation.set(st.pitch, 0, st.waddle + st.roll);
+    if(onGround&&s.scratch)rig.rotation.z+=.32*clamp(s.scratch.weight,0,1);
     const sqTo = st.squash * .27 + st.crouch * .21 - st.stretch * .21;
     st.sqSmooth = damp(st.sqSmooth, sqTo, 14, dt);
     rig.scale.set(1 + st.sqSmooth * .55, 1 - st.sqSmooth, 1 + st.sqSmooth * .55);
@@ -282,13 +312,16 @@ export function createOwlAnim(owl, { reduce } = {}) {
       wingL.rotation.z+=(-.55-wingL.rotation.z)*d*.72;wingR.rotation.z+=(.55-wingR.rotation.z)*d*.72;
       neck.rotation.x+=.20*d;
     }
-    // Gentle shell scratching: one planted foot stays down. The other talon
-    // reaches a bounded rear-shell world point, never moving the player or
-    // camera. Canceling the action simply returns to the regular foot lock.
-    if(onGround&&s.scratch&&feet.length>1){const a=s.scratch,k=clamp(a.weight,0,1);rig.rotation.x+=.065*k;neck.rotation.x+=.13*k;wingL.rotation.z-=.08*k;wingR.rotation.z+=.08*k;rig.updateWorldMatrix(true,false);
-      tmp.copy(a.target);tmp.y+=.025;rig.worldToLocal(tmp);const f=feet.slice().sort((a,b)=>Math.abs(a.userData.home.x-tmp.x)-Math.abs(b.userData.home.x-tmp.x))[0],h=f.userData.home;
-      const dx=tmp.x-h.x,dy=tmp.y-h.y,dz=tmp.z-h.z,len=Math.hypot(dx,dy,dz),reach=Math.min(1,1.25/Math.max(.001,len));tmp.set(h.x+dx*reach,h.y+dy*reach,h.z+dz*reach);f.position.lerp(tmp,k);f.rotation.x=-.24*k+.14*k*Math.sin(a.phase*19);
-      const P=f.userData.plant;if(P){P.on=false;P.stance=false;P.stepT=0;P.endK=0;}
+    // Both feet stay attached and planted. The owl turns side-on, leans and
+    // brushes the rear scutes with its existing hinged feathered wing.
+    if(onGround&&s.scratch){const a=s.scratch,k=clamp(a.weight,0,1);neck.rotation.y=angDamp(neck.rotation.y,-1.16,15,dt*k);neck.rotation.z-=.26*k;neck.rotation.x+=.06*k;
+      // Re-seat the feet underneath the body as the owl turns sideways; an
+      // ordinary walking foot lock would leave a foot at the old facing angle.
+      // A small alternating shuffle during the turn, then both soles planted.
+      rig.updateWorldMatrix(true,false);for(let i=0;i<feet.length;i++){const f=feet[i],h=f.userData.home,P=f.userData.plant;
+        tmp.copy(h);if(a.turn<1)tmp.y+=.045*Math.max(0,Math.sin(a.phase*15+i*Math.PI));tmp.applyMatrix4(owl.matrixWorld);rig.worldToLocal(tmp);f.position.copy(tmp);f.rotation.set(-rig.rotation.x,0,-rig.rotation.z);
+        if(P){P.on=false;P.stance=false;P.stepT=0;P.endK=0;}
+      }scratchWing(a,k);
     }
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;
