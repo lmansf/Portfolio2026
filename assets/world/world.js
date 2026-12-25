@@ -1756,9 +1756,17 @@ export async function init(root) {
     }
   }
   const chickenCampfire=ARCHIPELAGO&&isles[aboutIdx]?.userData.def._slice?createChickenCampfire(isles[aboutIdx].userData.dress):null;
-  homeTortoise=ARCHIPELAGO&&isles[aboutIdx]?.userData.def._slice?createHomeTortoise(isles[aboutIdx].userData.dress,wrap,()=>tryTortoiseScratch()):null;
+  homeTortoise=ARCHIPELAGO&&isles[aboutIdx]?.userData.def._slice?createHomeTortoise(isles[aboutIdx].userData.dress,wrap,()=>tryTortoiseScratch(),{hiss:()=>audio.playTortoiseHiss(),requestDraw:()=>{if(reduce.matches)draw();}}):null;
   function canTortoiseScratch(){return !!homeTortoise&&mode==='walk'&&cur===aboutIdx&&fly>=1&&!airborne&&launchT<0&&!guidance&&!menu.open&&!ex.openEx&&!ex.nearest&&!target&&!pendingEx&&!keys.size&&!safari?.riding&&!safari?.boarding;}
-  function tryTortoiseScratch(){if(!canTortoiseScratch()||!homeTortoise.canPet)return false;const ok=homeTortoise.pet(owl.position,reduce.matches);if(ok&&reduce.matches)draw();return ok;}
+  function tryTortoiseScratch(){
+    if(!canTortoiseScratch()||!homeTortoise.canPet)return false;
+    const ok=homeTortoise.pet(owl.position,reduce.matches);
+    // Explicit petting can briefly discover a side view so the owl doesn't
+    // obscure the emote. Existing voluntary orbit damping, obstruction
+    // handling and manual movement/drag/Q/E cancellation remain authoritative.
+    if(ok&&!reduce.matches){const c=homeTortoise.root.getWorldPosition(new THREE.Vector3()),a=Math.atan2(owl.position.x-c.x,owl.position.z-c.z),rel=Math.atan2(Math.sin(camYaw-a),Math.cos(camYaw-a));if(Math.abs(rel)<.66){camSwing=a+(rel<0?-1:1)*1.04;}}
+    if(ok&&reduce.matches)draw();return ok;
+  }
   const colliders = isles.map(g => {
     const out = []; g.updateMatrixWorld(true);
     const visit = (ch, depth) => {
@@ -2039,6 +2047,8 @@ export async function init(root) {
     // lane must not suddenly drive across that walkway.
     docks:[...[...flightGates,...scenicGates.filter(g=>g.extraDock)].filter(f=>f.from===safariIndex).map(f=>f.local),...Object.values(ISLANDS[safariIndex]._slice?.scenicDocks||{}),[isles[safariIndex].userData.perch.x,isles[safariIndex].userData.perch.z]],
     groundHeight:(x,z)=>ground(x,z)?.y,reduce}):null;
+  if(homeTortoise){const g=isles[aboutIdx],d=ISLANDS[aboutIdx];homeTortoise.configure({radius:d.r,shape:a=>outlineAt(d,a),terrain:g.userData.turfSupport,colliders:colliders[aboutIdx],protectedSites:[...ex.list.filter(e=>e.isle==='about').map(e=>[...e.at,.72]),...[...flightGates,...scenicGates.filter(f=>f.extraDock)].filter(f=>f.from===aboutIdx).map(f=>[...f.local,.92]),[g.userData.perch.x,g.userData.perch.z,.76],[-5.28,1.51,1.65]],road:safari?.state?.route||[]});}
+  function tortoiseActor(){return {present:mode==='walk'&&cur===aboutIdx&&fly>=1&&!airborne&&!guidance&&!safari?.riding&&!safari?.boarding,rolling:rollT>=0||rollPose!==0||shiftHeld&&keys.size>0};}
   // Pooled footstep & landing dust puffs (1 InstancedMesh draw call, zero per-step allocation)
   const PUFF_N = 24, puffs = Array.from({ length: PUFF_N }, () => ({ a: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, s: .06 }));
   let puffIdx = 0;
@@ -2486,7 +2496,7 @@ export async function init(root) {
   // One-time visual initializers & static sync for prefers-reduced-motion: reduce
   // (runs without starting any animation loop).
   function syncStatic() {
-    farInterior();homeTortoise?.tick(0,clock.elapsedTime,mode==='walk'&&(cur===aboutIdx||presentation===aboutIdx&&presentStage===3),owl.position,true);homeTortoise?.update(0,clock.elapsedTime,canTortoiseScratch(),owl.position,true);chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,clock.elapsedTime,true,fly>=1&&!airborne);
+    farInterior();homeTortoise?.tick(0,clock.elapsedTime,mode==='walk'&&(cur===aboutIdx||presentation===aboutIdx&&presentStage===3),owl.position,true,tortoiseActor());homeTortoise?.update(0,clock.elapsedTime,canTortoiseScratch(),owl.position,true,tortoiseActor());chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,clock.elapsedTime,true,fly>=1&&!airborne);
     if (!oakScr) { const o = oakInfo(); if (o) oakScr = oakScreens(o.userData.screens, setScreen); }
     if (!oakDoorGlow) { const o = oakInfo(); if (o) oakDoorGlow = addDoorGlow(o); }
     if (oakDoorGlow) { oakDoorGlow.visible = !wasInOak; const near = Math.min(1, Math.max(.2, (camera.position.distanceTo(oakDoorGlow.getWorldPosition(tv)) - 1) / 2)); oakDoorGlow.material.opacity = near * .8; }
@@ -2652,7 +2662,7 @@ export async function init(root) {
 
     // A tiny resident belongs to the completed presentation on approach,
     // not the landing event. Interaction remains ground/cur gated separately.
-    homeTortoise?.tick(dt,t,mode==='walk'&&(cur===aboutIdx&&!airborne||presentation===aboutIdx&&presentStage===3),owl.position,reduce.matches);
+    homeTortoise?.tick(dt,t,mode==='walk'&&(cur===aboutIdx&&!airborne||presentation===aboutIdx&&presentStage===3),owl.position,reduce.matches,tortoiseActor());
     // Safari truck moves on the island before player movement. Only confirmed
     // passengers inherit its short local-frame transform; map/travel never do.
     safariCarry.set(0,0,0);
@@ -2738,7 +2748,7 @@ export async function init(root) {
     if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(t);
     chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,t,reduce.matches,fly>=1&&!airborne);
     ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
-    const scratch=homeTortoise?.update(dt,t,canTortoiseScratch(),owl.position,reduce.matches)||null;
+    const scratch=homeTortoise?.update(dt,t,canTortoiseScratch(),owl.position,reduce.matches,tortoiseActor())||null;
     if(scratch)turnTo(owl,Math.atan2(scratch.look.x-owl.position.x,scratch.look.z-owl.position.z),dt*9);
     let lookEx = ex.nearest;
     if (!lookEx && mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {

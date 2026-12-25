@@ -314,6 +314,12 @@ export function createAudio({ reduce } = {}) {
     tone(440, .26, { type: 'sine', gain: .042, attack: .02, delay: .06, freqEnd: 659.25, cut: 2400 });
   }
 
+  // Short breathy non-musical foley; existing gesture/mute gate applies.
+  function playTortoiseHiss() {
+    if(!ready()||reduce?.matches)return;
+    noiseBurst(.22,{freq:1850,freqEnd:880,q:.85,gain:.034,attack:.012,type:'bandpass'});
+  }
+
   function playToy(kind) {
     if (!ready()) return;
     if (kind === 'surge') {
@@ -364,5 +370,6 @@ export function createAudio({ reduce } = {}) {
     playTravel,
     playBridge,
     playToy,
+    playTortoiseHiss,
   };
 }
