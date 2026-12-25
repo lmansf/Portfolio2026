@@ -225,6 +225,7 @@ export function createExhibits(opts) {
     // receive a stray Tab/Space during the 220 ms visual exit animation.
     if(ownedFocus)restoreWorldFocus();
     panel.inert=true;panel.setAttribute('aria-hidden','true');panel.removeAttribute('aria-modal');
+    opts.onClose?.();
   }
   addEventListener('keydown', ev => {
     if (!openEx) return;
