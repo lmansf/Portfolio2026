@@ -20,5 +20,47 @@ while(travel<L&&t<90){s.tick(1/30,player,true,true);const d=s.state.distance;tra
 assert(t>=60&&t<=90);s.release();
 assert.equal(s.riding,false);assert.equal(s.boarding,false);
 s.tick(.05,player,false,false);assert.equal(s.state.speed,0);
+// Regression: compare each actual instanced wheel's incremental rotation
+// with the truck's real world-space forward travel across a complete loop.
+// Mark a virtual top and bottom tread in axle coordinates; the top advances
+// in the direction of travel and the bottom moves oppositely relative to axle.
+const wheel=s.root.getObjectByName('SafariTruckWheels');
+const oldM=new THREE.Matrix4(),newM=new THREE.Matrix4(),oldQ=new THREE.Quaternion(),newQ=new THREE.Quaternion(),deltaQ=new THREE.Quaternion(),truckQ=new THREE.Quaternion();
+const top=new THREE.Vector3(),bottom=new THREE.Vector3(),pos=new THREE.Vector3(),last=new THREE.Vector3(),travelVector=new THREE.Vector3(),sectors=new Set();
+const R=.143;
+player=s.bedWorld();s.land();
+const dt=1/30,initialDistance=s.state.distance;let testedDistance=0,previousDistance=initialDistance,wheelFrames=0;
+while(testedDistance<L&&wheelFrames<3000){
+  s.root.getWorldPosition(last);
+  wheel.getMatrixAt(0,oldM);oldQ.setFromRotationMatrix(oldM);
+  s.tick(dt,player,true,true);s.root.getWorldPosition(pos);travelVector.subVectors(pos,last);
+  const next=s.state.distance,ds=(next-previousDistance+L)%L;testedDistance+=ds;previousDistance=next;
+  if(ds<1e-6||travelVector.lengthSq()<1e-10)continue;
+  s.root.getWorldQuaternion(truckQ);travelVector.normalize();
+  for(let i=0;i<4;i++){
+    // Each instance shares the prior spin phase and distinct translation.
+    wheel.getMatrixAt(i,newM);newQ.setFromRotationMatrix(newM);
+    deltaQ.copy(newQ).multiply(oldQ.clone().invert());
+    top.set(0,R,0).applyQuaternion(deltaQ);bottom.set(0,-R,0).applyQuaternion(deltaQ);
+    const spinAngle=Math.atan2(top.z,top.y);
+    assert(spinAngle>0,'wheel rotates opposite world motion');
+    assert(Math.abs(spinAngle-ds/R)<1e-4,'wheel angular increment does not match distance/radius');
+    assert(top.applyQuaternion(truckQ).dot(travelVector)>0,'top tread runs backwards along actual travel');
+    assert(bottom.applyQuaternion(truckQ).dot(travelVector)<0,'bottom tread runs forwards relative to axle');
+  }
+  sectors.add(Math.floor(((s.root.rotation.y+Math.PI)/(Math.PI/4)))%8);wheelFrames++;
+}
+assert(sectors.size>=7&&testedDistance>=L,'wheel regression did not cover the route headings');
+s.release();
+// Preserve the existing reduced-motion idle behavior: after leaving the
+// active island the truck stops, and a reduced-motion tick advances neither
+// route distance nor any wheel instance.
+s.tick(.05,player,false,false);reduced.matches=true;
+const stillDistance=s.state.distance;wheel.getMatrixAt(0,oldM);
+for(let i=0;i<30;i++)s.tick(dt,player,true,false);
+wheel.getMatrixAt(0,newM);
+assert.equal(s.state.distance,stillDistance);
+assert(oldM.equals(newM),'reduced-motion idle wheel moved');
+console.log('PASS: wheel tread moves with real forward travel across '+sectors.size+' heading sectors, '+wheelFrames+' frames and all 4 wheels');
 const impossible=planSafariLoop(2,()=>1,[[0,0,10]]);assert.equal(impossible,null);
 console.log('PASS: valid closed lane, scope-safe geometry, passenger carry, lap',t.toFixed(2)+'s, length '+L.toFixed(2)+', campfire '+minCamp.toFixed(2));

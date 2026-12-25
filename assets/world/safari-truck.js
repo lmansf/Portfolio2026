@@ -184,7 +184,9 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
     const nearZoo=Math.hypot(base.x+1.2,base.z-3.6)<4.9;
     const desired=reduce.matches||boarding||(!riding&&dist<1.05&&Math.abs(player.y-prevWorld.y)<.9)?0:nearZoo?.46:.72;
     speed+=(desired-speed)*Math.min(1,dt*5);
-    const d=speed*dt;distance=(distance+d)%length;spin-=d/WHEEL_R;place();
+    // +Z is the truck nose and the axle is +X: forward travel rotates
+    // the top tread toward +Z and the contact patch toward -Z.
+    const d=speed*dt;distance=(distance+d)%length;spin+=d/WHEEL_R;place();
     if(riding){g.localToWorld(player.copy(rideLocal));player.y=island.position.y+g.position.y+DECK_Y;}
   }
   return {root:g,index,route,obstacles,get riding(){return riding;},get boarding(){return boarding;},
