@@ -31,6 +31,10 @@ function skin(parent){
  box(a,1.38,.025,.78,'slate',0,.457,0);
  // Corridor floor and stone edges; a short wall occludes the subject.
  for(let i=0;i<8;i++)box(a,.15,.012,.48,i%2?'stone':'ivory',-.55+i*.155,.478,-.045);
+ // The central illustrative field is distinguished from the two outer approach pads.
+ // These inlays mark a demonstration region, not a measured RF boundary.
+ for(const x of [-.32,.32])box(a,.025,.009,.53,'teal',x,.491,-.045);
+ for(const x of [-.58,.58])box(a,.21,.008,.12,'sage',x,.491,-.16);
  for(const z of [-.37,.36])box(a,1.32,.035,.045,'shadow',0,.496,z);
  box(a,.67,.028,.20,'stone',0,.494,-.045);
  for(let row=0;row<4;row++){
@@ -66,7 +70,7 @@ function skin(parent){
 }
 function labels(parent){
  const c=document.createElement('canvas');c.width=512;c.height=256;let q=c.getContext('2d');
- const rows=[['ATLAS','SIMULATED WI-FI SENSING'],['MOTION ≠ POSITION','SYNTHETIC · NOT LIVE']];for(let i=0;i<2;i++){const y=128*i;q.fillStyle='#243c3c';q.fillRect(0,y,512,128);q.strokeStyle='#bc9257';q.lineWidth=4;q.strokeRect(7,y+7,498,114);q.fillStyle='#fff0d3';q.textAlign='center';q.font='700 '+(i?40:54)+'px Georgia,serif';q.fillText(rows[i][0],256,y+57);q.fillStyle='#abddce';q.font='700 25px system-ui,sans-serif';q.fillText(rows[i][1],256,y+100);}
+ const rows=[['ATLAS','RADIOS ALWAYS LISTENING'],['MOTION ≠ POSITION','SYNTHETIC · NOT LIVE']];for(let i=0;i<2;i++){const y=128*i;q.fillStyle='#243c3c';q.fillRect(0,y,512,128);q.strokeStyle='#bc9257';q.lineWidth=4;q.strokeRect(7,y+7,498,114);q.fillStyle='#fff0d3';q.textAlign='center';q.font='700 '+(i?40:54)+'px Georgia,serif';q.fillText(rows[i][0],256,y+57);q.fillStyle='#abddce';q.font='700 25px system-ui,sans-serif';q.fillText(rows[i][1],256,y+100);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;
  const specs=[[.78,.17,0,.987,.068],[1.12,.108,0,.203,.44]],geos=[];
  for(let i=0;i<2;i++){const [w,h,x,y,z]=specs[i],g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/2);g.translate(x,y,z);geos.push(g);}
@@ -112,22 +116,36 @@ export function createAtlasBench(parent,wrap,{requestDraw=()=>{},onEvent=()=>{},
  const btn=document.createElement('button');btn.type='button';btn.className='tw-atlas-scan';btn.hidden=true;
  btn.style.cssText='position:absolute;z-index:16;transform:translate(-50%,-50%);max-width:210px;min-width:132px;padding:8px 13px;border-radius:13px;border:1px solid #a0cfc0;background:#233c3d;color:#fff0d5;font:700 14px system-ui,sans-serif;box-shadow:0 3px 9px #101d265e;text-align:center;cursor:pointer;pointer-events:auto;touch-action:manipulation';
  const action=document.createElement('span'),status=document.createElement('small');action.style.display='block';status.style.cssText='display:block;margin-top:2px;color:#bce1cd;font:600 10px system-ui,sans-serif';status.setAttribute('aria-live','polite');btn.append(action,status);wrap.append(btn);
- let phase='quiet',progress=0,direction=1,energy=.12,t=0,active=false,near=false,allowed=false,reducedExample=false,passes=0,lastText='',discover=false,manual=false,ambientAge=0;
+ // Seconds on the demonstration clock, not estimates from actual hardware.
+ const WAIT=2.6,ENTER=4.8,EXIT=8.2,STOP=10.0,END=11.8,LAG=.44,BASE=.10;
+ let phase='quiet',progress=0,direction=1,energy=BASE,t=0,active=false,near=false,allowed=false,passes=0,lastText='',discover=false,elapsed=0,running=false,paused=false,responseAge=0,stage=-1,animalX=-.62,walking=false;
  const anchor=new T.Vector3(),projected=new T.Vector3();
- function text(){const next=!near?'Visit Atlas field bench ↗':phase==='moving'?'Pause movement':phase==='paused'?'Resume movement':phase==='example'?'Show quiet baseline':'Move the test subject';const sub=!near?'Watch two Wi-Fi links react':phase==='moving'||phase==='example'?'Two links vary · synthetic':phase==='paused'?'Subject still · signals settle':'Illustration · not live';
+ const statusLabel=()=>({quiet:'Quiet baseline · synthetic',baseline:'Quiet baseline · radios on',outside:'Moving outside example field',entering:'In field · waiting for response',disturbance:'Motion disturbance · synthetic',leaving:'Outside field · signals settling',settling:'Animal stopped · signals settle',paused:energy>.25?'Animal paused · signals settling':'Animal paused · quiet baseline'}[phase]||'Synthetic example');
+ function text(){const next=!near?'Visit Atlas field bench ↗':isReduced()?(stage<0||stage===4?'Start example':'Next observation'):paused?'Resume animal':running?'Pause animal':'Start animal trial';const sub=!near?'Watch two Wi-Fi links react':statusLabel();
   if(next+'|'+sub!==lastText){lastText=next+'|'+sub;action.textContent=next;status.textContent=sub;btn.setAttribute('aria-label',next+'. '+sub+'. Keyboard: F.');}}
- function pose(){const x=direction>0?-.49+progress*.98:.49-progress*.98;subject.position.x=x;subject.position.y=.49+(phase==='moving'?.014*Math.abs(Math.sin(t*13)):0);subject.rotation.y=direction>0?0:Math.PI;wheel.rotation.y=(direction>0?1:-1)*progress*Math.PI*2;updateRibbon(t,energy);updateBars(t,energy);}
- function reset(){phase='quiet';progress=0;direction=1;energy=.12;t=0;reducedExample=false;pose();text();}
+ function positionForTime(){let x;if(elapsed<WAIT)x=-.62;else if(elapsed<ENTER)x=-.62+(elapsed-WAIT)/(ENTER-WAIT)*.30;else if(elapsed<EXIT)x=-.32+(elapsed-ENTER)/(EXIT-ENTER)*.64;else if(elapsed<STOP)x=.32+(elapsed-EXIT)/(STOP-EXIT)*.30;else x=.62;animalX=direction*x;progress=(x+.62)/1.24;walking=running&&!paused&&elapsed>=WAIT&&elapsed<STOP;}
+ function pose(){subject.position.x=animalX;subject.position.z=-.14;subject.position.y=.49+(walking?.021*Math.abs(Math.sin(t*13)):0);subject.rotation.y=direction>0?0:Math.PI;wheel.rotation.y=direction*progress*Math.PI*2;updateRibbon(t,energy);updateBars(t,energy);}
+ function reset(){phase='quiet';progress=0;direction=1;energy=BASE;t=0;elapsed=0;running=paused=walking=false;responseAge=0;stage=-1;animalX=-.62;pose();text();}
+ function reducedStep(){
+  // Explicit still frames: no animation or instant on/off impression. First
+  // observation is quiet, followed by an animal outside the illustrative field.
+  stage=(stage+1)%5;passes+=stage===0?1:0;direction=1;walking=false;
+  const rows=[['baseline',-.62,BASE,0],['outside',-.46,BASE,1.2],['disturbance',-.12,.86,2.3],['settling',.06,BASE,3.4],['quiet',.62,BASE,4.5]];
+  [phase,animalX,energy,t]=rows[stage];progress=(animalX+.62)/1.24;pose();text();
+ }
  function trigger(){
-  if(!active||!near||!allowed)return false;if(!manual){progress=0;}manual=true;
-  if(isReduced()){reducedExample=!reducedExample;phase=reducedExample?'example':'quiet';energy=reducedExample?.90:.12;progress=reducedExample?.52:0;t=reducedExample?1.8:0;passes++;pose();text();onEvent('atlas-scan',{kind:'illustrative',phase});requestDraw();return true;}
-  if(phase==='moving')phase='paused';else if(phase==='paused')phase='moving';else{if(progress>=1){direction*=-1;progress=0;}phase='moving';energy=.87;pose();passes++;}
-  text();onEvent('atlas-scan',{kind:'illustrative',phase});requestDraw();return true;
+  if(!active||!near||!allowed)return false;
+  if(isReduced()){reducedStep();onEvent('atlas-scan',{kind:'illustrative',phase});requestDraw();return true;}
+  if(running){paused=!paused;responseAge=0;if(paused){phase='paused';walking=false;}else{phase=elapsed<WAIT?'baseline':elapsed<ENTER?'outside':elapsed<EXIT?'entering':elapsed<STOP?'leaving':'settling';}}
+  else{if(elapsed>=END)direction*=-1;elapsed=0;running=true;paused=false;responseAge=0;phase='baseline';positionForTime();passes++;}
+  // The wheel starts or pauses the ANIMAL. The carrier stays live and the
+  // disturbance is driven later only by animal motion in the example region.
+  pose();text();onEvent('atlas-scan',{kind:'illustrative',phase});requestDraw();return true;
  }
  btn.addEventListener('pointerdown',e=>e.stopPropagation());btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(trigger()||(!near&&discover&&(onApproach(),true)))wrap.focus({preventScroll:true});});
  function sync(on,player,camera,uiAllowed=true){
   const wasDiscover=discover;active=!!on;allowed=!!uiAllowed;group.getWorldPosition(anchor);const distance=Math.hypot(anchor.x-player.x,anchor.z-player.z);near=active&&distance<1.46;discover=active&&distance<3.8;
-  if(!discover){btn.hidden=true;if(wasDiscover){reset();manual=false;ambientAge=0;}return;}
+  if(!discover){btn.hidden=true;if(wasDiscover)reset();return;}
   if(!allowed){btn.hidden=true;return;}group.localToWorld(projected.set(0,near?.51:1.19,near?.55:0));projected.project(camera);
   const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h){btn.hidden=true;return;}
   const visible=projected.z>=-1&&projected.z<=1&&Math.abs(projected.x)<.88&&Math.abs(projected.y)<.90;
@@ -135,13 +153,23 @@ export function createAtlasBench(parent,wrap,{requestDraw=()=>{},onEvent=()=>{},
  }
  function tick(dt,on,reduced=false){
   if(!on||!active||!discover||reduced)return;
-  if(!manual){ambientAge+=dt;const cycle=ambientAge%6.4;progress=cycle<4?cycle/4:1;direction=(Math.floor(ambientAge/6.4)%2)?-1:1;const want=cycle<4?.88:.12;energy+=(want-energy)*(1-Math.exp(-dt*5));t+=dt;pose();return;}
-  if(!near)return;
-  t+=Math.min(.10,Math.max(0,dt));if(phase==='moving'){progress=Math.min(1,progress+dt*.235);if(progress>=1){phase='quiet';text();}}
-  const target=phase==='moving'?.86:.12;energy+=(target-energy)*(1-Math.exp(-Math.max(0,dt)*4.3));pose();
+  dt=Math.min(.10,Math.max(0,dt));t+=dt;
+  // Quiet radios remain on while nearby. Animal trial clock stops on manual
+  // pause or while the visitor is away from the bench; response decays.
+  let target=BASE;
+  if(running&&!paused&&near&&allowed){
+   elapsed=Math.min(END,elapsed+dt);positionForTime();
+   if(elapsed<WAIT){phase='baseline';responseAge=0;}
+   else if(elapsed<ENTER){phase='outside';responseAge=0;}
+   else if(elapsed<EXIT){responseAge+=dt;phase=responseAge<LAG?'entering':'disturbance';if(responseAge>=LAG)target=.86;}
+   else if(elapsed<STOP){phase='leaving';responseAge=0;}
+   else if(elapsed<END){phase='settling';responseAge=0;}
+   else{phase='quiet';running=false;walking=false;responseAge=0;}
+  }else{walking=false;responseAge=0;}
+  energy+=(target-energy)*(1-Math.exp(-dt*(target>energy?3.1:2.9)));pose();text();
  }
  function owns(o){return o===wheel||o===hit||o?.parent===group&&o.name==='WorkshopSliceDetailAtlasWorkbench';}
  function approach(){return group.localToWorld(new T.Vector3(0,0,.78));}
  pose();text();
- return {group,tick,sync,trigger,owns,approach,get state(){return{active,near,allowed,phase,direction,progress,energy,passes,anchor:group.position.toArray(),synthetic:true,discover,manual};}};
+ return {group,tick,sync,trigger,owns,approach,get state(){return{active,near,allowed,phase,direction,progress,energy,passes,anchor:group.position.toArray(),synthetic:true,discover,elapsed,running,paused,walking,animalX,responseAge,stage};}};
 }
