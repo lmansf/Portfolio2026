@@ -22,3 +22,45 @@ assert(edge>.20,'canal overhangs walkable ground');assert(station>1.08,'canal ov
 assert(Math.hypot(QUACK_APPROACH[0]+2.95,QUACK_APPROACH[1]-2.37)>1.1,'canal approach too near old info ring');
 assert(QUACK_COLLIDERS.every(c=>c[2]>0&&c[2]<.6));
 console.log('PASS: separate trail approach and stone canal footprint edge clearance',edge.toFixed(3),'old mill clearance',station.toFixed(3));
+import {buildDuckGeometry} from '../assets/world/quack-sluice.js';
+import {DUCK_R,duckRadius,duckScale,WATER,sourceBerths,resultBerths,planTransition,safeSegment,createQuackMotion} from '../assets/world/quack-motion.js';
+const geom=buildDuckGeometry(),pos=geom.attributes.position;
+let meshR=0,minY=Infinity,maxY=-Infinity;
+for(let i=0;i<pos.count;i++){meshR=Math.max(meshR,Math.hypot(pos.getX(i),pos.getZ(i)));minY=Math.min(minY,pos.getY(i));maxY=Math.max(maxY,pos.getY(i));}
+assert(meshR<DUCK_R,'full rotated model exceeds planning radius');
+assert(.398+minY*Math.min(...DUCKS.map(r=>duckScale(r.size)))-.011>.386,'submerged ridge intersects duck hull');
+assert(WATER.minX>=-.8575&&WATER.maxX<=.8575&&WATER.minZ>=-.4675&&WATER.maxZ<=.4575);
+assert(-.60+.075<WATER.minZ,'wheel enters swept water bounds');
+assert(.98-.10>WATER.maxX,'lamp enters swept water bounds');
+assert(.65-.135*Math.cos(Math.PI*.35)>WATER.maxZ,'word tile enters swept water bounds');
+let minPair=Infinity,minWall=Infinity,steps=0,segments=0,maxTime=0;
+const radii=DUCKS.map(r=>duckRadius(r.size));
+const ids=k=>resultFor(k).rows.map(r=>r.id);
+function audit(p){
+ for(let i=0;i<p.length;i++){
+  const r=radii[i];minWall=Math.min(minWall,p[i][0]-r-WATER.minX,WATER.maxX-p[i][0]-r,p[i][1]-r-WATER.minZ,WATER.maxZ-p[i][1]-r);
+  for(let j=i+1;j<p.length;j++)minPair=Math.min(minPair,Math.hypot(p[i][0]-p[j][0],p[i][1]-p[j][1])-r-radii[j]);
+ }
+ steps++;
+}
+for(const a of ['all','blue','large'])for(const b of ['all','blue','large']){
+ const begin=resultBerths(ids(a),DUCKS),end=resultBerths(ids(b),DUCKS),p=planTransition(begin,end,DUCKS);
+ assert(p,'blocked transition '+a+' → '+b);let at=begin.map(x=>x.slice());audit(at);
+ for(const m of p){const others=at.map((p,j)=>({p,r:radii[j]})).filter((_,j)=>j!==m.i);
+  for(let j=1;j<m.path.length;j++){const x=m.path[j-1],y=m.path[j];assert(safeSegment(x,y,radii[m.i],others),'swept collision '+a+' → '+b);segments++;
+   for(let k=0;k<=32;k++){const f=k/32;at[m.i]=[x[0]+(y[0]-x[0])*f,x[1]+(y[1]-x[1])*f];audit(at);}}
+  at[m.i]=m.path.at(-1).slice();}
+ assert.deepEqual(at,end);
+ maxTime=Math.max(maxTime,p.reduce((s,m)=>s+m.duration,0));
+}
+// Rapid input must queue only the latest request and never reposition a duck
+// instantly. Sample real playback with varied dt, including 50ms low-FPS cap.
+const motion=createQuackMotion(DUCKS,resultFor);
+assert(motion.request('blue'));motion.tick(.31);const mid=motion.state.positions;
+assert(motion.request('all'));assert(motion.request('large'));assert(motion.state.queued==='large');
+assert.deepEqual(motion.state.positions,mid,'rapid retoggle teleported rows');
+let elapsed=0;while(motion.state.moving>=0&&elapsed<15){motion.tick(elapsed%2<1?.033:.05);audit(motion.state.positions);elapsed+=elapsed%2<1?.033:.05;}
+assert.equal(motion.state.key,'large');assert.equal(motion.state.queued,null);assert.equal(motion.state.age,1);assert.deepEqual(motion.state.positions,resultBerths(ids('large'),DUCKS));
+assert(minWall>.002&&minPair>.002,'collision margins must remain strictly positive');
+assert(motion.request('blue',true));assert.deepEqual(motion.state.positions,resultBerths(ids('blue'),DUCKS));assert.equal(motion.state.age,1);
+console.log('PASS: all 9 transitions',segments,'exact swept segments,',steps,'sampled poses; conservative minimum wall gap',minWall.toFixed(4),'pair gap',minPair.toFixed(4),'max motion',maxTime.toFixed(2)+'s; queued latest retoggle and reduced-motion final state');
