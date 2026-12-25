@@ -667,7 +667,7 @@ export async function init(root) {
       slice.build(g,angles,{phone});
       if(def.id==='data')attendancePark=createAttendancePark(g,wrap,{reduced:()=>reduce.matches,draw:()=>draw()});
       if(def.id==='ai'){quackSluice=createQuackSluice(g,wrap,{reduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onEvent:(...args)=>emit(...args),onDetails:()=>{const e=ex.list.find(e=>e.id==='quack-query');if(e){target=null;route=[];pendingEx=null;quackFocus=false;ex.open(e);if(reduce.matches)draw();}},onApproach:()=>approachQuackCanal()});}
-      if(def.id==='about')ticketStory=createTicketStory(g,wrap,{isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onDetails:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)ex.open(e);},onApproach:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)walkToExhibit(e);},onEvent:(name,detail)=>{emit(name,detail);if(name==='it-ticket-story-start'){ticketFocus=true;}}});
+      if(def.id==='about')ticketStory=createTicketStory(g,wrap,{isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onDetails:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)ex.open(e);},onApproach:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)walkToExhibit(e);},onEvent:(name,detail)=>{emit(name,detail);if(name==='it-ticket-story-start'){ticketFocus=true;}else if(name==='it-safari-phase'&&detail?.phase==='walk-to-safari'){ticketFocus=false;camSwing=null;}}});
       if(def.id==='workshop')atlasBench=createAtlasBench(g,wrap,{onApproach:()=>approachAtlasBench(),isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onEvent:(name,detail)=>{emit(name,detail);atlasFocus=true;const c=atlasBench.group.getWorldPosition(new THREE.Vector3());camSwing=Math.atan2(owl.position.x-c.x,owl.position.z-c.z);}});
       if(def.id==='ai')robotYard=createRobotYard(g,wrap,{
         isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},
@@ -2059,6 +2059,7 @@ export async function init(root) {
     // lane must not suddenly drive across that walkway.
     docks:[...[...flightGates,...scenicGates.filter(g=>g.extraDock)].filter(f=>f.from===safariIndex).map(f=>f.local),...Object.values(ISLANDS[safariIndex]._slice?.scenicDocks||{}),[isles[safariIndex].userData.perch.x,isles[safariIndex].userData.perch.z]],
     groundHeight:(x,z)=>ground(x,z)?.y,reduce}):null;
+  if(ticketStory&&safari)ticketStory.configureSafari({truck:safari,isle:isles[aboutIdx],terrain:isles[aboutIdx].userData.turfSupport,colliders:colliders[aboutIdx],ground:(x,z)=>ground(x,z)?.y});
   if(homeTortoise){const g=isles[aboutIdx],d=ISLANDS[aboutIdx];homeTortoise.configure({radius:d.r,shape:a=>outlineAt(d,a),terrain:g.userData.turfSupport,colliders:colliders[aboutIdx],protectedSites:[...ex.list.filter(e=>e.isle==='about').map(e=>[...e.at,.72]),...[...flightGates,...scenicGates.filter(f=>f.extraDock)].filter(f=>f.from===aboutIdx).map(f=>[...f.local,.92]),[g.userData.perch.x,g.userData.perch.z,.76],[-5.28,1.51,1.65]],road:safari?.state?.route||[]});}
   function tortoiseActor(){return {present:mode==='walk'&&cur===aboutIdx&&fly>=1&&!airborne&&!guidance&&!safari?.riding&&!safari?.boarding,rolling:rollT>=0||rollPose!==0||shiftHeld&&keys.size>0};}
   // Pooled footstep & landing dust puffs (1 InstancedMesh draw call, zero per-step allocation)
@@ -2609,7 +2610,6 @@ export async function init(root) {
     });
     if(attendancePark)attendancePark.tick(dt,reduce.matches);
     quackSluice?.tick(dt);
-    if(ticketStory)ticketStory.tick(dt,mode==='walk'&&cur===aboutIdx,reduce.matches);
     if(atlasBench)atlasBench.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='workshop'&&fly>=1&&!airborne,reduce.matches);
     if(robotYard)robotYard.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne,reduce.matches);
     tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
@@ -2682,6 +2682,8 @@ export async function init(root) {
     if(safari?.riding)safariBefore.copy(owl.position);
     const wasSafariRider=!!safari?.riding;
     safari?.tick(dt,owl.position,cur===safariIndex&&mode==='walk'&&fly>=1&&!guidance,!airborne&&fly>=1);
+    // NPC passenger follows this exact truck pose, never the player's support.
+    ticketStory?.tick(dt,mode==='walk'&&cur===aboutIdx&&fly>=1&&!guidance,reduce.matches,owl.position);
     if(wasSafariRider&&safari?.riding)safariCarry.subVectors(owl.position,safariBefore);
     // Owl: fly along an arc, else walk or glide, else (map) perch and watch the camera.
     let aState;

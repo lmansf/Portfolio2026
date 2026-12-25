@@ -105,6 +105,8 @@ function bot(role){
  const g=new T.Group();g.name='RobotYardCrew'+role;g.userData.live=true;g.add(merge(a,'CrewShell'+role));
  return g;
 }
+// The same recognizable Wren shell can repair another illustrative exhibit.
+export const createCrewBot=role=>bot(Math.max(0,Math.min(2,role|0)));
 const briefs=[['cabin','Cabin','A small timber cabin'],['shuttle','Shuttle','A civilian survey shuttle'],['garden','Garden','A reading garden']];
 const person=['Wren','Claude','Google'];
 const roleName=['plans','assembles','finishes'];

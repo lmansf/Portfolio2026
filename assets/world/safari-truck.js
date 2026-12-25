@@ -165,7 +165,7 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   const length=S[S.length-1],base=new THREE.Vector3(),tail=new THREE.Vector3(),ahead=new THREE.Vector3(),local=new THREE.Vector3(),rideLocal=new THREE.Vector3(),prevWorld=new THREE.Vector3();
   const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),axis=new THREE.Vector3(1,0,0),one=new THREE.Vector3(1,1,1),wheelP=new THREE.Vector3();
   const wheelLoc=[[-.33,.155,.36],[.33,.155,.36],[-.33,.155,-.39],[.33,.155,-.39]];
-  let speed=0,distance=0,spin=0,riding=false,boarding=false,boardT=0,enabled=true;
+  let speed=0,distance=0,spin=0,riding=false,boarding=false,boardT=0,enabled=true,odometer=0,npcStop=null;
   const boardGoal=new THREE.Vector3(0,DECK_Y,-.24);
   const priorInverse=new THREE.Matrix4(),currentInverse=new THREE.Matrix4();
   const sweepStart=new THREE.Vector3(),sweepEnd=new THREE.Vector3(),sweepHit=new THREE.Vector3();
@@ -214,6 +214,20 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   }
   function capturePose(){g.updateWorldMatrix(true,false);currentInverse.copy(g.matrixWorld).invert();}
   function release(){riding=false;boarding=false;boardT=0;}
+  function npcLayby(point,side=-1,offset=1.05,along=-.30){
+    let at=-1,best=Infinity;for(let i=0;i<pts.length;i++){const d=Math.hypot(pts[i].x-point[0],pts[i].z-point[1]);if(d<best){best=d;at=i;}}
+    if(at<0||best>.45)return null;const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();sample(S[at],a);sample(S[at]-.12,b);sample(S[at]+.12,c);const yaw=Math.atan2(c.x-b.x,c.z-b.z),x=side*offset,z=along;
+    return {distance:S[at],point:[a.x,a.z],yaw,wait:[a.x+x*Math.cos(yaw)+z*Math.sin(yaw),a.z-x*Math.sin(yaw)+z*Math.cos(yaw)]};
+  }
+  function requestNpcStop(owner,target,minTravel=0){
+    if(!owner||!Number.isFinite(target)||reduce.matches||npcStop&&npcStop.owner!==owner)return false;
+    if(npcStop?.owner===owner)return true;
+    const d=((target-distance+length)%length+length)%length;
+    let goal=odometer+d;while(goal<odometer+Math.max(0,minTravel)-.015)goal+=length;
+    // A second request at the same stop is always a real next circuit.
+    npcStop={owner,target:((target%length)+length)%length,goal,stopped:false,dwell:0};return true;
+  }
+  function releaseNpcStop(owner){if(npcStop?.owner!==owner)return false;npcStop=null;return true;}
   function tick(dt,player,active,canCarry){
     priorInverse.copy(currentInverse);
     if(!active){release();speed=0;capturePose();return;}
@@ -224,15 +238,21 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
     g.getWorldPosition(prevWorld);
     const dist=Math.hypot(player.x-prevWorld.x,player.z-prevWorld.z);
     const nearZoo=Math.hypot(base.x+1.2,base.z-3.6)<4.9;
-    const desired=reduce.matches||boarding||(!riding&&dist<1.05&&Math.abs(player.y-prevWorld.y)<.9)?0:nearZoo?.46:.72;
+    let desired=reduce.matches||boarding||(!riding&&dist<1.05&&Math.abs(player.y-prevWorld.y)<.9)?0:nearZoo?.46:.72;
+    if(npcStop?.stopped){npcStop.dwell+=dt;if(npcStop.dwell>4.8)npcStop=null;else desired=0;}
+    const gap=npcStop?Math.max(0,npcStop.goal-odometer):Infinity;
+    if(npcStop&&!npcStop.stopped&&gap<1.4)desired=Math.min(desired,Math.max(.11,gap*2.5));
     speed+=(desired-speed)*Math.min(1,dt*5);
     // +Z is the truck nose and the axle is +X: forward travel rotates
     // the top tread toward +Z and the contact patch toward -Z.
-    const d=speed*dt;distance=(distance+d)%length;spin+=d/WHEEL_R;place();capturePose();
+    let d=speed*dt;
+    if(npcStop){if(npcStop.stopped){d=0;speed=0;}else if(d>=gap||gap<.018){d=gap;speed=0;npcStop.stopped=true;npcStop.dwell=0;distance=npcStop.target;odometer=npcStop.goal;spin+=d/WHEEL_R;d=0;}}
+    distance=(distance+d)%length;odometer+=d;spin+=d/WHEEL_R;place();capturePose();
     if(riding){g.localToWorld(player.copy(rideLocal));const support=surface(player.x,player.z);if(support)player.y=support.y;else riding=false;}
   }
   return {root:g,index,route,obstacles,get riding(){return riding;},get boarding(){return boarding;},
-    tick,release,surface,contains,landing,
+    tick,release,surface,contains,landing,npcLayby,requestNpcStop,releaseNpcStop,
+    get passengerState(){return {distance,length,odometer,speed,stop:npcStop?{...npcStop}:null};},
     land(){riding=true;boarding=false;boardT=0;},
     cancelBoard(){boarding=false;boardT=0;},
     leave(){riding=false;},
@@ -247,6 +267,6 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
       boarding=true;boardT=3.2;return true;
     },
     blocks(x,z,ox,oz){return !riding&&bodyDist(x,z)<.095&&bodyDist(x,z)<bodyDist(ox,oz)-.0001;},
-    get state(){return {enabled,riding,boarding,length,speed,distance,world:g.getWorldPosition(new THREE.Vector3()).toArray(),bed:this.bedWorld().toArray(),route:pts.map(p=>p.toArray()),obstacles,smooth:route.smooth,roadTris:rg.index.count/3,tris:body.geometry.attributes.position.count/3+wheels.geometry.attributes.position.count/3*4};}
+    get state(){return {enabled,riding,boarding,length,speed,distance,odometer,npcStop:npcStop?{...npcStop}:null,world:g.getWorldPosition(new THREE.Vector3()).toArray(),bed:this.bedWorld().toArray(),route:pts.map(p=>p.toArray()),obstacles,smooth:route.smooth,roadTris:rg.index.count/3,tris:body.geometry.attributes.position.count/3+wheels.geometry.attributes.position.count/3*4};}
   };
 }
