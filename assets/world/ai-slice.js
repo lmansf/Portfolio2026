@@ -3,6 +3,7 @@
 // remain intact. The silhouette batch is always visible; finer craft is
 // suppressed off-island by the shared AiSliceDetail layer.
 import { THREE } from './kit.js';
+import { QUACK_CENTER,QUACK_APPROACH } from './quack-sluice.js';
 import { paintLit } from './models.js';
 import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
@@ -26,7 +27,8 @@ const branches=[
  [[-1.78,-3.14],[-2.38,-2.90],spots['software-factory']],
  [[-.25,-3.3],[.84,-3.40],spots['learning-labs']],
  [[0,2.4],[1.44,2.55],[2.3,2.14],spots.lighthouse],
- [[0,2.4],[-1.52,2.65],spots['quack-query']]
+ [[0,2.4],[-1.52,2.65],spots['quack-query']],
+ [[-1.52,2.65],[-2.28,1.40],QUACK_APPROACH]
 ];
 const gates=[[-1.78,-3.14],[-.25,-3.3],[0,2.4],perch];
 const entry = a => [Math.cos(a)*radius*shape(a)*.93,Math.sin(a)*radius*shape(a)*.93];
@@ -52,7 +54,7 @@ function entryPath(a){
 }
 const paths = angles => [spine,...branches,...angles.map(entryPath)];
 function clearings(angles){
- const out=[[0,0,2.38],...stations.map(s=>[...s.pos,1.40]),[...perch,.7]];
+ const out=[[0,0,2.38],...stations.map(s=>[...s.pos,1.40]),[...perch,.7],[...QUACK_CENTER,1.30]];
  for(const line of paths(angles))for(let i=1;i<line.length;i++){
    const [u,v]=[line[i-1],line[i]],n=Math.ceil(Math.hypot(v[0]-u[0],v[1]-u[1])/.22);
    for(let j=0;j<=n;j++)out.push([u[0]+(v[0]-u[0])*j/n,u[1]+(v[1]-u[1])*j/n,.65]);
@@ -164,7 +166,7 @@ function terrainMaterial(base){
   for(const path of paths([-2.0189])){const curve=new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'catmullrom',.08),pts=curve.getPoints(90).map(v=>[X(v.x),Y(v.z)]);
    q.lineCap='round';q.lineJoin='round';line(q,pts,'#5e786857',42);line(q,pts,'#b2b8a078',29);}
   for(const st of stations){let x=X(st.pos[0]),y=Y(st.pos[1]);wash(q,x+3,y+4,50,'#395c4b8b','#395c4b00');wash(q,x,y,31,'#b1ba9b85','#b1ba9b00')}
-  const grove=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.91,.70]];
+  const grove=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-5.62,-.20]];
   for(const [x,z] of grove){wash(q,X(x+.24),Y(z+.22),32,'#355c4591','#355c4500');wash(q,X(x),Y(z),16,'#5d755283','#5d755200')}
   // Short brush clusters are sparing; avoid green scribble on paths.
   const lanes=paths([-2.0189]).flatMap(path=>new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(75));
@@ -587,7 +589,7 @@ function gardens(){
  const b=new Batch('AiResearchGardens'),cols=[];
  // Small cultivated groves frame the two discovery crossroads and bridge,
  // leaving broad natural meadow pockets. Mixed foliage, not an evenly spaced ring.
- const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.91,.70]];
+ const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-5.62,-.20]];
  for(const [i,[x,z]] of plants.entries()){
    const s=i%3===1?1.14:.9,h=(i===0||i===2||i===4||i===6)?1.72:1.12;
    b.cy(.30*s,.34*s,.08,'ink',x,.04,z,7,'detail').cy(.28*s,.31*s,.10,'stone',x,.13,z,7,'detail').cy(.25*s,.25*s,.025,'reed',x,.19,z,7,'detail');
@@ -599,7 +601,7 @@ function gardens(){
  }
  // A reading court and low granite rain-bed off the southern promenade.
  // No colliders across the stone path. The beds are flat, not miniature walls.
- for(const [x,z,R] of [[2.30,4.48,.52],[-3.95,.72,.58],[3.15,-1.52,.55]]){
+ for(const [x,z,R] of [[2.30,4.48,.52],[-3.45,-.02,.40],[3.15,-1.52,.55]]){
    b.cy(R,R*.94,.047,'#8d9e90',x,.025,z,8,'detail').cy(R*.85,R*.85,.032,'#75634a',x,.053,z,8,'detail');
    for(let j=0;j<5;j++){const a=j*2.4,R0=R*.55,xx=x+Math.cos(a)*R0,zz=z+Math.sin(a)*R0;
      b.ico(.14,j%2?'#538662':'#729b67',xx,.115,zz,[.9,1.36,.84],'detail',0);
