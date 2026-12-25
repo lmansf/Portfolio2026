@@ -598,6 +598,11 @@ function plantedGarden(mass,detail,x,z,s=1,variant=0){
 }
 function parkDressing(legacy,mass,D,G,ang,cs){
  const rs=rng(1123),lines=paths(ang),centers=[],treeSites=[];
+ // Keep the existing seeded landscape sequence and all remote dock choices.
+ // Only remove a complete decoration if its own footprint touches Tomorrow Park.
+ const parkOverlap=(x,z,r)=>norm(x-6.10,z+.35)<.94+r+.05;
+ const checkpoint=()=>[mass.arr.length,D.arr.length,G.arr.length,cs.length];
+ const drop=mark=>{for(let i=0;i<3;i++)[mass,D,G][i].arr.splice(mark[i]).forEach(g=>g.dispose());cs.splice(mark[3]);};
  const ok=(x,z,r)=>{
   if(norm(x,z)>R*shape(Math.atan2(z,x))*.88-r||norm(x,z+.2)<3.75+r)return false;
   if(stationCircles.some(c=>norm(x-c[0],z-c[1])<c[2]+r+.14))return false;
@@ -606,7 +611,7 @@ function parkDressing(legacy,mass,D,G,ang,cs){
  };
  // Sculptural cypresses and planters around the edge, never in a route.
  const candidates=[[-7.0,2.05],[6.8,-1.4],[-5.8,-3.3],[-1.8,-6.3],[1.7,-6.35],[6.9,3.45],[4.9,5.1],[-1.55,6.65],[-6.9,3.5],[-.4,-6.45],[-6.0,1.65],[5.5,-4.0],[6.6,.18]];
- for(const [x,z] of candidates){if(!ok(x,z,.30))continue;centers.push([x,z,.3]);cs.push([x,z,.27]);const s=.82+rs()*.34;plantedGarden(mass,D,x,z,s,centers.length);treeSites.push([x,z,s]);if(centers.length>=8)break}
+ for(const [x,z] of candidates){if(!ok(x,z,.30))continue;const mark=checkpoint();centers.push([x,z,.3]);cs.push([x,z,.27]);const s=.82+rs()*.34;plantedGarden(mass,D,x,z,s,centers.length);if(parkOverlap(x,z,.38*s))drop(mark);else treeSites.push([x,z,s]);if(centers.length>=8)break}
  // Fill the remaining landscaped coves with loose shrub groves on irregular
  // ellipses rather than repetition of the same circular tree stand.
  function bed(x,z,s,rot){
@@ -621,23 +626,23 @@ function parkDressing(legacy,mass,D,G,ang,cs){
    const a=rs()*TAU,r=4.07+rs()*3.10,x=Math.cos(a)*r,z=Math.sin(a)*r;
    const sz=.70+rs()*.42,rr=.32*sz;
    if(!ok(x,z,rr))continue;
-   centers.push([x,z,rr]);cs.push([x,z,.17*sz]);bed(x,z,sz,rs()*TAU);extra++;
+   const mark=checkpoint();centers.push([x,z,rr]);cs.push([x,z,.17*sz]);bed(x,z,sz,rs()*TAU);if(parkOverlap(x,z,.58*sz))drop(mark);extra++;
  }
  // Asymmetric low turf berms with unlit stone benches along the edges of
  // districts, not walkable route geometry.
  const benches=[[-2.5,5.42],[2.9,5.85],[-5.72,1.43],[6.22,3.3],[3.9,-5.25],[-1.3,-5.95]];
- for(const [x,z] of benches){if(!ok(x,z,.34))continue;centers.push([x,z,.34]);cs.push([x,z,.28]);let aim=[0,0],dist=Infinity;for(const line of lines)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(d<dist){aim=q;dist=d;}}const yaw=Math.atan2(aim[0]-x,aim[1]-z),T={c:[x,z],yaw},d=local(D,T);d.box(.55,.046,.22,'stone',0,.25,0);d.box(.52,.07,.04,'bronze',0,.315,-.095);for(const side of [-1,1]){d.box(.06,.22,.20,'shade',side*.21,.13,0);d.box(.055,.18,.045,'bronze',side*.23,.32,-.11)}}
+ for(const [x,z] of benches){if(!ok(x,z,.34))continue;const mark=checkpoint();centers.push([x,z,.34]);cs.push([x,z,.28]);let aim=[0,0],dist=Infinity;for(const line of lines)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(d<dist){aim=q;dist=d;}}const yaw=Math.atan2(aim[0]-x,aim[1]-z),T={c:[x,z],yaw},d=local(D,T);d.box(.55,.046,.22,'stone',0,.25,0);d.box(.52,.07,.04,'bronze',0,.315,-.095);for(const side of [-1,1]){d.box(.06,.22,.20,'shade',side*.21,.13,0);d.box(.055,.18,.045,'bronze',side*.23,.32,-.11)}if(parkOverlap(x,z,.34))drop(mark)}
 
  // Small garden beds, ivy-like shrubs and sculpted granite seating in quiet coves.
  const beds=[[-2.0,5.87],[6.5,3.3],[-5.92,2.0],[-1.30,-6.1],[1.72,-6.2],[5.4,-2.75],[-5.85,-2.75],[3.85,5.9]];
- for(const [x,z] of beds){if(!ok(x,z,.40))continue;centers.push([x,z,.40]);cs.push([x,z,.36]);mass.cyl(.35,.40,.16,'shade',x,.11,z,8);D.cyl(.355,.355,.048,'edge',x,.205,z,8);
-  for(let j=0;j<5;j++){let a=j*TAU/5;D.sphere(.16,j%2?'#6f9481':'#426b66',x+Math.sin(a)*.15,.29+rs()*.055,z+Math.cos(a)*.15,[1.2,.66,1.1],0)}
+ for(const [x,z] of beds){if(!ok(x,z,.40))continue;const mark=checkpoint();centers.push([x,z,.40]);cs.push([x,z,.36]);mass.cyl(.35,.40,.16,'shade',x,.11,z,8);D.cyl(.355,.355,.048,'edge',x,.205,z,8);
+  for(let j=0;j<5;j++){let a=j*TAU/5;D.sphere(.16,j%2?'#6f9481':'#426b66',x+Math.sin(a)*.15,.29+rs()*.055,z+Math.cos(a)*.15,[1.2,.66,1.1],0)}if(parkOverlap(x,z,.40))drop(mark);
  }
  // Warm lamps illuminate junctions without adding live lights. Place adjacent
  // to the promenade, always outside the walking width.
  const lamps=[];
  for(let j=0;j<civicNodes.length;j+=2){const [x,z]=civicNodes[j],l=norm(x,z),xx=x+(x/l)*.76,zz=z+(z/l)*.76;
-  if(!ok(xx,zz,.13))continue;centers.push([xx,zz,.14]);cs.push([xx,zz,.12]);lamp(D,xx,zz,.57);G.cyl(.058,.058,.095,'warm',xx,.645,zz,6);lamps.push([xx,zz])
+  if(!ok(xx,zz,.13))continue;const mark=checkpoint();centers.push([xx,zz,.14]);cs.push([xx,zz,.12]);lamp(D,xx,zz,.57);G.cyl(.058,.058,.095,'warm',xx,.645,zz,6);if(parkOverlap(xx,zz,.13))drop(mark);else lamps.push([xx,zz])
  }
  return treeSites;
 }
@@ -765,7 +770,7 @@ function build(legacyDress,ang=[],{phone=false}={}){
    details.push(D);
  }
  gateway(mass,park,G);cs.push([-1.17,4.05,.22],[1.53,4.05,.22]);
- const trees=parkDressing(legacyDress,mass,park,G,ang,cs);landingGarden(park);
+ const trees=parkDressing(legacyDress,mass,park,G,ang,cs);cs.push([6.10,-.35,.88]);landingGarden(park);
  // Path stones, buildings, glow and signs are deliberately few merged draw
  // calls. Real colliders sit in a single explicit local group, independent of
  // whichever decorative layers are hidden for map/off-island rendering.
