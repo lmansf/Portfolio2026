@@ -60,6 +60,7 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  // A small masonry wheel tower on the rear-right corner, arch and axle.
  for(const x of [.66,.94])box(.13,.65,.16,'#85958f',x,.46,-.47);
  box(.36,.07,.22,'#b6915b',.80,.80,-.47);
+ for(const x of [-.57,.29])box(.045,.30,.045,'#7b664a',x,.62,-.52);
  for(const x of [-.91,.91]){cyl(.052,.08,.33,'#847051',x,.30,-.31,8);cyl(.10,.10,.04,'#b59c66',x,.49,-.31,8);}
  const frame=batch(parts);
  const surface=new T.Mesh(frame,new T.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.05,emissive:'#30474d',emissiveIntensity:.12}));surface.userData.noCollide=true;surface.raycast=()=>{};g.add(surface);
@@ -75,7 +76,7 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  for(const [i,label] of ['HELD','SOURCE','RESULT'].entries())ctx.fillText(label,128+256*i,204);
  const signTex=new T.CanvasTexture(signCanvas);signTex.colorSpace=T.SRGBColorSpace;const signMat=new T.MeshBasicMaterial({map:signTex,toneMapped:false,side:T.DoubleSide});
  const sg=[];const plate=(w,h,x,y,z,u0,u1,v0,v1,rot=0)=>{const a=new T.PlaneGeometry(w,h),uv=a.attributes.uv;for(let i=0;i<uv.count;i++){uv.setX(i,u0+uv.getX(i)*(u1-u0));uv.setY(i,v0+uv.getY(i)*(v1-v0));}a.rotateX(rot);a.translate(x,y,z);sg.push(a);};
- plate(1.05,.20,-.20,.70,-.50,0,1,.51,1);plate(.37,.085,-.59,.542,-.105,0,1/3,0,.49,-.86);plate(.43,.085,.08,.542,-.52,1/3,2/3,0,.49,-.86);plate(.45,.085,.30,.542,.51,2/3,1,0,.49,-.86);
+ plate(1.05,.20,-.13,.82,-.50,0,1,.51,1);plate(.37,.085,-.59,.542,-.105,0,1/3,0,.49,-.86);plate(.43,.085,.08,.542,-.52,1/3,2/3,0,.49,-.86);plate(.45,.085,.30,.542,.51,2/3,1,0,.49,-.86);
  const sign=new T.Mesh(mergeGeometries(sg),signMat);sg.forEach(x=>x.dispose());sign.userData.noCollide=true;sign.raycast=()=>{};g.add(sign);
  // One instanced draw for all six original duck figurines, with ceramic
  // white base geometry tinted by per-instance color and contrasting beak.
@@ -131,5 +132,5 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent}){
  panel.style.display=near?'block':'none';
  if(near){const wide=wrap.clientWidth>=760;panel.style.left=wide?'18px':'50%';panel.style.transform=wide?'none':'translateX(-50%)';}
  if(near)for(const b of line.children)b.style.background=b.dataset.key===key?'#647d70':'#324c4d';}
- return {group:g,approach:()=>g.localToWorld(new T.Vector3(0,0,1.66)),sync,tick(dt){if(active&&live.visible&&age<1)update(dt);},hit(o){if(!near||!tiles.includes(o))return false;return choose(o.userData.phrase);},get state(){return{active,near,key,rows:rows.slice(),age,positions:positions.map(v=>v.toArray())}}};
+ return {group:g,get near(){return near;},approach:()=>g.localToWorld(new T.Vector3(0,0,1.66)),sync,tick(dt){if(active&&live.visible&&age<1)update(dt);},hit(o){if(!near||!tiles.includes(o))return false;return choose(o.userData.phrase);},get state(){return{active,near,key,rows:rows.slice(),age,positions:positions.map(v=>v.toArray())}}};
 }
