@@ -15,6 +15,9 @@ import * as FX from './fx.js'; // FX.wisp (Tech Art & QA) fills the exhibit wisp
 import { createOwlAnim, turnstiles, turnstileAngle } from './anim.js';
 import { heroPose } from './owl.js'; // hero pose at the data arrival spot (C&P 09:45)
 import { createExhibits, EXHIBITS } from './exhibits.js';
+import { createBlackbirdQuest } from './blackbird-quest.js';
+import { createBlackbirdScene } from './blackbird-scene.js';
+import { createLighthouseQuest } from './lighthouse-quest.js';
 import { RELAY_STEP, RELAY_LEAD, RELAY_DURATION } from './ai-arrival.js';
 import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META, triggerAiSwarm, wakeSignalLoom, cycleRokuChannel } from './props.js';
 import { oakScreens } from './oakscreens.js';
@@ -1004,20 +1007,28 @@ export async function init(root) {
     new THREE.PointsMaterial({ map: glowTex(), color: '#ffcf6a', size: .32, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   ringGlow.renderOrder = 5; ws.ring.add(ringGlow);
   const ringHud = wrap.querySelector('.tw-ringhud');
-  function returnRing() { tk.holding = false; (ws.ringHomeParent || ws.desk).add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
-  function setOn(on, t) { tk.on = on; ws.scr.material.map = on ? ws.onT : ws.offT; ws.glow.color.set(on ? '#ff3048' : '#5a8cff'); crowGo(on);
+  // Optional local-only Blackbird discovery. The original ring is temporarily
+  // concealed until Lighthouse reveals it, then carries across islands.
+  const quest=createBlackbirdQuest(),questAiIdx=ISLANDS.findIndex(d=>d.id==='ai'),questDataIdx=ISLANDS.findIndex(d=>d.id==='data'),questZooIdx=ISLANDS.findIndex(d=>d.id==='about');
+  const questScene=createBlackbirdScene({scene,wrap,screen:ws.scr,dataDress:isles[questDataIdx].userData.dress,zooRoot:isles[questZooIdx],workshopRoot:isles[wsI],quest,reduced:()=>reduce.matches,emit:(...args)=>emit(...args),announce:toastSay,requestDraw:()=>{if(reduce.matches)draw();}});
+  const beaconObject=isles[questAiIdx].getObjectByName('AiKnowledgeBeacon');
+  ws.ring.visible=false;ringGlow.visible=false;
+  function takeQuestRing(){if(!quest.state.holding||tk.holding)return;ws.ring.visible=true;ws.ring.getWorldPosition(tv);tk.holding=true;pickupAt=clock.elapsedTime;scene.attach(ws.ring);emit('ring-pickup');audio.playPickup();emit('burst',{color:'#ffd27a',at:tv.toArray()});duckPanels(clock.elapsedTime,2.8);if(!reduce.matches)bursts.push(burst(scene,tv.clone(),'#ffd27a',36));anim.cheer();ringHud.classList.add('on');ringHud.querySelector('span').innerHTML='<b>Ring</b> Bring it to Owl OS';toastSay('You found the physical key. Bring it to Owl OS.');if(reduce.matches)draw();}
+  const lighthouseQuest=beaconObject?createLighthouseQuest({scene,wrap,beacon:beaconObject,ring:ws.ring,progress:quest,reduced:()=>reduce.matches,onDetails:()=>{const e=ex.list.find(e=>e.id==='lighthouse');if(e)ex.open(e);},onReveal:()=>{ws.ring.visible=true;toastSay('The beam has found the Key Guild. Follow it to Tinkering.');},onCollect:takeQuestRing,onEvent:(...args)=>emit(...args),requestDraw:()=>{if(reduce.matches)draw();}}):null;
+  function returnRing() { quest.returnRing();tk.holding = false; (ws.ringHomeParent || ws.desk).add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
+  function setOn(on, t) { tk.on = on;quest.setAwake(on); ws.scr.material.map = on ? ws.onT : ws.offT; ws.glow.color.set(on ? '#ff3048' : '#5a8cff'); if(reduce.matches){crowM.visible=on;if(on)perchTop(crowM.position);tk.crow=on?'here':'away';tk.gT=-1;geese.visible=false;return;}crowGo(on);
     audio.playOwlOS(on); if (on) audio.playCrow(); else audio.playGeese();
     // Geese cross the top third of the screen as you see it now (they used to fly above the frame when the camera looked down).
     if (!on) { const right = tv2.setFromMatrixColumn(camera.matrixWorld, 0).normalize(), c = inView(new THREE.Vector3(), 0, .5, 14);
       tk.gFrom.copy(c).addScaledVector(right, -14); tk.gTo.copy(c).addScaledVector(right, 14); tk.gT = 0; geese.visible = true; geese.position.copy(tk.gFrom); geese.lookAt(tk.gTo); } }
   function tinker(dt, t) {
-    if (!tk.holding && cur === wsI && fly >= 1) { ws.ring.getWorldPosition(tv); if (Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z) < .66) { tk.holding = true; pickupAt = t; scene.attach(ws.ring); emit('ring-pickup'); audio.playPickup(); emit('burst', { color: '#ffd27a', at: [+tv.x.toFixed(2), +tv.y.toFixed(2), +tv.z.toFixed(2)] }); duckPanels(t, 2.8); if (!reduce.matches) bursts.push(burst(scene, tv.clone(), '#ffd27a', 36)); anim.cheer(); ringHud.classList.add('on'); toastSay('You picked up the ring! Bring it to the computer.'); } }
+    ws.ring.getWorldPosition(tv);ringGlow.visible=!!(quest.state.revealed&&(tk.holding||cur===wsI&&Math.hypot(tv.x-owl.position.x,tv.z-owl.position.z)<2.6));
     if (!tk.holding) { ws.ring.rotation.set(ws.ringRot.x, ws.ringRot.y, t * 1.2); ws.ring.position.y = ws.ringHome.y + .03 + Math.sin(t * 2.4) * .02; ringGlow.material.size = .3 + Math.sin(t * 3) * .06; }
     if (tk.holding) { ws.ring.position.set(owl.position.x, owl.position.y + .52 + Math.sin(t * 3) * .03, owl.position.z); ws.ring.rotation.set(Math.PI / 2.4, t * 2, 0); }
     ws.mon.localToWorld(tv.set(0, .34, 0)); const d = Math.hypot(tv.x - owl.position.x, tv.z - owl.position.z);
-    if (tk.holding && !tk.on && cur === wsI && d < .9) { setOn(true, t); emit('owl-os-on'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Owl OS is awake'; toastSay('The ring woke up Owl OS. Look who came to see.'); }
-    if (tk.on && (d > 1.6 || !tk.holding || cur !== wsI)) { setOn(false, t); emit('owl-os-off'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Bring it to the computer'; }
-    if (tk.holding && cur !== wsI) returnRing();
+    if (tk.holding && !tk.on && cur === wsI && d < 1.65) { setOn(true, t); emit('owl-os-on'); ringHud.querySelector('span').innerHTML = '<b>Ring</b> Owl OS is awake'; toastSay('The ring woke up Owl OS. Look who came to see.'); }
+    if (tk.on && (d > 2.0 || !tk.holding || cur !== wsI)) { setOn(false, t); emit('owl-os-off'); ringHud.querySelector('span').innerHTML = quest.state.sent?'<b>Ring</b> Key secured':'<b>Ring</b> Bring it to the computer'; }
+    // The physical key remains portable across islands in this session.
     if (tk.crow === 'in' || tk.crow === 'out') {
       if (tk.crow === 'in') perchTop(tk.to);
       // In: a gliding approach that slows down, a flare (body up, quick big
@@ -1085,6 +1096,10 @@ export async function init(root) {
     // F is the single contextual keyboard interaction. Enter retains native
     // button behavior, and held F cannot repeatedly trigger an action.
     if (!e.repeat && (k==='f'||(k==='enter'&&!e.target.closest('button,a'))) && mode==='walk'&&!airborne&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open')) {
+      if(k==='f'&&lighthouseQuest?.collect()){e.preventDefault();return;}
+      if(k==='f'&&lighthouseQuest?.toggle()){e.preventDefault();return;}
+      if(k==='f'&&questScene.openOS()){e.preventDefault();return;}
+      if(k==='f'&&questScene.inspect()){e.preventDefault();return;}
       if(k==='f'&&ticketStory&&(ticketStory.trigger()||(ticketStory.state.screenVisible&&ticketStory.state.running))){e.preventDefault();return;}
       else if(ex.nearest){e.preventDefault();ex.open(ex.nearest);}
       else if(k==='f'&&attendancePark?.change('weather')){e.preventDefault();return;}
@@ -2410,6 +2425,7 @@ export async function init(root) {
     if (card.classList.contains('open') && !card.dataset.ducked) { card.classList.remove('open'); const hd = card.querySelector('.tw-card__head'); if (hd) hd.setAttribute('aria-expanded', 'false'); } // a tap on the world folds the card, so rings under it can be reached (Playtester 19:01)
     if(CRESCENT&&(guidance||airborne||launchT>=0))return;
     const h = pick(e), xh = pickExhibit();
+    if(mode==='walk'&&h?.object&&(!xh||h.distance<xh.distance-.05)){if(questScene.ownsOS(h.object)&&questScene.openOS())return;if(questScene.ownsScorer(h.object)&&questScene.inspect())return;for(let n=h.object;n;n=n.parent){if(n===ws.ring){if(lighthouseQuest?.collect())return;break;}if(n===beaconObject){if(lighthouseQuest?.toggle())return;break;}}}
     if(mode==='walk'&&cur===dataIdx&&attendancePark){const task=attendancePark.hit(h?.object);if(task){if(task.approach)approachAttendancePark();return;}}
     if(mode==='walk'&&quackSluice?.hit(h?.object,!!xh&&(!h||xh.distance<h.distance-.20)))return;
     if(mode==='walk'&&cur===aboutIdx&&ticketStory?.owns(h?.object)&&(!xh||h.distance<xh.distance-.05)){if(!ticketStory.trigger()){const e=ex.list.find(e=>e.id==='itpos');if(e&&!ticketStory.state.near)walkToExhibit(e);}return;}
@@ -2529,6 +2545,12 @@ export async function init(root) {
     mapDetail(mode === 'map' && dist > distTo * .6); // map view: drop sub-pixel detail once the camera is out
     { const m = mode === 'map'; scene.fog.near = m ? (ARCHIPELAGO?dist+65:Math.max(26, dist-8)) : 26; scene.fog.far = m ? (ARCHIPELAGO?dist+120:Math.max(70,dist+40)) : 70; } // map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
+    {const walk=mode==='walk'&&fly>=1&&!airborne&&!guidance,allowed=walk&&!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open&&!dockIntent&&!pendingEx;camera.updateMatrixWorld();
+      if(reduce.matches)tinker(0,clock.elapsedTime);
+      questScene.sync({atWorkshop:cur===wsI,atData:cur===questDataIdx,player:owl.position,camera,allowed,walk:mode==='walk'});
+      const fraudTag=ex.list.find(e=>e.id==='fraud')?.tagEl;if(fraudTag)fraudTag.hidden=questScene.nearScorer;
+      lighthouseQuest?.sync({active:cur===questAiIdx&&walk,atWorkshop:cur===wsI,player:owl.position,camera,allowed,walk});if(reduce.matches)lighthouseQuest?.tick(0,mode==='walk');
+    }
     if(attendancePark)attendancePark.sync(mode==='walk'&&cur===dataIdx&&fly>=1&&!airborne,owl.position,!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open&&!dockIntent);
     if(ticketStory){const active=mode==='walk'&&cur===aboutIdx&&fly>=1&&!airborne&&!safari?.riding&&!safari?.boarding;if(active)camera.updateMatrixWorld();ticketStory.sync(active,owl.position,camera,active&&!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open,ex.nearest?.id,active?ex.list.find(e=>e.id==='itpos')?.tagEl:null);}
     if(atlasBench){const active=mode==='walk'&&cur>=0&&ISLANDS[cur].id==='workshop'&&fly>=1&&!airborne;if(active)camera.updateMatrixWorld();atlasBench.sync(active,owl.position,camera,!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open);}
@@ -2665,7 +2687,7 @@ export async function init(root) {
     for (const st of streams) { st.mat.uniforms.s0.value = isles[0].position.y - st.h0; st.mat.uniforms.s1.value = isles[st.i].position.y - st.y0; }
     if (ws && ws.shedGlow) { ws.shedGlow.visible = !wasInShed && cur === wsI; if (ws.shedGlow.visible) ws.shedGlow.material.opacity = .56 + Math.sin(t * 1.9) * .12; }
     if (ws && ws.shedIn && cur === wsI && screenDue) ws.shedIn.userData.drawScope(t);
-    if (screenDue) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); blobTick();
+    if (screenDue) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); questScene.tick(dt); lighthouseQuest?.tick(dt,mode==='walk'); blobTick();
     owlPush.value.copy(owl.position);
     if (catIsle) catPush.value.copy(catV);
     tickPuffs(dt); audio.setInterior(wasInOak || wasInShed); audio.setFlying(fly < 1 || airborne); audio.tick(t);
@@ -2843,7 +2865,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,get ticketStory(){return ticketStory?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { safari,get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
