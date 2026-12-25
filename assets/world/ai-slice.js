@@ -607,7 +607,10 @@ function gardens(){
    }
    cols.push([x,z,R*.80]);
  }
- for(const [x,z,yaw] of [[.85,5.3,0],[-2.15,-4.78,.25],[5.14,-1.45,-.55]]){
+ // Seat pockets at the arrival and two southern research arms, rather
+ // than behind a planter or alone at the distant empty rim. Backless
+ // seats face both ways; align their long axes to the adjacent walk.
+ for(const [x,z,yaw] of [[.78,4.62,2.47],[-.93,-4.24,.10],[1.85,-2.25,2.86]]){
    // Warm timber bench slats set on tapered dark mineral end supports.
    b.b(.86,.07,.30,'#896741',x,.365,z,'detail',[0,yaw,0]);
    for(const n of [-1,0,1]){const dz=n*.104;b.b(.88,.032,.092,n===0?'#b69b68':'#a67e4c',x+Math.sin(yaw)*dz,.416,z+Math.cos(yaw)*dz,'detail',[0,yaw,0]);}

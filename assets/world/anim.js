@@ -125,7 +125,11 @@ export function createOwlAnim(owl, { reduce } = {}) {
     if (s.onGround !== false && Math.abs(s.rollPose || 0) > .0001) { rollVisual(s.rollPose); last.copy(owl.position); lastYaw=owl.rotation.y; return; }
     if (rolled) { rig.position.set(0,0,0); rig.rotation.set(0,0,0); rolled=false; }
     // How fast is the owl really moving over the ground, and turning?
-    const dx = owl.position.x - last.x, dz = owl.position.z - last.z; last.copy(owl.position);
+    // A moving platform is not a walking owl. Use deck-relative motion and
+    // carry planted feet with the passenger, while leaving actual steps intact.
+    const carrier=s.carrierDelta;
+    const dx = owl.position.x - last.x - (carrier?.x||0), dz = owl.position.z - last.z - (carrier?.z||0); last.copy(owl.position);
+    if(carrier&&(carrier.x||carrier.z))for(const f of feet){const P=f.userData.plant;if(P?.on){P.w.x+=carrier.x;P.w.z+=carrier.z;}}
     const sp = Math.hypot(dx, dz) / dt;
     let dyaw = owl.rotation.y - lastYaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw)); lastYaw = owl.rotation.y;
     st.yawRate = damp(st.yawRate, dyaw / dt, 8, dt);
@@ -277,6 +281,14 @@ export function createOwlAnim(owl, { reduce } = {}) {
       const d=clamp(s.dash,0,1);rig.scale.x*=1-.065*d;rig.scale.y*=1-.15*d;rig.scale.z*=1+.28*d;
       wingL.rotation.z+=(-.55-wingL.rotation.z)*d*.72;wingR.rotation.z+=(.55-wingR.rotation.z)*d*.72;
       neck.rotation.x+=.20*d;
+    }
+    // Gentle shell scratching: one planted foot stays down. The other talon
+    // reaches a bounded rear-shell world point, never moving the player or
+    // camera. Canceling the action simply returns to the regular foot lock.
+    if(onGround&&s.scratch&&feet.length>1){const a=s.scratch,k=clamp(a.weight,0,1);rig.rotation.x+=.065*k;neck.rotation.x+=.13*k;wingL.rotation.z-=.08*k;wingR.rotation.z+=.08*k;rig.updateWorldMatrix(true,false);
+      tmp.copy(a.target);tmp.y+=.025;rig.worldToLocal(tmp);const f=feet.slice().sort((a,b)=>Math.abs(a.userData.home.x-tmp.x)-Math.abs(b.userData.home.x-tmp.x))[0],h=f.userData.home;
+      const dx=tmp.x-h.x,dy=tmp.y-h.y,dz=tmp.z-h.z,len=Math.hypot(dx,dy,dz),reach=Math.min(1,1.25/Math.max(.001,len));tmp.set(h.x+dx*reach,h.y+dy*reach,h.z+dz*reach);f.position.lerp(tmp,k);f.rotation.x=-.24*k+.14*k*Math.sin(a.phase*19);
+      const P=f.userData.plant;if(P){P.on=false;P.stance=false;P.stepT=0;P.endK=0;}
     }
     // Blinks: close fast, open a little slower; sometimes twice.
     st.blinkT -= dt;

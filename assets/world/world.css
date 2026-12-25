@@ -410,3 +410,27 @@ body.world{margin:0;overflow:hidden}
 .tw:has(.tw-freeflight:not([hidden])) .tw-prompt,.tw:has(.tw-dock-prompt:not([hidden])) .tw-coach,.tw:has(.tw-freeflight:not([hidden])) .tw-coach{visibility:hidden;opacity:0}
 .tw.ex-open .tw-freeflight,.tw.ex-open .tw-dock-prompt,.tw[data-mode=map] .tw-freeflight,.tw[data-mode=map] .tw-dock-prompt{display:none!important}
 @media(max-width:380px){.tw .tw-dock-prompt{gap:6px;padding:7px}.tw .tw-dock-actions button{padding:6px 7px;font-size:11px}.tw .tw-dock-prompt strong{font-size:12px}}
+
+/* Compact desktop-only controls; separate groups communicate actions rather
+   than requiring players to decode a full keyboard layout. */
+.tw .tw-keylegend,.tw .tw-dock-key{display:none}
+@media(min-width:761px) and (min-height:481px) and (hover:hover) and (pointer:fine){
+ .tw[data-mode=walk] .tw-keylegend{position:absolute;z-index:4;right:calc(var(--hud-gap) + env(safe-area-inset-right,0px));bottom:calc(var(--hud-gap) + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;gap:10px;padding:9px 11px 8px;margin:0;border:1px solid var(--hud-edge);border-radius:13px;background:#26243ae8;color:var(--hud-ink);pointer-events:none;user-select:none;font:600 10px/1.2 "Schibsted Grotesk",system-ui,sans-serif}
+ .tw .tw-keylegend>div{display:grid;justify-items:center;gap:5px}
+ .tw .tw-keylegend__keys{display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(2,21px);gap:3px}
+ .tw .tw-keylegend kbd{display:flex;align-items:center;justify-content:center;gap:2px;min-width:24px;height:21px;padding:0 3px;border:1px solid #d7c29a91;border-bottom-width:2px;border-radius:4px;background:#51495f;color:#f5e1bc;font:650 11px/1 system-ui;box-sizing:border-box}
+ .tw .tw-keylegend kbd i{font-style:normal;font-size:10px;opacity:.8}
+ .tw .tw-keylegend__keys kbd:first-child{grid-column:2;grid-row:1}
+ .tw .tw-keylegend__keys kbd:nth-child(2){grid-column:1;grid-row:2}
+ .tw .tw-keylegend__keys kbd:nth-child(3){grid-column:2;grid-row:2}
+ .tw .tw-keylegend__keys kbd:nth-child(4){grid-column:3;grid-row:2}
+ .tw .tw-keylegend__look>div{display:flex;gap:3px}
+ .tw .tw-keylegend__look kbd{min-width:28px;background:#355653;border-color:#87c5b7a6;color:#d2eee6}
+ .tw .tw-keylegend__interact kbd{background:#665333;border-color:#e3c280aa;color:#ffe5a9}
+ .tw .tw-keylegend__lift kbd{min-width:56px;font-size:10px}
+ .tw .tw-keylegend span{color:#e4d8c9;white-space:nowrap}
+ .tw .tw-keylegend__look span{color:#c4e0d5}
+ .tw .tw-keylegend__interact span{color:#f1d39a}
+ .tw .tw-dock-key{display:inline-block;margin-left:2px;padding:2px 4px;border:1px solid #8f754f;border-radius:3px;font:650 10px/1 system-ui;color:#302a34}
+ .tw.ex-open .tw-keylegend,.tw:has(.tw-menu[open]) .tw-keylegend,.tw:has(.tw-card.open) .tw-keylegend,.tw:has(.tw-where__list:not([hidden])) .tw-keylegend,.tw:has(.tw-dock-prompt:not([hidden])) .tw-keylegend,.tw:has(.tw-flight-status:not([hidden])) .tw-keylegend,.tw:has(.tw-freeflight:not([hidden])) .tw-keylegend{display:none!important}
+}

@@ -3,9 +3,14 @@
 // is an architectural frame, not a replacement for the portfolio's factual content.
 import { THREE } from './kit.js';
 import { paintLit, coolShadow } from './models.js';
-import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from './vendor/jsm/BufferGeometryUtils.js';
+import { HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS,HOME_REAR,HOME_RESERVE } from './home-headland.js';
+import { buildHomeRear,buildHeadlandPockets,buildHomeInterpretation } from './home-rear-art.js';
+import { buildReserveGardens } from './home-reserve-gardens.js';
 
-const R=7.3, PERCH=[4.4,-.55], TREE=[0,-.05];
+// Broader scenic terrace: existing landmarks and paths stay in their authored coordinates.
+const HEADLAND=!/[?&](?:crescent|archipelago|oak)=classic\b/.test(location.search);
+const R=HEADLAND?HOME_R:11.2, PERCH=[4.4,-.55], TREE=[0,-.05];
 const SPOTS={esports:[2.5,3.0],zootampa:[-1.2,3.6],itpos:[-4.0,1.15],resume:[-2.8,-3.35],contact:[2,-3.65]};
 // The civic promenade is a deliberate sequence of discoveries through the
 // garden, not a circuit around the cliff edge. These are the actual navigation
@@ -27,9 +32,15 @@ const STATIONS=[
  {id:'contact', pos:[2.52,-5.05], title:'05 · THE POST HOUSE', sub:'GET IN TOUCH',ref:'postbox',scale:1.30}
 ];
 const C={wood:'#956744',warmwood:'#b48962',darkwood:'#644d3c',ivory:'#cfbd9e',stone:'#a6a28a',shade:'#626a5d',base:'#536b59',bronze:'#a37049',gold:'#ce955c',charcoal:'#384a4c',roof:'#a16355',tile:'#bf8267',rust:'#925647',warm:'#ffe1ad',sage:'#79967d',leaves:'#547961',darkleaf:'#345644',lime:'#b8c291',water:'#609d9f',ink:'#333943',amber:'#f7bc86',cyan:'#8dd3ca',pale:'#f4e7d4'};
-const SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
+const OLD_SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
+const SHAPE=HEADLAND?homeShape:OLD_SHAPE;
 const entrance=a=>[Math.cos(a)*R*SHAPE(a)*.93,Math.sin(a)*R*SHAPE(a)*.93];
-function paths(angles=[]){const p=CAREER_WALKS.slice();for(const a of angles){const e=entrance(a);let nearest=PROMENADE[0],dist=Infinity;for(const q of CAREER_WALKS.flat()){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
+function paths(angles=[]){const p=CAREER_WALKS.slice();if(HEADLAND)p.push([HOME_SCENIC_DOCKS.workshop,[8.35,-1.24],[6.25,-.95],PERCH]);for(const a of angles){
+ if(HEADLAND){const close=(x,y)=>Math.abs(Math.atan2(Math.sin(x-y),Math.cos(x-y)))<.09;
+  if(close(a,Math.atan2(-22.1,4.3))){p.push([HOME_DOCKS.workshop,[.62,-7.65],[.30,-6.1],[.40,-4.4],[.90,-3.30],SOUTH]);continue;}
+  if(close(a,Math.atan2(-10.1,-20.5))){p.push([HOME_DOCKS.data,[-7.8,-3.1],[-6.85,-1.9],[-6.68,-.48],[-4.85,-.45],[-3.8,.10],SPOTS.itpos]);continue;}
+ }
+ const e=entrance(a);let nearest=PROMENADE[0],dist=Infinity;for(const q of CAREER_WALKS.flat()){const d=Math.hypot(q[0]-e[0],q[1]-e[1]);if(d<dist){dist=d;nearest=q;}}
  // This is the existing bridge entry point; it alone joins the landing.
  if(Math.cos(a)>.55&&Math.sin(a)<.48&&Math.sin(a)>-.82){p.push([e,[5.15,-.76],PERCH]);}
  else p.push([e,nearest]);}
@@ -39,7 +50,7 @@ const cypresses=[[.97,5.75],[5.43,3.38],[-5.88,-1.18],[-.42,-5.68],[4.25,-4.22]]
 // Framed lawns and intimate garden rooms flank lanes, not the island edge.
 const bushes=[[-5.25,-1.85],[-1.05,-5.62],[4.73,-2.15],[4.02,1.45],[.08,5.38],[-3.63,3.25],[-2.90,-.06],[.92,1.02],[1.52,-.40],[-.92,-.88]];
 const laneWidth=i=>i===0?1.22:i===3?.94:i>=CAREER_WALKS.length?1.08:.88;
-function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}return out;}
+function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}if(HEADLAND){out.push(...HOME_RESERVE);for(const s of STATIONS)out.push(...rearColliders(s).map(([x,z,r])=>[x,z,r+.18]));}return out;}
 const solid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03,emissive:0x263c3a,emissiveIntensity:.13});
 paintLit(solid,.24);coolShadow(solid,.015,.08,.28,.7);
 const glow=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
@@ -105,7 +116,7 @@ function craftMap(){
 
 function yawFor(s){return Math.atan2(SPOTS[s.id][0]-s.pos[0],SPOTS[s.id][1]-s.pos[1]);}
 class Batch{
- constructor(ground=false){this.parts=[];this.ground=ground;}
+ constructor(ground=false,petals=false){this.parts=[];this.ground=ground;this.petals=petals;}
  geom(g,c,x=0,y=0,z=0,rx=0,ry=0,rz=0,scale=[1,1,1],tr=null,shade=true){
    const geo=g.index?g.toNonIndexed():g;if(geo!==g)g.dispose();
    geo.scale(...scale);geo.computeBoundingBox();const bb=geo.boundingBox,localP=geo.attributes.position,localN=geo.attributes.normal;
@@ -126,10 +137,10 @@ class Batch{
  }
  box(w,h,d,c,x,y,z,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.BoxGeometry(w,h,d),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
  cyl(rt,rb,h,c,x,y,z,n=12,rx=0,ry=0,rz=0,tr=null){return this.geom(new THREE.CylinderGeometry(rt,rb,h,n),c,x,y,z,rx,ry,rz,[1,1,1],tr);}
- ico(r,c,x,y,z,s=[1,1,1],n=0,tr=null){return this.geom(new THREE.IcosahedronGeometry(r,n),c,x,y,z,0,0,0,s,tr);}
+ ico(r,c,x,y,z,s=[1,1,1],n=0,tr=null){return this.geom(this.petals&&HEADLAND&&r<=.12&&n===0?new THREE.OctahedronGeometry(r*1.07,0):new THREE.IcosahedronGeometry(r,n),c,x,y,z,0,0,0,s,tr);}
  beam(a,b,w,c,tr=null,round=false){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length(),mid=A.clone().lerp(B,.5);const g=round?new THREE.CylinderGeometry(w*.44,w*.52,l,6):new THREE.BoxGeometry(w,l,w);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));return this.geom(g,c,...mid.toArray(),0,0,0,[1,1,1],tr);}
  torus(r,t,c,x,y,z,tr=null,rx=0,arc=Math.PI*2,segments=18){return this.geom(new THREE.TorusGeometry(r,t,4,segments,arc),c,x,y,z,rx,0,0,[1,1,1],tr);}
- finish(parent,name,mat=solid,ground=false){if(!this.parts.length)return;const geo=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!geo)throw Error('Rosestone merge failed');geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
+ finish(parent,name,mat=solid,ground=false){if(!this.parts.length)return;const merged=mergeGeometries(this.parts);this.parts.forEach(g=>g.dispose());this.parts=[];if(!merged)throw Error('Rosestone merge failed');const geo=HEADLAND?mergeVertices(merged,1e-6):merged;if(geo!==merged)merged.dispose();geo.computeBoundingSphere();const m=new THREE.Mesh(geo,mat);m.name=name;m.userData.noCollide=true;if(ground)m.userData.ground=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
 }
 function arch(b,rX,rY,th,depth,y,z,c,tr,segments=12,bevel=false){
   const g=new THREE.Shape();for(let i=0;i<=segments;i++){const a=i*Math.PI/segments,x=(rX+th)*Math.cos(a),Y=(rY+th)*Math.sin(a);i?g.lineTo(x,Y):g.moveTo(x,Y);}
@@ -143,8 +154,13 @@ function pillar(B,D,x,z,h,tr,style='classic'){
  D.cyl(.184,.184,.032,'gold',x,.135,z,12,0,0,0,tr).cyl(.184,.184,.035,'bronze',x,h-.03,z,12,0,0,0,tr);
 }
 function panelCap(b,w,h,d,c,x,y,z,tr){b.box(w,h,d,c,x,y,z,0,0,0,tr).box(w+.06,.036,d+.06,'gold',x,y+h*.5+.016,z,0,0,0,tr);}
-function groundDisc(b,r,c,tr,scale=[1,1,1],y=.021){b.geom(new THREE.CylinderGeometry(r,r,.022,20),c,0,y,0,0,0,0,scale,tr);}
+function groundDisc(b,r,c,tr,scale=[1,1,1],y=.021){b.geom(new THREE.CylinderGeometry(r,r,.022,HEADLAND&&r<.6?12:20),c,0,y,0,0,0,0,scale,tr);}
 function localTransform(s){return {pos:[s.pos[0],0,s.pos[1]],yaw:yawFor(s)};}
+function rearColliders(s){const tr=localTransform(s),[x0,x1,z0,z1]=HOME_REAR[s.id],out=[];for(let x=x0+.20;x<=x1-.1;x+=.38)for(let z=z0+.18;z<=z1-.1;z+=.36)out.push([...convert(tr,x,z),.28]);return out;}
+// A moving vehicle needs dense collision circles, but the baked shadow does
+// not. Use three broad approximations per rear structure so larger terrain
+// does not multiply the one-time lighting loop by every collision sample.
+function bakeColliders(cs){if(!HEADLAND)return cs;const key=(x,z)=>`${x.toFixed(4)},${z.toFixed(4)}`,dense=new Set(STATIONS.flatMap(s=>rearColliders(s).map(([x,z])=>key(x,z))));const out=cs.filter(([x,z])=>!dense.has(key(x,z)));for(const s of STATIONS){const tr=localTransform(s),[x0,x1,z0,z1]=HOME_REAR[s.id],z=(z0+z1)/2,r=Math.min(.86,Math.max(.55,(z1-z0)*.46));for(const x of [x0*.65,0,x1*.65])out.push([...convert(tr,x,z),r]);}return out;}
 function convert(tr,x,z){return [tr.pos[0]+x*Math.cos(tr.yaw)+z*Math.sin(tr.yaw),tr.pos[2]-x*Math.sin(tr.yaw)+z*Math.cos(tr.yaw)];}
 function coin(b,x,y,z,tr){
  b.cyl(.17,.17,.035,'bronze',x,y,z,12,Math.PI/2,0,0,tr).torus(.125,.012,'gold',x,y,z+.023,tr,0,Math.PI*2,16);
@@ -164,7 +180,7 @@ function ribbon(B,pts,w,c,y=.025){
  for(let i=1;i<P.length;i++){const n=i*2;tri.push(n-2,n-1,n,n-1,n+1,n);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(tri);g.computeVertexNormals();B.geom(g,c);
 }
-function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
+function paveClassic(F,D,angles){for(const [pi,P] of paths(angles).entries()){
   const W=laneWidth(pi),inner=W-.10;
   ribbon(F,P,W,'shade',.024);ribbon(F,P,inner,'stone',.026);
   const normal=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L,(b[0]-a[0])/L]};
@@ -211,6 +227,106 @@ function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
  // octagonal outlines under the real interactive ring.
  for(const s of STATIONS)courtyard(SPOTS[s.id],.70,yawFor(s),true);courtyard(PERCH,.69,-.12,true);
 
+}
+// The Headland walkway is a single union of its original authored ribbons
+// and courts. The old independent per-lane tiles overlapped at crossings;
+// this planar partition allows no double ownership anywhere on the path.
+// One common staggered stone course continues through every fork.
+const PAVE_EPS=1e-8;
+function pathArea(p){let a=0;for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length];a+=u[0]*v[1]-v[0]*u[1];}return a*.5;}
+function pathClean(p){let out=p.filter((v,i)=>!i||Math.hypot(v[0]-p[i-1][0],v[1]-p[i-1][1])>1e-6);if(out.length>2&&Math.hypot(out[0][0]-out.at(-1)[0],out[0][1]-out.at(-1)[1])<1e-6)out.pop();
+ if(out.length<3||Math.abs(pathArea(out))<PAVE_EPS)return [];
+ if(pathArea(out)<0)out.reverse();return out;
+}
+const PATH_BOUNDS=new WeakMap();
+function pathBounds(p){let b=PATH_BOUNDS.get(p);if(b)return b;b=[Infinity,-Infinity,Infinity,-Infinity];for(const [x,z] of p){b[0]=Math.min(b[0],x);b[1]=Math.max(b[1],x);b[2]=Math.min(b[2],z);b[3]=Math.max(b[3],z);}PATH_BOUNDS.set(p,b);return b;}
+function pathOverlap(a,b){return a[0]<b[1]+1e-7&&a[1]>b[0]-1e-7&&a[2]<b[3]+1e-7&&a[3]>b[2]-1e-7;}
+function halfPath(poly,a,b,inside=true){
+ if(!poly.length)return [];
+ const dx=b[0]-a[0],dz=b[1]-a[1],sign=inside?1:-1,dist=p=>sign*(dx*(p[1]-a[1])-dz*(p[0]-a[0])),out=[];
+ for(let i=0;i<poly.length;i++){const u=poly[i],v=poly[(i+1)%poly.length],A=dist(u),B=dist(v),aIn=A>=-PAVE_EPS,bIn=B>=-PAVE_EPS;
+  if(aIn)out.push(u);
+  if(aIn!==bIn&&Math.abs(A-B)>PAVE_EPS){const t=Math.max(0,Math.min(1,A/(A-B)));out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]);}
+ }
+ return pathClean(out);
+}
+function pathMinus(poly,clip){
+ if(!pathOverlap(pathBounds(poly),pathBounds(clip)))return [poly];
+ const outside=[];let active=poly;
+ for(let i=0;i<clip.length&&active.length;i++){const a=clip[i],b=clip[(i+1)%clip.length],part=halfPath(active,a,b,false);if(part.length)outside.push(part);active=halfPath(active,a,b,true);}
+ return outside;
+}
+function pathIntersection(p,clip){for(let i=0;i<clip.length&&p.length;i++)p=halfPath(p,clip[i],clip[(i+1)%clip.length],true);return p;}
+function pathUnion(polys){const done=[];for(const poly of polys){let rest=[pathClean(poly)].filter(p=>p.length);for(const owned of done){if(!rest.length)break;rest=rest.flatMap(p=>pathMinus(p,owned));}done.push(...rest);}return done;}
+let PAVE_CACHE=new Map();
+function pavePolys(angles,inset=0){
+ const key=angles.map(a=>a.toFixed(6)).join(',')+'|'+inset;if(PAVE_CACHE.has(key))return PAVE_CACHE.get(key);
+ const polys=[];
+ const court=(q,r,a)=>{const rr=r-inset*.5;polys.push(Array.from({length:8},(_,i)=>{const t=(i+.5)*Math.PI/4+a;return [q[0]+rr*Math.cos(t),q[1]+rr*Math.sin(t)];}));};
+ for(const [n,q] of [CROSS,LOOKOUT,GALLERY,SOUTH].entries())court(q,n===0?.88:.73,n%2?.35:-.12);
+ for(const st of STATIONS)court(SPOTS[st.id],.70,yawFor(st));court(PERCH,.69,-.12);
+ for(const [pi,line] of paths(angles).entries()){
+  const P=line.filter((q,i)=>!i||Math.hypot(q[0]-line[i-1][0],q[1]-line[i-1][1])>.004);if(P.length<2)continue;
+  const width=laneWidth(pi)-inset,normal=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L,(b[0]-a[0])/L];};
+  const edges=P.map((q,i)=>{const a=i?normal(P[i-1],q):normal(q,P[i+1]),b=i<P.length-1?normal(q,P[i+1]):a,dx=a[0]+b[0],dz=a[1]+b[1],L=Math.hypot(dx,dz)||1,N=[dx/L,dz/L],k=Math.min(width*.8,width*.5/Math.max(.35,N[0]*b[0]+N[1]*b[1]));return [[q[0]-N[0]*k,q[1]-N[1]*k],[q[0]+N[0]*k,q[1]+N[1]*k]];});
+  // Prefer convex quads: reduce partition edges and clipped fragments.
+  // Split only an unusually sharp non-convex miter into triangles.
+  for(let i=1;i<P.length;i++){const a=edges[i-1][0],b=edges[i-1][1],c=edges[i][0],d=edges[i][1],q=pathClean([a,b,d,c]);let convex=q.length===4;
+   if(convex)for(let j=0;j<4;j++){const u=q[j],v=q[(j+1)%4],w=q[(j+2)%4];if((v[0]-u[0])*(w[1]-v[1])-(v[1]-u[1])*(w[0]-v[0])<-1e-7){convex=false;break;}}
+   if(convex)polys.push(q);else polys.push([a,b,c],[b,d,c]);}
+ }
+ // The porch owns its own floor. Subtract the exact existing plinths
+ // from the paving, so overlapping porch/inlay heights cannot shimmer.
+ const feet={esports:[1.31,1.10,.82],zootampa:[1.41,1.13,.80],itpos:[1.25,1.13,.85],resume:[1.42,1,.88],contact:[1.16,1.08,.83]};
+ const porches=STATIONS.map(st=>{const [r,sx,sz]=feet[st.id],tr=localTransform(st);return pathClean(Array.from({length:20},(_,i)=>{const a=i*Math.PI/10;return convert(tr,r*sx*Math.sin(a),r*sz*Math.cos(a));}));});
+ let union=pathUnion(polys);for(const porch of porches)union=union.flatMap(q=>pathMinus(q,porch));PAVE_CACHE.set(key,union);return union;
+}
+function pavingGeometry(polys,y){
+ const pos=[];for(const p of polys)for(let i=1;i<p.length-1;i++){const u=p[0],v=p[i+1],w=p[i];if(Math.abs((v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]))<PAVE_EPS)continue;for(const q of [u,v,w])pos.push(q[0],y,q[1]);}
+ if(!pos.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;
+}
+function pave(F,D,angles){
+ if(!HEADLAND)return paveClassic(F,D,angles);
+ const outer=pavePolys(angles,0),inner=pavePolys(angles,.10);
+ // Three owners share one elevation without overlap: fitted flagstones,
+ // mortar strips and the border. No lower plane can disappear into the
+ // shallow terrain, and no stacked surface can flicker at a fork.
+ // The .027 top remains below the existing .030 gameplay ring.
+ let rim=outer;for(const q of inner)rim=rim.flatMap(p=>pathMinus(p,q));
+ const edge=pavingGeometry(rim,.027);
+ if(edge)F.geom(edge,'#9b8970');
+ // Rotated, staggered ashlar. Tile fragments are clipped against the
+ // disjoint inner union and grouped by lattice cell. A cell crossing a
+ // junction or tessellation boundary has matching color/texture and UVs.
+ const a=.18,cs=Math.cos(a),sn=Math.sin(a),toGrid=([x,z])=>[cs*x+sn*z,-sn*x+cs*z],toWorld=([x,z])=>[cs*x-sn*z,sn*x+cs*z];
+ const tileW=.48,tileH=.35,gap=.008,cells=new Map(),seams=[];
+ for(const poly of inner){const q=pathClean(poly.map(toGrid));if(!q.length)continue;const [x0,x1,z0,z1]=pathBounds(q);
+  for(let j=Math.floor(z0/tileH)-1;j<=Math.floor(z1/tileH)+1;j++){
+   const shift=((j%2+2)%2)*tileW*.5,z0row=j*tileH;
+   // Horizontal joints span the entire row. Vertical joints end at these
+   // boundaries, so the crossing of seam strips is also uniquely owned.
+   const h=pathIntersection([[x0-1,z0row-gap],[x1+1,z0row-gap],[x1+1,z0row+gap],[x0-1,z0row+gap]],q);
+   if(h.length)seams.push(pathClean(h.map(toWorld)));
+   for(let i=Math.floor((x0-shift)/tileW)-1;i<=Math.floor((x1-shift)/tileW)+1;i++){
+    const x=i*tileW+shift,z=j*tileH,r=[[x+gap,z+gap],[x+tileW-gap,z+gap],[x+tileW-gap,z+tileH-gap],[x+gap,z+tileH-gap]];
+    const joint=pathIntersection([[x-gap,z+gap],[x+gap,z+gap],[x+gap,z+tileH-gap],[x-gap,z+tileH-gap]],q);
+    if(joint.length)seams.push(pathClean(joint.map(toWorld)));
+    if(!pathOverlap(pathBounds(r),[x0,x1,z0,z1]))continue;
+    const tile=pathIntersection(r,q);if(!tile.length)continue;const key=i+','+j;if(!cells.has(key))cells.set(key,{i,j,polys:[]});cells.get(key).polys.push(pathClean(tile.map(toWorld)));
+   }
+  }
+ }
+ const mortar=pavingGeometry(seams,.027);if(mortar)F.geom(mortar,'#b9aa8e');
+ const swatches=['#d5c5a6','#d0bda0','#d5c5a6','#c1b393','#d0bda0'];
+ for(const {i,j,polys} of cells.values()){
+  const g=pavingGeometry(polys,.027);if(!g)continue;
+  D.geom(g,swatches[((i*7+j*13)%5+5)%5]);
+ }
+}
+// Low-detail map/flight proxy uses the same non-overlapping union silhouette.
+function paveFar(F,angles){
+ if(!HEADLAND){for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);return;}
+ const g=pavingGeometry(pavePolys(angles,0),.025);if(g)F.geom(g,'stone');
 }
 // Elliptical station porches use a low radial stone inlay over the mortar,
  // giving the buildings a grounded threshold without adding another collidable object.
@@ -504,7 +620,10 @@ function garden(B,D,G,F,dress,flora){
   }
  }
  // Thin seats and lantern edging signal resting places between career precincts.
- for(const [x,z,yaw] of [[3.55,.72,-1.05],[-2.55,-.45,2.45],[.30,-4.9,0],[-3.22,2.77,-.65]]){
+ // Seats use +Z as their open front; each faces the nearest walk instead
+ // of presenting its back to guests. The old southern bench was directly
+ // on the new Workshop dock lane, so move it into the adjacent garden.
+ for(const [x,z,yaw] of [[3.55,.72,-1.73],[-2.55,-.45,-1.16],[-.68,-4.63,1.57],[-3.22,2.77,2.78]]){
  const T={pos:[x,0,z],yaw};D.box(.65,.06,.26,'darkwood',0,.26,0,0,0,0,T);for(let i=0;i<3;i++)D.box(.65,.035,.075,'wood',0,.30,(i-1)*.085,0,0,0,T);for(let i=0;i<2;i++)D.box(.64,.063,.055,'warmwood',0,.40+i*.075,-.11,0,0,0,T);
  for(let s of [-1,1])D.box(.07,.24,.20,'stone',s*.245,.13,0,0,0,0,T);
  }
@@ -545,11 +664,13 @@ function farSilhouettes(dress,angles){
   if(s.id==='itpos'){for(const p of [-1,1])B.box(.24,1.47,.26,'charcoal',p*1.0,.76,-.50,0,0,0,T);B.box(2.52,.15,1.08,'charcoal',0,1.54,-.29,0,0,0,T).box(2.14,.10,.80,'roof',.10,1.65,-.34,0,0,0,T).cyl(.055,.12,.42,'charcoal',.75,1.91,-.52,6,0,0,0,T);}
   if(s.id==='resume'){for(let i=0;i<5;i++){const a=Math.PI+i*Math.PI/4;B.box(.23,1.30,.23,'ivory',1.03*Math.cos(a),.66,1.03*Math.sin(a),0,0,0,T);}domeRoof(B,T,10);}
   if(s.id==='contact'){postShell(B,T);postRoof(B,T);}
+  if(HEADLAND)buildHomeRear(B,B,B,F,T,s.id,true);
   F.geom(new THREE.CircleGeometry(1.23,12),'stone',0,.024,0,-Math.PI/2,0,0,[1.10,.9,1],T);
  }
  const T={pos:[5.45,0,-1.0],yaw:-1.48};for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*.89,.532,0,0,0,0,T);
  for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);
- for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);
+ paveFar(F,angles);
+ if(HEADLAND){buildHeadlandPockets(B,B,B,true);buildReserveGardens(B,F,B,true);}
  B.finish(dress,'AboutSliceFarLandmarks');
  F.finish(dress,'AboutSliceFarWalks',groundMat,true);
 }
@@ -576,11 +697,15 @@ function build(dress,angles=[]){
  for(const c of [...dress.children])if(!keep.has(c))dress.remove(c);
  if(u.homeTree){u.homeTree.position.set(TREE[0],0,TREE[1]);u.homeTree.scale.setScalar(1.36);u.homeTree.traverse(o=>{if(!o.isMesh||!/^Home(Trunk|Canopy)/.test(o.name)||!o.material?.color)return;const m=o.material.clone();m.color.set(/^HomeCanopy/.test(o.name)?'#b5bd93':'#bca083');if(m.emissive){m.emissive.set(/^HomeCanopy/.test(o.name)?'#587e43':'#6f4c36');m.emissiveMap=null;m.emissiveIntensity=.55;}paintLit(m,.54);o.material=m;});}
  solid.map=craftMap();solid.needsUpdate=true;groundMat.map=craftMap();groundMat.needsUpdate=true;
- const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch();
+ const B=new Batch(),G=new Batch(),F=new Batch(true),D=new Batch(),flora=new Batch(false,true);
  for(const s of STATIONS){
   const tr=localTransform(s),legacy=career[s.ref];if(legacy){legacy.position.set(s.pos[0],.04,s.pos[1]);legacy.rotation.y=tr.yaw;legacy.scale.setScalar(s.scale);}
   const near=new Batch();({esports:amphitheater,zootampa:arboretum,itpos:systems,resume:archive,contact:posthouse}[s.id])(B,near,G,F,tr);// Wayfinding plaque is physically mounted beside the entrance.
   near.box(.07,.55,.07,'bronze',-.77,.24,.77,0,0,0,tr).box(.22,.045,.18,'stone',-.77,.045,.77,0,0,0,tr).box(1.37,.29,.035,'darkwood',-.77,.57,.746,0,0,0,tr).box(1.37,.035,.05,'ivory',-.77,.715,.743,0,0,0,tr);
+  // The rear shell shares the already existing per-station batch. Its tight
+  // bounds permit real frustum culling rather than submitting five façades
+  // whenever any other landmark is on screen. No additional draws or pop.
+  if(HEADLAND)buildHomeRear(near,near,G,F,tr,s.id);
   near.finish(dress,'AboutSliceDetail_'+s.id);
   // All decorative static art is non-colliding; protect the actual physical
   // pillars separately so the existing turnstile/booth and legacy props work.
@@ -589,6 +714,7 @@ function build(dress,angles=[]){
     s.id==='zootampa'?[[-1.2,.42],[1.2,.42],[-1.2,-.32],[1.2,-.32]]:
     s.id==='posthouse'?[[-.80,.32],[.80,.32]]:s.id==='contact'?[[-.80,.32],[.80,.32]]:[[-1.0,-.45],[1.0,-.45]];
   c.userData.colliders=positions.map(([x,z])=>[...convert(tr,x,z),.18]);dress.add(c);
+  if(HEADLAND){const rear=new THREE.Group();rear.name='TerraceRearColliders_'+s.id;rear.userData.colliders=rearColliders(s);dress.add(rear);}
  }
  const arrivalT={pos:[5.45,0,-1.0],yaw:-1.48};
  // Open arrival terrace. Side columns leave a 1.25-unit-wide passage in the path.
@@ -597,9 +723,9 @@ function build(dress,angles=[]){
  const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'darkwood',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
- pave(F,D,angles);garden(B,D,G,F,dress,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
+ pave(F,D,angles);garden(B,D,G,F,dress,flora);if(HEADLAND){buildHeadlandPockets(B,D,flora);buildReserveGardens(B,F,flora,false,dress);}flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
- plaqueAtlas(dress);farSilhouettes(dress,angles);
+ plaqueAtlas(dress);if(HEADLAND)buildHomeInterpretation(dress,STATIONS,localTransform);farSilhouettes(dress,angles);
 }
-export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build};
+export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};

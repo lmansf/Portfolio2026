@@ -396,7 +396,7 @@ function pathsArt(dress,angles){
  const furniture=new Batch('WorkshopSliceDetailTrailFurniture'),lights=new Batch('WorkshopSliceDetailTrailGlow'),stones=new Batch('WorkshopSliceDetailTrailCobbles'),rnd=seeded(3962);
  // Lanterns shepherd the route through the villages and the fork, not a full
  // equidistant loop. Place them off the main lane, at its memorable turning points.
- for(const [x,z] of [[-4.75,2.18],[-3.18,1.12],[-1.76,2.27],[-.28,2.58],[2.01,3.10],[3.78,1.38],[2.37,-1.02],[3.82,-3.68],[-3.02,-1.38],[-1.95,-2.92]]){
+ for(const [x,z] of [[-4.75,2.18],[-3.18,1.12],[-1.76,2.57],[-.28,2.74],[2.01,3.38],[4.02,1.38],[2.10,-1.02],[2.36,-3.80],[-3.02,-1.38],[-2.58,-3.05]]){
   lantern(furniture,lights,x,.51,z,.82);furniture.box(.09,.38,.09,'dark',x,.21,z).box(.18,.085,.18,'stone',x,.05,z);
  }
  // Old fitted paving is used deliberately only at thresholds, not
@@ -414,19 +414,16 @@ function pathsArt(dress,angles){
  // Three intentionally fitted rows at the central Maker Yard. The stones
  // occupy a compact, rectilinear work pad, with subtle patinated metal joints.
  for(let i=0;i<3;i++)for(let j=0;j<3;j++)stones.box(.24,.016,.185,['#a59b84','#8c8476','#9b917d'][(i+j)%3],YARD[0]+(i-1)*.27,.055,YARD[1]+(j-1)*.215,0,.08,0);
- // The landing lookout is a dead-end spur with a scenic bench. No path
- // furniture crosses the traversable centerline.
- const X=-3.76,Z=3.93;
- // The visitor sees the back of this little lookout bench on arrival;
- // its diagonal joinery and warm timber slats now read as crafted furniture,
- // not a silhouette of one opaque dark rectangle.
- const yaw=-.25,at=(u,v)=>[X+Math.cos(yaw)*u+Math.sin(yaw)*v,Z-Math.sin(yaw)*u+Math.cos(yaw)*v];
+ // A landing rest bench faces the arrival spur and village court. Its
+ // timber back is on the landscape side, not between guest and seat.
+ const X=-3.05,Z=5.02;
+ const yaw=-.58,at=(u,v)=>[X+Math.cos(yaw)*u+Math.sin(yaw)*v,Z-Math.sin(yaw)*u+Math.cos(yaw)*v];
  furniture.box(.85,.09,.23,'wood',X,.25,Z,0,yaw);
  for(const h of [.38,.47]){const [x,z]=at(0,.10);furniture.box(.84,.063,.048,'wood',x,h,z,0,yaw);furniture.box(.85,.012,.052,'gold',x,h+.029,z,0,yaw);}
  for(const off of [-.32,.32]){let [x,z]=at(off,0);furniture.box(.09,.22,.20,'stone',x,.13,z,0,yaw);[x,z]=at(off,.105);furniture.box(.052,.25,.065,'dark',x,.36,z,0,yaw);}
 
  // Tiny hand-built direction marker at the Maker Yard's western split.
- const postX=-3.16,postZ=2.43;furniture.box(.10,.93,.10,'dark',postX,.475,postZ).box(.15,.12,.15,'stone',postX,.075,postZ);
+ const postX=-3.76,postZ=2.43;furniture.box(.10,.93,.10,'dark',postX,.475,postZ).box(.15,.12,.15,'stone',postX,.075,postZ);
  for(let j=0;j<2;j++){
  const yaw=j*.4,Y=.73+j*.17,X=postX+.13;
  furniture.box(.62,.14,.045,j?'patina':'wood',X,Y,postZ,0,yaw,0).box(.055,.14,.05,'gold',postX+.44,Y,postZ);
