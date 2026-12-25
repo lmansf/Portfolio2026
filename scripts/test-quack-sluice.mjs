@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {DUCKS,PHRASES,resultFor} from '../assets/world/quack-sluice.js';
+assert.deepEqual(resultFor('all').rows.map(r=>r.id),[1,2,3,4,5,6]);
+assert.deepEqual(resultFor('blue').rows.map(r=>r.id),[1,3,5]);
+assert.deepEqual(resultFor('large').rows.map(r=>r.id),[3,4,1,6,2,5]);
+assert.equal(resultFor('DELETE FROM ducks'),null);
+assert.equal(resultFor('unsupported'),null);
+assert(DUCKS.every(Object.isFrozen));
+assert(PHRASES.every(p=>/^SELECT /.test(p.sql)));
+assert.deepEqual(DUCKS.map(r=>r.id),[1,2,3,4,5,6]);
+console.log('PASS: six unchanged fictional rows, deterministic exact filter/order, unsupported language rejected');

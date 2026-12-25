@@ -29,6 +29,7 @@ import { withTwilightSeed } from './twilight.js';
 import { DATA_SLICE } from './data-slice.js';
 import { createAttendancePark } from './attendance-park.js';
 import { AI_SLICE } from './ai-slice.js';
+import { createQuackSluice } from './quack-sluice.js';
 import { createRobotYard, YARD_CENTER } from './robot-yard.js';
 import { HOME_RESERVE, HOME_EDGE_POCKETS } from './home-headland.js';
 import { WORKSHOP_SLICE } from './workshop-slice.js';
@@ -584,7 +585,7 @@ export async function init(root) {
 
   // Islands.
   const islets = [], bridges = [];
-  const isles = [];let robotYard=null, yardFocus=false, attendancePark=null, attendanceFocus=false;
+  const isles = [];let robotYard=null, yardFocus=false, attendancePark=null, attendanceFocus=false, quackSluice=null;
   for (const [i, def] of ISLANDS.entries()) {
     const grp = new THREE.Group(); grp.position.set(...def.pos);
     const opts = def.id === 'oak' ? { path: { at: [0, 1.0], toward: Math.PI / 2, w: .5 }, clear: [[0, -.2, 1.12]] } // worn path from the oak's door to the rim, no grass inside the hollow
@@ -661,6 +662,7 @@ export async function init(root) {
 
       slice.build(g,angles,{phone});
       if(def.id==='data')attendancePark=createAttendancePark(g,wrap,{reduced:()=>reduce.matches,draw:()=>draw()});
+      if(def.id==='ai'){const mill=g.getObjectByName('AiQuackMill');if(mill)quackSluice=createQuackSluice(mill,wrap,{reduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onEvent:(...args)=>emit(...args)});}
       if(def.id==='ai')robotYard=createRobotYard(g,wrap,{
         isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},
         onEvent:(name,detail)=>{emit(name,detail);if(name==='robot-yard-start'){yardFocus=true;const center=robotYard.group.getWorldPosition(new THREE.Vector3());camSwing=Math.atan2(owl.position.x-center.x,owl.position.z-center.z);target=null;pendingEx=null;route=[];}}
@@ -2345,6 +2347,7 @@ export async function init(root) {
     if(CRESCENT&&(guidance||airborne||launchT>=0))return;
     const h = pick(e), xh = pickExhibit();
     if(mode==='walk'&&cur===dataIdx&&attendancePark){const task=attendancePark.hit(h?.object);if(task){if(task.approach)approachAttendancePark();return;}}
+    if(mode==='walk'&&quackSluice?.hit(h?.object))return;
     if(mode==='walk'&&robotYard){const task=robotYard.hit(h?.object);if(task?.handled){if(task.approach)approachRobotYard(task.approach);return;}}
     if(CRESCENT&&mode==='walk'){
       const r=canvas.getBoundingClientRect(),lim=e.pointerType==='mouse'?24:42,point=new THREE.Vector3();let chosen=null,best=lim;
@@ -2461,6 +2464,7 @@ export async function init(root) {
     placeCamera(dt || 1);
     if(attendancePark)attendancePark.sync(mode==='walk'&&cur===dataIdx&&fly>=1&&!airborne,owl.position,!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open&&!dockIntent);
     if(robotYard){const active=mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne;if(active)camera.updateMatrixWorld();robotYard.sync(active,owl.position,camera,!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open);if(reduce.matches)robotYard.tick(0,active,true);}
+    if(quackSluice){const active=mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne;if(active)camera.updateMatrixWorld();quackSluice.sync(active,owl.position,camera,!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open);}
     const visibleIsle=CRESCENT&&presentation>=0?presentation:cur;
     const oakGrade=OAK_SLICE&&mode==='walk'&&visibleIsle===oakIdx?1:0;
     oakSky.value+=(oakGrade-oakSky.value)*((reduce.matches||/[?&]stepped\b/.test(location.search))?1:1-Math.pow(.009,dt||1));
@@ -2536,6 +2540,7 @@ export async function init(root) {
       }
     });
     if(attendancePark)attendancePark.tick(dt,reduce.matches);
+    quackSluice?.tick(dt);
     if(robotYard)robotYard.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne,reduce.matches);
     tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
     farInterior(dt);
@@ -2766,7 +2771,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { safari,get quackSluice(){return quackSluice?.state||null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
