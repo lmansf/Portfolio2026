@@ -410,3 +410,19 @@ body.world{margin:0;overflow:hidden}
 .tw:has(.tw-freeflight:not([hidden])) .tw-prompt,.tw:has(.tw-dock-prompt:not([hidden])) .tw-coach,.tw:has(.tw-freeflight:not([hidden])) .tw-coach{visibility:hidden;opacity:0}
 .tw.ex-open .tw-freeflight,.tw.ex-open .tw-dock-prompt,.tw[data-mode=map] .tw-freeflight,.tw[data-mode=map] .tw-dock-prompt{display:none!important}
 @media(max-width:380px){.tw .tw-dock-prompt{gap:6px;padding:7px}.tw .tw-dock-actions button{padding:6px 7px;font-size:11px}.tw .tw-dock-prompt strong{font-size:12px}}
+
+/* The two essential movement keys: tiny, non-interactive desktop legend. */
+.tw .tw-keylegend{display:none}
+@media(min-width:761px) and (min-height:481px) and (hover:hover) and (pointer:fine){
+ .tw[data-mode=walk] .tw-keylegend{position:absolute;z-index:4;right:calc(var(--hud-gap) + env(safe-area-inset-right,0px));bottom:calc(var(--hud-gap) + env(safe-area-inset-bottom,0px));display:flex;align-items:flex-end;gap:13px;padding:9px 12px 8px;margin:0;border:1px solid var(--hud-edge);border-radius:13px;background:#26243ae8;color:var(--hud-ink);pointer-events:none;user-select:none;font:600 10px/1.2 "Schibsted Grotesk",system-ui,sans-serif}
+ .tw .tw-keylegend__move,.tw .tw-keylegend__lift{display:grid;justify-items:center;gap:5px}
+ .tw .tw-keylegend__arrows{display:grid;grid-template-columns:repeat(3,22px);grid-template-rows:repeat(2,19px);gap:3px}
+ .tw .tw-keylegend kbd{display:grid;place-items:center;min-width:22px;height:19px;padding:0 2px;border:1px solid #d7c29a91;border-bottom-width:2px;border-radius:4px;background:#51495f;color:#f5e1bc;font:650 12px/1 system-ui;box-sizing:border-box}
+ .tw .tw-keylegend__arrows kbd:first-child{grid-column:2;grid-row:1}
+ .tw .tw-keylegend__arrows kbd:nth-child(2){grid-column:1;grid-row:2}
+ .tw .tw-keylegend__arrows kbd:nth-child(3){grid-column:2;grid-row:2}
+ .tw .tw-keylegend__arrows kbd:nth-child(4){grid-column:3;grid-row:2}
+ .tw .tw-keylegend__lift kbd{min-width:65px;font-size:10px}
+ .tw .tw-keylegend span{color:#e4d8c9;white-space:nowrap}
+ .tw.ex-open .tw-keylegend,.tw:has(.tw-menu[open]) .tw-keylegend,.tw:has(.tw-card.open) .tw-keylegend,.tw:has(.tw-where__list:not([hidden])) .tw-keylegend,.tw:has(.tw-dock-prompt:not([hidden])) .tw-keylegend,.tw:has(.tw-flight-status:not([hidden])) .tw-keylegend,.tw:has(.tw-freeflight:not([hidden])) .tw-keylegend{display:none!important}
+}

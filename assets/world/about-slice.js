@@ -5,7 +5,8 @@ import { THREE } from './kit.js';
 import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
-const R=7.3, PERCH=[4.4,-.55], TREE=[0,-.05];
+// Broader scenic terrace: existing landmarks and paths stay in their authored coordinates.
+const R=11.2, PERCH=[4.4,-.55], TREE=[0,-.05];
 const SPOTS={esports:[2.5,3.0],zootampa:[-1.2,3.6],itpos:[-4.0,1.15],resume:[-2.8,-3.35],contact:[2,-3.65]};
 // The civic promenade is a deliberate sequence of discoveries through the
 // garden, not a circuit around the cliff edge. These are the actual navigation
