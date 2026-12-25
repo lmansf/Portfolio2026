@@ -167,6 +167,8 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   const wheelLoc=[[-.33,.155,.36],[.33,.155,.36],[-.33,.155,-.39],[.33,.155,-.39]];
   let speed=0,distance=0,spin=0,riding=false,boarding=false,boardT=0,enabled=true;
   const boardGoal=new THREE.Vector3(0,DECK_Y,-.24);
+  const priorInverse=new THREE.Matrix4(),currentInverse=new THREE.Matrix4();
+  const sweepStart=new THREE.Vector3(),sweepEnd=new THREE.Vector3(),sweepHit=new THREE.Vector3();
   function sample(d,out){d=((d%length)+length)%length;let lo=0,hi=pts.length;while(lo+1<hi){const k=(lo+hi)>>1;if(S[k]<=d)lo=k;else hi=k;}
     const f=(d-S[lo])/Math.max(.00001,S[lo+1]-S[lo]);return out.lerpVectors(pts[lo],pts[(lo+1)%pts.length],f);}
   // Begin on a clear part of the outer promenade near ZooTampa, not in its ring.
@@ -180,7 +182,7 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
     rotation.setFromAxisAngle(axis,spin);
     for(let i=0;i<4;i++){wheelP.set(...wheelLoc[i]);matrix.compose(wheelP,rotation,one);wheels.setMatrixAt(i,matrix);}wheels.instanceMatrix.needsUpdate=true;
   }
-  place();
+  place();g.updateWorldMatrix(true,false);currentInverse.copy(g.matrixWorld).invert();priorInverse.copy(currentInverse);
   function getLocal(x,z,out=local){return g.worldToLocal(out.set(x,island.position.y+DECK_Y,z));}
   function contains(x,z){const p=getLocal(x,z);return !!safariPlatformAt(p.x,p.z);}
   function bodyDist(x,z){const p=getLocal(x,z);return Math.max(Math.abs(p.x)-.37,Math.abs(p.z)-.66);}
@@ -190,17 +192,31 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   // from a nearby miss to the interior or board a walker underneath.
   function landing(ax,ay,az,bx,by,bz){
     if(by>=ay)return null;
-    const baseY=island.position.y+g.position.y;
+    // Relative sweep against both saved poses. The truck (and floating
+    // island) moved while the player fell; testing only the final pose can
+    // miss a real rear-edge landing at the low-FPS 50ms frame cap.
+    const e=g.matrixWorld.elements;if(Math.min(Math.hypot(ax-e[12],az-e[14]),Math.hypot(bx-e[12],bz-e[14]))>1.3)return null;
+    sweepStart.set(ax,ay,az).applyMatrix4(priorInverse);
+    sweepEnd.set(bx,by,bz).applyMatrix4(currentInverse);
+    if(sweepEnd.y>=sweepStart.y)return null;
     for(const plane of [HOOD.y,DECK_Y]){
-      const y=baseY+plane;if(ay<y-.015||by>y+.005)continue;
-      const t=Math.max(0,Math.min(1,(ay-y)/(ay-by))),x=ax+(bx-ax)*t,z=az+(bz-az)*t;
-      const h=surface(x,z);if(h&&Math.abs(h.y-y)<.001)return {...h,x,z};
+      if(sweepStart.y<plane-.015||sweepEnd.y>plane+.005)continue;
+      const t=Math.max(0,Math.min(1,(sweepStart.y-plane)/(sweepStart.y-sweepEnd.y)));
+      sweepHit.lerpVectors(sweepStart,sweepEnd,t);
+      const h=safariPlatformAt(sweepHit.x,sweepHit.z);
+      if(!h||Math.abs(h.y-plane)>.001)continue;
+      // Carry the point of contact through the remaining fraction of this
+      // frame, not a teleport to the truck's middle.
+      sweepHit.y=plane;sweepHit.applyMatrix4(g.matrixWorld);
+      return {y:sweepHit.y,isle:index,zone:h.zone,x:sweepHit.x,z:sweepHit.z};
     }
     return null;
   }
+  function capturePose(){g.updateWorldMatrix(true,false);currentInverse.copy(g.matrixWorld).invert();}
   function release(){riding=false;boarding=false;boardT=0;}
   function tick(dt,player,active,canCarry){
-    if(!active){release();speed=0;return;}
+    priorInverse.copy(currentInverse);
+    if(!active){release();speed=0;capturePose();return;}
     if(!canCarry&&riding)riding=false;
     g.updateMatrixWorld(true);
     if(riding)g.worldToLocal(rideLocal.copy(player));
@@ -212,7 +228,7 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
     speed+=(desired-speed)*Math.min(1,dt*5);
     // +Z is the truck nose and the axle is +X: forward travel rotates
     // the top tread toward +Z and the contact patch toward -Z.
-    const d=speed*dt;distance=(distance+d)%length;spin+=d/WHEEL_R;place();
+    const d=speed*dt;distance=(distance+d)%length;spin+=d/WHEEL_R;place();capturePose();
     if(riding){g.localToWorld(player.copy(rideLocal));const support=surface(player.x,player.z);if(support)player.y=support.y;else riding=false;}
   }
   return {root:g,index,route,obstacles,get riding(){return riding;},get boarding(){return boarding;},

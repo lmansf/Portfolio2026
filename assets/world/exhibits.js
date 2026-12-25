@@ -165,7 +165,7 @@ export function createExhibits(opts) {
 
   // ── Prompt and panel ──
   const prompt = document.createElement('button'); prompt.type = 'button'; prompt.className = 'tw-prompt';
-  prompt.innerHTML = '<span class="tw-prompt__orb" aria-hidden="true"></span><span class="tw-prompt__txt">Open <b></b></span><kbd aria-hidden="true">E</kbd>';
+  prompt.innerHTML = '<span class="tw-prompt__orb" aria-hidden="true"></span><span class="tw-prompt__txt">Open <b></b></span><kbd aria-hidden="true">F</kbd>';
   wrap.append(prompt);
   const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
   wrap.append(panel);

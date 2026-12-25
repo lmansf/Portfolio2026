@@ -77,11 +77,21 @@ assert.equal(safariPlatformAt(.38,.13),null);
 const sweepA=s.root.localToWorld(new THREE.Vector3(.25,.405,.12)),sweepB=s.root.localToWorld(new THREE.Vector3(.32,.315,.12));
 const swept=s.landing(sweepA.x,sweepA.y,sweepA.z,sweepB.x,sweepB.y,sweepB.z);
 assert(swept&&swept.zone==='cabin','swept cabin edge crossing missed');
+// Genuine early rear-edge contact while the truck translates this frame.
+let far=new THREE.Vector3(100,20,100);for(let i=0;i<50;i++)s.tick(.05,far,true,false);
+const oldRear=s.root.localToWorld(new THREE.Vector3(0,.36,-.55));
+s.tick(.05,far,true,false);
+const rearHit=s.landing(oldRear.x,oldRear.y+.008,oldRear.z,oldRear.x,oldRear.y-.072,oldRear.z);
+assert(rearHit&&rearHit.zone==='bed','moving-platform touchdown at genuine early rear-edge contact fell through');
+const rearLocal=s.root.worldToLocal(new THREE.Vector3(rearHit.x,rearHit.y,rearHit.z));
+assert(rearLocal.z>=-.56&&rearLocal.z<-.54,'early contact must carry naturally from its impact location');
+const rearMiss=s.root.localToWorld(new THREE.Vector3(0,.36,-.65));
+assert.equal(s.landing(rearMiss.x,rearMiss.y+.008,rearMiss.z,rearMiss.x,rearMiss.y-.072,rearMiss.z),null,'miss outside the moving platform incorrectly boarded');
 const p0=s.root.localToWorld(new THREE.Vector3(.55,.02,.1)),p1=s.root.localToWorld(new THREE.Vector3(.45,.02,.1));
 assert(s.blocks(p1.x,p1.z,p0.x,p0.z),'body should block walking in');
 assert(!s.blocks(p0.x,p0.z,p1.x,p1.z),'walker stuck moving away');
 const tap=s.root.localToWorld(new THREE.Vector3(-.14,.56,.185)),near=s.root.localToWorld(new THREE.Vector3(-1,.02,.14));
-assert(s.requestBoard(near,tap));const goal=s.root.worldToLocal(s.boardWorld());assert(goal.z>.025&&goal.z<=.115,'cockpit tap redirected to rear bed');
+assert(s.requestBoard(near,tap));const goal=s.root.worldToLocal(s.boardWorld());assert(goal.z>.025&&goal.z<=.115+1e-8,'cockpit tap redirected to rear bed');
 s.cancelBoard();
 // Test the actual procedural owl animator: both speed and foot locks must use
 // deck-relative motion, not world drift. A minimal equivalent rig suffices

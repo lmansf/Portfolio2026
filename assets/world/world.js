@@ -22,7 +22,8 @@ import { TW, PM, SM, add as tadd, lathe, soft, grassField, sway, owlPush, catPus
 import { createAudio } from './audio.js';
 import { createLevelFlight } from './level-flight.js';
 import { createSafariTruck } from './safari-truck.js';
-import { createAerialCourse, crossedGate } from './aerial-course.js';
+import { createAerialCourse } from './aerial-course.js';
+import { createRouteInvitations } from './route-invitations.js';
 import { withTwilightSeed } from './twilight.js';
 import { DATA_SLICE } from './data-slice.js';
 import { AI_SLICE } from './ai-slice.js';
@@ -127,7 +128,7 @@ export const html = `
       <a href="/resume">Résumé <span>↗</span></a><a href="/projects">All projects <span>↗</span></a><a class="tw-classic" href="/?view=classic">Classic website <span>↗</span></a>
     </div>
     <div class="tw-menu__group"><h3>Connect</h3><a href="https://github.com/lmansf" rel="noopener">GitHub <span>↗</span></a><a href="https://www.linkedin.com/in/lmansf96" rel="noopener">LinkedIn <span>↗</span></a><a href="mailto:lmansf96@gmail.com">Email <span>↗</span></a></div>
-    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · Shift to roll or air dash (one per flight; fly through gold gates to recharge) · E to inspect · M for map.</p></div>
+    <div class="tw-menu__group tw-menu__settings"><h3>Explore</h3><p>Tap the ground to walk. Drag to look around. Tap another island to fly there, or use Map.</p><p class="tw-menu__keys">Keyboard: WASD · Space to fly · Shift to roll or air dash (one per flight; fly through gold gates to recharge) · Q/E to look · F to interact · M for map.</p></div>
   </dialog>
   <article class="tw-card" aria-live="polite"></article>
   <nav class="tw-stops" aria-label="Islands">
@@ -135,14 +136,16 @@ export const html = `
     <ol></ol>
     <button class="tw-arrow" type="button" data-step="1" aria-label="Next island">›</button>
   </nav>
-  <p class="tw-hint">WASD or arrows to walk · Space to fly · Shift to roll/dash · E to inspect · M for map</p>
-  <aside class="tw-keylegend" aria-label="Keyboard controls: arrow keys to move, Space to jump or flap">
-    <div class="tw-keylegend__move"><div class="tw-keylegend__arrows" aria-hidden="true"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div><span>Move</span></div>
+  <p class="tw-hint">WASD or arrows to walk · Space to fly · Shift to roll/dash · Q/E to look · F to interact · M for map</p>
+  <aside class="tw-keylegend" aria-label="Keyboard controls: WASD move, Q and E look, F interact, Space jump or flap">
+    <div class="tw-keylegend__move"><div class="tw-keylegend__keys" aria-hidden="true"><kbd>W <i>↑</i></kbd><kbd>A <i>←</i></kbd><kbd>S <i>↓</i></kbd><kbd>D <i>→</i></kbd></div><span>Move</span></div>
+    <div class="tw-keylegend__look"><div aria-hidden="true"><kbd>Q <i>↶</i></kbd><kbd>E <i>↷</i></kbd></div><span>Look</span></div>
+    <div class="tw-keylegend__interact"><kbd aria-hidden="true">F</kbd><span>Interact</span></div>
     <div class="tw-keylegend__lift"><kbd aria-hidden="true">Space</kbd><span>Jump / Flap</span></div>
   </aside>
   <p class="tw-ringhud" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg><span><b>Ring</b> Bring it to the computer</span></p>
   <p class="tw-toast" role="status"></p>
-  <div class="tw-coach" aria-hidden="true"><span class="tw-coach__hand"></span><b class="tw-coach__touch">Tap to walk · drag to look</b><b class="tw-coach__keys">WASD to walk · drag to look</b><b class="tw-coach__ex">Tap a project ring to explore</b></div>
+  <div class="tw-coach" aria-hidden="true"><span class="tw-coach__hand"></span><b class="tw-coach__touch">Tap to walk · drag to look</b><b class="tw-coach__keys">WASD to walk · Q/E to look</b><b class="tw-coach__ex">Tap a project ring to explore</b></div>
 </div>`;
 
 function glowTex() {
@@ -449,7 +452,7 @@ export async function init(root) {
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
   const whereBtn = where.querySelector('.tw-where__btn'), whereList = where.querySelector('.tw-where__list');
-  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); if(o) closeGuide(); };
+  const whereOpen = o => { whereList.hidden = !o; whereBtn.setAttribute('aria-expanded', String(o)); if(o){clearViewKeys();closeGuide();} };
   function closeGuide(restore=false) { card.classList.remove('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','false'); if(restore)whereBtn.focus({preventScroll:true}); }
   function fillWhere(d) { whereOpen(false); whereList.innerHTML = `<li class="tw-where__heading">Explore this island</li><li class="tw-where__teaser">${guideTeaser[d.id] || ''}</li><li><button type="button" class="tw-guidebtn">Island overview <span>↗</span></button></li>`;
     if(CRESCENT){const li=document.createElement('li');li.className='tw-where__heading';li.textContent='Flight routes';whereList.append(li);const free=document.createElement('li');free.innerHTML='<button type="button" data-free-flight>Take flight freely ↗</button>';whereList.append(free);for(const pair of CRESCENT_LINKS.filter(p=>p.includes(d.id))){const j=ISLANDS.findIndex(x=>x.id===pair.find(y=>y!==d.id)),l=document.createElement('li'),b=document.createElement('button');b.type='button';b.dataset.flightTo=j;b.textContent='Fly to '+ISLANDS[j].label+' ↗';l.append(b);whereList.append(l);const scenic=document.createElement('li'),sb=document.createElement('button');sb.type='button';sb.dataset.flightTo=j;sb.dataset.flightScenic='true';sb.textContent='Scenic route to '+ISLANDS[j].label+' ↗';scenic.append(sb);whereList.append(scenic);}const h=document.createElement('li');h.className='tw-where__heading';h.textContent='Projects';whereList.append(h);}
@@ -460,7 +463,7 @@ export async function init(root) {
   wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if(!whereList.hidden) { whereOpen(false); whereBtn.focus(); } else if(card.classList.contains('open')) closeGuide(true); } });
   wrap.addEventListener('pointerdown', ev => { if (!whereList.hidden && !where.contains(ev.target)) whereOpen(false); });
   const menu = wrap.querySelector('.tw-menu'), menuBtn = wrap.querySelector('.tw-menubtn');
-  menuBtn.addEventListener('click', () => { if(CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();dockIntent=null;}whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; shiftHeld = false; clearRoll(); stopAirActions(); menu.showModal(); });
+  menuBtn.addEventListener('click', () => { clearViewKeys();if(CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();dockIntent=null;}whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; shiftHeld = false; clearRoll(); stopAirActions(); menu.showModal(); });
   menu.querySelector('.tw-menu__close').addEventListener('click', () => menu.close());
   menu.addEventListener('click', e => { if(e.target===menu) { const r=menu.getBoundingClientRect(); if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)menu.close(); } });
   menu.addEventListener('close', () => menuBtn.focus({preventScroll:true}));
@@ -510,7 +513,7 @@ export async function init(root) {
   const fx = makeBloom(renderer, scene, camera, { phone, archipelago:ARCHIPELAGO }), bursts = [];
 
   // Sky dome: Lantern Twilight gradient with directional warm sunset horizon halo & subtle twinkling zenith stars.
-  const oakSky={value:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color();
+  const oakSky={value:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color(), fogTarget=new THREE.Color();
   const SKY_TINTS={data:'#6398b0',ai:'#797ab7',workshop:'#bd9a77',about:'#b18b87'};
   const ATMO_FOG={data:'#718fa4',ai:'#777999',workshop:'#a1908c',about:'#b3a2a2'};
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(ARCHIPELAGO?300:90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
@@ -908,7 +911,7 @@ export async function init(root) {
       const w = FX.wisp(c), seed = Math.random() * 6.28; sc.add(w);
       return { update(p, dt, t, near) { w.position.copy(p); w.position.y += Math.sin(t * 1.6 + seed) * .03; w.material.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; w.scale.setScalar(.12 * (1 + near * .5)); } }; } : undefined,
     onWalkTo: (pos, e) => walkToExhibit(e),
-    onOpen: e => { shiftHeld = false; clearRoll(); stopAirActions(); emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
+    onOpen: e => { clearViewKeys();shiftHeld = false; clearRoll(); stopAirActions(); emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {
     if(CRESCENT)clearGuidance(true);
     coachTo(1); if (mode !== 'walk') setMode('walk');
@@ -1044,17 +1047,28 @@ export async function init(root) {
   // Keys: WASD or arrows walk; N and P (or ] and [) jump islands; M opens the map.
   let shiftHeld = false, rollRequested = false, dashRequested = false, reducedWalkRaf = 0, reducedWalkLast = 0;
   const levelFlight=createLevelFlight(); let spaceHeld=false;
+  const viewKeys=new Set();
+  const clearViewKeys=()=>viewKeys.clear();
+  const orbitActive=()=>viewKeys.size>0&&mode==='walk'&&!menu.open&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open')&&!document.hidden;
+  function advanceKeyboardOrbit(dt){if(!orbitActive())return;const turn=(viewKeys.has('q')?1:0)-(viewKeys.has('e')?1:0);if(!turn)return;camYaw=Math.atan2(Math.sin(camYaw+turn*1.65*dt),Math.cos(camYaw+turn*1.65*dt));camSwing=null;oakArrivalFraming=false;yardFocus=false;}
+  function resumeReducedInput(){if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}}
   const keys = new Set(), WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
   addEventListener('keydown', e => {
-    if (menu.open || e.target.closest('input,textarea,[contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (menu.open || e.target.closest('input,textarea,select,[contenteditable],[role=dialog]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
+    if(k==='q'||k==='e'){if(mode==='walk'&&!ex.openEx&&!dragNow&&whereList.hidden&&!card.classList.contains('open')){e.preventDefault();viewKeys.add(k);camSwing=null;resumeReducedInput();}return;}
     if(CRESCENT&&guidance?.phase==='flight'&&k==='shift'&&!e.repeat){dashRequested=true;return;}
     if (k === 'shift' && !e.repeat && mode === 'walk' && !ex.openEx && !e.target.closest('button,a,select,[role=dialog]')) {
       if (fly >= 1 && keys.size && airborne && dashT < 0 && dashAvailable) dashRequested = true;
       else if (fly >= 1 && !airborne && launchT < 0) { shiftHeld = keys.size > 0; rollRequested = shiftHeld; }
     }
     if (WALK[k] && !e.target.closest('button,a')) { if(CRESCENT){dockIntent=null;if(guidance)clearGuidance(false);}e.preventDefault(); if (mode !== 'walk') setMode('walk'); keys.add(WALK[k]); target = null; pendingEx = null; route = []; if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast = performance.now(); reducedWalkRaf = requestAnimationFrame(reducedWalkTick); } }
-    if ((k === 'e' || (k === 'enter' && !e.target.closest('button,a'))) && ex.nearest && !ex.openEx) { e.preventDefault(); ex.open(ex.nearest); } // E works even with focus on a name tag; Enter keeps its button meaning
+    // F is the single contextual keyboard interaction. Enter retains native
+    // button behavior, and held F cannot repeatedly trigger an action.
+    if (!e.repeat && (k==='f'||(k==='enter'&&!e.target.closest('button,a'))) && mode==='walk'&&!airborne&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open')) {
+      if(ex.nearest){e.preventDefault();ex.open(ex.nearest);}
+      else if(k==='f'&&CRESCENT&&dockShown&&!dockPrompt.hidden){e.preventDefault();requestFlight(dockShown.to,!!dockShown.scenic);}
+    }
     if (k === 'n' || k === ']') go((cur + 1) % isles.length);
     if (k === 'p' || k === '[') go((cur - 1 + isles.length) % isles.length);
     if (k === 'm') setMode(mode === 'walk' ? 'map' : 'walk');
@@ -1065,17 +1079,17 @@ export async function init(root) {
       if (reduce.matches && !STEPPED && !reducedWalkRaf) { reducedWalkLast=performance.now(); reducedWalkRaf=requestAnimationFrame(reducedWalkTick); }
     }
   });
-  addEventListener('keyup', e => { const k = WALK[e.key.toLowerCase()]; if (k) keys.delete(k); if (e.key === 'Shift' && !e.shiftKey) shiftHeld = false; if(e.key===' '){spaceHeld=false;if(!touchFlapHeld)levelFlight.reset();} });
-  function clearMoveKeys() { spaceHeld=false;levelFlight.reset();if(CRESCENT)clearTouchFlight();keys.clear(); shiftHeld = false; clearRoll(); stopAirActions(); }
+  addEventListener('keyup', e => { const lower=e.key.toLowerCase(); if(lower==='q'||lower==='e')viewKeys.delete(lower); const k = WALK[lower]; if (k) keys.delete(k); if (e.key === 'Shift' && !e.shiftKey) shiftHeld = false; if(e.key===' '){spaceHeld=false;if(!touchFlapHeld)levelFlight.reset();} });
+  function clearMoveKeys() { clearViewKeys();spaceHeld=false;levelFlight.reset();if(CRESCENT)clearTouchFlight();keys.clear(); shiftHeld = false; clearRoll(); stopAirActions(); }
   addEventListener('blur', clearMoveKeys);
-  document.addEventListener('focusin', e => { if (e.target.closest('input,textarea,select,[contenteditable],[role=dialog]')) clearMoveKeys(); });
+  document.addEventListener('focusin', e => { if (e.target.closest('input,textarea,select,[contenteditable],[role=dialog],dialog')) clearMoveKeys(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearMoveKeys(); });
   // Reduced motion retains intentional keyboard locomotion, without restarting the scenic animation loop.
   function reducedWalkTick(now) {
     reducedWalkRaf = 0;
-    if (!reduce.matches || (!keys.size && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+    if (!reduce.matches || (!keys.size && !viewKeys.size && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
     const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
-    walk(dt, clock.elapsedTime);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
+    advanceKeyboardOrbit(dt);walk(dt, clock.elapsedTime);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
     reducedWalkRaf = requestAnimationFrame(reducedWalkTick);
   }
   const mapBtn = wrap.querySelector('.tw-mapbtn');
@@ -1083,7 +1097,7 @@ export async function init(root) {
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
     if (m !== 'walk' && CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();}
-    if (m !== 'walk') { spaceHeld=false;levelFlight.reset();safari?.release(); shiftHeld = false; clearRoll(); stopAirActions(); }
+    if (m !== 'walk') { clearViewKeys();spaceHeld=false;levelFlight.reset();safari?.release(); shiftHeld = false; clearRoll(); stopAirActions(); }
     mode = m; if(m !== 'walk')course.hide(); wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
@@ -1271,11 +1285,11 @@ export async function init(root) {
       const inOak = insideOak(), inShed = insideShed();
       if (inOak !== wasInOak) setCutaway(inOak);
       if (inShed !== wasInShed) setShedCutaway(inShed);
-      if (inOak) { let dy = 0 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3)); }
-      if (inShed) { let dy = .5 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3.5)); }
+      if (inOak&&!orbitActive()) { let dy = 0 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3)); }
+      if (inShed&&!orbitActive()) { let dy = .5 - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, (reduce.matches ? 1 : dt * 3.5)); }
       // Cinematic 2.2s opening arrival glide on first load (skipped under reduced-motion / debug / interaction)
       if (arrivalT < 1) {
-        if (cur !== 0 || dragNow || keys.size || target) arrivalT = 1;
+        if (cur !== 0 || dragNow || keys.size || orbitActive() || target) arrivalT = 1;
         else arrivalT = Math.min(1, arrivalT + Math.min(dt, .05) / 2.2);
       }
       const arrEase = arrivalT < 1 ? Math.pow(1 - arrivalT, 3) : 0;
@@ -1312,9 +1326,9 @@ export async function init(root) {
         // Blocked: first swing round the owl to the nearest clear side (small
         // turns first), only lifting when no side is clear. Not while the
         // player is steering with the keys or dragging the view.
-        if (camBlocked && !framed && !inRoom && !keys.size && !dragNow) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(effYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
+        if (camBlocked && !framed && !inRoom && !keys.size && !dragNow && !orbitActive()) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(effYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
       }
-      if (camSwing !== null) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow) camSwing = null; }
+      if (camSwing !== null && !orbitActive()) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow || orbitActive()) camSwing = null; }
       camLift += (((camBlocked && !framed) ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
       if (!inRoom) fadeCanopies(dt);
       const P = inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
@@ -1402,14 +1416,53 @@ export async function init(root) {
   function setShedCutaway(on) { wasInShed = on; if (on) shedCutActive = true; }
   // The hollow oak's inner walls and inner statics can't be seen from another island (the trunk hides them), so they
   // leave the camera's layer while the owl is elsewhere: about 13 phone draw calls off the workshop walk (Tech Art 14:58).
-  let interiorFor = -2, interiorMode = '';
+  let interiorFor = -2, interiorLand = -2, interiorMode = '', presentation=-2, presentAge=0, presentStage=3;
   const dataIdx = ISLANDS.findIndex(d => d.id === 'data'), aiIdx = ISLANDS.findIndex(d => d.id === 'ai'), aboutIdx = ISLANDS.findIndex(d => d.id === 'about');
-  function farInterior() {
-    if (cur === interiorFor && mode === interiorMode) return;
-    interiorFor = cur; interiorMode = mode;
+  // Render detail belongs to the island the player is approaching, not only
+  // the last island they touched. The gameplay island and its routes never
+  // change here. Keep at most ONE authored near shell, with a hysteresis
+  // margin at neighbouring rims to avoid bouncing between LODs.
+  function approachPresentation(){
+    if(!CRESCENT||mode!=='walk'||!airborne||fly<1||reduce.matches)return cur;
+    let best=-1,bestScore=Infinity,heldScore=Infinity;
+    for(let i=0;i<isles.length;i++){
+      const g=isles[i],dx=owl.position.x-g.position.x,dz=owl.position.z-g.position.z;
+      const rim=Math.hypot(dx,dz)-edgeR(g.userData.def,dx,dz,.94);
+      const lift=Math.abs(owl.position.y-g.position.y);
+      // Prefer the island at flight elevation; a distant tier beneath a
+      // high-altitude pilot need not submit its small close-range geometry.
+      const score=rim+Math.max(0,lift-3)*.35;
+      if(i===presentation&&rim<8.5&&lift<13)heldScore=score;
+      if(rim<6.5&&lift<11&&score<bestScore){best=i;bestScore=score;}
+    }
+    return heldScore<Infinity&&(best<0||heldScore<bestScore+1.65)?presentation:best;
+  }
+  function detailTier(o,g){
+    let n=o.name;
+    // Exterior architecture and real paving replace the far proxy atomically.
+    // Garden foliage, furniture, tiny surface ornaments and illuminated
+    // signage are then revealed across subsequent frames, never half a roof.
+    for(let k=o;k&&k!==g;k=k.parent)if(SLICE_DETAILS.test(k.name)||/^ArchipelagoDetail/.test(k.name)){n=k.name;break;}
+    if(/^ArchipelagoDetail/.test(n)||/Glow|Halo|Signs?$|Wayfinding|Plaque|WarmLamps|Lamp$/i.test(n))return 3;
+    if(/RoseGarden|WestBeds|EastBeds|GardenAndPaving|Park$|PavingJoints|PathInlays|TrailFurniture|TrailCobbles|ResearchTrailPavers.*detail/i.test(n))return 2;
+    return 1;
+  }
+  function farInterior(dt=0) {
+    const next=approachPresentation(),switching=next!==presentation;
+    if(switching){
+      const first=presentation===-2;presentation=next;presentAge=0;
+      presentStage=first||reduce.matches||mode==='map'||!CRESCENT?3:1;
+    }else presentAge+=dt;
+    const stage=presentStage===3?3:presentAge>=.44?3:presentAge>=.19?2:1;
+    const changedStage=stage!==presentStage;presentStage=stage;
+    const renderIsle=CRESCENT?presentation:cur;
+    if(renderIsle===interiorFor&&cur===interiorLand&&mode===interiorMode&&!changedStage)return;
+    interiorFor=renderIsle;interiorLand=cur;interiorMode=mode;
+    wrap.dataset.presentationIsland=String(renderIsle);wrap.dataset.presentationStage=String(stage);
+    if(CRESCENT)isles.forEach((g,j)=>undersideDetail(g.children[0],j===(mode==='map'?cur:renderIsle)));
     const o = oakInfo();
     if (o) { // The full archipelago map needs the oak's complete silhouette, not a floating canopy.
-      const onOak = mode === 'map' || (ISLANDS[cur] && ISLANDS[cur].id === 'oak');
+      const onOak = mode === 'map' || renderIsle===oakIdx;
       // The near shell contains exterior walls. Off-island, the old layer filter
       // hid them while automatic LOD could select that shell: a floating crown.
       // Keep the full far trunk selected until the camera actually enters Oak.
@@ -1422,8 +1475,8 @@ export async function init(root) {
       o.traverse(m => { if (m.isMesh && /^(HollowOak(Wall|Static|Alcove|Arcade|Lantern|DoorLantern)|Crow(Wing|Static))/.test(m.name)) m.layers.set(onOak ? 0 : 31); }); }
     const setSub = (idx, re) => {
       const g = isles[idx]; if (!g) return;
-      const on = cur === idx || mode === 'map';
-      g.traverse(m => { if ((m.isMesh || m.isPoints || m.isSprite) && re.test(m.name)) m.layers.set(on ? 0 : 31); });
+      const on = renderIsle === idx || mode === 'map';
+      g.traverse(m => { if ((m.isMesh || m.isPoints || m.isSprite) && re.test(m.name)) {const groundedMarker=/^(LandingRing|FlightDock)/.test(m.name);m.layers.set((groundedMarker?(idx===cur||mode==='map'):on) ? 0 : 31);} });
     };
     const commonOff = /^(CliffRoots|OuterGrass|RimTufts|WornPath|WornPathStones|LandingRing|FlightDock|FocalPlinth)/;
     for (let idx = 0; idx < isles.length; idx++) setSub(idx, commonOff);
@@ -1436,16 +1489,16 @@ export async function init(root) {
     setSub(aiIdx, /^(AiAgentDrone|AiSwarmScout|AiMotes|AiFactoryScreen|AiLearningScreen|AiLighthouseScreen|AiQuackScreen|AiQuackGlow|AiCoreHalo|AiLighthouseHalo|CredBoardCert\d|PosCorner(Screen|ReaderScreen)|EsportsCorner.*Screen|CityFloorRing|CityFloorRingOuter)/);
     setSub(aboutIdx, /^(CredBoardCert\d|PosCorner(Led\d|Screen|ReaderScreen)|EsportsCorner.*Screen|ZooGate(Globe.*Halo|Spinner)|PostboxFlag|NestBox|PathStones)/);
     if(OAK_SLICE)setSub(oakIdx,/^(OakWayfindingPlaque|OakTrailStones|OakTrailFurnitureGlow|OakTrailBoardwalk|OakArchiveDetail|OakMapDetail|OakElderHedges|OakCrowGorge|OakWatchCliffs|OakOwlGarden)/);
-    if(CRESCENT&&phone&&mode==='walk')for(let j=0;j<isles.length;j++){const distant=j!==cur;isles[j].traverse(o=>{if((o.isMesh||o.isPoints)&&/^(OakTrailStones|OakTrailFurniture|OakPavingInlays|OakArchiveDetail|OakMapDetail|OakElderHedges|OakWatchCliffs|OakOwlGarden|OakCrowGorge|FlightDock)/.test(o.name))o.layers.set(distant?31:0);});}
+    if(CRESCENT&&phone&&mode==='walk')for(let j=0;j<isles.length;j++){isles[j].traverse(o=>{if((o.isMesh||o.isPoints)&&/^(OakTrailStones|OakTrailFurniture|OakPavingInlays|OakArchiveDetail|OakMapDetail|OakElderHedges|OakWatchCliffs|OakOwlGarden|OakCrowGorge|FlightDock)/.test(o.name))o.layers.set(j===(/^FlightDock/.test(o.name)?cur:renderIsle)?0:31);});}
     if(ARCHIPELAGO)for(const g of isles){
       const d=g.userData.def;if(!d._slice)continue;
-      const near=mode==='walk'&&cur===g.userData.i;
+      const near=mode==='walk'&&renderIsle===g.userData.i;
       g.traverse(o=>{
         // The authored far proxy must actually become visible, not merely
         // change camera layers. Some modules initialize it hidden.
         if(SLICE_FAR.test(o.name))o.visible=!near;
         if(!o.isMesh&&!o.isPoints&&!o.isSprite)return;
-        if(prefixed(o,SLICE_DETAILS,g)||/^ArchipelagoDetail/.test(o.name))o.layers.set(near?0:31);
+        if(prefixed(o,SLICE_DETAILS,g)||/^ArchipelagoDetail/.test(o.name))o.layers.set(near&&detailTier(o,g)<=stage?0:31);
         else if(prefixed(o,SLICE_FAR,g))o.layers.set(near?31:0);
       });
     }
@@ -1591,7 +1644,7 @@ export async function init(root) {
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
   // Show the card for whichever island the owl is standing on.
-  const detail = i => isles.forEach((g, j) => undersideDetail(g.children[0], j === i)); // Env r5: full underside rock only on the owl's island
+  const detail = i => {if(!CRESCENT)isles.forEach((g, j) => undersideDetail(g.children[0], j === i));}; // Env r5: full underside rock only on the owl's island
   function setIsland(i) { if (i >= 0 && i !== cur) { cur = i; renderCard(i); aimFor(i); detail(i); audio.setIsland(ISLANDS[i].id); } }
 
   // ── Walking: island tops and bridge decks are the ground; props block ──
@@ -1768,21 +1821,28 @@ export async function init(root) {
 
   const flightGates=[],scenicGates=[],guideMat=new THREE.MeshBasicMaterial({color:'#e5c98b',toneMapped:false}),guideGeo=new THREE.TorusGeometry(.68,.022,5,32);
   const guideRings=new THREE.InstancedMesh(guideGeo,guideMat.clone(),5);guideRings.name='CrescentFlightGuide';guideRings.visible=false;guideRings.frustumCulled=false;guideRings.raycast=()=>{};if(CRESCENT)scene.add(guideRings);
-  // Small invitation rings are actual route landmarks rather than a
-  // duplicate Flyover. Four maximum on foot; three ahead in ordinary flight.
-  // One shared instanced batch, no lighting, collider, or map overlay.
-  const inviteRings=new THREE.InstancedMesh(new THREE.TorusGeometry(.84,.044,5,32),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),10);inviteRings.name='CrescentRouteInvitations';inviteRings.visible=false;inviteRings.frustumCulled=false;inviteRings.raycast=()=>{};if(CRESCENT)scene.add(inviteRings);
-  const invitePoint=new THREE.Vector3(),inviteAhead=new THREE.Vector3(),inviteAxis=new THREE.Vector3(0,0,1),inviteScale=new THREE.Vector3(1,1,1);
-  const inviteColor=new THREE.Color(),inviteGold=new THREE.Color('#d9b37a'),inviteScenic=new THREE.Color('#a0d8c8'),inviteFlash=new THREE.Color('#fff2c3'),inviteFrom=new THREE.Vector3(),inviteStates=new Map();
-  let inviteLast=-Infinity,inviteActive=[],invitePasses=0;
-  function passRouteGate(t){
-    if(!CRESCENT||!airborne||guidance||fly<1||mode!=='walk'||pendingEx||target||menu.open||ex.openEx||inviteFrom.distanceToSquared(owl.position)>=4)return;
-    for(const g of inviteActive){
-      if(g.cool>0){if(t>=g.cool&&owl.position.distanceToSquared(g.center)>1.8)g.cool=0;else continue;}
-      if(crossedGate(inviteFrom,owl.position,g.center,g.normal,.68)&&rechargeAirDash()){
-        g.cool=t+.55;g.flash=t+.30;invitePasses++;inviteLast=-Infinity;emit('route-gate-pass',{gate:g.key,passes:invitePasses});break;
-      }
+  // A canonical physical catalog follows the player's spatial location,
+  // not the stale last-landed island. Both directions use the same apertures.
+  const inviteDockCache=new Map();
+  function invitationDock(f){
+    const key=f.from+':'+f.local.join(','),isle=isles[f.from];let cached=inviteDockCache.get(key);
+    if(!cached){const p=gateWorld(f);cached={p,offset:p.y-isle.position.y};inviteDockCache.set(key,cached);}
+    cached.p.y=isle.position.y+cached.offset;return cached.p;
+  }
+  const routeInvites=createRouteInvitations(scene,CRESCENT,()=>{
+    const routes=[];
+    for(const pair of CRESCENT_LINKS)for(const [gates,kind] of [[flightGates,'direct'],[scenicGates,'scenic']]){
+      const from=ISLANDS.findIndex(d=>d.id===pair[0]),to=ISLANDS.findIndex(d=>d.id===pair[1]);
+      const f=gates.find(g=>g.from===from&&g.to===to),dest=gates.find(g=>g.from===to&&g.to===from);
+      if(f&&dest)routes.push({f,dest,from,to,fromId:pair[0],toId:pair[1],kind});
     }
+    return routes;
+  },invitationDock);
+  const inviteRings=routeInvites.rings,inviteFrom=new THREE.Vector3();
+  function passRouteGate(t){
+    if(!CRESCENT||!airborne||guidance||fly<1||mode!=='walk'||pendingEx||target||menu.open||ex.openEx)return;
+    const pass=routeInvites.pass(inviteFrom,owl.position,t,rechargeAirDash);
+    if(pass)emit('route-gate-pass',pass);
   }
   let guidance=null,dockIntent=null,touchFlapHeld=false;
   const touchDirection=new THREE.Vector2();
@@ -1791,7 +1851,7 @@ export async function init(root) {
   if(CRESCENT){wrap.append(flightHud);flightHud.querySelector('[data-flight-cancel]').onclick=()=>clearGuidance(true);flightHud.querySelector('[data-flight-dash]').onclick=()=>{if(guidance?.phase==='flight'&&!guidance.dashed){guidance.dashed=true;guidance.burst=.32;refreshFlightHud();}};}
 
   const dockPrompt=document.createElement('div');dockPrompt.className='tw-dock-prompt';dockPrompt.hidden=true;
-  dockPrompt.innerHTML='<div><small>FLIGHT DOCK</small><strong></strong></div><div class="tw-dock-actions"><button type="button" data-dock-guided>Follow rings ↗</button><button type="button" data-dock-free>Free flight</button></div>';
+  dockPrompt.innerHTML='<div><small>FLIGHT DOCK</small><strong></strong></div><div class="tw-dock-actions"><button type="button" data-dock-guided>Follow rings ↗ <kbd class="tw-dock-key" aria-hidden="true">F</kbd></button><button type="button" data-dock-free>Free flight</button></div>';
   const freeFlightHud=document.createElement('div');freeFlightHud.className='tw-freeflight';freeFlightHud.hidden=true;
   freeFlightHud.innerHTML='<div class="tw-flight-stick" role="group" aria-label="Flight steering"><button type="button" class="tw-flight-pad" aria-label="Drag to steer"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="M36 6l-5 7h10zm0 60 5-7H31zM6 36l7 5V31zm60 0-7-5v10z"/></svg><span></span></button><small>STEER</small></div><div class="tw-flight-actions"><button type="button" data-touch-flap aria-label="Hold to climb with centered stick, maintain altitude while steering; release to glide">Flap ↑</button><button type="button" data-touch-dash aria-label="Air dash">Dash</button><button type="button" data-touch-return>Return</button></div>';
   let dockShown=null,stickPointer=null,flapPointer=null;
@@ -1803,7 +1863,7 @@ export async function init(root) {
     clearGuidance(false);target=null;route=[];pendingEx=null;dockIntent=null;keys.clear();clearTouchFlight();closeGuide();whereOpen(false);
     if(gate){const dest=(gate.scenic?scenicGates:flightGates).find(f=>f.from===gate.to&&f.to===gate.from),q=dest?flightRoutePoint(gateWorld(gate),gateWorld(dest),gate.scenic?.20:.24,gate.scenic?'scenic':'direct',ISLANDS[gate.from].id,ISLANDS[gate.to].id):isles[gate.to].position,dx=q.x-owl.position.x,dz=q.z-owl.position.z;camYaw=Math.atan2(-dx,-dz);camSwing=null;}
     flap();if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}
-    updateFlightControls();toastSay(phone?'Hold Flap with centered stick to climb; steer while holding to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Release to glide.');
+    updateFlightControls();toastSay(phone?'Hold Flap with centered stick to climb; steer while holding to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
   }
   function updateFlightControls(){
     if(!CRESCENT)return;
@@ -1838,37 +1898,8 @@ export async function init(root) {
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
   function updateRouteInvitations(t,force=false){
     if(!CRESCENT)return;
-    const visible=mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx;
-    if(!visible){inviteRings.visible=false;inviteActive=[];return;}
-    if(!force&&inviteRings.visible&&t-inviteLast<.12&&!inviteActive.some(g=>g.flash>t))return;
-    inviteLast=t;let count=0;const active=[];
-    const routes=[];
-    for(const [gates,kind] of [[flightGates,'direct'],[scenicGates,'scenic']])for(const f of gates){if(f.from!==cur)continue;const dest=gates.find(g=>g.from===f.to&&g.to===f.from);if(!dest)continue;
-      const a=gateWorld(f),b=gateWorld(dest),from=ISLANDS[f.from].id,to=ISLANDS[f.to].id,us=routeFractions(kind,from,to,a,b);routes.push({f,a,b,from,to,kind,us});}
-    const sample=(r,u,out)=>{const p=flightRoutePoint(r.a,r.b,u,r.kind,r.from,r.to);return out.set(p.x,p.y,p.z);};
-    const put=(r,u)=>{if(count>=10)return;
-      const key=r.f.from+'-'+r.f.to+'-'+(r.kind==='scenic'?'scenic-'+r.us.indexOf(u):u);
-      sample(r,u,invitePoint);sample(r,Math.min(1,u+.018),inviteAhead);inviteAhead.sub(invitePoint).normalize();
-      let g=inviteStates.get(key);if(!g){g={key,center:new THREE.Vector3(),normal:new THREE.Vector3(),cool:0,flash:0};inviteStates.set(key,g);}
-      g.center.copy(invitePoint);g.normal.copy(inviteAhead);active.push(g);
-      guideQ.setFromUnitVectors(inviteAxis,inviteAhead);guideM.compose(invitePoint,guideQ,inviteScale);inviteRings.setMatrixAt(count,guideM);
-      inviteColor.copy(r.kind==='scenic'?inviteScenic:inviteGold).lerp(inviteFlash,Math.max(0,Math.min(1,(g.flash-t)/.30))*.78);inviteRings.setColorAt(count++,inviteColor);
-    };
-    if(!airborne){
-      // Two invitations per outgoing family; the longer route is revealed in
-      // flight, keeping the ordinary ground scene quiet.
-      for(const r of routes)for(const u of r.us.slice(0,2))put(r,u);
-    }else{
-      // Match against the actual curved paths, not a straight chord. The
-      // visitor can peel off to a scenic flight without changing controls.
-      let pick=null,best=Infinity;
-      for(const r of routes){let d=Infinity,along=0;for(let i=0;i<=32;i++){const u=i/32,p=flightRoutePoint(r.a,r.b,u,r.kind,r.from,r.to),dd=Math.hypot(owl.position.x-p.x,owl.position.z-p.z);if(dd<d){d=dd;along=u;}}if(d<best){best=d;pick={...r,u:along};}}
-      if(pick&&best<5.0){for(const u of pick.us){const key=pick.f.from+'-'+pick.f.to+'-'+(pick.kind==='scenic'?'scenic-'+pick.us.indexOf(u):u),g=inviteStates.get(key);if((u>pick.u-.07||g?.flash>t)&&count<(pick.kind==='scenic'?5:3))put(pick,u);}
-        // Near launch, show just the first branch invitation too; the actual
-        // turning decision belongs to the pilot, not an automatic steering AI.
-        if(pick.u<.16){const branch=routes.find(r=>r.f.to===pick.f.to&&r.kind!==pick.kind);if(branch)put(branch,branch.us[0]);}}
-    }
-    inviteActive=active;inviteRings.visible=count>0;inviteRings.count=count;inviteRings.instanceMatrix.needsUpdate=true;if(inviteRings.instanceColor)inviteRings.instanceColor.needsUpdate=true;
+    routeInvites.update({visible:mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx,
+      airborne,cur,player:owl.position,cameraPos:camera.position,heading:moveDir.lengthSq()>.001?Math.atan2(moveDir.x,moveDir.z):owl.rotation.y,time:t,force,reduced:reduce.matches});
   }
   function refreshFlightHud(){flightHud.style.display=guidance?'flex':'none';flightHud.hidden=!guidance;if(!guidance)return;flightHud.querySelector('span').textContent=(guidance.phase==='approach'?'Walking to • ':guidance.scenic?'Scenic flight • ':'Flying to • ')+ISLANDS[guidance.to].label;flightHud.querySelector('[data-flight-dash]').hidden=guidance.phase!=='flight'||guidance.dashed;}
   function clearGuidance(returnHome){if(!guidance)return;dockIntent=null;const old=guidance;guidance=null;guideRings.visible=false;route=[];target=null;refreshFlightHud();if(returnHome&&old.phase==='flight'){airborne=false;vy=0;cur=-1;go(old.from);}}
@@ -1896,7 +1927,7 @@ export async function init(root) {
     const sample=t=>{let k=0;while(k<time.length-2&&time[k+1]<t)k++;const f=Math.min(1,Math.max(0,(t-time[k])/Math.max(.00001,time[k+1]-time[k]))),a=pts[k],b=pts[k+1],u=(k+f)/(pts.length-1);return new THREE.Vector3(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f+(1-u)*(isles[g.from].position.y-g.startBob)+u*(isles[g.to].position.y-g.endBob),a.z+(b.z-a.z)*f);};
     const level=g.t>time[20]&&g.t<time[99]-.5,boost=level&&g.burst>0?1.65:1;if(level)g.burst=Math.max(0,g.burst-dt);dashPose=boost>1?Math.sin(Math.PI*g.burst/.32):0;
     const prev=owl.position.clone();g.t=Math.min(duration,g.t+dt*boost);owl.position.copy(sample(g.t));vy=(owl.position.y-prev.y)/dt;flapT=vy>.2?.2:0;airH=1;
-    const dx=owl.position.x-prev.x,dz=owl.position.z-prev.z;if(Math.hypot(dx,dz)>.0001){const h=Math.atan2(dx,dz),a=Math.atan2(Math.sin(h-owl.rotation.y),Math.cos(h-owl.rotation.y));owl.rotation.y+=a*Math.min(1,dt*8);const cy=Math.atan2(-dx,-dz)-camYaw;camYaw+=Math.atan2(Math.sin(cy),Math.cos(cy))*Math.min(1,dt*2);}
+    const dx=owl.position.x-prev.x,dz=owl.position.z-prev.z;if(Math.hypot(dx,dz)>.0001){const h=Math.atan2(dx,dz),a=Math.atan2(Math.sin(h-owl.rotation.y),Math.cos(h-owl.rotation.y));owl.rotation.y+=a*Math.min(1,dt*8);const cy=Math.atan2(-dx,-dz)-camYaw;if(!orbitActive())camYaw+=Math.atan2(Math.sin(cy),Math.cos(cy))*Math.min(1,dt*2);}
     guideRings.visible=!reduce.matches;guideRings.material.color.set(g.scenic?'#a0d8c8':'#e5c98b');let count=0;
     const from=ISLANDS[g.from].id,to=ISLANDS[g.to].id,custom=g.scenic||([from,to].includes('about')&&[from,to].includes('data'));
     const drawGate=tt=>{const p=sample(tt),v=sample(Math.min(tt+.12,duration)).sub(p).normalize();guideQ.setFromUnitVectors(guideV.set(0,0,1),v);guideM.compose(p,guideQ,guideS);guideRings.setMatrixAt(count++,guideM);};
@@ -1917,7 +1948,7 @@ export async function init(root) {
       if(extraDock){const sr=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),new THREE.MeshBasicMaterial({color:'#a0d8c8',toneMapped:false}));sr.name='FlightDockScenic';sr.rotation.x=Math.PI/2;sr.position.set(side[0],.052,side[1]);sr.userData.flightGateTo=to;sr.userData.flightScenic=true;sr.userData.noCollide=true;isles[from].add(sr);}
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
     }
-    const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Gold rings mark direct routes; mint rings mark longer scenic routes. Both recharge Dash in free flight. Use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space: hold alone to climb, hold while steering to stay level · Shift to roll or dash · M for map. Scenic Flyover is separate and being recharted.';}
+    const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Gold rings mark direct routes; mint rings mark longer scenic routes. Both recharge Dash in free flight. Use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space: hold alone to climb, hold while steering to stay level · Shift to roll or dash · Q/E look · F interact · M for map. Scenic Flyover is separate and being recharted.';}
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&guidance)clearGuidance(true);});
   }
 
@@ -1985,7 +2016,7 @@ export async function init(root) {
   let dashT = -1, dashPose = 0, dashAvailable = true, ringBumpT=0;
   function clearDash() { dashRequested = false; dashT = -1; dashPose = 0; }
   function stopAirActions() { clearDash(); ringBumpT=0; }
-  function resetAirSession() { levelFlight.reset();stopAirActions(); dashAvailable=true;if(CRESCENT){inviteStates.clear();inviteActive=[];inviteLast=-Infinity;} }
+  function resetAirSession() { levelFlight.reset();stopAirActions(); dashAvailable=true;if(CRESCENT)routeInvites.reset(); }
   // The flight course calls this only after its own swept-aperture pass test.
   // Merely approaching a ring, route flight, hovering in map, or walking does not qualify.
   function rechargeAirDash() {
@@ -2051,10 +2082,10 @@ export async function init(root) {
         owlBank += (wantBank - owlBank) * Math.min(1, dt * 8);
         owlSlope += (THREE.MathUtils.clamp(-vy * .06, -.18, .18) - owlSlope) * Math.min(1, dt * 6);
         owl.rotation.set(owlSlope, owl.rotation.y + dy * Math.min(1, dt * 8), owlBank);
-        let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * .9); }
+        let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); if(!orbitActive())camYaw += cy * Math.min(1, dt * .9); }
       else { owlBank += (0 - owlBank) * Math.min(1, dt * 6); owlSlope += (0 - owlSlope) * Math.min(1, dt * 6); owl.rotation.set(owlSlope, owl.rotation.y, owlBank); }
       ringBumpT=Math.max(0,ringBumpT-dt);
-      const deck=cur===safariIndex&&!guidance&&!pendingEx&&!target&&vy<=0?safari?.landing(oldAirX,oldAirY,oldAirZ,owl.position.x,owl.position.y,owl.position.z):null;
+      const deck=!guidance&&!pendingEx&&!target&&vy<=0?safari?.landing(oldAirX,oldAirY,oldAirZ,owl.position.x,owl.position.y,owl.position.z):null;
       const onDeck=!!deck;
       const gr=onDeck?deck:ground(owl.position.x, owl.position.z);
       airH = gr && !gr.blocked ? owl.position.y - gr.y : 9;
@@ -2116,7 +2147,7 @@ export async function init(root) {
       const wantBank = THREE.MathUtils.clamp(-dy * .22, -.14, .14);
       owlBank += (wantBank - owlBank) * Math.min(1, dt * 10);
       owl.rotation.set((rolling || rollRecover) ? 0 : owlSlope, owl.rotation.y + dy * Math.min(1, dt * 12), (rolling || rollRecover) ? 0 : owlBank);
-      if (target || keys.has('f')) { let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * (target ? 1.2 : .6)); }
+      if (target || keys.has('f')) { let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); if(!orbitActive())camYaw += cy * Math.min(1, dt * (target ? 1.2 : .6)); }
     } else {
       walkV = 0; rollBlocked = false;
       owlBank += (0 - owlBank) * Math.min(1, dt * 10);
@@ -2202,7 +2233,7 @@ export async function init(root) {
   // landed beside their ring (Evaluator r2, phone). Keep it pinned.
   wrap.addEventListener('scroll', () => { if (wrap.scrollLeft || wrap.scrollTop) { wrap.scrollLeft = 0; wrap.scrollTop = 0; } });
   canvas.addEventListener('pointerdown', () => { if (card.classList.contains('open')) closeGuide(); });
-  canvas.addEventListener('pointerdown', e => { dragNow = true; down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { clearViewKeys();dragNow = true; down = { x: e.clientX, y: e.clientY, yaw: yawOff, pitch, cy: camYaw, cp: camPitch, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (down) {
       const dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.hypot(dx, dy));
@@ -2366,12 +2397,14 @@ export async function init(root) {
     { const m = mode === 'map'; scene.fog.near = m ? (ARCHIPELAGO?dist+65:Math.max(26, dist-8)) : 26; scene.fog.far = m ? (ARCHIPELAGO?dist+120:Math.max(70,dist+40)) : 70; } // map sits further out: keep its islands out of the fog
     placeCamera(dt || 1);
     if(robotYard){const active=mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne;if(active)camera.updateMatrixWorld();robotYard.sync(active,owl.position,camera,!ex.openEx&&!card.classList.contains('open')&&whereList.hidden&&!menu.open);if(reduce.matches)robotYard.tick(0,active,true);}
-    const oakGrade=OAK_SLICE&&mode==='walk'&&cur===oakIdx?1:0;
+    const visibleIsle=CRESCENT&&presentation>=0?presentation:cur;
+    const oakGrade=OAK_SLICE&&mode==='walk'&&visibleIsle===oakIdx?1:0;
     oakSky.value+=(oakGrade-oakSky.value)*((reduce.matches||/[?&]stepped\b/.test(location.search))?1:1-Math.pow(.009,dt||1));
     if(ARCHIPELAGO){
-      const id=mode==='walk'&&cur>=0?ISLANDS[cur].id:'map',k=(reduce.matches||/[?&]stepped\b/.test(location.search))?1:1-Math.pow(.009,dt||1);
+      const id=mode==='walk'&&visibleIsle>=0?ISLANDS[visibleIsle].id:'map',k=(reduce.matches||/[?&]stepped\b/.test(location.search))?1:1-Math.pow(.009,dt||1);
       tintTarget.set(SKY_TINTS[id]||'#556c8c');archTint.value.lerp(tintTarget,k);
-      scene.fog.color.set(ATMO_FOG[id]||'#657691').lerp(OAK_FOG,oakSky.value);
+      fogTarget.set(ATMO_FOG[id]||'#657691').lerp(OAK_FOG,oakSky.value);
+      if(CRESCENT)scene.fog.color.lerp(fogTarget,k);else scene.fog.color.copy(fogTarget);
       if(mode==='walk'){scene.fog.near=20-4*oakSky.value;scene.fog.far=48-10*oakSky.value;}
       // Active content islands and bridges are the map's hero. Keep clouds low
       // and behind the walk; nothing should occlude the selected route.
@@ -2440,7 +2473,7 @@ export async function init(root) {
     });
     if(robotYard)robotYard.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne,reduce.matches);
     tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
-    farInterior();
+    farInterior(dt);
     turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {
@@ -2534,7 +2567,7 @@ export async function init(root) {
       if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'ai') {wakeSignalLoom(t,reduce.matches);if(!keys.size&&!dragNow)camSwing = ARCHIPELAGO?(ISLANDS[cur]._slice?.arrivalYaw??sliceYaw.ai):-Math.PI*.52;}
       if (fly >= 1 && pendingEx) assignProjectRoute(pendingEx);
     } else if (mode === 'walk') {
-      walk(dt, t);
+      advanceKeyboardOrbit(dt);walk(dt, t);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45, rollPose: rollPose, dash: dashPose, carrierDelta:safariCarry };
       if (!down && performance.now() - lastDrag > 1500) {const scenic=ARCHIPELAGO&&OAK_SLICE&&airborne&&!reduce.matches&&owl.position.y>5;camPitch += ((CRESCENT&&guidance?.phase==='flight'?.29:scenic?.72:.5) - camPitch) * Math.min(1, dt * 1.5);}
     } else {
@@ -2663,7 +2696,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,get owlWalking(){return anim.walking;},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return invitePasses;},get inviteGateState(){return inviteActive.map(g=>({key:g.key,center:g.center.toArray(),normal:g.normal.toArray(),flash:g.flash,cool:g.cool}));},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { safari,get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
