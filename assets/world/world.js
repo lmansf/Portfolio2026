@@ -1347,8 +1347,19 @@ export async function init(root) {
       // Optional Atlas inspection follows the same user-led camera contract
       // as the workyard: only explicit interaction enables it; movement,
       // orbit, project or flight immediately restores the normal camera.
-      let atlasCenter=null,atlasClose=false;
+      let atlasCenter=null,atlasClose=false,atlasWide=false,atlasAimX=0,atlasShot=null;
       if(atlasFocus&&atlasBench){if(ISLANDS[cur]?.id!=='workshop'||airborne||fly<1||dragNow||keys.size||viewKeys.size||pendingEx||ex.openEx)atlasFocus=false;else{atlasCenter=atlasBench.group.getWorldPosition(new THREE.Vector3());const ad=Math.hypot(owl.position.x-atlasCenter.x,owl.position.z-atlasCenter.z);if(!target&&!route.length&&ad>1.7)atlasFocus=false;atlasClose=atlasFocus&&!target&&!route.length&&ad<1.7;}}
+      // Voluntary Atlas lens: the ground resident and falling cup live at
+      // the open right corner. Ease toward the belt after the jump, and
+      // briefly toward the far side on departure; manual movement/orbit
+      // above always releases this framing.
+      if(atlasClose){const s=atlasBench.state,early=!s.running&&s.phase==='quiet'||s.elapsed<8.1||s.phase==='groom'||s.phase==='replace',far=s.phase==='seat'||s.phase==='hop'||s.phase==='returning'&&s.animalX<0;atlasWide=early||far;
+        // Fixed scene-local tableau avoids the neighboring foreground gable
+        // that an owl-relative orbit can cross. Only voluntary inspection uses
+        // it; manual camera/walk releases through the existing gate above.
+        const cameraLocal=early?[1.45,1.77,3.55]:far?[-.73,1.72,3.45]:[.12,1.58,2.75],aimLocal=early?[.35,.39,-.03]:far?[-.20,.39,-.03]:[0,.53,0];
+        const g=atlasBench.group;atlasShot={goal:g.localToWorld(new THREE.Vector3(...cameraLocal)),aim:g.localToWorld(new THREE.Vector3(...aimLocal))};
+        const a=Math.atan2(atlasShot.goal.x-atlasCenter.x,atlasShot.goal.z-atlasCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*2.8);camSwing=null;}
       // A deliberate Watch action frames the miniature from its open side.
       // Any steering/orbit/drag, panel, flight or departure ends inspection.
       let ticketCenter=null,ticketClose=false;
@@ -1359,8 +1370,8 @@ export async function init(root) {
       let quackCenter=null,quackClose=false;
       if(quackFocus&&quackSluice){if(!aiView||airborne||fly<1||dragNow||keys.size||orbitActive()||pendingEx||ex.openEx)quackFocus=false;else{quackCenter=quackSluice.group.getWorldPosition(new THREE.Vector3());const qd=Math.hypot(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);if(!target&&!route.length&&qd>2)quackFocus=false;quackClose=quackFocus&&!target&&!route.length&&qd<2;}}
       if(quackClose){const a=Math.atan2(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
-      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?.47:.55):quackClose?.65:ticketClose?.70:1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = parkClose?.56:yardClose?.56:atlasClose?.62:quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
+      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?.70:1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      const eyeY = parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1370,20 +1381,21 @@ export async function init(root) {
         // Blocked: first swing round the owl to the nearest clear side (small
         // turns first), only lifting when no side is clear. Not while the
         // player is steering with the keys or dragging the view.
-        if (camBlocked && !framed && !parkClose && !quackClose && !ticketClose && !inRoom && !keys.size && !dragNow && !orbitActive()) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(effYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
+        if (camBlocked && !framed && !parkClose && !quackClose && !atlasClose && !ticketClose && !inRoom && !keys.size && !dragNow && !orbitActive()) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(effYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
       }
       if (camSwing !== null && !orbitActive()) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow || orbitActive()) camSwing = null; }
       camLift += (((camBlocked && !framed) ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
       if (!inRoom) fadeCanopies(dt);
       const P = parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
-      if (!inRoom) camClip(camGoal, d, dt);
+      if(atlasShot)camGoal.copy(atlasShot.goal);
+      if (!inRoom && !atlasShot) camClip(camGoal, d, dt);
       const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.x+=(atlasCenter.x-owl.position.x)*.60;camAt.z+=(atlasCenter.z-owl.position.z)*.60;}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.x+=(atlasCenter.x-owl.position.x)*.60;at.z+=(atlasCenter.z-owl.position.z)*.60;}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
-      keepCamOut();
+      if(!atlasShot)keepCamOut();
       camera.position.copy(camPos); course.cullGround(camPos,owl.position);
       if(course.active && !dragNow && performance.now()-lastDrag>1500) { course.bias(v.copy(camAt),owl.position);camera.lookAt(v); }
       else camera.lookAt(camAt);
