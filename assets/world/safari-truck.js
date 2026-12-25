@@ -5,7 +5,14 @@
 import * as THREE from './vendor/three.module.min.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 const TWO=Math.PI*2, BODY_CLEAR=.76, DECK_Y=.36;
-const BED={minX:-.245,maxX:.245,minZ:-.51,maxZ:.03};
+// One continuous physical floor under BOTH the passenger bed and open cab.
+const DECK={minX:-.295,maxX:.295,minZ:-.56,maxZ:.19};
+const HOOD={minX:-.268,maxX:.268,minZ:.19,maxZ:.58,y:.537};
+export function safariPlatformAt(x,z){
+  if(x>=DECK.minX&&x<=DECK.maxX&&z>=DECK.minZ&&z<=DECK.maxZ)return {y:DECK_Y,zone:z>.025?'cabin':'bed'};
+  if(x>=HOOD.minX&&x<=HOOD.maxX&&z>=HOOD.minZ&&z<=HOOD.maxZ)return {y:HOOD.y,zone:'hood'};
+  return null;
+}
 export const SAFARI_CAMPFIRE=[.85,4.18,1.20];
 const WHEEL_R=.143;
 const color=new THREE.Color();
@@ -31,13 +38,15 @@ function makeModel(){
   const sage='#648778', dark='#374b45', brass='#b89365', cream='#e2cb98', tan='#b2895e', rubber='#293139', metal='#4a5452', rust='#9f604d';
   const geo=buildGeometry((b,c)=>{
     // Robust ladder rails and flat-recessed passenger deck, never a solid slab through the seats.
-    b(.54,.085,1.13,0,.22,-.005,dark);b(.53,.07,.62,0,DECK_Y-.035,-.245,tan);
+    b(.54,.085,1.13,0,.22,-.005,dark);
+    // Visible, continuous cabin-to-bed floor (not the former missing cab strip).
+    b(.60,.07,.75,0,DECK_Y-.035,-.185,tan);
     // floor slats and cabin threshold
-    for(let i=0;i<5;i++)b(.47,.014,.086,0,DECK_Y-.004,-.48+i*.102, i%2? '#a98258':tan);
-    b(.52,.06,.08,0,.355,.065,sage);
+    for(let i=0;i<7;i++)b(.57,.012,.092,0,DECK_Y-.006,-.50+i*.101,i%2?'#a98258':tan);
+    b(.56,.013,.032,0,DECK_Y-.006,.035,sage);
     // bonnet, inset radiator, slatted grill and angled warm trim
-    b(.55,.20,.44,0,.405,.363,sage);
-    b(.525,.035,.39,0,.52,.35,'#91a18a',-.04);
+    b(.55,.20,.40,0,.405,.39,sage);
+    b(.537,.035,.39,0,.52,.385,'#91a18a');
     b(.45,.145,.025,0,.405,.598,dark);
     for(let i=0;i<5;i++)b(.045,.107,.018,-.145+i*.073,.407,.614,brass);
     b(.56,.047,.08,0,.275,.625,metal);b(.6,.036,.055,0,.271,-.63,metal);
@@ -49,22 +58,25 @@ function makeModel(){
       c(.057,.057,.035,10,s*.22,.49,.602,cream,Math.PI/2);
       c(.033,.033,.016,8,s*.22,.49,.625,'#ffdf9d',Math.PI/2);
       // Recessed side benches. Wood grain seams in geometry, not a texture.
-      b(.071,.095,.48,s*.244,.405,-.25,sage);
-      b(.115,.036,.46,s*.20,.452,-.26,tan);
-      b(.035,.085,.46,s*.266,.51,-.26,dark);
-      b(.032,.028,.52,s*.274,.59,-.25,brass);
-      for(const z of [-.49,-.22,.00])b(.031,.12,.031,s*.274,.53,z,brass);
+      b(.048,.095,.48,s*.285,.405,-.25,sage);
+      // Keep the rear wooden bench trim, but leave the usable floor open.
+      b(.060,.025,.46,s*.276,.373,-.26,tan);
+      b(.035,.085,.46,s*.305,.51,-.26,dark);
+      b(.032,.028,.52,s*.309,.59,-.25,brass);
+      for(const z of [-.49,-.22,.00])b(.031,.12,.031,s*.309,.53,z,brass);
       // Tail marker and tiny painted fender accents.
       b(.07,.045,.025,s*.22,.43,-.584,rust);
       b(.092,.023,.22,s*.32,.348,.37,'#9fa88d');
     }
     // Open cab: tiny old-fashioned driver seat and open, thin windscreen frame.
-    b(.24,.06,.15,0,.40,.105,tan);b(.24,.18,.035,0,.48,.045,dark);
-    b(.46,.045,.04,0,.56,.171,dark);
-    for(const s of [-1,1])b(.028,.23,.030,s*.225,.655,.20,brass,.10);
-    b(.48,.029,.031,0,.76,.185,brass);
-    c(.071,.071,.019,10,-.10,.57,.119,metal,1.05);
-    c(.035,.035,.021,8,-.10,.57,.108,dark,1.05);
+    // Side-mounted low cushion; the central steering-wheel footwell is clear.
+    b(.11,.034,.12,-.237,.377,.082,tan);
+    b(.026,.10,.13,-.287,.42,.082,dark);
+    b(.46,.045,.04,0,.56,.218,dark);
+    for(const s of [-1,1])b(.028,.23,.030,s*.225,.655,.22,brass,.10);
+    b(.48,.029,.031,0,.76,.205,brass);
+    c(.071,.071,.019,10,-.14,.57,.212,metal,1.05);
+    c(.035,.035,.021,8,-.14,.57,.201,dark,1.05);
     // Low tailgate and spare mounted on rear; accessible over the open sides.
     b(.48,.078,.05,0,.402,-.55,sage);b(.43,.026,.06,0,.45,-.55,brass);
     c(.104,.104,.055,12,.047,.42,-.626,rubber,Math.PI/2);
@@ -132,7 +144,7 @@ export function planSafariLoop(radius,shape,obstacles){
 export function createSafariTruck({island,index,radius,shape,colliders,exhibits,docks,groundHeight,reduce}){
   const obstacles=[...colliders,...exhibits.map(p=>[p[0],p[1],.48]),...docks.map(p=>[p[0],p[1],.65]),SAFARI_CAMPFIRE];
   const route=planSafariLoop(radius,shape,obstacles);
-  const off={root:null,riding:false,boarding:false,tick(){},release(){},land(){},leave(){},cancelBoard(){},surface(){return null},blocks(){return false},owns(){return false},requestBoard(){return false},bedWorld(){return new THREE.Vector3()},get state(){return {enabled:false,obstacles}}};
+  const off={root:null,riding:false,boarding:false,tick(){},release(){},land(){},leave(){},cancelBoard(){},surface(){return null},landing(){return null},blocks(){return false},owns(){return false},requestBoard(){return false},bedWorld(){return new THREE.Vector3()},boardWorld(){return new THREE.Vector3()},get state(){return {enabled:false,obstacles}}};
   if(!route)return off;
   // Quiet narrow gravel lane integrates the new open perimeter with the planted
   // centre; subtly worn wheel bands, not a painted race-track or UI line.
@@ -154,6 +166,7 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),axis=new THREE.Vector3(1,0,0),one=new THREE.Vector3(1,1,1),wheelP=new THREE.Vector3();
   const wheelLoc=[[-.33,.155,.36],[.33,.155,.36],[-.33,.155,-.39],[.33,.155,-.39]];
   let speed=0,distance=0,spin=0,riding=false,boarding=false,boardT=0,enabled=true;
+  const boardGoal=new THREE.Vector3(0,DECK_Y,-.24);
   function sample(d,out){d=((d%length)+length)%length;let lo=0,hi=pts.length;while(lo+1<hi){const k=(lo+hi)>>1;if(S[k]<=d)lo=k;else hi=k;}
     const f=(d-S[lo])/Math.max(.00001,S[lo+1]-S[lo]);return out.lerpVectors(pts[lo],pts[(lo+1)%pts.length],f);}
   // Begin on a clear part of the outer promenade near ZooTampa, not in its ring.
@@ -169,9 +182,22 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   }
   place();
   function getLocal(x,z,out=local){return g.worldToLocal(out.set(x,island.position.y+DECK_Y,z));}
-  function contains(x,z){const p=getLocal(x,z);return p.x>BED.minX&&p.x<BED.maxX&&p.z>BED.minZ&&p.z<BED.maxZ;}
+  function contains(x,z){const p=getLocal(x,z);return !!safariPlatformAt(p.x,p.z);}
   function bodyDist(x,z){const p=getLocal(x,z);return Math.max(Math.abs(p.x)-.37,Math.abs(p.z)-.66);}
-  function surface(x,z){return contains(x,z)?{y:island.position.y+g.position.y+DECK_Y,isle:index}:null;}
+  function surface(x,z){const p=getLocal(x,z),h=safariPlatformAt(p.x,p.z);return h?{y:island.position.y+g.position.y+h.y,isle:index,zone:h.zone}:null;}
+  // A genuine downward crossing of visible support, including sweeping across
+  // its edge between frames. Resolve the actual impact point, never teleport
+  // from a nearby miss to the interior or board a walker underneath.
+  function landing(ax,ay,az,bx,by,bz){
+    if(by>=ay)return null;
+    const baseY=island.position.y+g.position.y;
+    for(const plane of [HOOD.y,DECK_Y]){
+      const y=baseY+plane;if(ay<y-.015||by>y+.005)continue;
+      const t=Math.max(0,Math.min(1,(ay-y)/(ay-by))),x=ax+(bx-ax)*t,z=az+(bz-az)*t;
+      const h=surface(x,z);if(h&&Math.abs(h.y-y)<.001)return {...h,x,z};
+    }
+    return null;
+  }
   function release(){riding=false;boarding=false;boardT=0;}
   function tick(dt,player,active,canCarry){
     if(!active){release();speed=0;return;}
@@ -187,16 +213,23 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
     // +Z is the truck nose and the axle is +X: forward travel rotates
     // the top tread toward +Z and the contact patch toward -Z.
     const d=speed*dt;distance=(distance+d)%length;spin+=d/WHEEL_R;place();
-    if(riding){g.localToWorld(player.copy(rideLocal));player.y=island.position.y+g.position.y+DECK_Y;}
+    if(riding){g.localToWorld(player.copy(rideLocal));const support=surface(player.x,player.z);if(support)player.y=support.y;else riding=false;}
   }
   return {root:g,index,route,obstacles,get riding(){return riding;},get boarding(){return boarding;},
-    tick,release,surface,contains,
+    tick,release,surface,contains,landing,
     land(){riding=true;boarding=false;boardT=0;},
     cancelBoard(){boarding=false;boardT=0;},
     leave(){riding=false;},
     owns(o){for(let q=o;q;q=q.parent)if(q===g)return true;return false;},
     bedWorld(out=new THREE.Vector3()){return g.localToWorld(out.set(0,DECK_Y,-.24));},
-    requestBoard(player){const p=this.bedWorld();if(riding||Math.hypot(player.x-p.x,player.z-p.z)>1.65)return false;boarding=true;boardT=2.4;return true;},
+    boardWorld(out=new THREE.Vector3()){return g.localToWorld(out.copy(boardGoal));},
+    requestBoard(player,hit){
+      if(riding)return false;
+      if(hit){const p=g.worldToLocal(local.copy(hit));boardGoal.set(Math.max(-.17,Math.min(.17,p.x)),DECK_Y,Math.max(-.45,Math.min(.115,p.z)));}
+      else boardGoal.set(0,DECK_Y,-.24);
+      const p=this.boardWorld();if(Math.hypot(player.x-p.x,player.z-p.z)>1.85)return false;
+      boarding=true;boardT=3.2;return true;
+    },
     blocks(x,z,ox,oz){return !riding&&bodyDist(x,z)<.095&&bodyDist(x,z)<bodyDist(ox,oz)-.0001;},
     get state(){return {enabled,riding,boarding,length,speed,distance,world:g.getWorldPosition(new THREE.Vector3()).toArray(),bed:this.bedWorld().toArray(),route:pts.map(p=>p.toArray()),obstacles,smooth:route.smooth,roadTris:rg.index.count/3,tris:body.geometry.attributes.position.count/3+wheels.geometry.attributes.position.count/3*4};}
   };

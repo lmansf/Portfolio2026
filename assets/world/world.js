@@ -1905,7 +1905,7 @@ export async function init(root) {
   }
 
   // Safari runabout: separate moving passenger deck; no static terrain/path mutation.
-  const safariIndex=ISLANDS.findIndex(d=>d.id==='about'), safariV=new THREE.Vector3();
+  const safariIndex=ISLANDS.findIndex(d=>d.id==='about'), safariV=new THREE.Vector3(), safariCarry=new THREE.Vector3(), safariBefore=new THREE.Vector3();
   const safari=ARCHIPELAGO?createSafariTruck({island:isles[safariIndex],index:safariIndex,radius:ISLANDS[safariIndex].r,
     shape:a=>outlineAt(ISLANDS[safariIndex],a),colliders:colliders[safariIndex],
     exhibits:ex.list.filter(e=>e.isle==='about').map(e=>e.at),
@@ -1950,7 +1950,7 @@ export async function init(root) {
     if(CRESCENT&&guidance?.phase==='flight'){clearGuidance(false);}
     if (fly < 1 || launchT >= 0) return;
     if (airborne) { vy = Math.max(vy, 2.6); flapT = .35; audio.playFlap(false); return; }
-    if (reduce.matches) { vy = 3.4; airborne = true; flapT = .35; audio.playFlap(true); return; }
+    if (reduce.matches) { safari?.leave(); vy = 3.4; airborne = true; flapT = .35; audio.playFlap(true); return; }
     anim.crouch(); launchT = anim.CROUCH;
   }
   // Standing inside a prop (after a landing): ease back out to its edge.
@@ -1995,14 +1995,14 @@ export async function init(root) {
     if(CRESCENT&&airborne&&touchFlapHeld){touchFlapTimer-=dt;if(touchFlapTimer<=0){flap();touchFlapTimer=.32;}}
     if(safari?.boarding){
       if(keys.size||target||pendingEx||touchDirection.lengthSq()>.01||menu.open||ex.openEx)safari.cancelBoard();
-      else {safari.bedWorld(safariV);moveDir.set(safariV.x-owl.position.x,0,safariV.z-owl.position.z);if(moveDir.length()<.115)moveDir.set(0,0,0);}
+      else {safari.boardWorld(safariV);moveDir.set(safariV.x-owl.position.x,0,safariV.z-owl.position.z);if(moveDir.length()<.115)moveDir.set(0,0,0);}
     }
     const moving = moveDir.lengthSq() > 0;
     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
       clearRoll(); shiftHeld = false;
       // Gliding: steer with the same keys, flap with Space, sink slowly.
-      const oldAirY=owl.position.y;
+      const oldAirY=owl.position.y,oldAirX=owl.position.x,oldAirZ=owl.position.z;
       vy = Math.max(vy - 5 * dt, -1.7); owl.position.y += vy * dt; flapT -= dt;
       let wantBank = 0;
       // A fresh Shift press in manual flight is one short, non-teleporting burst.
@@ -2033,11 +2033,11 @@ export async function init(root) {
         let cy = Math.atan2(-moveDir.x, -moveDir.z) - camYaw; cy = Math.atan2(Math.sin(cy), Math.cos(cy)); camYaw += cy * Math.min(1, dt * .9); }
       else { owlBank += (0 - owlBank) * Math.min(1, dt * 6); owlSlope += (0 - owlSlope) * Math.min(1, dt * 6); owl.rotation.set(owlSlope, owl.rotation.y, owlBank); }
       ringBumpT=Math.max(0,ringBumpT-dt);
-      const deck=cur===safariIndex&&!guidance&&!pendingEx&&!target?safari?.surface(owl.position.x,owl.position.z):null;
-      const onDeck=!!deck&&vy<=0&&oldAirY>=deck.y-.025&&owl.position.y<=deck.y+.02;
+      const deck=cur===safariIndex&&!guidance&&!pendingEx&&!target&&vy<=0?safari?.landing(oldAirX,oldAirY,oldAirZ,owl.position.x,owl.position.y,owl.position.z):null;
+      const onDeck=!!deck;
       const gr=onDeck?deck:ground(owl.position.x, owl.position.z);
       airH = gr && !gr.blocked ? owl.position.y - gr.y : 9;
-      if (vy <= 0 && gr && !gr.blocked && owl.position.y <= gr.y + .02 && (!CRESCENT||oldAirY>=gr.y-.035)) { resetAirSession(); airborne = false; vy = 0; owl.position.y = gr.y; if(onDeck){safari.land();emit('safari-board');}else safari?.cancelBoard(); owlBank = 0; owlSlope = 0; audio.playLand(); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 6, .12); if (gr.isle >= 0) setIsland(gr.isle); }
+      if (vy <= 0 && gr && !gr.blocked && owl.position.y <= gr.y + .02 && (!CRESCENT||oldAirY>=gr.y-.035)) { resetAirSession(); airborne = false; vy = 0; owl.position.y = gr.y; if(onDeck){owl.position.x=deck.x;owl.position.z=deck.z;safari.land();emit('safari-board',{zone:deck.zone});}else safari?.cancelBoard(); owlBank = 0; owlSlope = 0; audio.playLand(); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 6, .12); if (gr.isle >= 0) setIsland(gr.isle); }
       if (owl.position.y < (CRESCENT?Math.min(...isles.map(g=>g.userData.base))-9:-9)) { airborne = false; vy = 0; const i = Math.max(cur, 0); cur = -1; go(i); }
       return;
     }
@@ -2065,7 +2065,9 @@ export async function init(root) {
       const step = walkV * dt * (rolling ? 1 + ROLL_BOOST * Math.pow(Math.sin(Math.PI*u), .65) : 1);
       const tryMove = (x, z) => {
         if(cur===safariIndex && safari?.blocks(x,z,owl.position.x,owl.position.z))return null;
-        const gr = safari?.riding&&safari.surface(x,z)||ground(x, z, owl.position.x, owl.position.z); if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
+        const support=safari?.riding?safari.surface(x,z):null;
+        if(support&&support.y>owl.position.y+.13)return null; // hood is a physical step: hop up
+        const gr=support||ground(x, z, owl.position.x, owl.position.z); if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
       // Never let the burst advance farther per collision probe than walking.
       const segments = rolling ? Math.max(1, Math.ceil(step / Math.max(.001, WALK_SPEED * dt))) : 1;
       let gr = null, blocked = false;
@@ -2102,7 +2104,7 @@ export async function init(root) {
     }
     if(safari?.riding){
       const deck=safari.surface(owl.position.x,owl.position.z);
-      if(deck){owl.position.y=deck.y;return;}
+      if(deck&&owl.position.y-deck.y<=.13){owl.position.y=deck.y;return;}
       safari.leave();emit('safari-off');airborne=true;vy=0;return;
     }
     pushOut(dt);
@@ -2262,7 +2264,8 @@ export async function init(root) {
     if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
     if (!h) return;
     if(mode==='walk'&&cur===safariIndex&&safari?.owns(h.object)&&!airborne&&!safari.riding){
-      if(safari.requestBoard(owl.position)){target=null;route=[];pendingEx=null;keys.clear();flap();doneCoach();}
+      if(safari.requestBoard(owl.position,h.point)){target=null;route=[];pendingEx=null;keys.clear();flap();doneCoach();
+        if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}}
       else toastSay('Step closer to the safari truck, then tap its open bed to hop aboard.');
       return;
     }
@@ -2478,7 +2481,11 @@ export async function init(root) {
 
     // Safari truck moves on the island before player movement. Only confirmed
     // passengers inherit its short local-frame transform; map/travel never do.
+    safariCarry.set(0,0,0);
+    if(safari?.riding)safariBefore.copy(owl.position);
+    const wasSafariRider=!!safari?.riding;
     safari?.tick(dt,owl.position,cur===safariIndex&&mode==='walk'&&fly>=1&&!guidance,!airborne&&fly>=1);
+    if(wasSafariRider&&safari?.riding)safariCarry.subVectors(owl.position,safariBefore);
     // Owl: fly along an arc, else walk or glide, else (map) perch and watch the camera.
     let aState;
     const wasManualRouteAir=CRESCENT&&mode==='walk'&&airborne&&fly>=1&&!guidance&&!target&&!pendingEx&&!menu.open&&!ex.openEx;
@@ -2507,7 +2514,7 @@ export async function init(root) {
       if (fly >= 1 && pendingEx) assignProjectRoute(pendingEx);
     } else if (mode === 'walk') {
       walk(dt, t);
-      aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45, rollPose: rollPose, dash: dashPose };
+      aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45, rollPose: rollPose, dash: dashPose, carrierDelta:safariCarry };
       if (!down && performance.now() - lastDrag > 1500) {const scenic=ARCHIPELAGO&&OAK_SLICE&&airborne&&!reduce.matches&&owl.position.y>5;camPitch += ((CRESCENT&&guidance?.phase==='flight'?.29:scenic?.72:.5) - camPitch) * Math.min(1, dt * 1.5);}
     } else {
       toP.copy(perchWorld(cur)); owl.position.lerp(toP, 1 - Math.pow(.001, dt));
@@ -2635,7 +2642,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,get robotYard(){return robotYard?.state||null;}, crescent:CRESCENT,flightGates,inviteRings,get invitePasses(){return invitePasses;},get inviteGateState(){return inviteActive.map(g=>({key:g.key,center:g.center.toArray(),normal:g.normal.toArray(),flash:g.flash,cool:g.cool}));},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { safari,get owlWalking(){return anim.walking;},get robotYard(){return robotYard?.state||null;}, crescent:CRESCENT,flightGates,inviteRings,get invitePasses(){return invitePasses;},get inviteGateState(){return inviteActive.map(g=>({key:g.key,center:g.center.toArray(),normal:g.normal.toArray(),flash:g.flash,cool:g.cool}));},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
