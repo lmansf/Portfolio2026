@@ -5,7 +5,7 @@ import { THREE } from './kit.js';
 import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries, mergeVertices } from './vendor/jsm/BufferGeometryUtils.js';
 import { HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS,HOME_REAR,HOME_RESERVE } from './home-headland.js';
-import { buildHomeRear,buildHeadlandPockets } from './home-rear-art.js';
+import { buildHomeRear,buildHeadlandPockets,buildHomeInterpretation } from './home-rear-art.js';
 import { buildReserveGardens } from './home-reserve-gardens.js';
 
 // Broader scenic terrace: existing landmarks and paths stay in their authored coordinates.
@@ -180,7 +180,7 @@ function ribbon(B,pts,w,c,y=.025){
  for(let i=1;i<P.length;i++){const n=i*2;tri.push(n-2,n-1,n,n-1,n+1,n);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(tri);g.computeVertexNormals();B.geom(g,c);
 }
-function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
+function paveClassic(F,D,angles){for(const [pi,P] of paths(angles).entries()){
   const W=laneWidth(pi),inner=W-.10;
   ribbon(F,P,W,'shade',.024);ribbon(F,P,inner,'stone',.026);
   const normal=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L,(b[0]-a[0])/L]};
@@ -227,6 +227,106 @@ function pave(F,D,angles){for(const [pi,P] of paths(angles).entries()){
  // octagonal outlines under the real interactive ring.
  for(const s of STATIONS)courtyard(SPOTS[s.id],.70,yawFor(s),true);courtyard(PERCH,.69,-.12,true);
 
+}
+// The Headland walkway is a single union of its original authored ribbons
+// and courts. The old independent per-lane tiles overlapped at crossings;
+// this planar partition allows no double ownership anywhere on the path.
+// One common staggered stone course continues through every fork.
+const PAVE_EPS=1e-8;
+function pathArea(p){let a=0;for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length];a+=u[0]*v[1]-v[0]*u[1];}return a*.5;}
+function pathClean(p){let out=p.filter((v,i)=>!i||Math.hypot(v[0]-p[i-1][0],v[1]-p[i-1][1])>1e-6);if(out.length>2&&Math.hypot(out[0][0]-out.at(-1)[0],out[0][1]-out.at(-1)[1])<1e-6)out.pop();
+ if(out.length<3||Math.abs(pathArea(out))<PAVE_EPS)return [];
+ if(pathArea(out)<0)out.reverse();return out;
+}
+const PATH_BOUNDS=new WeakMap();
+function pathBounds(p){let b=PATH_BOUNDS.get(p);if(b)return b;b=[Infinity,-Infinity,Infinity,-Infinity];for(const [x,z] of p){b[0]=Math.min(b[0],x);b[1]=Math.max(b[1],x);b[2]=Math.min(b[2],z);b[3]=Math.max(b[3],z);}PATH_BOUNDS.set(p,b);return b;}
+function pathOverlap(a,b){return a[0]<b[1]+1e-7&&a[1]>b[0]-1e-7&&a[2]<b[3]+1e-7&&a[3]>b[2]-1e-7;}
+function halfPath(poly,a,b,inside=true){
+ if(!poly.length)return [];
+ const dx=b[0]-a[0],dz=b[1]-a[1],sign=inside?1:-1,dist=p=>sign*(dx*(p[1]-a[1])-dz*(p[0]-a[0])),out=[];
+ for(let i=0;i<poly.length;i++){const u=poly[i],v=poly[(i+1)%poly.length],A=dist(u),B=dist(v),aIn=A>=-PAVE_EPS,bIn=B>=-PAVE_EPS;
+  if(aIn)out.push(u);
+  if(aIn!==bIn&&Math.abs(A-B)>PAVE_EPS){const t=Math.max(0,Math.min(1,A/(A-B)));out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]);}
+ }
+ return pathClean(out);
+}
+function pathMinus(poly,clip){
+ if(!pathOverlap(pathBounds(poly),pathBounds(clip)))return [poly];
+ const outside=[];let active=poly;
+ for(let i=0;i<clip.length&&active.length;i++){const a=clip[i],b=clip[(i+1)%clip.length],part=halfPath(active,a,b,false);if(part.length)outside.push(part);active=halfPath(active,a,b,true);}
+ return outside;
+}
+function pathIntersection(p,clip){for(let i=0;i<clip.length&&p.length;i++)p=halfPath(p,clip[i],clip[(i+1)%clip.length],true);return p;}
+function pathUnion(polys){const done=[];for(const poly of polys){let rest=[pathClean(poly)].filter(p=>p.length);for(const owned of done){if(!rest.length)break;rest=rest.flatMap(p=>pathMinus(p,owned));}done.push(...rest);}return done;}
+let PAVE_CACHE=new Map();
+function pavePolys(angles,inset=0){
+ const key=angles.map(a=>a.toFixed(6)).join(',')+'|'+inset;if(PAVE_CACHE.has(key))return PAVE_CACHE.get(key);
+ const polys=[];
+ const court=(q,r,a)=>{const rr=r-inset*.5;polys.push(Array.from({length:8},(_,i)=>{const t=(i+.5)*Math.PI/4+a;return [q[0]+rr*Math.cos(t),q[1]+rr*Math.sin(t)];}));};
+ for(const [n,q] of [CROSS,LOOKOUT,GALLERY,SOUTH].entries())court(q,n===0?.88:.73,n%2?.35:-.12);
+ for(const st of STATIONS)court(SPOTS[st.id],.70,yawFor(st));court(PERCH,.69,-.12);
+ for(const [pi,line] of paths(angles).entries()){
+  const P=line.filter((q,i)=>!i||Math.hypot(q[0]-line[i-1][0],q[1]-line[i-1][1])>.004);if(P.length<2)continue;
+  const width=laneWidth(pi)-inset,normal=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L,(b[0]-a[0])/L];};
+  const edges=P.map((q,i)=>{const a=i?normal(P[i-1],q):normal(q,P[i+1]),b=i<P.length-1?normal(q,P[i+1]):a,dx=a[0]+b[0],dz=a[1]+b[1],L=Math.hypot(dx,dz)||1,N=[dx/L,dz/L],k=Math.min(width*.8,width*.5/Math.max(.35,N[0]*b[0]+N[1]*b[1]));return [[q[0]-N[0]*k,q[1]-N[1]*k],[q[0]+N[0]*k,q[1]+N[1]*k]];});
+  // Prefer convex quads: reduce partition edges and clipped fragments.
+  // Split only an unusually sharp non-convex miter into triangles.
+  for(let i=1;i<P.length;i++){const a=edges[i-1][0],b=edges[i-1][1],c=edges[i][0],d=edges[i][1],q=pathClean([a,b,d,c]);let convex=q.length===4;
+   if(convex)for(let j=0;j<4;j++){const u=q[j],v=q[(j+1)%4],w=q[(j+2)%4];if((v[0]-u[0])*(w[1]-v[1])-(v[1]-u[1])*(w[0]-v[0])<-1e-7){convex=false;break;}}
+   if(convex)polys.push(q);else polys.push([a,b,c],[b,d,c]);}
+ }
+ // The porch owns its own floor. Subtract the exact existing plinths
+ // from the paving, so overlapping porch/inlay heights cannot shimmer.
+ const feet={esports:[1.31,1.10,.82],zootampa:[1.41,1.13,.80],itpos:[1.25,1.13,.85],resume:[1.42,1,.88],contact:[1.16,1.08,.83]};
+ const porches=STATIONS.map(st=>{const [r,sx,sz]=feet[st.id],tr=localTransform(st);return pathClean(Array.from({length:20},(_,i)=>{const a=i*Math.PI/10;return convert(tr,r*sx*Math.sin(a),r*sz*Math.cos(a));}));});
+ let union=pathUnion(polys);for(const porch of porches)union=union.flatMap(q=>pathMinus(q,porch));PAVE_CACHE.set(key,union);return union;
+}
+function pavingGeometry(polys,y){
+ const pos=[];for(const p of polys)for(let i=1;i<p.length-1;i++){const u=p[0],v=p[i+1],w=p[i];if(Math.abs((v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]))<PAVE_EPS)continue;for(const q of [u,v,w])pos.push(q[0],y,q[1]);}
+ if(!pos.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g;
+}
+function pave(F,D,angles){
+ if(!HEADLAND)return paveClassic(F,D,angles);
+ const outer=pavePolys(angles,0),inner=pavePolys(angles,.10);
+ // Three owners share one elevation without overlap: fitted flagstones,
+ // mortar strips and the border. No lower plane can disappear into the
+ // shallow terrain, and no stacked surface can flicker at a fork.
+ // The .027 top remains below the existing .030 gameplay ring.
+ let rim=outer;for(const q of inner)rim=rim.flatMap(p=>pathMinus(p,q));
+ const edge=pavingGeometry(rim,.027);
+ if(edge)F.geom(edge,'#9b8970');
+ // Rotated, staggered ashlar. Tile fragments are clipped against the
+ // disjoint inner union and grouped by lattice cell. A cell crossing a
+ // junction or tessellation boundary has matching color/texture and UVs.
+ const a=.18,cs=Math.cos(a),sn=Math.sin(a),toGrid=([x,z])=>[cs*x+sn*z,-sn*x+cs*z],toWorld=([x,z])=>[cs*x-sn*z,sn*x+cs*z];
+ const tileW=.48,tileH=.35,gap=.008,cells=new Map(),seams=[];
+ for(const poly of inner){const q=pathClean(poly.map(toGrid));if(!q.length)continue;const [x0,x1,z0,z1]=pathBounds(q);
+  for(let j=Math.floor(z0/tileH)-1;j<=Math.floor(z1/tileH)+1;j++){
+   const shift=((j%2+2)%2)*tileW*.5,z0row=j*tileH;
+   // Horizontal joints span the entire row. Vertical joints end at these
+   // boundaries, so the crossing of seam strips is also uniquely owned.
+   const h=pathIntersection([[x0-1,z0row-gap],[x1+1,z0row-gap],[x1+1,z0row+gap],[x0-1,z0row+gap]],q);
+   if(h.length)seams.push(pathClean(h.map(toWorld)));
+   for(let i=Math.floor((x0-shift)/tileW)-1;i<=Math.floor((x1-shift)/tileW)+1;i++){
+    const x=i*tileW+shift,z=j*tileH,r=[[x+gap,z+gap],[x+tileW-gap,z+gap],[x+tileW-gap,z+tileH-gap],[x+gap,z+tileH-gap]];
+    const joint=pathIntersection([[x-gap,z+gap],[x+gap,z+gap],[x+gap,z+tileH-gap],[x-gap,z+tileH-gap]],q);
+    if(joint.length)seams.push(pathClean(joint.map(toWorld)));
+    if(!pathOverlap(pathBounds(r),[x0,x1,z0,z1]))continue;
+    const tile=pathIntersection(r,q);if(!tile.length)continue;const key=i+','+j;if(!cells.has(key))cells.set(key,{i,j,polys:[]});cells.get(key).polys.push(pathClean(tile.map(toWorld)));
+   }
+  }
+ }
+ const mortar=pavingGeometry(seams,.027);if(mortar)F.geom(mortar,'#b9aa8e');
+ const swatches=['#d5c5a6','#d0bda0','#d5c5a6','#c1b393','#d0bda0'];
+ for(const {i,j,polys} of cells.values()){
+  const g=pavingGeometry(polys,.027);if(!g)continue;
+  D.geom(g,swatches[((i*7+j*13)%5+5)%5]);
+ }
+}
+// Low-detail map/flight proxy uses the same non-overlapping union silhouette.
+function paveFar(F,angles){
+ if(!HEADLAND){for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);return;}
+ const g=pavingGeometry(pavePolys(angles,0),.025);if(g)F.geom(g,'stone');
 }
 // Elliptical station porches use a low radial stone inlay over the mortar,
  // giving the buildings a grounded threshold without adding another collidable object.
@@ -566,7 +666,7 @@ function farSilhouettes(dress,angles){
  }
  const T={pos:[5.45,0,-1.0],yaw:-1.48};for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*.89,.532,0,0,0,0,T);
  for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);
- for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);
+ paveFar(F,angles);
  if(HEADLAND){buildHeadlandPockets(B,B,B,true);buildReserveGardens(B,F,B,true);}
  B.finish(dress,'AboutSliceFarLandmarks');
  F.finish(dress,'AboutSliceFarWalks',groundMat,true);
@@ -623,6 +723,6 @@ function build(dress,angles=[]){
  pave(F,D,angles);garden(B,D,G,F,dress,flora);if(HEADLAND){buildHeadlandPockets(B,D,flora);buildReserveGardens(B,F,flora,false,dress);}flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
- plaqueAtlas(dress);farSilhouettes(dress,angles);
+ plaqueAtlas(dress);if(HEADLAND)buildHomeInterpretation(dress,STATIONS,localTransform);farSilhouettes(dress,angles);
 }
 export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};
