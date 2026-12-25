@@ -410,3 +410,18 @@ body.world{margin:0;overflow:hidden}
 .tw:has(.tw-freeflight:not([hidden])) .tw-prompt,.tw:has(.tw-dock-prompt:not([hidden])) .tw-coach,.tw:has(.tw-freeflight:not([hidden])) .tw-coach{visibility:hidden;opacity:0}
 .tw.ex-open .tw-freeflight,.tw.ex-open .tw-dock-prompt,.tw[data-mode=map] .tw-freeflight,.tw[data-mode=map] .tw-dock-prompt{display:none!important}
 @media(max-width:380px){.tw .tw-dock-prompt{gap:6px;padding:7px}.tw .tw-dock-actions button{padding:6px 7px;font-size:11px}.tw .tw-dock-prompt strong{font-size:12px}}
+
+/* A quiet contextual caption for a world-native unfolding case. No overlay
+   until the visitor approaches, no blocked navigation or forced steps. */
+.tw .tw-fraud-story{position:absolute;z-index:6;left:50%;bottom:calc(var(--hud-gap) + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(480px,calc(100% - 2*var(--hud-gap)));padding:9px 10px 9px 13px;border:1px solid #ac9670;border-radius:13px;background:#26243aed;color:#f5e6c6;box-shadow:0 5px 20px #211d354d;pointer-events:auto}
+.tw .tw-fraud-line{flex:1;min-width:0}
+.tw .tw-fraud-line span{font:650 9px/1.25 "JetBrains Mono",monospace;color:#e4c18b;letter-spacing:.06em}
+.tw .tw-fraud-line p{font:650 14px/1.3 "Schibsted Grotesk",system-ui,sans-serif;margin:3px 0 0;color:#f7ede0}
+.tw .tw-fraud-actions{display:flex;gap:6px;flex-shrink:0}
+.tw .tw-fraud-actions button{min-width:44px;min-height:44px;padding:7px 9px;border:1px solid #b6a277;border-radius:10px;background:#40374f;color:#f8e2b3;font:650 12px/1.2 system-ui;cursor:pointer;white-space:nowrap}
+.tw .tw-fraud-actions [data-story-case]{background:#ecd3a0;color:#2a293a}
+.tw.fraud-story-near .tw-prompt,.tw.fraud-story-near .tw-coach{visibility:hidden;opacity:0;pointer-events:none}
+.tw[data-mode=map] .tw-fraud-story,.tw.ex-open .tw-fraud-story,.tw:has(.tw-card.open) .tw-fraud-story,.tw:has(.tw-where__list:not([hidden])) .tw-fraud-story{display:none!important}
+@media(max-width:400px){.tw .tw-fraud-story{gap:7px;padding:7px 8px}.tw .tw-fraud-line span{font-size:8px;letter-spacing:.02em}.tw .tw-fraud-line p{font-size:12px}.tw .tw-fraud-actions{gap:4px}.tw .tw-fraud-actions button{font-size:11px;padding:6px 6px}}
+/* One caption, not two competing tags over the little machine. */
+.tw.fraud-story-near .tw-extag[data-fraud-story="true"]{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
