@@ -5,6 +5,7 @@
 import { THREE } from './kit.js';
 import { HOME_RESERVE } from './home-headland.js';
 import { buildGardenCenter,gardenCenterLayout } from './home-garden-centers.js';
+import { buildGardenJungle } from './home-garden-jungle.js';
 
 const ROAD_POINTS=[[4.3476,9.5246],[-1.1578,10.4058],[-5.7595,8.7435],[7.9767,6.7818],[-8.5350,6.0642]];
 // A walk is deliberately open at both ends, and bends independently of the
@@ -162,16 +163,6 @@ function bed(F,B,fl,A,b,index,far){
 export function gardenLayout(){
  return rooms.map((room,i)=>{const A=frame(i);return {center:[A.x,A.z],radius:A.r,core:A.r*(i>=3?.43:.48),open:A.at(0,-.50),walk:GARDEN_WALK[ROOM_WALK[i]],centerpiece:gardenCenterLayout(A,i),beds:room.beds.map(b=>smoothClosed(b.p,3).map(q=>A.at(...q))),anchors:room.anchors.map(([u,v,s])=>[...A.at(u,v),s*(i<2?1.15:1)])};});
 }
-const DRIFTS=[
- {p:[[1.15,15.25],[1.86,15.78],[2.67,15.79],[3.24,15.43],[2.68,15.10],[1.80,15.03]],pal:0},
- {p:[[-5.94,13.74],[-5.48,14.30],[-4.73,14.64],[-4.04,14.35],[-4.14,13.89],[-4.83,13.68]],pal:4},
- {p:[[9.28,11.41],[9.89,11.99],[10.58,11.96],[10.88,11.51],[10.24,11.17],[9.64,11.08]],pal:1}
-];
-function drifts(B,F,fl,far){DRIFTS.forEach((d,i)=>{const pal=PALS[d.pal],poly=smoothClosed(d.p,2);flat(F,poly,pal.soil,.035);
- const count=far?3:8;for(let j=0;j<count;j++){const t=(j+.5)/count,x=d.p[0][0]*(1-t)+d.p[3][0]*t,z=d.p[0][1]*(1-t)+d.p[3][1]*t;
- const mx=poly.reduce((a,p)=>a+p[0],0)/poly.length,mz=poly.reduce((a,p)=>a+p[1],0)/poly.length;
- const px=x*.64+mx*.36,pz=z*.64+mz*.36+.10*Math.sin(j*2.3);B.ico(.19,pal.fol[j%3],px,.135,pz,[1.12,.73,.97],0);if(!far&&j%2===0)fl.geom(new THREE.OctahedronGeometry(.078,0),pal.flowers[j%3],px,.244,pz,0,j*.3,0,[1,.68,1]);}
- });}
 export function buildReserveGardens(B,F,flora,far=false,dress=null){
  // Narrow footpath separate from main road. A wider earth shoulder under a
  // quieter limestone centre reads like worn garden gravel at safari distance.
@@ -185,6 +176,6 @@ export function buildReserveGardens(B,F,flora,far=false,dress=null){
   gardenThreshold(B,F,A,i,far);
   buildGardenCenter(B,F,flora,A,i,far);
  });
- drifts(B,F,flora,far);
+ buildGardenJungle(B,F,flora,far,dress);
  if(!far&&dress){const groups=new THREE.Group();groups.name='RemovableGardenCenterColliders';groups.userData.colliders=rooms.flatMap((_,i)=>gardenCenterLayout(frame(i),i)?.colliders||[]);dress.add(groups);}
 }
