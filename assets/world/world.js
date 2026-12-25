@@ -1351,7 +1351,7 @@ export async function init(root) {
       let quackCenter=null,quackClose=false;
       if(quackFocus&&quackSluice){if(!aiView||airborne||fly<1||dragNow||keys.size||orbitActive()||pendingEx||ex.openEx)quackFocus=false;else{quackCenter=quackSluice.group.getWorldPosition(new THREE.Vector3());const qd=Math.hypot(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);if(!target&&!route.length&&qd>2)quackFocus=false;quackClose=quackFocus&&!target&&!route.length&&qd<2;}}
       if(quackClose){const a=Math.atan2(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
-      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?.55:quackClose?.65:1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?.47:.55):quackClose?.65:1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
       const eyeY = parkClose?.56:yardClose?.56:atlasClose?.62:quackClose?.42: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
