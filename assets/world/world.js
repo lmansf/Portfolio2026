@@ -28,7 +28,6 @@ import { WORKSHOP_SLICE } from './workshop-slice.js';
 import { ABOUT_SLICE } from './about-slice.js';
 import { makeTrailPlanner } from './archipelago-route.js';
 import { buildArchipelagoLight, paintArchipelagoTerrain } from './archipelago-light.js';
-import { createFraudStory } from './fraud-story.js';
 import { CRESCENT_POS, CRESCENT_LINKS, transferPath, chooseGate } from './crescent-travel.js';
 import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, oakPaths, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildOakForestLight, buildElderCrown } from './oak-slice.js';
 // Isolated vertical slice. ?oak=classic is a comparison escape hatch; other island layouts remain unchanged.
@@ -896,28 +895,19 @@ export async function init(root) {
       return { update(p, dt, t, near) { w.position.copy(p); w.position.y += Math.sin(t * 1.6 + seed) * .03; w.material.opacity = .7 + Math.sin(t * 2.3 + seed) * .15; w.scale.setScalar(.12 * (1 + near * .5)); } }; } : undefined,
     onWalkTo: (pos, e) => walkToExhibit(e),
     onOpen: e => { shiftHeld = false; clearRoll(); stopAirActions(); emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
-  let fraudFraming=false;
-  const fraudStory=ARCHIPELAGO?createFraudStory({isle:isles[0],wrap,reduce,onCase:()=>{const e=ex.list.find(e=>e.id==='fraud');if(e)ex.open(e);},onStart:()=>{emit('fraud-story-start');coachTo(2);},onBeat:beat=>emit('fraud-story-beat',{beat})}):null;
-  if(fraudStory){const tag=ex.list.find(e=>e.id==='fraud')?.tagEl;if(tag)tag.dataset.fraudStory='true';}
-  function syncFraudStory(dt){
-    if(!fraudStory)return;const e=ex.list.find(e=>e.id==='fraud'),active=cur===0&&mode==='walk'&&fly>=1&&!airborne;
-    const distance=Math.hypot(e.world.x-owl.position.x,e.world.z-owl.position.z),near=active&&distance<3.30;
-    fraudStory.tick(dt,{near,startNear:active&&distance<1.7,active,captionAllowed:(!ex.nearest||ex.nearest.id==='fraud')&&whereList.hidden&&!card.classList.contains('open'),reading:!!ex.openEx||menu.open});
-  }
   function walkToExhibit(e) {
     if(CRESCENT)clearGuidance(true);
     coachTo(1); if (mode !== 'walk') setMode('walk');
     keys.clear();
     // Reduced motion: no walking; set the owl down at the project and open it.
     if (reduce.matches) {
-      fraudFraming=!!fraudStory&&e.id==='fraud';
       const i = e.group.userData.i; if (i !== cur) go(i); owl.position.copy(e.world);
       // Look at the project from its open side: away from the nearest building.
       let best = null, bd = 1e9; for (const c of colliders[i]) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]) - c[2]; if (d < bd) { bd = d; best = c; } }
       if (best) camYaw = Math.atan2(e.at[0] - best[0], e.at[1] - best[1]);
       if(OAK_SLICE&&e.isle==='oak')camYaw=({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??camYaw);
-      if(ARCHIPELAGO&&ISLANDS[i]._slice&&Number.isFinite(ISLANDS[i]._slice.views?.[e.id]))camYaw=fraudFraming?-.30:ISLANDS[i]._slice.views[e.id];
-      draw(); if(fraudStory&&e.id==='fraud')fraudStory.arrive();else ex.open(e);draw();return;
+      if(ARCHIPELAGO&&ISLANDS[i]._slice&&Number.isFinite(ISLANDS[i]._slice.views?.[e.id]))camYaw=ISLANDS[i]._slice.views[e.id];
+      draw(); ex.open(e); draw(); return;
     }
     pendingEx = e; routeRetries=0;
     if (e.group.userData.i !== cur) go(e.group.userData.i); else assignProjectRoute(e);
@@ -1285,11 +1275,9 @@ export async function init(root) {
       const atPerch=expandedView&&Math.hypot(owl.position.x-isles[cur].position.x-isles[cur].userData.perch.x,owl.position.z-isles[cur].position.z-isles[cur].userData.perch.z)<1.0;
       const inOuterData=expandedView&&dataView&&Math.hypot(owl.position.x-isles[cur].position.x,owl.position.z-isles[cur].position.z)>3.7;
       const nearStation=expandedView&&ex.list.some(e=>e.group.userData.i===cur&&Math.hypot(owl.position.x-e.world.x,owl.position.z-e.world.z)<.72);
-      const fraudView=fraudFraming&&dataView&&nearStation&&!airborne&&fly>=1;
-      if(fraudFraming&&(!dataView||keys.size||dragNow||target||!nearStation||airborne))fraudFraming=false;
       const baseD = inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2));
       const d = baseD * (1 + arrEase * .46) * camZoom * push, k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = fraudView?1.37:inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
+      const eyeY = inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1308,8 +1296,8 @@ export async function init(root) {
       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
       if (!inRoom) camClip(camGoal, d, dt);
       const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(fraudView){camAt.x+=.49;camAt.z-=.35;}if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);} } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(fraudView){at.x+=.49;at.z-=.35;}if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}camAt.lerp(at, k); }
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}camAt.lerp(at, k); }
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
       keepCamOut();
@@ -2311,7 +2299,7 @@ export async function init(root) {
       for(const c of clouds)c.visible=mode==='walk'&&(c.position.y < -4 || (cur>=0&&c.position.distanceTo(isles[cur].position)>12));
     }else{scene.fog.color.copy(DUSK).lerp(OAK_FOG,oakSky.value);if(mode==='walk'){scene.fog.near=26-10*oakSky.value;scene.fog.far=70-32*oakSky.value;}}
     if(OAK_SLICE&&islets[4])islets[4].visible=!(oakGrade&&oakArrivalFraming&&camera.position.distanceTo(islets[4].position)<6);
-    if (reduce.matches) { syncStatic(); ex.update(.016, 0, owl.position, mode === 'walk' ? cur : -1, mode === 'walk' && fly >= 1 && !airborne);syncFraudStory(0); }
+    if (reduce.matches) { syncStatic(); ex.update(.016, 0, owl.position, mode === 'walk' ? cur : -1, mode === 'walk' && fly >= 1 && !airborne); }
     // Focus desktop shadow frustum tightly on the active island (and update only on island switch or every 3rd moving frame).
     if (!phone) {
       const wantShadow = mode === 'walk' && cur >= 0;
@@ -2493,7 +2481,7 @@ export async function init(root) {
           const i=cur;let nearest=null,dd=Infinity;for(const c of colliders[i]){const rr=Math.hypot(e.at[0]-c[0],e.at[1]-c[1])-c[2];if(rr<dd){dd=rr;nearest=c;}}
           const station=ISLANDS[cur]._slice.stations?.find(s=>s.id===e.id),view=ISLANDS[cur]._slice.views?.[e.id];if(Number.isFinite(view))camSwing=view;else if(station?.pos)camSwing=Math.atan2(e.at[0]-station.pos[0],e.at[1]-station.pos[1]);else if(nearest&&dd<1.6)camSwing=Math.atan2(e.at[0]-nearest[0],e.at[1]-nearest[1]);
         }
-        const ok=d<.12||catNear;emit('walk-end',{id:e.id,how:ok?'arrived':'stuck',d:+d.toFixed(2)});if(ok&&fraudStory&&e.id==='fraud'){fraudFraming=true;camSwing=-.30;fraudStory.arrive();coachTo(2);}else ex.open(e,ok?{}:{stuck:true,from:owl.position});
+        const ok=d<.12||catNear;emit('walk-end',{id:e.id,how:ok?'arrived':'stuck',d:+d.toFixed(2)});ex.open(e,ok?{}:{stuck:true,from:owl.position});
       }else{
         if(!target&&route.length){target=route.shift();routePoint=null;}
         if(ARCHIPELAGO){
@@ -2508,7 +2496,7 @@ export async function init(root) {
       }
     }
     if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(t);
-    ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);syncFraudStory(dt);
+    ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
     let lookEx = ex.nearest;
     if (!lookEx && mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {
       let bd = 1.2;
@@ -2587,7 +2575,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { get fraudStory(){return fraudStory?.state;},crescent:CRESCENT,flightGates,inviteRings,get invitePasses(){return invitePasses;},get inviteGateState(){return inviteActive.map(g=>({key:g.key,center:g.center.toArray(),normal:g.normal.toArray(),flash:g.flash,cool:g.cool}));},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { crescent:CRESCENT,flightGates,inviteRings,get invitePasses(){return invitePasses;},get inviteGateState(){return inviteActive.map(g=>({key:g.key,center:g.center.toArray(),normal:g.normal.toArray(),flash:g.flash,cool:g.cool}));},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,t:guidance.t,duration:guidance.path?.duration};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
@@ -2603,7 +2591,7 @@ export async function init(root) {
   const loop = () => {
     if (visible && !document.hidden && !STEPPED) {
       // Do not render invisible frames under the crew. One actual warm frame is submitted below.
-      if (window.__twLoaderOpaque && !FIXED) { perfLast = 0; } else if (FIXED) {
+      if (ex.openEx?.id==='fraud') { perfLast=0;lastNow=performance.now();clock.getDelta(); } else if (window.__twLoaderOpaque && !FIXED) { perfLast = 0; } else if (FIXED) {
         const now = performance.now(); fixedAcc += Math.min((now - lastNow) / 1000, 1); lastNow = now; let n = Math.floor(fixedAcc * 30); fixedAcc -= n / 30; n = Math.max(1, n); for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1);
       } else if (WARP) {
         const now = performance.now(), real = Math.min((now - lastNow) / 1000, .6); lastNow = now; const n = Math.max(1, Math.ceil(real / .03)); for (let i = 0; i < n; i++) frame(real / n, i < n - 1);

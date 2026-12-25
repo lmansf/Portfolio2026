@@ -9,6 +9,7 @@
 // Level & Experience Designer can move them in one place. Copy follows the
 // site's rules and the projects page; keep it in step with projects.html.
 import * as THREE from './vendor/three.module.min.js';
+import { mountNightLedger } from './night-ledger.js';
 
 export const EXHIBITS = [
   // Data work (hub): the featured three at Characters & Props' CITY_META spots in
@@ -210,6 +211,9 @@ export function createExhibits(opts) {
     if (!openEx) lastFocus = document.activeElement;
     openEx = e; openOwl = null; e.seen = true;
     const isleLabel = e.group.userData.def.label;
+    panel.classList.remove('tw-night-ledger');
+    if(e.id==='fraud') mountNightLedger(panel,e);
+    else {
     panel.innerHTML = `<button class="tw-ex__close" type="button" aria-label="Close">×</button><small></small><h2 id="tw-ex-title"></h2><p></p><div class="tw-ex__links"></div>`;
     panel.querySelector('small').textContent = e.tag ? `${isleLabel} · ${e.tag}` : isleLabel;
     panel.querySelector('h2').textContent = e.title;
@@ -221,10 +225,12 @@ export function createExhibits(opts) {
       if (/^https?:/.test(href)) { a.target = '_blank'; a.rel = 'noopener'; a.textContent += ' ↗'; }
       box.append(a);
     }
+    }
+    panel.scrollTop=0;
     panel.querySelector('.tw-ex__close').addEventListener('click', close);
     panel.hidden = false; wrap.classList.add('ex-open');
     requestAnimationFrame(() => { if (openEx === e) panel.classList.add('on'); });
-    const first = panel.querySelector('.tw-ex__links a') || panel.querySelector('.tw-ex__close');
+    const first = e.id==='fraud' ? panel.querySelector('.tw-ex__close') : (panel.querySelector('.tw-ex__links a') || panel.querySelector('.tw-ex__close'));
     if (first) first.focus({ preventScroll: true });
     burst(e.world);
     opts.onOpen && opts.onOpen(e);
@@ -234,7 +240,7 @@ export function createExhibits(opts) {
     const closedEx = openEx; openEx = null; openOwl = null;
     panel.classList.remove('on'); wrap.classList.remove('ex-open');
     clearTimeout(closeTimer);
-    closeTimer = setTimeout(() => { if (!openEx) panel.hidden = true; }, reduce && reduce.matches ? 0 : 220);
+    closeTimer = setTimeout(() => { if (!openEx) {panel.hidden = true;panel.classList.remove('tw-night-ledger');} }, reduce && reduce.matches ? 0 : 220);
     restoreFocus(closedEx);
     lastFocus = null;
   }
