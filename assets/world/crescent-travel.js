@@ -1,6 +1,16 @@
 // Rising Crescent review: three-dimensional island arrangement, ordinary
 // flight pace and a sparse, selected-route guide. No geometry/assets replaced.
-export const CRESCENT_POS = {data:[-6.5,-.8,8.4],oak:[-18.6,5.8,-9.4],ai:[3.7,3.6,-21.4],workshop:[18.3,.4,-3.6],about:[14,-3.7,18.5]};
+// The original Rising Crescent is retained exactly in angle and elevation.
+ // Stretch the horizontal center-to-center spacing around its centroid, not
+ // the island geometry. 1.40 was the smallest tested tenth-step giving a
+ // 9.3u conservative rim-to-rim gap (107% silhouette), above the 7.5u
+ // maximum ordinary edge camera boom. Docks and authored path directions
+ // consequently do not move in island-local space.
+export const CRESCENT_BASE_POS = {data:[-6.5,-.8,8.4],oak:[-18.6,5.8,-9.4],ai:[3.7,3.6,-21.4],workshop:[18.3,.4,-3.6],about:[14,-3.7,18.5]};
+export const CRESCENT_SPACING=1.4;
+const CENTRE=[2.18,-1.5];
+export const expandCrescentPosition=([x,y,z,...rest])=>[CENTRE[0]+(x-CENTRE[0])*CRESCENT_SPACING,y,CENTRE[1]+(z-CENTRE[1])*CRESCENT_SPACING,...rest];
+export const CRESCENT_POS=Object.fromEntries(Object.entries(CRESCENT_BASE_POS).map(([id,p])=>[id,expandCrescentPosition(p)]));
 export const CRESCENT_LINKS = [['data','oak'],['oak','ai'],['ai','workshop'],['workshop','about'],['about','data']];
 const smooth = t => { t=Math.max(0,Math.min(1,t));return t*t*(3-2*t); };
 // Direct travel remains the default. Scenic travel uses the long chord
@@ -46,13 +56,21 @@ export function chooseScenicGate(d,other,planner,colliders,perch,shape,vertical=
   return null;
 }
 export function routeFractions(kind,from,to,a=null,b=null){
-  if(kind!=='scenic')return ([from,to].includes('about')&&[from,to].includes('data'))?[.24,.76]:[.20,.38,.57,.76,.91];
+  if(kind!=='scenic'){
+    // The wider Home/Data arch earns one new apex hoop; keep it reversible.
+    // Other short routes retain their familiar five markers at the same
+    // relative progression, enough for the expanded dock-to-dock chord.
+    return ([from,to].includes('about')&&[from,to].includes('data'))?[.24,.50,.76]:[.20,.38,.57,.76,.91];
+  }
   // Six equal arc-length intervals, not parameter-space bunching at the
   // apex. Reversal gives the same physical gates, up to interpolation.
   if(!a||!b)return [.14,.285,.43,.57,.715,.86];
   const N=96,c=[0];let prev=routePoint(a,b,0,kind,from,to);
   for(let i=1;i<=N;i++){const p=routePoint(a,b,i/N,kind,from,to);c.push(c.at(-1)+Math.hypot(p.x-prev.x,p.y-prev.y,p.z-prev.z));prev=p;}
-  const count=[from,to].includes('about')&&[from,to].includes('data')?5:[from,to].includes('about')&&[from,to].includes('workshop')?7:SCENIC_COUNT;
+  const minimum=[from,to].includes('about')&&[from,to].includes('data')?5:[from,to].includes('about')&&[from,to].includes('workshop')?7:SCENIC_COUNT;
+  // Longer exterior flights are still readable, with one hoop roughly every
+  // six world units. Draw/visibility budget is unchanged (instanced ten).
+  const count=Math.min(9,Math.max(minimum,Math.ceil(c[N]/6)-1));
   const us=[];for(let k=1;k<=count;k++){const target=c[N]*k/(count+1);let i=1;while(i<N&&c[i]<target)i++;us.push((i-1+(target-c[i-1])/Math.max(1e-8,c[i]-c[i-1]))/N);}return us;
 }
 export function transferPath(a,b,kind='direct',from='',to='') {

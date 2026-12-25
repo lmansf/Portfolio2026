@@ -36,7 +36,7 @@ import { createChickenCampfire } from './chicken-campfire.js';
 import { createHomeTortoise } from './home-tortoise.js';
 import { makeTrailPlanner } from './archipelago-route.js';
 import { buildArchipelagoLight, paintArchipelagoTerrain } from './archipelago-light.js';
-import { CRESCENT_POS, CRESCENT_LINKS, transferPath, chooseGate, chooseScenicGate, routePoint as flightRoutePoint, routeFractions } from './crescent-travel.js';
+import { CRESCENT_POS, CRESCENT_LINKS, expandCrescentPosition, transferPath, chooseGate, chooseScenicGate, routePoint as flightRoutePoint, routeFractions } from './crescent-travel.js';
 import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, oakPaths, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildOakForestLight, buildElderCrown } from './oak-slice.js';
 // Isolated vertical slice. ?oak=classic is a comparison escape hatch; other island layouts remain unchanged.
 const OAK_SLICE = !/[?&]oak=classic\b/.test(location.search);
@@ -623,7 +623,7 @@ export async function init(root) {
     if(OAK_SLICE&&!CRESCENT){const oak=ISLANDS.find(d=>d.id==='oak'),ws=ISLANDS.find(d=>d.id==='workshop'); const a=-.596, gap=18.8;
       oak.pos=[ws.pos[0]+Math.cos(a)*gap,oak.pos[1],ws.pos[2]+Math.sin(a)*gap];}
     // Scenery islands remain discrete; no collision with the enlarged content land.
-    const scenery=CRESCENT?[[-31,-2,-21,.75],[25,-2,-15,.7],[31,-3,19,.8],[-25,-3,14,.65],[5,4,-36,.5]]:[[-10.5,2.2,-11.8,.75],[10.5,-2.4,-15.5,.7],[44,-2.0,-21.5,1.0],[-25,-2.4,11.5,.85],[25,2.3,11.5,.5]];
+    const scenery=CRESCENT?[[-31,-2,-21,.75],[25,-2,-15,.7],[31,-3,19,.8],[-25,-3,14,.65],[5,4,-36,.5]].map(expandCrescentPosition):[[-10.5,2.2,-11.8,.75],[10.5,-2.4,-15.5,.7],[44,-2.0,-21.5,1.0],[-25,-2.4,11.5,.85],[25,2.3,11.5,.5]];
     ISLETS.forEach((o,i)=>o.splice(0,4,...scenery[i]));
     for(const def of ISLANDS){
       const slice=def._slice;if(!slice)continue;
