@@ -6,6 +6,7 @@ import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries, mergeVertices } from './vendor/jsm/BufferGeometryUtils.js';
 import { HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS,HOME_REAR,HOME_RESERVE } from './home-headland.js';
 import { buildHomeRear,buildHeadlandPockets } from './home-rear-art.js';
+import { buildReserveGardens } from './home-reserve-gardens.js';
 
 // Broader scenic terrace: existing landmarks and paths stay in their authored coordinates.
 const HEADLAND=!/[?&](?:crescent|archipelago|oak)=classic\b/.test(location.search);
@@ -566,7 +567,7 @@ function farSilhouettes(dress,angles){
  const T={pos:[5.45,0,-1.0],yaw:-1.48};for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*.89,.532,0,0,0,0,T);
  for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);
  for(const [i,p] of paths(angles).entries())ribbon(F,p,laneWidth(i),'stone',.025);
- if(HEADLAND)buildHeadlandPockets(B,B,B,true);
+ if(HEADLAND){buildHeadlandPockets(B,B,B,true);buildReserveGardens(B,F,B,true);}
  B.finish(dress,'AboutSliceFarLandmarks');
  F.finish(dress,'AboutSliceFarWalks',groundMat,true);
 }
@@ -619,7 +620,7 @@ function build(dress,angles=[]){
  const signT={pos:[5.48,0,1.46],yaw:1.9915926536};D.box(1.49,.35,.07,'darkwood',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
- pave(F,D,angles);garden(B,D,G,F,dress,flora);if(HEADLAND)buildHeadlandPockets(B,D,flora);flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
+ pave(F,D,angles);garden(B,D,G,F,dress,flora);if(HEADLAND){buildHeadlandPockets(B,D,flora);buildReserveGardens(B,F,flora,false,dress);}flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
  plaqueAtlas(dress);farSilhouettes(dress,angles);
