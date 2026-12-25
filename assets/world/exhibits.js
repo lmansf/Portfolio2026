@@ -167,10 +167,10 @@ export function createExhibits(opts) {
   const prompt = document.createElement('button'); prompt.type = 'button'; prompt.className = 'tw-prompt';
   prompt.innerHTML = '<span class="tw-prompt__orb" aria-hidden="true"></span><span class="tw-prompt__txt">Open <b></b></span><kbd aria-hidden="true">F</kbd>';
   wrap.append(prompt);
-  const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true;
+  const panel = document.createElement('section'); panel.className = 'tw-ex'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'tw-ex-title'); panel.hidden = true; panel.inert = true;
   wrap.append(panel);
   let compact = false; // inside the hollow oak the camera is close: smaller orbs and halos
-  let nearest = null, openEx = null, lastFocus = null, closeTimer = 0; const openAt = new THREE.Vector3(); let openOwl = null;
+  let nearest = null, openEx = null, closeTimer = 0; const openAt = new THREE.Vector3(); let openOwl = null;
   let chromeRects = [], lastUiSig = '';
   prompt.addEventListener('click', () => { if (nearest) open(nearest); });
 
@@ -178,36 +178,20 @@ export function createExhibits(opts) {
   function panelFocusables() {
     return [...panel.querySelectorAll(FOCUS_SEL)].filter(el => !el.hidden && el.offsetParent !== null);
   }
-  function isUsableFocus(el) {
-    if (!el || typeof el.focus !== 'function' || !document.contains(el)) return false;
-    if (el === document.body || el === document.documentElement || el.tagName === 'CANVAS') return false;
-    if (panel.contains(el) || el.hidden || el.disabled) return false;
-    if (el.closest('[hidden],[aria-hidden="true"]')) return false;
-    const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < .2) return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  }
-  function restoreFocus(closedEx) {
-    if (isUsableFocus(lastFocus)) { lastFocus.focus({ preventScroll: true }); return; }
-    if (prompt.classList.contains('on') && !prompt.hidden) { prompt.focus({ preventScroll: true }); return; }
-    if (closedEx && closedEx.tagEl && isUsableFocus(closedEx.tagEl)) { closedEx.tagEl.focus({ preventScroll: true }); return; }
-    const visTag = list.find(x => x.tagEl && isUsableFocus(x.tagEl));
-    if (visTag) { visTag.tagEl.focus({ preventScroll: true }); return; }
-    const fallback = wrap.querySelector('.tw-where.on .tw-where__btn')
-      || wrap.querySelector('.tw-stops button[aria-current]')
-      || wrap.querySelector('.tw-stops button')
-      || wrap.querySelector('.tw-mapbtn');
-    if (fallback && typeof fallback.focus === 'function') fallback.focus({ preventScroll: true });
+  // Closing a project is returning to active play, not returning to a
+  // navigation button. Keep the dialog's normal link/Tab/Enter behavior, but
+  // hand focus back to the named world region so the next movement or flap
+  // key works without clicking. Tab from that region still reaches the HUD.
+  function restoreWorldFocus() {
+    if (wrap.isConnected && typeof wrap.focus === 'function') wrap.focus({ preventScroll: true });
   }
 
   // A project the owl couldn't walk all the way to (stuck behind a prop) still
-  // counts as within reach from where the owl stopped, so E reopens it there
+  // counts as within reach from where the owl stopped, so F reopens it there
   // (QA-31). Cleared once the owl moves more than .3 away from that spot.
   let sticky = null; const stickyAt = new THREE.Vector3();
   function open(e, o = {}) { if (o.stuck) { sticky = e; stickyAt.copy(o.from); }
     clearTimeout(closeTimer);
-    if (!openEx) lastFocus = document.activeElement;
     openEx = e; openOwl = null; e.seen = true;
     const isleLabel = e.group.userData.def.label;
     panel.innerHTML = `<button class="tw-ex__close" type="button" aria-label="Close">×</button><small></small><h2 id="tw-ex-title"></h2><p></p><div class="tw-ex__links"></div>`;
@@ -222,6 +206,7 @@ export function createExhibits(opts) {
       box.append(a);
     }
     panel.querySelector('.tw-ex__close').addEventListener('click', close);
+    panel.inert = false; panel.removeAttribute('aria-hidden'); panel.setAttribute('aria-modal', 'true');
     panel.hidden = false; wrap.classList.add('ex-open');
     requestAnimationFrame(() => { if (openEx === e) panel.classList.add('on'); });
     const first = panel.querySelector('.tw-ex__links a') || panel.querySelector('.tw-ex__close');
@@ -231,12 +216,15 @@ export function createExhibits(opts) {
   }
   function close() {
     if (!openEx) return;
-    const closedEx = openEx; openEx = null; openOwl = null;
+    const ownedFocus=panel.contains(document.activeElement)||document.activeElement===document.body;
+    openEx = null; openOwl = null;
     panel.classList.remove('on'); wrap.classList.remove('ex-open');
     clearTimeout(closeTimer);
     closeTimer = setTimeout(() => { if (!openEx) panel.hidden = true; }, reduce && reduce.matches ? 0 : 220);
-    restoreFocus(closedEx);
-    lastFocus = null;
+    // Return focus before making the fading panel inaccessible. It cannot
+    // receive a stray Tab/Space during the 220 ms visual exit animation.
+    if(ownedFocus)restoreWorldFocus();
+    panel.inert=true;panel.setAttribute('aria-hidden','true');panel.removeAttribute('aria-modal');
   }
   addEventListener('keydown', ev => {
     if (!openEx) return;

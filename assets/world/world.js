@@ -113,7 +113,7 @@ if (LAYOUT2) {
 // (The block-out's own radial warp is gone: Environments' islandBase takes opts.footprint since a2ca6c1.)
 
 export const html = `
-<div class="tw">
+<div class="tw" role="region" aria-label="3D world exploration" tabindex="-1">
   <canvas tabindex="-1" aria-hidden="true"></canvas>
   <div class="tw-labels" aria-hidden="true"></div>
   <header class="tw-top">
