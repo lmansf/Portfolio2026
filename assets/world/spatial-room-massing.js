@@ -7,9 +7,10 @@ import {THREE as T} from './kit.js';
 import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
 import {spatialLayout as L,spatialId} from './spatial-village-layout.js';
 import {ridgeFinish,ridgeMaterial,ridgeSurfaceUV} from './ridge-finish.js';
+import {RIDGE_ROOM_BAKE} from './ridge-room-bake-data.js';
 export function addSpatialRooms(legacy,heightAt){
  if(spatialId!=='B'||!heightAt)return;
- const g=new T.Group();g.name='AiSpatialRooms';const parts=[],cols=[],rejected=[],plants=[];const art=ridgeFinish();
+ const g=new T.Group();g.name='AiSpatialRooms';const parts=[],cols=[],rejected=[],plants=[];const art=ridgeFinish();let bakeApplied=false;
  const P={foot:'#53615e',stone:'#787e77',warm:'#9f9c8a',slate:'#42615e',roof:'#37565b',ridge:'#66776d',wood:'#675944',shade:'#515f5b',light:'#f1d6a5',brass:'#af9065',leaf:'#83aa70',leafMid:'#7d9f68',leafSun:'#bed480',leafDark:'#587d61',leafBlue:'#6a9a87',rock:'#83938a',bark:'#9a856c'};
  const shade=new T.Vector3(-.62,.83,.36).normalize(),n=new T.Vector3(),v=new T.Vector3(),color=new T.Color();
  const yAt=(x,z)=>{const y=heightAt(x,z);return Number.isFinite(y)?y-.02:null};
@@ -63,7 +64,7 @@ export function addSpatialRooms(legacy,heightAt){
    const p=[[-5.62,Y+1.43],[-4.88,Y+1.92],[-3.96,Y+1.52],[-3.96,Y+1.43],[-4.88,Y+1.81],[-5.62,Y+1.34]];
    roofProfile(null,p,1.08,3.73,'roof');
    box(.075,.065,2.72,'ridge',-4.88,Y+1.91,2.40);
-   box(.105,.105,2.62,'wood',-5.31,Y+1.40,2.40);
+   box(.105,.105,2.62,'wood',-5.31,Y+1.40,2.40);if(art){for(const z of [1.16,1.92,2.68,3.46]){beam([-5.59,Y+1.44,z],[-4.88,Y+1.93,z],.025,'ridge');beam([-4.88,Y+1.93,z],[-3.98,Y+1.53,z],.025,'ridge');}}
    for(const z of [1.30,3.48]){beam([-5.30,Y+1.40,z],[-4.1,Y+1.45,z],.10,'wood');beam([-5.30,Y+.91,z],[-4.64,Y+1.42,z],.09,'wood');beam([-5.32,Y+1.42,z],[-4.88,Y+1.81,z],.075,'wood');}
   }
  }
@@ -76,7 +77,7 @@ export function addSpatialRooms(legacy,heightAt){
    segment(A,B,1.02,.28,'shade','warm');
    const p=[[4.04,Y+1.99],[5.59,Y+1.51],[5.59,Y+1.41],[4.04,Y+1.88]];
    roofProfile(null,p,-4.51,-2.14,'roof');
-   box(.075,.09,2.40,'ridge',4.04,Y+1.99,-3.325);
+   box(.075,.09,2.40,'ridge',4.04,Y+1.99,-3.325);if(art)for(const z of [-4.43,-3.70,-2.97,-2.22])beam([4.06,Y+2.0,z],[5.57,Y+1.52,z],.024,'ridge');
    for(const z of [-4.25,-2.40]){beam([5.28,Y+1.45,z],[4.10,Y+1.94,z],.105,'wood');beam([5.28,Y+.92,z],[4.78,Y+1.67,z],.09,'wood');} 
    hexpost(4.12,-4.30,.18,1.91,'shade','wood');
    box(.09,.09,2.34,'wood',4.10,Y+1.88,-3.33);
@@ -113,7 +114,8 @@ export function addSpatialRooms(legacy,heightAt){
   // All foliage uses the same native chart and merged static draw.
   let seed=936;const R=()=>{seed=Math.imul(seed,1664525)+1013904223|0;return(seed>>>0)/4294967296;};
   function ellipsoid(x,y,z,rx,ry,rz,c,detail=0){const q=new T.IcosahedronGeometry(1,detail),p=q.attributes.position;for(let j=0;j<p.count;j++){const X=p.getX(j),Y=p.getY(j),Z=p.getZ(j),f=1+.10*Math.sin(7*X+4*Y+9*Z);p.setXYZ(j,X*rx*f,Y*ry*f,Z*rz*f);}p.needsUpdate=true;q.computeVertexNormals();attach(q,c,x,y,z,R()*6.28);}
-  function tree(x,z,h,kind='olive'){if(!clear(x,z,.27))return;const y=yAt(x,z);cols.push([x,z,.24]);plants.push(['tree',x,z,h]);const wind=(R()-.5)*.22;
+  function grounded(x,z,r=.16){const y=yAt(x,z);if(y===null)return false;const h=[[r,0],[-r,0],[0,r],[0,-r]].map(([dx,dz])=>yAt(x+dx,z+dz));return h.every(v=>v!==null&&Math.abs(v-y)<r*.76+.06);}
+  function tree(x,z,h,kind='olive'){if(!clear(x,z,.27)||!grounded(x,z,.30))return;const y=yAt(x,z);cols.push([x,z,.24]);plants.push(['tree',x,z,h]);const wind=(R()-.5)*.22;
    const G=new T.CylinderGeometry(.045*h,.11*h,h*.67,7);attach(G,'bark',x+wind*.12,y+h*.335,z);
    if(kind==='cypress'){
     // Four asymmetrically offset crowns make a tall wind-shaped silhouette.
@@ -122,14 +124,15 @@ export function addSpatialRooms(legacy,heightAt){
     for(const [dx,dz,t,sz,c] of [[-.27,.05,.65,.29,'leafDark'],[.24,-.12,.76,.30,'leafMid'],[.02,.19,.82,.34,'leafBlue'],[-.10,-.23,.97,.27,'leafSun']]){const a=[x+wind*.2,y+h*.43,z],b=[x+h*dx+wind,y+h*t,z+h*dz];beam(a,b,Math.max(.037,h*.045),'bark');ellipsoid(...b,h*sz,h*sz*.65,h*sz*.91,c,1);}
    }
   }
-  function tuft(x,z,h,type='grass'){if(!clear(x,z,.055))return;const y=yAt(x,z),P=[],I=[],n=type==='rosemary'?8:7;for(let k=0;k<n;k++){const a=k*6.283/n+R()*.28,rr=h*(.42+.36*R()),dx=Math.cos(a),dz=Math.sin(a),w=h*(type==='rosemary'?.10:.055),b=P.length/3;const px=x+dx*h*.09,pz=z+dz*h*.09;P.push(px-dz*w,y+.015,pz+dx*w,px+dz*w,y+.015,pz-dx*w,px+dx*rr*.55-dz*w*.6,y+h*.66,pz+dz*rr*.55+dx*w*.6,px+dx*rr*.55+dz*w*.6,y+h*.66,pz+dz*rr*.55-dx*w*.6,px+dx*rr,y+h*(.69+.2*R()),pz+dz*rr);I.push(b,b+2,b+1,b+1,b+2,b+3,b+2,b+4,b+3,b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
+  function tuft(x,z,h,type='grass'){if(!clear(x,z,.055)||!grounded(x,z,.10))return;const y=yAt(x,z),P=[],I=[],n=type==='rosemary'?8:7;for(let k=0;k<n;k++){const a=k*6.283/n+R()*.28,rr=h*(.42+.36*R()),dx=Math.cos(a),dz=Math.sin(a),w=h*(type==='rosemary'?.10:.055),b=P.length/3;const px=x+dx*h*.09,pz=z+dz*h*.09;P.push(px-dz*w,y+.015,pz+dx*w,px+dz*w,y+.015,pz-dx*w,px+dx*rr*.55-dz*w*.6,y+h*.66,pz+dz*rr*.55+dx*w*.6,px+dx*rr*.55+dz*w*.6,y+h*.66,pz+dz*rr*.55-dx*w*.6,px+dx*rr,y+h*(.69+.2*R()),pz+dz*rr);I.push(b,b+2,b+1,b+1,b+2,b+3,b+2,b+4,b+3,b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
    const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(P,3));q.setIndex(I);attach(q,type==='rosemary'?'leafBlue':'leafSun');plants.push(['tuft',x,z,h]);
   }
-  function cluster(x,z,r,h){for(let j=0;j<5;j++){const a=j*2.40+R()*.33,d=r*(.25+.65*R()),xx=x+Math.cos(a)*d,zz=z+Math.sin(a)*d;tuft(xx,zz,h*(.55+.45*R()),j%3===0?'rosemary':'grass');}if(clear(x,z,.10)){const y=yAt(x,z);ellipsoid(x,y+.11,z,.19,.14,.16,'rock');}}
+  function shrub(x,z,h){if(!clear(x,z,.10)||!grounded(x,z,.16))return;const y=yAt(x,z);for(const [dx,dz,rx,ry,c] of [[-.11,.02,.23,.19,'leafDark'],[.11,-.08,.21,.24,'leafMid'],[.03,.11,.18,.17,'leafBlue']])ellipsoid(x+dx*h*1.7,y+ry*h,z+dz*h*1.7,rx*h*1.8,ry*h,rx*h*1.6,c);plants.push(['shrub',x,z,h]);}
+  function cluster(x,z,r,h){for(let j=0;j<4;j++){const a=j*2.4+R()*.33,d=r*(.25+.65*R()),xx=x+Math.cos(a)*d,zz=z+Math.sin(a)*d;if(j%2)shrub(xx,zz,h*1.22);else tuft(xx,zz,h*(.68+.32*R()),j%3===0?'rosemary':'grass');}if(clear(x,z,.10)&&grounded(x,z,.15)){const y=yAt(x,z);ellipsoid(x,y+.11,z,.19,.14,.16,'rock');}}
   // Arrival framing: low salt grasses instead of a tall screen-blocking prop.
-  for(const a of [[1.88,6.05,.48,.36],[5.50,6.62,.55,.32],[-5.72,.72,.55,.43],[-6.62,-.95,.57,.44],[-6.75,-2.35,.52,.36],[6.72,.40,.52,.38],[6.93,-.87,.47,.34],[-7.03,-4.10,.45,.34],[-4.79,-8.14,.53,.44],[3.97,-6.84,.62,.40],[1.63,-9.28,.55,.37],[-5.66,-10.78,.52,.36],[-.40,-12.03,.51,.34]])cluster(...a);
-  tree(-6.44,.40,1.18,'olive');tree(-6.68,-2.10,1.42,'cypress');tree(-4.85,-8.34,1.05,'cypress');tree(3.64,-6.70,.92,'olive');tree(4.83,-7.21,.84,'olive');tree(6.68,.53,1.08,'cypress');
+  for(const a of [[1.88,6.05,.48,.36],[5.50,6.62,.55,.32],[-5.72,.72,.55,.43],[-6.62,-.95,.57,.44],[-6.75,-2.35,.52,.36],[6.72,.40,.52,.38],[6.93,-.87,.47,.34],[-7.03,-4.10,.45,.34],[-4.79,-8.14,.53,.44],[3.97,-6.84,.62,.40],[1.63,-9.28,.55,.37],[-5.66,-10.78,.52,.36],[-.40,-12.03,.51,.34],[1.18,5.83,.74,.54],[-5.68,.04,.73,.48],[5.93,1.05,.72,.45],[-5.15,-7.93,.63,.43],[2.90,-9.84,.75,.48]])cluster(...a);
+  segment([1.50,5.46],[1.02,5.97],.13,.17,'stone','warm');segment([1.02,5.97],[1.35,6.55],.13,.17,'stone','warm');tree(-6.44,.40,1.18,'olive');tree(-6.68,-2.10,1.42,'cypress');tree(-4.85,-8.34,1.05,'cypress');tree(3.64,-6.70,.92,'olive');tree(4.83,-7.21,.84,'olive');tree(6.68,.53,1.08,'cypress');
  }
- if(parts.length){const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());geo.computeBoundingSphere();const m=new T.Mesh(geo,art?ridgeMaterial():new T.MeshBasicMaterial({vertexColors:true,color:'#fff'}));m.name='AiSpatialRoomsSilhouette';m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;g.add(m);}
- g.userData.colliders=cols;g.userData.roomMass={triangles:g.children[0]?.geometry.attributes.position.count/3||0,colliders:cols.length,rejected,plants:plants.length};legacy.add(g);
+ if(parts.length){const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(art){const p=geo.attributes.position,c=geo.attributes.color,B=RIDGE_ROOM_BAKE;const sig=B.sampleIndex.flatMap(i=>[Math.round(p.getX(i)*1000),Math.round(p.getY(i)*1000),Math.round(p.getZ(i)*1000)]);if(p.count===B.count&&sig.every((v,i)=>Math.abs(v-B.signature[i])<=1)){const shade=Uint8Array.from(atob(B.shade),v=>v.charCodeAt(0));for(let i=0;i<p.count;i++){const k=shade[i]/255;c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k);}bakeApplied=true;}}geo.computeBoundingSphere();const m=new T.Mesh(geo,art?ridgeMaterial():new T.MeshBasicMaterial({vertexColors:true,color:'#fff'}));m.name='AiSpatialRoomsSilhouette';m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;g.add(m);}
+ g.userData.colliders=cols;g.userData.roomMass={triangles:g.children[0]?.geometry.attributes.position.count/3||0,colliders:cols.length,rejected,plants:plants.length,bakeApplied};legacy.add(g);
 }
