@@ -1,0 +1,73 @@
+// Original Keeper's coastal campus. One opaque atlas batch, exactly modeled
+// terrain/structure contacts; dynamic relay/screens/bulbs stay their own roots.
+import * as T from './vendor/three.module.min.js';
+import {coastArt,coastMaterial,coastUV} from './coast-greybox.js';
+const shade=new T.Vector3(-.58,.84,.38).normalize();
+const RGB={limestone:'#eee3ca',plaster:'#e5e2d7',roof:'#86a6a3',timber:'#b8a08b',brass:'#e3c99c',dark:'#83918d',leaf:'#a9c198',moss:'#b2c7a3',terracotta:'#dab49a',white:'#ffffff'};
+const C=(hex)=>new T.Color(RGB[hex]||hex);
+class NativeBatch {
+ constructor(){this.p=[];this.n=[];this.uv=[];this.col=[];this.owners=[];}
+ add(g,matrix=new T.Matrix4(),tile=10,tint='#ffffff',owner=null,sourceMaterial=null){
+  let geo=g.index?g.toNonIndexed():g.clone();geo.applyMatrix4(matrix);if(!geo.getAttribute('normal'))geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.color,uv=geo.attributes.uv,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity),v=new T.Vector3(),normal=new T.Vector3(),color=C(tint),start=this.p.length/9;
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);lo.min(v);hi.max(v);}const L=hi.clone().sub(lo),normalMat=sourceMaterial?.isMeshStandardMaterial;
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);normal.fromBufferAttribute(n,i).normalize();this.p.push(...v.toArray());this.n.push(...normal.toArray());let c=color.clone();if(old&&sourceMaterial?.vertexColors)c.multiply(new T.Color().fromBufferAttribute(old,i));if(sourceMaterial?.color)c.multiply(sourceMaterial.color);const k=sourceMaterial?.isMeshBasicMaterial?1:.70+.30*Math.max(0,normal.dot(shade));c.multiplyScalar(k);if(sourceMaterial?.emissive&&sourceMaterial.emissiveIntensity)c.add(sourceMaterial.emissive.clone().multiplyScalar(.12*sourceMaterial.emissiveIntensity));this.col.push(...c.toArray());
+   // Project along the dominant world plane. Different elevation/width
+   // material charts are deliberate; roof/arch use supplied primitive UVs.
+   let u=0,w=0;if(tile===10){u=w=.5;}else if(uv&&/Cylinder|Icosahedron|Sphere/.test(g.type)){u=uv.getX(i);w=uv.getY(i);}else{const nx=Math.abs(normal.x),ny=Math.abs(normal.y),nz=Math.abs(normal.z);if(ny>=nx&&ny>=nz){u=(v.x-lo.x)/(L.x||1);w=(v.z-lo.z)/(L.z||1);}else if(nx>=nz){u=(v.z-lo.z)/(L.z||1);w=(v.y-lo.y)/(L.y||1);}else{u=(v.x-lo.x)/(L.x||1);w=(v.y-lo.y)/(L.y||1);}}
+   this.uv.push(...coastUV(tile,u,w));
+  }
+  const end=this.p.length/9;if(owner)this.owners.push({start,end,owner});geo.dispose();
+ }
+ mesh(){const geo=new T.BufferGeometry();for(const [key,data,size]of [['position',this.p,3],['normal',this.n,3],['color',this.col,3],['uv',this.uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));geo.computeBoundingSphere();const m=new T.Mesh(geo,coastMaterial());m.name='AiCoastCampus';m.userData.noCollide=true;m.userData.terrainCameraSolid=true;m.userData.coastTriangles=this.p.length/9;m.castShadow=false;m.receiveShadow=false;const owners=this.owners,base=T.Mesh.prototype.raycast;m.raycast=function(ray,out){const hits=[];base.call(this,ray,hits);for(const h of hits){const o=owners.find(a=>h.faceIndex>=a.start&&h.faceIndex<a.end);if(o)h.object=o.owner;out.push(h)}};return m;}
+}
+const frame=(x,y,z,yaw=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw),new T.Vector3(1,1,1));
+function triGeo(points,faces){const p=[];for(const f of faces)for(const i of f)p.push(...points[i]);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return g;}
+function modelVillage(b,heightAt,cols,far=false){
+ const add=(g,base,tile,tint,local=new T.Matrix4())=>{b.add(g,base.clone().multiply(local),tile,tint);g.dispose()};
+ function B(base,x,y,z,w,h,d,tile,c){add(new T.BoxGeometry(w,h,d),base,tile,c,frame(x,y,z));}
+ function cyl(base,x,y,z,rt,rb,h,tile,c,n=8){add(new T.CylinderGeometry(rt,rb,h,n),base,tile,c,frame(x,y,z));}
+ function beam(base,a,d,r,tile,c,n=6){const v=new T.Vector3(...d).sub(new T.Vector3(...a)),q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()),m=new T.Matrix4().compose(new T.Vector3(...a).addScaledVector(v,.5),q,new T.Vector3(1,1,1));add(new T.CylinderGeometry(r,r*1.12,v.length(),n),base,tile,c,m);}
+ const addCol=(base,x,z,r)=>{if(far)return;const p=new T.Vector3(x,0,z).applyMatrix4(base);cols.push([p.x,p.z,r]);};
+ const wallCols=(base,a,d,r=.20)=>{const L=Math.hypot(d[0]-a[0],d[1]-a[1]),n=Math.ceil(L/(r*1.65));for(let k=0;k<=n;k++)addCol(base,a[0]+(d[0]-a[0])*k/n,a[1]+(d[1]-a[1])*k/n,r);};
+ function hip(base,w,d,h,rise,tile,c,ridgeWidth=w*.54){const x=w/2,z=d/2,R=ridgeWidth/2,v=[[-x,h,-z],[x,h,-z],[x,h,z],[-x,h,z],[-R,h+rise,0],[R,h+rise,0]];add(triGeo(v,[[0,4,5],[0,5,1],[1,5,2],[2,5,4],[2,4,3],[3,4,0]]),base,tile,c);B(base,0,h-.04,0,w+.08,.10,d+.08,3,'timber');beam(base,[-R,h+rise,0],[R,h+rise,0],.045,4,'brass');}
+ function gable(base,w,d,h,rise,tile,c){const x=w/2,z=d/2,v=[[-x,h,-z],[x,h,-z],[x,h,z],[-x,h,z],[0,h+rise,-z],[0,h+rise,z]];add(triGeo(v,[[0,5,4],[0,3,5],[4,2,1],[4,5,2]]),base,tile,c);add(triGeo([v[0],v[1],v[4],v[3],v[5],v[2]],[[0,2,1],[3,5,4]]),base,0,'limestone');beam(base,[0,h+rise,-z],[0,h+rise,z],.04,4,'brass');}
+ function arch(base,cx,z,baseY,r,thick,depth,tile=0){const count=far?4:9;for(let j=0;j<count;j++){const a=Math.PI*j/count+.010,b0=Math.PI*(j+1)/count-.010;const f=(rad,t,zz)=>[cx+Math.cos(t)*rad,baseY+Math.sin(t)*rad,zz],A=f(r,a,z-depth/2),B0=f(r,b0,z-depth/2),C0=f(r+thick,b0,z-depth/2),D=f(r+thick,a,z-depth/2),E=f(r,a,z+depth/2),F=f(r,b0,z+depth/2),G=f(r+thick,b0,z+depth/2),H=f(r+thick,a,z+depth/2);add(triGeo([A,B0,C0,D,E,F,G,H],[[0,2,3],[0,1,2],[4,6,5],[4,7,6],[0,5,1],[0,4,5],[3,6,7],[3,2,6],[0,7,4],[0,3,7],[1,6,2],[1,5,6]]),base,tile,j===4?'#fff0d3':'limestone');}}
+ const baseAt=(x,z,yaw=0)=>frame(x,(heightAt(x,z)??.02)-.018,z,yaw);
+ function foundation(base,w,d){B(base,0,-.22,0,w,.46,d,8,'#c4c1ae');B(base,0,.04,0,w+.09,.11,d+.09,0,'limestone');}
+ function chimney(base,x,z,y){B(base,x,y+.2,z,.30,.58,.30,9,'terracotta');B(base,x,y+.52,z,.39,.13,.39,0,'limestone');B(base,x,y+.60,z,.26,.055,.26,8,'dark');}
+ function bays(base,w,d,h,n=2){const z=d/2-.13,each=w/n,r=each*.38;for(let i=0;i<n;i++){const cx=-w/2+each*(i+.5);arch(base,cx,z,h*.57,r,.12,.20);for(const xx of [cx-r-.06,cx+r+.06]){B(base,xx,h*.28,z,.17,h*.56,.22,0,'limestone');B(base,xx,.055,z,.29,.10,.32,8,'#e2d8bd');addCol(base,xx,z,.13);}}B(base,0,h-.08,z,w,.16,.25,3,'timber');}
+ function loggia(x,z,yaw,w,d,h,kind){const base=baseAt(x,z,yaw);foundation(base,w,d);B(base,0,h*.5,-d/2+.12,w,h,.24,0,'plaster');for(const sg of [-1,1])B(base,sg*(w/2-.12),h*.43,0,.24,h*.86,d,0,'limestone');wallCols(base,[-w/2+.12,-d/2+.12],[w/2-.12,-d/2+.12]);for(const sg of [-1,1])wallCols(base,[sg*(w/2-.12),-d/2+.12],[sg*(w/2-.12),d/2-.24]);bays(base,w,d,h,kind==='exchange'?2:1);hip(base,w+.25,d+.21,h+.02,kind==='exchange'?.65:.44,2,'roof',w*.62);if(!far)for(const sg of [-1,1]){B(base,sg*(w*.34),.24,-d*.13,w*.23,.30,.50,3,'timber');B(base,sg*(w*.34),.43,-d*.13,w*.20,.07,.54,4,'brass');}if(kind==='exchange'){chimney(base,-w*.32,-d*.30,h+.30); // physical receiver dish and bench in open gallery
+   cyl(base,.34,.55,.18,.16,.15,.12,4,'brass');beam(base,[.34,.56,.18],[.34,.83,.18],.045,4,'brass');const dish=new T.SphereGeometry(.28,far?6:10,far?3:5,0,Math.PI*2,0,Math.PI/2);dish.scale(1,.38,1);dish.rotateX(Math.PI*.62);add(dish,base,4,'brass',frame(.34,.88,.18));B(base,-.37,.74,-.39,.24,.40,.10,8,'dark');}else{cyl(base,0,.48,.09,.21,.16,.23,0,'limestone');beam(base,[0,.62,.09],[0,.91,.09],.04,4,'brass');cyl(base,0,.95,.09,.17,.12,.10,4,'brass');}}
+ // Long sheltered quay: actual relay sits in its forecourt, rather than an
+ // arbitrary gate overhead. Clear route east and opening faces visitor.
+ loggia(-.20,-4.86,0,2.54,2.05,1.18,'exchange');
+ // A smaller optical loggia physically inhabits the upper receiver shelf.
+ loggia(5.38,-6.14,-Math.PI/2,1.36,1.42,.92,'optical');
+ // Western village: distinct pitched timber net loft and roof lantern forge,
+ // both behind real projects, at the cultivated terrace's ocean side.
+ function loft(x,z,yaw,w,d,h,forge){const base=baseAt(x,z,yaw);foundation(base,w,d);B(base,0,h*.44,0,w-.15,h*.88,d-.12,0,'limestone');B(base,0,h*.78,d*.495,w-.08,.48,.09,3,'timber');for(let j=0;j<3;j++){const xx=(j-1)*w*.28;B(base,xx,h*.77,d*.548,w*.17,.23,.07,8,'dark');B(base,xx,h*.65,d*.596,w*.20,.055,.09,0,'limestone');}if(forge){hip(base,w+.20,d+.22,h+.03,.45,2,'roof',w*.65);B(base,0,h+.40,-.10,w*.52,.24,.40,1,'roof');B(base,0,h+.54,-.10,w*.60,.07,.54,4,'brass');chimney(base,w*.35,-d*.28,h+.21);}else {gable(base,w+.24,d+.28,h+.02,.55,1,'roof');B(base,0,h+.15,d*.51,.36,.31,.09,3,'timber');B(base,0,h+.15,d*.57,.25,.22,.08,8,'dark');}wallCols(base,[-w/2,-d/2],[w/2,-d/2]);wallCols(base,[-w/2,d/2],[w/2,d/2]);for(const sg of [-1,1])wallCols(base,[sg*w/2,-d/2],[sg*w/2,d/2]);}
+ loft(-8.80,1.08,Math.PI/2,2.10,1.42,.91,false);loft(-8.78,-5.64,Math.PI/2,2.48,1.43,1.06,true);
+ // Purposeful low orchard wall / integrated raised garden boundary. Follows
+ // actual ground; no unsupported terrace veneer, no paving overlay.
+ function gardenWall(points){for(let j=1;j<points.length;j++){const a=points[j-1],c=points[j],x=(a[0]+c[0])/2,z=(a[1]+c[1])/2,y=(heightAt(x,z)??.02),L=Math.hypot(c[0]-a[0],c[1]-a[1]),ang=Math.atan2(c[0]-a[0],c[1]-a[1]),m=frame(x,y-.11,z,ang);B(m,0,.16,0,.24,.50,L+.04,0,'limestone');B(m,0,.43,0,.35,.10,L+.07,7,'limestone');wallCols(m,[0,-L/2],[0,L/2],.14);}}
+ gardenWall([[6.25,.45],[7.6,-.15],[9.2,.10],[10.55,.50]]);gardenWall([[6.9,-6.6],[8.04,-6.25],[9.42,-6.67]]);gardenWall([[-2.40,-10.0],[-2.1,-12.25],[-1.35,-13.7]]);
+ // Wind-pruned maritime trees, not repeated cones: leaning trunks and
+ // asymmetrical elliptical crowns in clustered grove/terrace composition.
+ let seed=31011;const ran=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ function tree(x,z,h,kind=0){const base=baseAt(x,z,ran()*6.28),lean=(ran()-.5)*.42,cy=kind===1?1.30:.95;beam(base,[0,0,0],[lean,h*.73,.04],h*.053,11,'timber',6);if(!kind){for(let j=0;j<(far?2:3);j++){let a=j*2.094+ran()*.5,rx=Math.cos(a)*h*.34,rz=Math.sin(a)*h*.26;beam(base,[lean*.7,h*.50,.02],[lean+rx,h*.82,rz],h*.026,11,'timber',5);let g=new T.IcosahedronGeometry(1,far?0:1);g.scale(h*(.27+ran()*.06),h*.24,h*.25);add(g,base,j%2?5:6,j%2?'#b8d0a1':'#d0dfbc',frame(lean+rx,h*.91+ran()*.08,rz));}let g=new T.IcosahedronGeometry(1,far?0:1);g.scale(h*.34,h*.26,h*.29);add(g,base,6,'#b8d0a1',frame(lean,h*1.06,0));}else{for(let j=0;j<4;j++){const y=h*(.32+j*.23),r=h*(.24-j*.033),g=new T.IcosahedronGeometry(1,0);g.scale(r,h*.28,r*.83);add(g,base,j%2?6:5,j%2?'#b1c29b':'#9faf86',frame(lean*y/h,y,0));}}addCol(base,0,0,.15);}
+ const trees=[[6.14,2.12,1.85,0],[7.3,1.15,1.55,1],[8.6,.65,1.25,0],[10.9,2.45,1.42,1],[8.85,3.55,1.25,0],[-9.5,.2,1.45,0],[-9.10,-2.75,1.35,1],[-8.80,-8.0,1.45,0],[-1.9,-11.2,1.75,0],[-.95,-13.5,1.42,1],[2.95,-13.35,1.45,0],[7.0,-7.55,1.55,0],[9.15,-7.57,1.35,0],[9.45,-6.7,1.25,1],[7.05,-15.0,1.3,1]];for(const a of trees)tree(...a);
+ function shrub(x,z,s,t=0){const base=baseAt(x,z,ran()*6.28);for(let j=0;j<(far?1:3);j++){const a=ran()*6.28,r=s*(.13+ran()*.28),g=new T.IcosahedronGeometry(1,0);g.scale(s*(.30+ran()*.13),s*(.23+ran()*.19),s*(.30+ran()*.13));add(g,base,t?5:6,t?'#b6c8a3':'#c3d1ac',frame(Math.cos(a)*r,s*.22,Math.sin(a)*r));}}
+ const beds=[[5.5,1.35,.9],[8.6,2.5,1.5],[10.6,1.75,1.3],[7.0,3.6,.75],[-9.3,2.0,.65],[-9.35,-4.5,.65],[-8.5,-7.9,.8],[-1.5,-12.0,.95],[2.9,-13.8,.8],[7.6,-7.5,.9],[9.4,-8.0,.6],[6.7,-14.7,.55],[8.4,-15.8,.45]];
+ for(const [x,z,r]of beds)for(let j=0;j<(far?2:5);j++){let ang=ran()*6.28,k=r*Math.sqrt(ran()),s=.28+ran()*.27;shrub(x+Math.cos(ang)*k,z+Math.sin(ang)*k,s,j%2);}
+}
+export function addCoastCampus(group,heightAt){if(!coastArt())return;const b=new NativeBatch(),f=new NativeBatch(),cols=[];modelVillage(b,heightAt,cols);modelVillage(f,heightAt,[],true);const root=new T.Group();root.name='AiCoastCampusRoot';root.userData.colliders=cols;root.userData.nativeBatch=b;root.userData.farBatch=f;group.add(root);}
+// Finalize once, after the legacy scene's focal plinth has been authored.
+// Preserve each interactive target as a visible, geometry-free token. The
+// single mesh raycast returns the original root identity for a hit triangle;
+// switch/light/screens remain untouched. No duplicate pick geometry.
+export function finishCoastCampus(isle){if(!coastArt()||!isle)return;const root=isle.getObjectByName('AiCoastCampusRoot');if(!root)return;const b=root.userData.nativeBatch,f=root.userData.farBatch;isle.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),selected=[];
+ isle.traverse(o=>{if(!o.isMesh||!o.visible||Array.isArray(o.material))return;const n=o.name;let p=o.parent,owner=null;while(p&&p!==isle){if(p.userData.lantern){owner=p;break;}p=p.parent;}
+  if(owner&&/^(LanternStatic|LanternLampStatic)$/.test(n))selected.push({o,owner});else if(/^(AiLegacyWorldBaked|AiLegacyRelayBaked|RelayCourtyardsolid|FocalPlinth|CityPlanter)$/.test(n)){let target=null;if(o.userData.toy||n==='RelayCourtyardsolid'){target=new T.Group();target.name='CoastRelayPick';target.userData.toy='swarm';root.add(target);}selected.push({o,owner:target});}});
+ for(const {o,owner}of selected){const matrix=inv.clone().multiply(o.matrixWorld);b.add(o.geometry,matrix,10,'#ffffff',owner,o.material);if(!/^(LanternStatic|LanternLampStatic|FocalPlinth|CityPlanter)$/.test(o.name))f.add(o.geometry,matrix,10,'#ffffff',null,o.material);o.parent.remove(o);}
+ const near=b.mesh(),distant=f.mesh();near.name='AiSliceDetailCoastCampus';distant.name='AiSliceFarCoastCampus';distant.visible=false;distant.userData.terrainCameraSolid=false;distant.raycast=()=>{};root.add(near,distant);root.userData.batchStats={nearTriangles:b.p.length/9,farTriangles:f.p.length/9,mergedParts:selected.length,ownerCount:b.owners.length};delete root.userData.nativeBatch;delete root.userData.farBatch;
+}

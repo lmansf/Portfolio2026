@@ -35,6 +35,8 @@ import { DATA_SLICE } from './data-slice.js';
 import { DATA_CITY_ROOTS } from './data-layout.js';
 import { createAttendancePark } from './attendance-park.js';
 import { AI_SLICE } from './ai-slice.js';
+import {finishCoastCampus} from './coast-campus.js';
+import {coastArt} from './coast-greybox.js';
 import { createQuackSluice } from './quack-sluice.js';
 import { createRobotYard, YARD_CENTER } from './robot-yard.js';
 import { HOME_RESERVE, HOME_EDGE_POCKETS } from './home-headland.js';
@@ -761,6 +763,7 @@ export async function init(root) {
   scene.add(skyBr.group);
   for (const c of skyBr.curves) bridges.push({ userData: { curve: c.curve, ia: c.ia, ib: c.ib } });
   const plinthHeight = buildFocalPlinths(isles, ISLANDS);
+  if(coastArt())finishCoastCampus(isles.find(g=>g.userData.def.id==='ai'));
   const sunShafts = buildSunShafts(isles, ISLANDS);
   if (sunShafts) scene.add(sunShafts);
   // Data streams: from the hub's tower to every other island, flowing.
@@ -2890,7 +2893,7 @@ export async function init(root) {
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
       const R = expanded?spatial.radius:oakBake ? OAK_BAKE_R : isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
       g.traverse(o => {
-        if (!o.isMesh || !o.userData.ground) return;
+        if (!o.isMesh || !o.userData.ground || o.userData.coastOwnBake) return;
         o.updateMatrix(); const p = o.geometry.attributes.position, uv1 = new Float32Array(p.count * 2), v = new THREE.Vector3();
         const local = expanded?g.matrixWorld.clone().invert().multiply(o.matrixWorld):o.matrix;
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(local); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }

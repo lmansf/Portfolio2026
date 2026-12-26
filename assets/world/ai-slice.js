@@ -13,7 +13,8 @@ import { paths as signalPaths,greyTerrain } from './signal-ascent.js';
 import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
-import {coastStudy} from './coast-greybox.js';
+import {coastStudy,coastArt} from './coast-greybox.js';
+import {addCoastCampus} from './coast-campus.js';
 
 const P={ink:'#202c38', slate:'#485862', stone:'#74858a', limestone:'#c5c5aa', ivory:'#d8d3b5', bronze:'#a17d53', brass:'#d6b477', cyan:'#75b6b9', aqua:'#a4e3dd', glass:'#487986', teal:'#294f56', maroon:'#925c56', lavender:'#9c8ba8', terracotta:'#946955', ash:'#52656b', gold:'#d2a35d', warm:'#f4d3a0', reed:'#7d937c'};
 const hex=c=>P[c]||c;
@@ -1036,6 +1037,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(phone&&keeperTheme().id==='copper'&&new URLSearchParams(location.search).get('keeperStatic')!=='standard')for(const group of legacy.children)if(/^Ai(FactoryFoundry|LearningArchive|KnowledgeBeacon|ResearchGardens)$/.test(group.name))for(const m of group.children)if(m.isMesh&&m.material===opaque)m.material=bakedOpaque;
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
  if(phone&&heightAt&&keeperTheme().id==='copper'&&!['off','terrain'].includes(new URLSearchParams(location.search).get('keeperBatch')))mobileLegacyBatches(legacy);
+ if(coastArt())addCoastCampus(legacy,heightAt);
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
