@@ -23,9 +23,10 @@ export const gardenTrees=[[-.78,6.30],[2.42,6.32],[-2.15,5.40],[.54,-6.08],[-1.6
 // The four small relay receivers form one central installation. Off-axis
 // miniature placements leave the larger individual exhibits' approach and
 // visitor camera cones free; courier endpoints remain connected to them.
+const ridgeRoomLayout=typeof location!=='undefined'&&new URLSearchParams(location.search).get('spatial')==='B';
 export const RELAY_MINIS = {
  factory:{at:[-1.45,-.95],yaw:-.56,scale:.78*.80},
- learning:{at:[.90,-1.40],yaw:Math.atan2(-.90,1.40),scale:.84*.80},
+ learning:ridgeRoomLayout?{at:[.60,1.38],yaw:Math.atan2(-.60,-1.38),scale:.74*.80}:{at:[.90,-1.40],yaw:Math.atan2(-.90,1.40),scale:.84*.80},
  lighthouse:{at:[1.50,1.50],yaw:Math.atan2(-1.50,-1.50),scale:.88*.80},
  quack:{at:[-1.10,1.42],yaw:Math.atan2(1.10,-1.42),scale:.84*.80}
 };
