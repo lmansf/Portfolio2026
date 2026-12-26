@@ -1356,9 +1356,11 @@ export async function init(root) {
       const inRoom = inOak || inShed;
       const expandedView=ARCHIPELAGO&&cur>=0&&!!ISLANDS[cur]._slice;
       const atPerch=expandedView&&Math.hypot(owl.position.x-isles[cur].position.x-isles[cur].userData.perch.x,owl.position.z-isles[cur].position.z-isles[cur].userData.perch.z)<1.0;
+      if(aiTrailheadFraming&&(!aiView||!atPerch||dragNow||keys.size||viewKeys.size||orbitActive()||target||airborne||pendingEx||ex.openEx))aiTrailheadFraming=false;
+      const aiReveal=aiTrailheadFraming&&aiView&&atPerch&&fly>=1;
       const inOuterData=expandedView&&dataView&&Math.hypot(owl.position.x-isles[cur].position.x,owl.position.z-isles[cur].position.z)>3.7;
       const nearStation=expandedView&&ex.list.some(e=>e.group.userData.i===cur&&Math.hypot(owl.position.x-e.world.x,owl.position.z-e.world.z)<.72);
-      const baseD = inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2));
+      const baseD = aiReveal?7.2:inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2));
       // Optional workyard visit earns a closer, shallow inspection lens. It
       // never changes the user's zoom setting and releases on manual camera/
       // movement input, project selection, map, or leaving the AI island.
@@ -1397,7 +1399,7 @@ export async function init(root) {
       if(quackFocus&&quackSluice){if(!aiView||airborne||fly<1||dragNow||keys.size||orbitActive()||pendingEx||ex.openEx)quackFocus=false;else{quackCenter=quackSluice.group.getWorldPosition(new THREE.Vector3());const qd=Math.hypot(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);if(!target&&!route.length&&qd>2)quackFocus=false;quackClose=quackFocus&&!target&&!route.length&&qd<2;}}
       if(quackClose){const a=Math.atan2(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
       const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?(innerWidth<760?.86:.78):1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
+      const eyeY = aiReveal?2.1:parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1412,13 +1414,13 @@ export async function init(root) {
       if (camSwing !== null && !orbitActive()) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow || orbitActive()) camSwing = null; }
       camLift += (((camBlocked && !framed) ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
       if (!inRoom) fadeCanopies(dt);
-      const P = parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
+      const P = aiReveal?.21:parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
       if(atlasShot)camGoal.copy(atlasShot.goal);
       if (!inRoom && !atlasShot) camClip(camGoal, d, dt);
       const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(aiReveal){camAt.x+=1.15;camAt.z-=1.02;}else if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(aiReveal){at.x+=1.15;at.z-=1.02;}else if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
       if(!atlasShot)keepCamOut();
@@ -1440,7 +1442,7 @@ export async function init(root) {
   // If a building or tree sits between the owl and the camera, pull the camera
   // in front of it (quickly), and ease back out once it's clear.
   const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
-  let oakArrivalFraming=false;
+  let oakArrivalFraming=false,aiTrailheadFraming=false;
   let occluders = null, camSolids = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
   // The hollow oak and tinkering workshop shed: when the owl steps inside, fade
   // exterior shells smoothly to reveal a cozy dollhouse interior.
@@ -1718,7 +1720,7 @@ export async function init(root) {
     if(CRESCENT)clearGuidance(i===cur);
     if (i === cur) return;
     spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); course.hide(); shiftHeld = false; clearRoll(); resetAirSession();
-    oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;
+    oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;aiTrailheadFraming=!!ISLANDS[i]._slice?.trailheadReveal&&!pendingEx;
     const prev = cur; toast.classList.remove('on');cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
     if (prev < 0 || reduce.matches || CRESCENT) { owl.position.copy(toP); fly = 1; if(ARCHIPELAGO&&ISLANDS[i]._slice&&!pendingEx){camYaw=ISLANDS[i]._slice.arrivalYaw??sliceYaw[ISLANDS[i].id]??0;camSwing=null;}else if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=-.53;camSwing=null;} }

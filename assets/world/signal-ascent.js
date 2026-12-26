@@ -5,7 +5,7 @@ import {radius,shape,perch,stations,spots,docks,scenicDocks,QUACK_CENTER,QUACK_A
 export const chapterHeights={quack:.08,robot:.42,factory:.62,library:.85,lighthouse:3.45};
 const p=(a,h)=>[a[0],a[1],h];
 const arrival=p(perch,0),south=[-.1,3.58,0],westSouth=[-3.25,3.20,.04],westQuack=[-3.25,1.59,.08],westRobot=[-3.25,-1.45,.42],westNorth=[-3.25,-3.20,.62],eastNorth=[3.32,-3.20,.85];
-export const summitRoad=[south,[2.35,3.65,.18],[4.00,4.50,.44],p(docks.workshop,.72),[8.20,4.85,1.18],[9.55,4.32,1.44],[10.18,3.25,1.68],[10.04,2.08,1.93],[9.10,1.48,2.15],[7.17,1.45,2.48],[5.34,1.40,2.80],[4.68,.72,2.94],[4.82,-.26,3.12],[5.63,-1.18,3.34],p(spots.lighthouse,3.45)];
+export const summitRoad=[arrival,[2.35,3.65,.18],[4.00,4.50,.44],p(docks.workshop,.72),[8.20,4.85,1.18],[9.55,4.32,1.44],[10.18,3.25,1.68],[10.04,2.08,1.91],[9.10,1.48,2.15],[7.17,1.45,2.48],[5.34,1.40,2.80],[4.68,.72,2.94],[4.82,-.26,3.12],[5.63,-1.18,3.34],p(spots.lighthouse,3.45)];
 export const ascentPaths=[
  [arrival,south,westSouth,westQuack,[-3.25,0,.22],westRobot,westNorth,[-.1,-3.40,.68],eastNorth],
  summitRoad,
@@ -17,13 +17,15 @@ export const ascentPaths=[
  [eastNorth,p(spots['learning-labs'],.85)],
  [westSouth,[-4.90,3.62,.04],p(docks.oak,.04)],
  [westNorth,[-3.00,-5.52,.62],p(scenicDocks.oak,.75)],
- [eastNorth,[5.38,-3.75,.80],p(scenicDocks.workshop,.70)]
+ [eastNorth,[5.38,-3.75,.80],p(scenicDocks.workshop,.70)],
+ [[10.18,3.25,1.68],[11.42,3.25,1.68]] // outward scenic rest ledge
 ];
 export const paths=()=>ascentPaths.map(line=>line.map(([x,z])=>[x,z]));
 // Continuous level courts around actual props and thresholds, not hovering
 // platforms. A ring remains on the same plane as its approach.
 const pads=[
  {a:perch,b:perch,r:.80,h:0},
+ {a:[11.15,3.25],b:[11.62,3.25],r:1.00,h:1.68},
  {a:[2.72,2.35],b:[2.72,2.6],r:.83,h:.18},
  {a:[0,0],b:[0,0],r:2.15,h:0},
  {a:QUACK_CENTER,b:QUACK_APPROACH,r:1.16,h:.08},
@@ -34,7 +36,7 @@ const pads=[
 ];
 // Foundation envelopes are measured from the existing solid geometry. Lock
 // their supporting surface flat, including the landing and central loom.
-const foundations=[{p:[2.72,2.35],r:.67,h:.18},{p:perch,r:.82,h:0},{p:[0,0],r:2.06,h:0},
+const foundations=[{p:[11.42,3.25],r:.75,h:1.68},{p:[2.72,2.35],r:.67,h:.18},{p:perch,r:.82,h:0},{p:[0,0],r:2.06,h:0},
  {p:QUACK_CENTER,r:1.32,h:.08},{p:YARD_CENTER,r:1.13,h:.42},
  {p:stations.find(s=>s.id==='software-factory').pos,r:1.54,h:.62},
  {p:stations.find(s=>s.id==='learning-labs').pos,r:1.72,h:.85},
@@ -97,6 +99,9 @@ export function makeSignalAscentGeometry(){
  function clip(tri){let poly=[];for(let i=0;i<3;i++){const a=tri[i],b=tri[(i+1)%3],ai=outline(a[0],a[2])>=0,bi=outline(b[0],b[2])>=0;if(ai)poly.push(a);if(ai!==bi)poly.push(boundary(a,b));}if(poly.length>=3)for(let j=1;j<poly.length-1;j++)idx.push(add(poly[0]),add(poly[j]),add(poly[j+1]));}
  for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const x=off+i*step,z=off+j*step,k=j*N+i,a=vertex(x,z,h[k]),b=vertex(x+step,z,h[k+1]),c=vertex(x,z+step,h[k+N]),d=vertex(x+step,z+step,h[k+N+1]);clip([a,c,b]);clip([b,c,d]);}
  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals();
+ const normal=geom.attributes.normal,col=geom.attributes.color;
+ for(let i=0;i<normal.count;i++){const up=normal.getY(i),y=positions[i*3+1];if(up<.84){const tone=.77+.08*Math.cos(y*7.5);col.setXYZ(i,tone,tone*.99,tone*.96);}}
+ col.needsUpdate=true;
  // Close the raised contour to the existing floating island's rock rim. Use
  // boundary edges of the actual mesh, never a guessed second surface.
  const edges=new Map();for(let i=0;i<idx.length;i+=3)for(const[a,b]of [[idx[i],idx[i+1]],[idx[i+1],idx[i+2]],[idx[i+2],idx[i]]]){const k=a<b?a+','+b:b+','+a;if(edges.has(k))edges.delete(k);else edges.set(k,[a,b]);}
@@ -106,12 +111,17 @@ export function makeSignalAscentGeometry(){
 }
 function greyRoadMap(){
  const C=document.createElement('canvas'),S=1024,E=radius*1.7;C.width=C.height=S;const q=C.getContext('2d'),X=x=>S*(x+E)/(2*E),Y=z=>S*(E-z)/(2*E),U=u=>u*S/(2*E);
- const gradient=q.createLinearGradient(0,S,S,0);gradient.addColorStop(0,'#727574');gradient.addColorStop(.55,'#686a68');gradient.addColorStop(1,'#5d605e');q.fillStyle=gradient;q.fillRect(0,0,S,S);
+ const gradient=q.createLinearGradient(0,S,S,0);gradient.addColorStop(0,'#9c9e99');gradient.addColorStop(.55,'#858983');gradient.addColorStop(1,'#747b77');q.fillStyle=gradient;q.fillRect(0,0,S,S);
  q.lineCap='round';q.lineJoin='round';
  for(const p of pads){q.beginPath();q.moveTo(X(p.a[0]),Y(p.a[1]));q.lineTo(X(p.b[0]+.001),Y(p.b[1]));q.lineWidth=U(p.r*2);q.strokeStyle='#999b94';q.stroke();}
  // The pale cut is projected onto the actual terrain triangles; no duplicate
  // hidden floor, no flying ribbons. Dark edge delineates the graded shoulder.
- for(const [width,color] of [[1.61,'#474b49'],[1.42,'#d0cec0']])for(const line of ascentPaths){q.beginPath();line.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.strokeStyle=color;q.lineWidth=U(width);q.stroke();}
+ for(const [width,color] of [[1.50,'#686d68'],[1.33,'#babcb3']])for(const line of ascentPaths.filter(l=>l!==summitRoad)){q.beginPath();line.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.strokeStyle=color;q.lineWidth=U(width);q.stroke();}
+ // The one continuous summit road is visibly a different route from
+ // the branching low courts; its natural outward ledge is a quiet pause.
+ for(const [width,color] of [[1.62,'#727773'],[1.43,'#ddd8c9']]){q.beginPath();summitRoad.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.strokeStyle=color;q.lineWidth=U(width);q.stroke();}
+ // Outward lookout and open rock recess are level cutouts, not new props.
+ for(const [x,z,rx,rz] of [[11.42,3.25,.91,.92],[2.72,2.35,.68,.84]]){q.beginPath();q.ellipse(X(x),Y(z),U(rx),U(rz),0,0,Math.PI*2);q.fillStyle='#b1b2a9';q.fill();q.strokeStyle='#747a74';q.lineWidth=U(.06);q.stroke();}
  const t=new T.CanvasTexture(C);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t;
 }
 export function greyTerrain(base){

@@ -639,7 +639,9 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(heightAt)for(const obj of legacy.children)obj.position.y+=anchorY(obj.position.x,obj.position.z);
  const fns=[factory,library,null,light];
  for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
- const ob=observatory();ob.position.y=anchorY(0,0);legacy.add(ob);
+ // The Signal Loom remains live in props.js. No decorative overhead frame
+ // in the open terraced plaza: keep the Learning Archive skyline clear.
+ if(!heightAt){const ob=observatory();ob.position.y=anchorY(0,0);legacy.add(ob);}
  // Greybox intentionally omits cosmetic garden furniture/lantern batches;
  // their original positions are preserved in the untouched source layout,
  // and no invisible collider survives their omission. Restore after grade proof.
@@ -661,4 +663,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:.15,bakeColliders:()=>AI_V3_SHADOW_PROXIES};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.83,trailheadReveal:true,bakeColliders:()=>AI_V3_SHADOW_PROXIES};

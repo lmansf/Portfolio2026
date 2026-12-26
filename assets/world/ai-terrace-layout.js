@@ -8,7 +8,7 @@ export const dockLamps=[[-6.10,4.70],[6.57,4.26],[-4.64,-6.56],[7.14,-4.39]];
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
 export const shape = a => 1.10+.30*Math.exp(-((wrap(a-.10)/.76)**2))+.09*Math.cos(2*(a-.33))+.075*Math.cos(3*(a+.12))
   -.12*Math.exp(-((wrap(a-1.44)/.36)**2))+.075*Math.exp(-((wrap(a+.78)/.45)**2));
-export const perch = [-.1,5.05];
+export const perch = [1.35,5.40];
 export const stations = [
  {id:'software-factory', pos:[-5.3,-4.7], ring:[-3.80,-3.72], title:'SOFTWARE FACTORY', sub:'01 · ORCHESTRATION', scale:1.12},
  {id:'learning-labs', pos:[3.55,-5.50], ring:[2.72,-3.82], title:'LEARNING LABS', sub:'02 · SKILLS ARCHIVE', scale:1.15},
