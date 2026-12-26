@@ -621,6 +621,45 @@ function signs(legacy,anchorY=()=>0){
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));m.name='AiSliceDetailWayfinding';m.userData.noCollide=true;legacy.add(m);
 }
+// Authored small groves occupy actual open spaces behind the precincts.
+// Each planted seat/trunk/rock has a precise local footprint; no fake
+// collision rectangles and no planted obstruction on the summit road.
+function ascentPlantings(heightAt){
+ const b=new Batch('AiResearchGardens'),cols=[];
+ const trees=[[-7.8,2.5,1.16],[-8.35,3.5,.78],[-7.7,-.7,1.16],[-8.25,-2.5,.78],[-6.9,-5.5,1.00],[-.35,-7.1,1.12],[1.1,-5.7,.78],[4.5,-7.25,1.10],[-3.8,6.55,1.02],[-4.8,7.15,.72],[5.0,7.4,.67],[7.3,6.65,.81]];
+ for(const [i,[x,z,s]]of trees.entries()){
+   const y=(heightAt(x,z)??.02)-.02;
+   // Blue-teal crystalline geometric canopies match the existing island's
+   // trees. Varied asymmetric crowns, deeper bases and lower lichen beds.
+   b.cy(.27*s,.35*s,.17,'#354e55',x,y+.02,z,7).cy(.28*s,.28*s,.045,'#6a8073',x,y+.125,z,7).cy(.034*s,.061*s,.59*s,'#405b57',x,y+.15+.295*s,z,6);
+   b.ico(.40*s,i%3===0?'#3c727b':'#537f71',x,y+.15+.66*s,z,[1.02,1.04,.83],'solid',0,[.06,i*.8,.04]);
+   b.ico(.30*s,'#6e9c94',x-.11*s,y+.15+.91*s,z-.045*s,[.86,1.24,.93],'solid',0,[.12,i*.4,.11]);
+   b.ico(.16*s,'#a2bd9d',x+.055*s,y+.15+1.15*s,z,[.70,1.25,.75],'solid',0);
+   if(i%3===0)b.ico(.23*s,'#598f84',x+.20*s,y+.15+.71*s,z+.08*s,[1.02,.80,.76],'solid',0);
+   b.cy(.30*s,.30*s,.022,'#9a906d',x,y+.15,z,7,'detail');
+   cols.push([x,z,.36*s]);
+ }
+ // Grounded low leaf/rock beds, in the gaps of three planted rooms, varied
+ // heights and colors rather than another ring of identical flower pots.
+ for(const [x,z,R]of [[-8.70,1.8,.40],[-7.5,-2.0,.43],[-6.8,-6.45,.43],[.65,-7.5,.40],[-3.7,7.8,.40],[5.75,7.5,.35]]){
+   const y=(heightAt(x,z)??.02)-.02;
+   b.cy(R*.91,R,.12,'#455e59',x,y-.012,z,7);
+   for(let j=0;j<4;j++){const a=j*2.4,R0=R*.52,xx=x+Math.cos(a)*R0,zz=z+Math.sin(a)*R0;
+     b.ico(R*.32,j%2?'#81a28b':'#5e8d78',xx,y+.13,zz,[.90,1.05,.78],'solid',0);
+   }
+   cols.push([x,z,R]);
+ }
+ // A single outward-facing timber rest seat; its back frames the
+ // view rather than crowding the road. Deliberately not an interactable.
+ const x=11.91,z=4.03,y=(heightAt(x,z)??.02)-.02;
+ for(const dz of [-.28,.28])b.b(.30,.30,.10,'slate',x,y+.15,z+dz);
+ for(const dx of [-.105,0,.105])b.b(.095,.065,.83,'#b79b72',x+dx,y+.34,z,'solid');
+ b.b(.065,.16,.83,'#a38764',x-.16,y+.56,z,'solid');for(const dz of [-.29,.29])b.b(.05,.28,.055,'ink',x-.16,y+.45,z+dz);
+ cols.push([x,z-.22,.25],[x,z+.22,.25]);
+ // The lower cut is deliberately empty and open: a sheltered future
+ // exhibition pocket, no floating decorative slab or artificial doorway.
+ return b.finish(cols);
+}
 function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  const anchorY=(x,z)=>heightAt?((heightAt(x,z)??.02)-.02):0;
  // The historical relay reaches four original docks near the loom; the new
@@ -645,7 +684,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  // Greybox intentionally omits cosmetic garden furniture/lantern batches;
  // their original positions are preserved in the untouched source layout,
  // and no invisible collider survives their omission. Restore after grade proof.
- if(!heightAt)legacy.add(gardens(),bridgeGate(entranceAngles));signs(legacy,anchorY);
+ if(!heightAt)legacy.add(gardens(),bridgeGate(entranceAngles));else legacy.add(ascentPlantings(heightAt));signs(legacy,anchorY);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.
  const exterior=[],glow=[];
