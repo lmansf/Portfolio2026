@@ -5,11 +5,13 @@ import {coastArt,coastDusk,coastFoundation,coastHarbor,coastMaterial,coastUV} fr
 import {mergeVertices} from './vendor/jsm/BufferGeometryUtils.js';
 import {COAST_BAKE} from './coast-campus-bake.js';
 import {COAST_HARBOR_BAKE} from './coast-harbor-bake.js';
+import {SIGNAL_HERO_MESH} from './signal-hero-mesh-data.js';
 const shade=new T.Vector3(-.58,.84,.38).normalize();
 const RGB={limestone:'#eee3ca',plaster:'#e5e2d7',roof:'#86a6a3',timber:'#b8a08b',brass:'#e3c99c',dark:'#83918d',leaf:'#a9c198',moss:'#b2c7a3',terracotta:'#dab49a',white:'#ffffff'};
 const C=(hex)=>new T.Color(RGB[hex]||hex);
 class NativeBatch {
  constructor(){this.p=[];this.n=[];this.uv=[];this.col=[];this.owners=[];}
+ authored(data){const dec=s=>new Float32Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),p=dec(data.positions),n=dec(data.normals),c=dec(data.colors),uv=coastUV(10,.5,.5);for(let i=0;i<p.length;i++){this.p.push(p[i]);this.n.push(n[i]);this.col.push(c[i]);if(i%3===0)this.uv.push(...uv);}}
  add(g,matrix=new T.Matrix4(),tile=10,tint='#ffffff',owner=null,sourceMaterial=null){
   let geo=g.index?g.toNonIndexed():g.clone();geo.applyMatrix4(matrix);if(!geo.getAttribute('normal'))geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.color,uv=geo.attributes.uv,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity),v=new T.Vector3(),normal=new T.Vector3(),color=C(tint),start=this.p.length/9;
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);lo.min(v);hi.max(v);}const L=hi.clone().sub(lo),normalMat=sourceMaterial?.isMeshStandardMaterial;
@@ -106,7 +108,7 @@ function modelVillage(b,heightAt,cols,far=false,crowns=null){
  // a forced camera view or crossing the main lane.
  function gardenSignalShelter(){const base=baseAt(2.55,4.52,.04),w=1.14,d=.66,h=1.18;foundation(base,w,d);courseWall(base,0,-d/2+.09,w,h,.18);for(const sg of [-1,1])courseWall(base,sg*(w/2-.09),0,d,h,.18,Math.PI/2);wallCols(base,[-w/2+.09,-d/2+.09],[w/2-.09,-d/2+.09]);for(const sg of [-1,1])wallCols(base,[sg*(w/2-.09),-d/2+.09],[sg*(w/2-.09),d/2-.09]);for(const sg of [-1,1]){B(base,sg*.45,.47,d/2-.09,.20,.94,.21,7,'#dbc9a5');addCol(base,sg*.45,d/2-.09,.11);}arch(base,0,d/2-.08,.77,.31,.13,.21,7);hip(base,w+.20,d+.25,h+.04,.43,1,'#9eafa6',.60);B(base,0,.23,.00,.76,.40,.48,3,'#977b5e');B(base,0,.44,.00,.84,.08,.52,7,'#d2c29d');cyl(base,0,.58,.00,.17,.14,.18,4,'brass',9);const lens=new T.SphereGeometry(.22,far?8:12,far?4:6);lens.scale(1,.45,1);add(lens,base,4,'#ddc487',frame(0,.70,.00));}
  function harborReceiver(){const base=baseAt(5.38,-6.14,-Math.PI*.34);cyl(base,0,.12,0,.49,.57,.24,0,'limestone',10);cyl(base,0,.29,0,.39,.43,.12,8,'#d4cfbb',10);cyl(base,0,.44,0,.22,.29,.28,4,'brass',10);beam(base,[0,.55,0],[0,.90,0],.048,4,'brass');const dish=new T.SphereGeometry(.34,far?8:12,far?3:6,0,Math.PI*2,0,Math.PI/2);dish.scale(1,.44,1);dish.rotateX(Math.PI*.58);add(dish,base,4,'brass',frame(0,.91,0));const rim=new T.TorusGeometry(.32,.027,5,far?10:16);rim.rotateX(Math.PI*.08);add(rim,base,8,'dark',frame(0,.99,0));for(const sx of [-1,1]){B(base,sx*.51,.15,-.37,.29,.30,.30,0,'limestone');addCol(base,sx*.51,-.37,.13);}addCol(base,0,0,.38);}
- if(coastHarbor()){harborHall();harborReceiver();watchHouse();gardenSignalShelter();}else{loggia(-.20,-4.86,0,2.54,2.05,1.18,'exchange');loggia(5.38,-6.14,-Math.PI/2,1.36,1.42,.92,'optical');}
+ if(coastHarbor()){const hero=SIGNAL_HERO_MESH[far?'far':'near'];b.authored(hero);if(!far)cols.push(...hero.colliders);harborReceiver();}else{loggia(-.20,-4.86,0,2.54,2.05,1.18,'exchange');loggia(5.38,-6.14,-Math.PI/2,1.36,1.42,.92,'optical');}
  // Western village: distinct pitched timber net loft and roof lantern forge,
  // both behind real projects, at the cultivated terrace's ocean side.
  function loft(x,z,yaw,w,d,h,forge){const base=baseAt(x,z,yaw);foundation(base,w,d);B(base,0,h*.44,0,w-.15,h*.88,d-.12,0,'limestone');B(base,0,h*.78,d*.495,w-.08,.48,.09,3,'timber');for(let j=0;j<3;j++){const xx=(j-1)*w*.28;B(base,xx,h*.77,d*.548,w*.17,.23,.07,8,'dark');B(base,xx,h*.65,d*.596,w*.20,.055,.09,0,'limestone');}if(forge){hip(base,w+.20,d+.22,h+.03,.45,2,'roof',w*.65);B(base,0,h+.40,-.10,w*.52,.24,.40,1,'roof');B(base,0,h+.54,-.10,w*.60,.07,.54,4,'brass');chimney(base,w*.35,-d*.28,h+.21);}else {gable(base,w+.24,d+.28,h+.02,.55,1,'roof');B(base,0,h+.15,d*.51,.36,.31,.09,3,'timber');B(base,0,h+.15,d*.57,.25,.22,.08,8,'dark');}wallCols(base,[-w/2,-d/2],[w/2,-d/2]);wallCols(base,[-w/2,d/2],[w/2,d/2]);for(const sg of [-1,1])wallCols(base,[sg*w/2,-d/2],[sg*w/2,d/2]);}
@@ -114,7 +116,7 @@ function modelVillage(b,heightAt,cols,far=false,crowns=null){
  // Purposeful low orchard wall / integrated raised garden boundary. Follows
  // actual ground; no unsupported terrace veneer, no paving overlay.
  function gardenWall(points){for(let j=1;j<points.length;j++){const a=points[j-1],c=points[j],x=(a[0]+c[0])/2,z=(a[1]+c[1])/2,y=(heightAt(x,z)??.02),L=Math.hypot(c[0]-a[0],c[1]-a[1]),ang=Math.atan2(c[0]-a[0],c[1]-a[1]),m=frame(x,y-.11,z,ang);B(m,0,.16,0,.24,.50,L+.04,0,'limestone');B(m,0,.43,0,.35,.10,L+.07,7,'limestone');wallCols(m,[0,-L/2],[0,L/2],.14);}}
- if(!coastHarbor())gardenWall([[6.25,.45],[7.6,-.15],[9.2,.10],[10.55,.50]]);if(!coastFoundation())gardenWall([[6.9,-6.6],[8.04,-6.25],[9.42,-6.67]]);gardenWall([[-2.40,-10.0],[-2.1,-12.25],[-1.35,-13.7]]);if(coastHarbor()){const rest=baseAt(-2.67,5.85,.35);for(const q of [-.40,.40])B(rest,q,.12,0,.16,.25,.28,0,'limestone');B(rest,0,.29,0,1.05,.10,.31,3,'timber');B(rest,0,.51,-.16,1.05,.20,.065,3,'timber');addCol(rest,0,0,.32);}
+ if(!coastHarbor())gardenWall([[6.25,.45],[7.6,-.15],[9.2,.10],[10.55,.50]]);if(!coastFoundation())gardenWall([[6.9,-6.6],[8.04,-6.25],[9.42,-6.67]]);gardenWall([[-2.40,-10.0],[-2.1,-12.25],[-1.35,-13.7]]);
  // Wind-pruned maritime trees, not repeated cones: leaning trunks and
  // asymmetrical elliptical crowns in clustered grove/terrace composition.
  let seed=31011;const ran=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
