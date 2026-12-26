@@ -1,7 +1,8 @@
 // Original Keeper's coastal campus. One opaque atlas batch, exactly modeled
 // terrain/structure contacts; dynamic relay/screens/bulbs stay their own roots.
 import * as T from './vendor/three.module.min.js';
-import {coastArt,coastMaterial,coastUV} from './coast-greybox.js';
+import {coastArt,coastDusk,coastMaterial,coastUV} from './coast-greybox.js';
+import {COAST_BAKE} from './coast-campus-bake.js';
 const shade=new T.Vector3(-.58,.84,.38).normalize();
 const RGB={limestone:'#eee3ca',plaster:'#e5e2d7',roof:'#86a6a3',timber:'#b8a08b',brass:'#e3c99c',dark:'#83918d',leaf:'#a9c198',moss:'#b2c7a3',terracotta:'#dab49a',white:'#ffffff'};
 const C=(hex)=>new T.Color(RGB[hex]||hex);
@@ -10,7 +11,7 @@ class NativeBatch {
  add(g,matrix=new T.Matrix4(),tile=10,tint='#ffffff',owner=null,sourceMaterial=null){
   let geo=g.index?g.toNonIndexed():g.clone();geo.applyMatrix4(matrix);if(!geo.getAttribute('normal'))geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.color,uv=geo.attributes.uv,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity),v=new T.Vector3(),normal=new T.Vector3(),color=C(tint),start=this.p.length/9;
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);lo.min(v);hi.max(v);}const L=hi.clone().sub(lo),normalMat=sourceMaterial?.isMeshStandardMaterial;
-  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);normal.fromBufferAttribute(n,i).normalize();this.p.push(...v.toArray());this.n.push(...normal.toArray());let c=color.clone();if(old&&sourceMaterial?.vertexColors)c.multiply(new T.Color().fromBufferAttribute(old,i));if(sourceMaterial?.color)c.multiply(sourceMaterial.color);const k=sourceMaterial?.isMeshBasicMaterial?1:.70+.30*Math.max(0,normal.dot(shade));c.multiplyScalar(k);if(sourceMaterial?.emissive&&sourceMaterial.emissiveIntensity)c.add(sourceMaterial.emissive.clone().multiplyScalar(.12*sourceMaterial.emissiveIntensity));this.col.push(...c.toArray());
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);normal.fromBufferAttribute(n,i).normalize();this.p.push(...v.toArray());this.n.push(...normal.toArray());let c=color.clone();if(old&&sourceMaterial?.vertexColors)c.multiply(new T.Color().fromBufferAttribute(old,i));if(sourceMaterial?.color)c.multiply(sourceMaterial.color);const k=sourceMaterial?.isMeshBasicMaterial?1:coastDusk()?.60+.29*Math.max(0,normal.dot(shade)):.70+.30*Math.max(0,normal.dot(shade));c.multiplyScalar(k);if(sourceMaterial?.emissive&&sourceMaterial.emissiveIntensity)c.add(sourceMaterial.emissive.clone().multiplyScalar(.12*sourceMaterial.emissiveIntensity));this.col.push(...c.toArray());
    // Project along the dominant world plane. Different elevation/width
    // material charts are deliberate; roof/arch use supplied primitive UVs.
    let u=0,w=0;if(tile===10){u=w=.5;}else if(uv&&/Cylinder|Icosahedron|Sphere/.test(g.type)){u=uv.getX(i);w=uv.getY(i);}else{const nx=Math.abs(normal.x),ny=Math.abs(normal.y),nz=Math.abs(normal.z);if(ny>=nx&&ny>=nz){u=(v.x-lo.x)/(L.x||1);w=(v.z-lo.z)/(L.z||1);}else if(nx>=nz){u=(v.z-lo.z)/(L.z||1);w=(v.y-lo.y)/(L.y||1);}else{u=(v.x-lo.x)/(L.x||1);w=(v.y-lo.y)/(L.y||1);}}
@@ -60,7 +61,7 @@ function modelVillage(b,heightAt,cols,far=false){
  const beds=[[5.5,1.35,.9],[8.6,2.5,1.5],[10.6,1.75,1.3],[7.0,3.6,.75],[-9.3,2.0,.65],[-9.35,-4.5,.65],[-8.5,-7.9,.8],[-1.5,-12.0,.95],[2.9,-13.8,.8],[7.6,-7.5,.9],[9.4,-8.0,.6],[6.7,-14.7,.55],[8.4,-15.8,.45]];
  for(const [x,z,r]of beds)for(let j=0;j<(far?2:5);j++){let ang=ran()*6.28,k=r*Math.sqrt(ran()),s=.28+ran()*.27;shrub(x+Math.cos(ang)*k,z+Math.sin(ang)*k,s,j%2);}
 }
-export function addCoastCampus(group,heightAt){if(!coastArt())return;const b=new NativeBatch(),f=new NativeBatch(),cols=[];modelVillage(b,heightAt,cols);modelVillage(f,heightAt,[],true);const root=new T.Group();root.name='AiCoastCampusRoot';root.userData.colliders=cols;root.userData.nativeBatch=b;root.userData.farBatch=f;group.add(root);}
+export function addCoastCampus(group,heightAt){if(!coastArt())return;const b=new NativeBatch(),f=new NativeBatch(),cols=[];modelVillage(b,heightAt,cols);modelVillage(f,heightAt,[],true);const root=new T.Group();root.name='AiCoastCampusRoot';root.userData.colliders=cols;root.userData.nativeBatch=b;root.userData.farBatch=f;root.userData.authoredVertexCount=b.p.length/3;group.add(root);}
 // Finalize once, after the legacy scene's focal plinth has been authored.
 // Preserve each interactive target as a visible, geometry-free token. The
 // single mesh raycast returns the original root identity for a hit triangle;
@@ -69,5 +70,5 @@ export function finishCoastCampus(isle){if(!coastArt()||!isle)return;const root=
  isle.traverse(o=>{if(!o.isMesh||!o.visible||Array.isArray(o.material))return;const n=o.name;let p=o.parent,owner=null;while(p&&p!==isle){if(p.userData.lantern){owner=p;break;}p=p.parent;}
   if(owner&&/^(LanternStatic|LanternLampStatic)$/.test(n))selected.push({o,owner});else if(/^(AiLegacyWorldBaked|AiLegacyRelayBaked|RelayCourtyardsolid|FocalPlinth|CityPlanter)$/.test(n)){let target=null;if(o.userData.toy||n==='RelayCourtyardsolid'){target=new T.Group();target.name='CoastRelayPick';target.userData.toy='swarm';root.add(target);}selected.push({o,owner:target});}});
  for(const {o,owner}of selected){const matrix=inv.clone().multiply(o.matrixWorld);b.add(o.geometry,matrix,10,'#ffffff',owner,o.material);if(!/^(LanternStatic|LanternLampStatic|FocalPlinth|CityPlanter)$/.test(o.name))f.add(o.geometry,matrix,10,'#ffffff',null,o.material);o.parent.remove(o);}
- const near=b.mesh(),distant=f.mesh();near.name='AiSliceDetailCoastCampus';distant.name='AiSliceFarCoastCampus';distant.visible=false;distant.userData.terrainCameraSolid=false;distant.raycast=()=>{};root.add(near,distant);root.userData.batchStats={nearTriangles:b.p.length/9,farTriangles:f.p.length/9,mergedParts:selected.length,ownerCount:b.owners.length};delete root.userData.nativeBatch;delete root.userData.farBatch;
+ const near=b.mesh(),distant=f.mesh();near.name='AiSliceDetailCoastCampus';distant.name='AiSliceFarCoastCampus';if(coastDusk()){const bytes=Uint8Array.from(atob(COAST_BAKE[near.name]),c=>c.charCodeAt(0)),color=near.geometry.attributes.color;const n=bytes.length===color.count?color.count:root.userData.authoredVertexCount===29394?Math.min(29394,color.count):0;near.userData.coastBake={applied:n,source:bytes.length,full:n===color.count};for(let i=0;i<n;i++){const m=bytes[i]/255;color.setXYZ(i,color.getX(i)*m,color.getY(i)*m,color.getZ(i)*m);}color.needsUpdate=true;}distant.visible=false;distant.userData.terrainCameraSolid=false;distant.raycast=()=>{};root.add(near,distant);root.userData.batchStats={nearTriangles:b.p.length/9,farTriangles:f.p.length/9,mergedParts:selected.length,ownerCount:b.owners.length};delete root.userData.nativeBatch;delete root.userData.farBatch;
 }

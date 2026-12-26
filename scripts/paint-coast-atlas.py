@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Original 1024-square shared coastal material atlas. Top masks follow paths/courts in world space, never triangle IDs."""
-import numpy as np,json,subprocess,math
+import numpy as np,json,subprocess,math,sys
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFilter
 ROOT=Path(__file__).resolve().parent.parent
 D=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {villageOutline,villageCourts,villageRoutes} from './assets/world/signal-village-geometry.js';console.log(JSON.stringify({villageOutline,villageCourts,villageRoutes}))"],cwd=ROOT,text=True))
-rng=np.random.default_rng(3902);S=1024; atlas=Image.new('RGB',(S,S),'#b7b29d');sz=752; pad=8
+rng=np.random.default_rng(3902);S=1024; dusk=len(sys.argv)>1; atlas=Image.new('RGBA' if dusk else 'RGB',(S,S),'#b7b29d');sz=752; pad=8;shadow=np.asarray(Image.open(sys.argv[1]).convert('L'),dtype=float)/255 if dusk else None
 # Work in small row slabs so authoring remains independent of renderer memory.
 A=np.array([a for r in D['villageRoutes'] for a,b in zip(r['p'],r['p'][1:])])[:,:2];B=np.array([b for r in D['villageRoutes'] for a,b in zip(r['p'],r['p'][1:])])[:,:2];V=B-A;L2=(V*V).sum(1)
 def sd(p,poly):
@@ -23,23 +23,31 @@ def tile(x,z,ww,hh,base,tone,joint,seed):
  edge=np.exp(-np.square((v-.05)/.065))*.065
  drift=.035*np.sin(x*2.4+z*.73)+.020*np.sin(z*6.7+x*4.3)
  c=base[None,:]*(1+hash[:,None]*tone+drift[:,None]+edge[:,None]);return c*(1-seam[:,None]*.48)+joint[None,:]*seam[:,None]*.48
-im=np.zeros((sz,sz,3),np.uint8)
+im=np.zeros((sz,sz,4 if dusk else 3),np.uint8)
 for y0 in range(0,sz,32):
  y1=min(y0+32,sz);xx,zz=np.meshgrid(np.linspace(-11.4,14.9,sz),np.linspace(-18.1,9.1,sz)[y0:y1]);p=np.column_stack([xx.ravel(),zz.ravel()]);x,z=p.T
  u=np.clip(((p[:,None,:]-A)*V).sum(2)/L2,0,1);d=np.linalg.norm(p[:,None,:]-A-u[:,:,None]*V,axis=2).min(1)
  f= .075*np.sin(x*.72+z*.51)+.045*np.sin(z*1.49-x*.32)+.018*np.sin(12*x+3*z)*np.cos(5*x-11*z)
- base=rgb([118,141,108])[None,:]*(1+f[:,None]);edge=np.exp(-((d-1.05)/.25)**2);base=base*(1-edge[:,None]*.16)+rgb([163,154,121])[None,:]*edge[:,None]*.16
+ base=rgb([94,114,88] if dusk else [118,141,108])[None,:]*(1+f[:,None]);role=np.zeros(len(p));edge=np.exp(-((d-1.05)/.25)**2);base=base*(1-edge[:,None]*.16)+rgb([163,154,121])[None,:]*edge[:,None]*.16
  for c in D['villageCourts']:
-  dist=sd(p,c['poly']);mask=sm((.22-dist)/.32);name=c['id'];co=rgb([165,151,120] if name in ['quack','factory','robot','receiving','receiver-east'] else [187,177,145] if name in ['academy','beacon'] else [164,164,143]);t=tile(x,z,.49,.35,co,.12,rgb([93,96,81]),len(name)*17);base=base*(1-mask[:,None])+t*mask[:,None]
+  dist=sd(p,c['poly']);mask=sm((.22-dist)/.32);name=c['id'];co=rgb(([151,137,113] if name in ['quack','factory','robot','receiving','receiver-east'] else [169,157,132] if name in ['academy','beacon'] else [147,145,126]) if dusk else ([165,151,120] if name in ['quack','factory','robot','receiving','receiver-east'] else [187,177,145] if name in ['academy','beacon'] else [164,164,143]));t=(co[None,:]*(1+f[:,None]*.35) if dusk else tile(x,z,.49,.35,co,.12,rgb([93,96,81]),len(name)*17));base=base*(1-mask[:,None])+t*mask[:,None];role=role*(1-mask)+.66*mask
   if 'garden' in c:
-   dm=sd(p,c['garden']);gm=sm((.10-dm)/.23);plant=rgb([102,126,89])[None,:]*(1+(f*1.2)[:,None]);base=base*(1-gm[:,None])+plant*gm[:,None]
+   dm=sd(p,c['garden']);gm=sm((.10-dm)/.23);plant=rgb([84,107,78] if dusk else [102,126,89])[None,:]*(1+(f*1.2)[:,None]);base=base*(1-gm[:,None])+plant*gm[:,None];role*=1-gm
   # soft stone/living verge contact at actual garden/court edges, no geometry decal
   verge=np.exp(-np.square((dist-.05)/.11))*.15;base*=1-verge[:,None]
- road=tile(x,z,.37,.26,rgb([156,171,166]),.13,rgb([82,98,99]),39); rm=sm((.82-d)/.20);base=base*(1-rm[:,None])+road*rm[:,None]
- # Grounding shadow from the actual workshop/academy/tower silhouettes, broad only.
- for cx,cz,rx,rz in [(-6.68,1.59,1.25,.8),(-6.18,-4.7,1.35,1.2),(.35,-10.6,1.40,1.0),(8.35,-14.05,1.15,1.15),(-.25,-4.9,1.7,1.25),(5.36,-6.13,.8,.8),(-8.8,1.2,.95,1.2),(-8.8,-5.8,.95,1.25)]:
-  g=np.exp(-((x-cx)/rx)**2-((z-cz-.42)/rz)**2);base*=1-.20*g[:,None]
- im[y0:y1]=np.clip(base.reshape(y1-y0,sz,3),0,255).astype(np.uint8)
+ road=rgb([136,139,128])[None,:]*(1+f[:,None]*.30) if dusk else tile(x,z,.37,.26,rgb([156,171,166]),.13,rgb([82,98,99]),39); rm=sm((.82-d)/.20);base=base*(1-rm[:,None])+road*rm[:,None];role=role*(1-rm)+.33*rm
+ if dusk:
+  # Real actual scene shadow map. Cool skylight fills shadow; warmer key and
+  # existing signal/beacon pool are local, never an all-over yellow wash.
+  sh=shadow[y0:y1].ravel();base*=1-sh[:,None]*np.array([.22,.19,.16])[None,:];base*=np.array([1.01,.99,.95])[None,:]
+  for cx,cz,r in [(0,0,1.7),(-.2,-4.10,1.0),(8.40,-13.4,1.2)]:
+   w=np.exp(-((x-cx)**2+(z-cz)**2)/(r*r))*.075;base+=w[:,None]*np.array([105,54,6])[None,:]
+  im[y0:y1,:,:3]=np.clip(base.reshape(y1-y0,sz,3),0,255).astype(np.uint8);im[y0:y1,:,3]=np.round((.20+.85*role.reshape(y1-y0,sz))*255).astype(np.uint8)
+ else:
+  # Grounding shadow from the actual workshop/academy/tower silhouettes, broad only.
+  for cx,cz,rx,rz in [(-6.68,1.59,1.25,.8),(-6.18,-4.7,1.35,1.2),(.35,-10.6,1.40,1.0),(8.35,-14.05,1.15,1.15),(-.25,-4.9,1.7,1.25),(5.36,-6.13,.8,.8),(-8.8,1.2,.95,1.2),(-8.8,-5.8,.95,1.25)]:
+   g=np.exp(-((x-cx)/rx)**2-((z-cz-.42)/rz)**2);base*=1-.20*g[:,None]
+  im[y0:y1]=np.clip(base.reshape(y1-y0,sz,3),0,255).astype(np.uint8)
 top=Image.fromarray(im); atlas.paste(top,(pad,pad))
 # Replicate edge texels into 8px gutters.
 atlas.paste(top.crop((0,0,1,sz)).resize((pad,sz)),(0,pad));atlas.paste(top.crop((sz-1,0,sz,sz)).resize((pad,sz)),(pad+sz,pad));atlas.paste(top.crop((0,0,sz,1)).resize((sz,pad)),(pad,0));atlas.paste(top.crop((0,sz-1,sz,sz)).resize((sz,pad)),(pad,sz+pad))
@@ -49,7 +57,15 @@ def swatch(i):
  n=112;img=Image.new('RGB',(n,n)); dr=ImageDraw.Draw(img);pal=[(200,193,170),(143,163,158),(108,137,132),(143,112,76),(186,159,103),(93,118,79),(125,141,112),(205,199,184),(109,119,123),(176,118,91),(238,238,238),(92,75,58)];c=np.array(pal[i]);
  def col(mult):return tuple(np.clip(c*mult,0,255).astype(int))
  dr.rectangle((0,0,n,n),fill=col(1))
- if i in [0,7,8,9]:
+ if i==7 and dusk:
+  # Antialiased, irregular small setts in a seamless 5x6 staggered tile.
+  k=4;fine=Image.new('RGB',(n*k,n*k),(177,171,159));df=ImageDraw.Draw(fine);dx=n/5;dy=n/6
+  for row in range(-1,7):
+   y=row*dy;off=(row%2)*dx/2
+   for j in range(-2,7):
+    x=j*dx+off;seed=((row%6)*93+(j%5)*137+29);rr=np.random.default_rng(seed);tone=1+rr.uniform(-.047,.048);j0=rr.uniform(-1.1,1.1);j1=rr.uniform(-1.0,1.0);pts=[(x+2,y+2),(x+dx-3+j0,y+1.4),(x+dx-1.5,y+5),(x+dx-2.4,y+dy-3),(x+dx-4,y+dy-1.6),(x+2.4,y+dy-2+j1),(x+1.3,y+dy*.5)];pts=[(round(a*k),round(b*k)) for a,b in pts];df.polygon(pts,fill=col(tone));df.line([(round((x+3)*k),round((y+2.2)*k)),(round((x+dx-4+j0)*k),round((y+1.8)*k))],fill=col(tone*1.035),width=2);df.line([(round((x+5)*k),round((y+dy*.6)*k)),(round((x+dx-6)*k),round((y+dy*.46)*k))],fill=col(tone*.98),width=1)
+  return fine.resize((n,n),Image.Resampling.LANCZOS)
+ elif i in [0,7,8,9]:
   hh={0:25,7:37,8:20,9:18}[i];ww={0:52,7:56,8:38,9:36}[i];
   for row,y in enumerate(range(0,n,hh)):
    for x in range(-ww//2 if row%2 else 0,n,ww):
@@ -82,4 +98,4 @@ for row,y in enumerate(range(-10,260,24)):
  for j in range(13):
   x=int(rng.integers(0,1008));h=int(rng.integers(7,18));dr.line([(x,y+6),(x+int(rng.integers(-4,10)),y+h)],fill=tuple(int(k*.86) for k in c),width=1)
 atlas.paste(cl,(8,776));atlas.paste(cl.crop((0,0,1,240)).resize((8,240)),(0,776));atlas.paste(cl.crop((1007,0,1008,240)).resize((8,240)),(1016,776))
-out=ROOT/'assets/world/coast-campus-atlas.webp';atlas.save(out,'WEBP',quality=93,method=6);print(out.stat().st_size)
+out=ROOT/('assets/world/coast-campus-dusk-atlas.webp' if dusk else 'assets/world/coast-campus-atlas.webp');atlas.save(out,'WEBP',quality=93,method=6);print(out.stat().st_size)
