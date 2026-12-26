@@ -5,6 +5,7 @@
 import * as T from './vendor/three.module.min.js';
 import { HOME_R,homeShape,HOME_RESERVE } from './home-headland.js';
 import { GARDEN_WALK,gardenLayout } from './home-reserve-gardens.js';
+import { expeditionOn,expeditionGradeOffset } from './home-safari-expedition.js';
 // Measured existing 360-point Safari loop, every third sample (120). This is
 // a protected design reference, not a replacement route. Actual route QA
 // must remain byte-identical; a future route edit must update this envelope.
@@ -47,8 +48,9 @@ const overlookLevels=LOOKOUT_PATH.map(p=>ridgeProfile(p[1]));
 const highPaths=LOOKOUT_PATH.slice(1).map((p,i)=>({a:LOOKOUT_PATH[i],b:p,ha:overlookLevels[i],hb:overlookLevels[i+1]}));
 const pads=rooms.map((r,i)=>({p:r.center,r:r.core,h:ROOM_LEVELS[i]}));
 function protect(x,z){const road=roadDistance(x,z);let m=smooth(1.40,2.85,road);const edge=HOME_R*FIELD_SHAPE(Math.atan2(z,x))-Math.hypot(x,z);m*=smooth(.65,1.7,edge);return m;}
+function safariRise(x,z){return expeditionOn()?expeditionGradeOffset(x,z):0;}
 export function fieldRise(x,z){
- if(z<-1.15||x<-12.2||x>12.3||z>24.8)return 0;
+ const e=safariRise(x,z);if(z<-1.15||x<-12.2||x>12.3||z>24.8)return e;
  let career=CAREER_LEVEL*smooth(-.1,2.0,z)*smooth(-4.4,-.9,x)*(1-smooth(5.5,7.0,x));career*=1-smooth(7,8.5,z);
  for(const q of STATIONS){const d=rectDistance(x,z,q);career=Math.max(career,CAREER_LEVEL*(1-smooth(0,1.85,d)));}
  career=Math.max(career,CAREER_LEVEL*(1-smooth(.75,2.05,Math.hypot(x-.85,z-4.18))));
@@ -60,7 +62,7 @@ export function fieldRise(x,z){
  // Keep the whole existing garden at its original elevation. A new
  // isolated, long north ridge gives a singular high view over the garden.
  const ridgeWidth=1.70+1.65*smooth(16,18,z);let ridge=ridgeProfile(z)*(1-smooth(ridgeWidth,ridgeWidth+1.05,Math.abs(x-1.95)));for(const q of pads)ridge*=smooth(q.r+.12,q.r+.75,Math.hypot(x-q.p[0],z-q.p[1]));
- return Math.max(career,ridge)*protect(x,z);
+ return Math.max(career,ridge)*protect(x,z)+e;
 }
 export const roomTerracePads=pads;
 export const terracePathSegments=[...gardenPaths,...highPaths];
@@ -79,7 +81,7 @@ export function refineFieldTop(source){
  function clip(P,A,B){const side=p=>(B[0]-A[0])*(p[2]-A[1])-(B[1]-A[1])*(p[0]-A[0]),Q=[];for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length],a=side(p),b=side(q),pin=a>=-1e-9,qin=b>=-1e-9;if(pin)Q.push(p);if(pin!==qin){const t=a/(a-b);Q.push(p.map((v,j)=>v+(q[j]-v)*t));}}return Q;}
  function emit(P,offset){if(P.length<3)return;const Q=P.map(p=>add([p[0],p[1]+offset(p[0],p[2]),p[2],...p.slice(3)]));for(let i=1;i<Q.length-1;i++)if(Q[0]!==Q[i]&&Q[i]!==Q[i+1]&&Q[0]!==Q[i+1])I.push(Q[0],Q[i],Q[i+1]);}
  const v=i=>[src.getX(i),src.getY(i),src.getZ(i),sc?sc.getX(i):1,sc?sc.getY(i):1,sc?sc.getZ(i):1];
- for(let k=0;k<(si?.count??src.count);k+=3){const P=[0,1,2].map(i=>v(si?si.getX(k+i):k+i)),A=P[0],B=P[1],D=P[2];if(!active([A[0],A[2]],[B[0],B[2]],[D[0],D[2]])){emit(P,()=>0);continue;}
+ for(let k=0;k<(si?.count??src.count);k+=3){const P=[0,1,2].map(i=>v(si?si.getX(k+i):k+i)),A=P[0],B=P[1],D=P[2];if(!expeditionOn()&&!active([A[0],A[2]],[B[0],B[2]],[D[0],D[2]])){emit(P,()=>0);continue;}
   const xa=Math.floor(Math.min(...P.map(q=>q[0]))/S),xb=Math.floor(Math.max(...P.map(q=>q[0]))/S),za=Math.floor(Math.min(...P.map(q=>q[2]))/S),zb=Math.floor(Math.max(...P.map(q=>q[2]))/S);
   // Preserve the original triangle exactly when all intersecting lattice
   // values are zero (including every protected road/dock).

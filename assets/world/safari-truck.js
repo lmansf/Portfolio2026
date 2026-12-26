@@ -33,7 +33,7 @@ function buildGeometry(draw){
   const merged=mergeGeometries(parts,false);parts.forEach(g=>g.dispose());
   merged.computeBoundingBox();merged.computeBoundingSphere();return merged;
 }
-function makeModel(){
+export function makeModel(){
   const g=new THREE.Group();g.name='SafariTruck';g.userData.safariTruck=true;g.userData.noCollide=true;
   const sage='#648778', dark='#374b45', brass='#b89365', cream='#e2cb98', tan='#b2895e', rubber='#293139', metal='#4a5452', rust='#9f604d';
   const geo=buildGeometry((b,c)=>{
@@ -141,7 +141,28 @@ export function planSafariLoop(radius,shape,obstacles){
   if(coarse.every(p=>valid(p.x,p.z)))return {points:coarse,valid,smooth:false};
   return null;
 }
-export function createSafariTruck({island,index,radius,shape,colliders,exhibits,docks,groundHeight,reduce,obstaclePadding=0}){
+// Clip the sloped lane triangles to the SAME native .65u triangular terrain
+// lattice. The old flat road's three-point interpolation left small buried
+// patches at convex crests. New road vertices are sampled on actual support;
+// only genuinely nonplanar triangles need clipping. No depth offset cheat.
+function conformSafariRoad(source,sample){
+ const p=source.attributes.position,c=source.attributes.color,I=source.index,S=.65,V=[],C=[],J=[],vertices=new Map();
+ const q=i=>[p.getX(i),p.getY(i),p.getZ(i),c.getX(i),c.getY(i),c.getZ(i)];
+ const lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+ const side=(p,a,b)=>(b[0]-a[0])*(p[2]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+ function clip(poly,a,b){const out=[];for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],s=side(p,a,b),t=side(q,a,b),inside=s>=-1e-9,next=t>=-1e-9;if(inside)out.push(p);if(inside!==next)out.push(lerp(p,q,s/(s-t)));}return out;}
+ const at=p=>sample(p[0],p[2])+.009;
+ function put(p){const y=at(p),key=[p[0],y,p[2],...p.slice(3)].map(x=>Math.round(x*1e7)).join(',');if(vertices.has(key))return vertices.get(key);const i=V.length/3;vertices.set(key,i);V.push(p[0],y,p[2]);C.push(...p.slice(3));return i;}
+ function emit(poly){if(poly.length<3)return;const a=put(poly[0]);for(let i=1;i<poly.length-1;i++){const b=put(poly[i]),c=put(poly[i+1]);if(a!==b&&b!==c&&c!==a)J.push(a,b,c);}}
+ for(let i=0;i<I.count;i+=3){const poly=[q(I.getX(i)),q(I.getX(i+1)),q(I.getX(i+2))],a=poly[0],b=poly[1],d=poly[2],mid=[lerp(a,b,.5),lerp(b,d,.5),lerp(d,a,.5),lerp(lerp(a,b,.5),d,1/3)];
+  // Same edge test on both adjacent triangles ensures a real shared seam.
+  if(mid.every(p=>Math.abs(at(p)-p[1])<.0012)){emit(poly);continue;}
+  const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[2]),xa=Math.floor(Math.min(...xs)/S),xb=Math.floor(Math.max(...xs)/S),za=Math.floor(Math.min(...zs)/S),zb=Math.floor(Math.max(...zs)/S);
+  for(let iz=za;iz<=zb;iz++)for(let ix=xa;ix<=xb;ix++){const x=ix*S,z=iz*S,A=[x,z],B=[x+S,z],C=[x+S,z+S],D=[x,z+S];for(const [a,b,c]of [[A,B,C],[A,C,D]]){let Q=clip(poly,a,b);if(Q.length<3)continue;Q=clip(Q,b,c);if(Q.length<3)continue;Q=clip(Q,c,a);emit(Q);}}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(V,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(J);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+export function createSafariTruck({island,index,radius,shape,colliders,exhibits,docks,groundHeight,reduce,obstaclePadding=0,contour=false}){
   const obstacles=[...colliders,...exhibits.map(p=>[p[0],p[1],.48]),...docks.map(p=>[p[0],p[1],.65]),SAFARI_CAMPFIRE].map(([x,z,r])=>[x,z,r+obstaclePadding]);
   const route=planSafariLoop(radius,shape,obstacles);
   const off={root:null,riding:false,boarding:false,tick(){},release(){},land(){},leave(){},cancelBoard(){},surface(){return null},landing(){return null},blocks(){return false},owns(){return false},requestBoard(){return false},bedWorld(){return new THREE.Vector3()},boardWorld(){return new THREE.Vector3()},get state(){return {enabled:false,obstacles}}};
@@ -158,7 +179,8 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
       rv.push(x,(Number.isFinite(height)?height-island.position.y:.02)+.009,z);color.set(palette[j]);rc.push(color.r,color.g,color.b);}
     for(let j=0;j<widths.length-1;j++){const a=i*widths.length+j,b=((i+1)%roadPts.length)*widths.length+j;ri.push(a,a+1,b,a+1,b+1,b);}
   }
-  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rv,3));rg.setAttribute('color',new THREE.Float32BufferAttribute(rc,3));rg.setIndex(ri);rg.computeVertexNormals();
+  let rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rv,3));rg.setAttribute('color',new THREE.Float32BufferAttribute(rc,3));rg.setIndex(ri);rg.computeVertexNormals();
+  if(contour){const flat=rg;rg=conformSafariRoad(flat,(x,z)=>{const y=groundHeight(island.position.x+x,island.position.z+z);return Number.isFinite(y)?y-island.position.y:.02;});flat.dispose();}
   const road=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:THREE.DoubleSide}));road.name='SafariPerimeterLane';road.userData.noCollide=true;road.raycast=()=>{};island.add(road);
   const {g,body,wheels}=makeModel();island.add(g);
   const pts=route.points,S=[0];for(let i=0;i<pts.length;i++)S.push(S[i]+pts[i].distanceTo(pts[(i+1)%pts.length]));
@@ -176,17 +198,40 @@ export function createSafariTruck({island,index,radius,shape,colliders,exhibits,
   function place(){
     sample(distance,base);sample(distance-.12,tail);sample(distance+.12,ahead);
     const y=groundHeight(island.position.x+base.x,island.position.z+base.z);
+    const yaw=Math.atan2(ahead.x-tail.x,ahead.z-tail.z);
     g.position.set(base.x,Number.isFinite(y)?y-island.position.y:.02,base.z);
-    g.rotation.y=Math.atan2(ahead.x-tail.x,ahead.z-tail.z);
+    if(contour){
+      // Match the real four ground-contact samples instead of just lifting
+      // a level chassis up a painted slope. Small residual road curvature is
+      // shared across both axles; yaw still follows the exact original lane.
+      const c=Math.cos(yaw),s=Math.sin(yaw),ys=wheelLoc.map(([x,_,z])=>groundHeight(island.position.x+base.x+x*c+z*s,island.position.z+base.z-x*s+z*c));
+      if(ys.every(Number.isFinite)){
+        const front=(ys[0]+ys[1])*.5,back=(ys[2]+ys[3])*.5,left=(ys[0]+ys[2])*.5,right=(ys[1]+ys[3])*.5;
+        g.position.y=(front+back)*.5-island.position.y;
+        g.rotation.set(-Math.atan2(front-back,.75),yaw,Math.atan2(right-left,.66),'YXZ');
+      }else g.rotation.set(0,yaw,0,'YXZ');
+    }else g.rotation.y=yaw;
     g.updateMatrixWorld(true);
     rotation.setFromAxisAngle(axis,spin);
     for(let i=0;i<4;i++){wheelP.set(...wheelLoc[i]);matrix.compose(wheelP,rotation,one);wheels.setMatrixAt(i,matrix);}wheels.instanceMatrix.needsUpdate=true;
   }
   place();g.updateWorldMatrix(true,false);currentInverse.copy(g.matrixWorld).invert();priorInverse.copy(currentInverse);
-  function getLocal(x,z,out=local){return g.worldToLocal(out.set(x,island.position.y+DECK_Y,z));}
-  function contains(x,z){const p=getLocal(x,z);return !!safariPlatformAt(p.x,p.z);}
+  function getLocal(x,z,out=local){return g.worldToLocal(out.set(x,island.position.y+g.position.y+DECK_Y,z));}
+  // Intersect the actual pitched/rolled local support plane with a world-Y
+  // ray. The former flat addition y=base+deck would make an owl float or
+  // sink on slopes and would miss the cab/hood transition.
+  function surface(x,z){
+    if(!contour){const p=getLocal(x,z),h=safariPlatformAt(p.x,p.z);return h?{y:island.position.y+g.position.y+h.y,isle:index,zone:h.zone}:null;}
+    const e=currentInverse.elements,ref=island.position.y+g.position.y;
+    local.set(x,ref,z).applyMatrix4(currentInverse);if(Math.abs(e[5])<.1)return null;
+    for(const y of [HOOD.y,DECK_Y]){
+      const dy=(y-local.y)/e[5],h=safariPlatformAt(local.x+dy*e[4],local.z+dy*e[6]);
+      if(h&&Math.abs(h.y-y)<.001)return {y:ref+dy,isle:index,zone:h.zone};
+    }
+    return null;
+  }
+  function contains(x,z){return !!surface(x,z);}
   function bodyDist(x,z){const p=getLocal(x,z);return Math.max(Math.abs(p.x)-.37,Math.abs(p.z)-.66);}
-  function surface(x,z){const p=getLocal(x,z),h=safariPlatformAt(p.x,p.z);return h?{y:island.position.y+g.position.y+h.y,isle:index,zone:h.zone}:null;}
   // A genuine downward crossing of visible support, including sweeping across
   // its edge between frames. Resolve the actual impact point, never teleport
   // from a nearby miss to the interior or board a walker underneath.

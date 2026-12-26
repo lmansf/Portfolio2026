@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Constrain the actual .65u piecewise-planar native field height lattice.
+No grade relaxation: all edges of cells intersecting swept road strip must
+remain <= .060 per axis, ensuring vector slope <= .0849 plus native micrograde.
+Protected paths, anchors, rim, and layby stay unchanged. Only generated positive
+offsets are added to existing source field height; no stacked surfaces.
+"""
+import argparse,json,numpy as np
+from pathlib import Path
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.optimize import linprog
+ap=argparse.ArgumentParser();ap.add_argument('--nodes',required=True);ap.add_argument('--grid',required=True);ap.add_argument('--study',required=True);ap.add_argument('--out',required=True)
+a=ap.parse_args();J=json.loads(Path(a.nodes).read_text());m=json.loads(Path(a.grid).read_text());study=json.loads(Path(a.study).read_text())['modes']['B'];S=J['S'];rows=np.asarray(J['nodes'])
+coords=rows[:,:2].astype(int);P=coords*S;base=rows[:,2];edge=rows[:,3];N=len(P);lookup={tuple(k):i for i,k in enumerate(coords)}
+road=np.array(m['road']);start=np.argmin(np.linalg.norm(road-[-1.2,3.6],axis=1));road=np.vstack([road[start:],road[:start],road[start:start+1]]);ss=np.r_[0,np.cumsum(np.linalg.norm(np.diff(road,axis=0),axis=1))];d=np.arange(0,ss[-1],.035);r=np.column_stack([np.interp(d,ss,road[:,i])for i in(0,1)]);rd,idx=cKDTree(r).query(P);ts=d[idx]/.72
+def lineD(P,line):
+ a=np.array(line[:-1]);b=np.array(line[1:]);v=b-a;u=np.clip(np.einsum('ijk,jk->ij',P[:,None,:]-a,v)/np.maximum(np.sum(v*v,axis=1),1e-9),0,1)
+ return np.min(np.linalg.norm(P[:,None,:]-a-u[:,:,None]*v,axis=-1),axis=1)
+pathD=np.min([lineD(P,q)for q in m['paths']+[m['walk']]],axis=0)
+prot=np.array([[-10.01183,3.07293,1.90],[-8.92161,3.13567,1.5],[1.67185,-8.59254,1.0],[-9.02490,-4.44642,1.0],[12.05142,2.34485,1.0],[-5.92562,14.93212,1.0],[9.83,-1.586,1.0],[-5.28,1.51,1.65],[-1.3,5.01,1.70],[3.38,4.03,1.6],[-3.7,-4.51,1.5],[2.52,-5.05,1.45],[.85,4.18,1.3]])
+pd=(np.linalg.norm(P[:,None,:]-prot[None,:,:2],axis=-1)-prot[None,:,2]).min(axis=1)
+def smooth(a,b,x):
+ t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
+crest=np.zeros(N)
+for lo,hi,y in [(0,8.1,.186),(25.9,56.5,.4),(61,82,.4)]:
+ mask=(ts>lo)&(ts<hi);crest[mask]=y*np.sin(np.pi*(ts[mask]-lo)/(hi-lo))**2
+ridge=crest*(1-smooth(.99,2.6,rd))
+berm=np.zeros(N)
+for q in study['screens']:
+ x=np.array(q['xz']);u=np.array(q['tangent']);v=np.array([-u[1],u[0]]);D=P-x;k=np.hypot(D@u/1.68,D@v/1.10)
+ berm=np.maximum(berm,.37*(1-smooth(.18,1.0,k)))
+berm*=smooth(1.04,1.62,rd)*smooth(.55,1.18,pathD)
+target=np.maximum(ridge,berm)
+fixed=(edge<.36)|(pathD<.86)|(pd<0)|(rd>3.05)
+fixed|=(rd<1.52)&(crest<1e-8)
+# Only allow positive offsets, and retain all existing native top. Including
+# original field rise in every edge inequality guarantees the actual surface.
+c=np.r_[np.full(N,.003),np.where(rd<1.25,3.,1.)]
+bounds=[(0,0 if frozen else .45)for frozen in fixed]+[(0,None)]*N
+I=[];K=[];V=[];R=[]
+def add(inds,vals,b):
+ row=len(R);I.extend([row]*len(inds));K.extend(inds);V.extend(vals);R.append(b)
+for i in range(N):
+ add([i,N+i],[1,-1],target[i]);add([i,N+i],[-1,-1],-target[i])
+# Whole cells near the exact swept route: all four corners/edges constrained,
+# which constrains both triangulated lattice faces and not just centerline.
+road_edges=set()
+for i,(x,z)in enumerate(coords):
+ ids=[lookup.get((x,z)),lookup.get((x+1,z)),lookup.get((x,z+1)),lookup.get((x+1,z+1))]
+ if any(k is None for k in ids):continue
+ # A square whose center is within .76 + circumscribed radius intersects
+ # the swept 1.52u strip; independent exact road tests follow.
+ middle=np.array([(x+.5)*S,(z+.5)*S]);d0=cKDTree(r).query(middle)[0] if False else np.linalg.norm(r-middle,axis=1).min()
+ if d0<=.76+S*np.sqrt(2)/2+.025:
+  aa,bb,cc,dd=ids;road_edges|={tuple(sorted(pair)) for pair in [(aa,bb),(aa,cc),(bb,dd),(cc,dd)]}
+for i,(x,z)in enumerate(coords):
+ for u in [(x+1,z),(x,z+1)]:
+  if tuple(u) not in lookup:continue
+  k=lookup[tuple(u)];pair=tuple(sorted((i,k)))
+  if fixed[i] and fixed[k] and pair not in road_edges:continue
+  old=base[k]-base[i]
+  # .060 * sqrt2=.085 max slope (micrograde margin). Native road
+  # baseline is nearly flat; if a fixed old corner disagrees this solve
+  # must fail rather than hide an impossible crossing.
+  lim=.060*S if pair in road_edges else max(.35*S,abs(old)+.005)
+  add([k,i],[1,-1],lim-old);add([k,i],[-1,1],lim+old)
+A=coo_matrix((V,(I,K)),shape=(len(R),2*N)).tocsr()
+res=linprog(c,A_ub=A,b_ub=np.asarray(R),bounds=bounds,method='highs')
+print('feasible',res.success,res.message,'nodes',N,'road edges',len(road_edges))
+if not res.success:raise SystemExit(1)
+h=res.x[:N];out=[[int(x),int(z),round(v,6)]for (x,z),v in zip(coords,h) if v>1e-6]
+print('nonzero nodes',len(out),'max',h.max(),'road rise max',h[rd<.22].max(),'target total',target.sum(),'actual total',h.sum(),'road rms error',np.sqrt(np.mean((h[rd<1]-target[rd<1])**2)))
+Path(a.out).write_text('// Generated by solve-safari-native-grade.py; exact .65u positive offset lattice.\nexport const expeditionOffsets='+json.dumps(out,separators=(',',':'))+';\n')

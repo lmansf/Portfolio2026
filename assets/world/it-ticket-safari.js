@@ -18,15 +18,15 @@ export function createTicketSafariRide(group,actor,{onEvent=()=>{},onPhase=()=>{
   safari=truck;island=isle;groundHeight=ground;if(!safari?.npcLayby)return false;
   layby=safari.npcLayby(STOP_WORLD,-1,1.05,-.30);if(!layby)return false;
   const q=toGroup(layby.wait);const goal=[q[0],q[2]];
-  const localPath=[INSIDE,...sideWay,goal];const worldPath=localPath.map(toHome).map(p=>[p[0],p[2]]),road=safari.route.points;
+  const activeSide=truck.isWing?[[1.55,.95],[1.36,1.50],[.91,2.10]]:sideWay;const localPath=[INSIDE,...activeSide,goal];const worldPath=localPath.map(toHome).map(p=>[p[0],p[2]]),road=safari.route.points;
   let minCircle=Infinity,minRoad=Infinity;
   for(let i=1;i<worldPath.length;i++){const a=worldPath[i-1],b=worldPath[i],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.045);for(let k=0;k<=n;k++){
    const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
    const cm=Math.min(...colliders.map(([cx,cz,r])=>Math.hypot(x-cx,z-cz)-r));const rm=Math.min(...road.map(p=>Math.hypot(x-p.x,z-p.z)));minCircle=Math.min(minCircle,cm);minRoad=Math.min(minRoad,rm);
    if(cm<.175||rm<.78||terrain?.height(x,z)===null)return false;
   }}
-  path=[...sideWay,goal];
-  outPath=[...sideWay.slice().reverse(),INSIDE,GATE,LANE,[.83,.83],WANDER];
+  path=[...activeSide,goal];
+  outPath=[...activeSide.slice().reverse(),INSIDE,GATE,LANE,[.83,.83],WANDER];
   valid=true;rideLength=safari.passengerState.length;layby={...layby,goal,minCircle,minRoad};return true;
  }
  function reset(){safari?.releaseNpcStop?.(OWNER);phase='idle';index=0;clock=0;boardOdo=0;lapTravel=0;hop=null;fade=1;usedStop=false;boarded=false;completed=false;paused=false;}
@@ -55,7 +55,7 @@ export function createTicketSafariRide(group,actor,{onEvent=()=>{},onPhase=()=>{
   const y=a.y+(b.y-a.y)*t+.57*Math.pow(Math.sin(Math.PI*u),.64),x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
   setActor([x,z],Math.atan2(b.x-a.x,b.z-a.z),dt,false,Math.sin(Math.PI*u),y,'boarding');
   if(u<1)return;
-  if(hop.inbound){boarded=true;boardOdo=safari.passengerState.odometer;lapTravel=0;ridePose(dt);safari.releaseNpcStop(OWNER);
+  if(hop.inbound){boarded=true;boardOdo=safari.passengerState.odometer;lapTravel=0;if(safari.isWing){rideLength=safari.passengerState.length;safari.beginNpcLap?.();}ridePose(dt);safari.releaseNpcStop(OWNER);
    safari.requestNpcStop(OWNER,layby.distance,rideLength);phaseTo('riding-safari');onEvent('it-safari-board',{odometer:boardOdo,lap:rideLength});}
   else{safari.releaseNpcStop(OWNER);index=0;onGate(0);phaseTo('exit-park');onEvent('it-safari-disembark',{travel:lapTravel,lap:rideLength});}
   hop=null;
@@ -71,7 +71,7 @@ export function createTicketSafariRide(group,actor,{onEvent=()=>{},onPhase=()=>{
     if(!stop){if(!usedStop||state.speed>0){usedStop=safari.requestNpcStop(OWNER,layby.distance,0);}}else if(stop.owner===OWNER&&stop.stopped)beginHop(true,player);return;}
   if(phase==='boarding-safari'||phase==='disembark-safari'){jump(dt);return;}
   if(phase==='riding-safari'){
-    ridePose(dt);lapTravel=state.odometer-boardOdo;
+    ridePose(dt);lapTravel=state.odometer-boardOdo;if(safari.isWing){if(state.activeBranch)rideLength=state.length;else if(stop?.stopped&&state.lastCompletedLength)rideLength=state.lastCompletedLength;}
     if(!stop)safari.requestNpcStop(OWNER,layby.distance,Math.max(0,rideLength-lapTravel));
     else if(stop.owner===OWNER&&stop.stopped&&lapTravel>=rideLength-.025)beginHop(false,player);return;
   }

@@ -7,12 +7,15 @@ import { mergeGeometries, mergeVertices } from './vendor/jsm/BufferGeometryUtils
 import { HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS,HOME_REAR,HOME_RESERVE } from './home-headland.js';
 import { buildHomeRear,buildHeadlandPockets,buildHomeInterpretation } from './home-rear-art.js';
 import { buildReserveGardens } from './home-reserve-gardens.js';
+import { expeditionOn,expeditionArt,buildCherryMarker } from './home-safari-expedition.js';
+import {wingOn,WING_SPOTS,WING_STATIONS,WING_PATHS,WING_CHERRY,WING_CHERRY_MARKER} from './home-wing-config.js';
+import {livingWingShape,buildWingTerrain} from './home-wing-terrain.js';
 import { refineFieldTop,conformFieldGround,LOOKOUT_PATH,lookoutClear,FIELD_SHAPE,FIELD_SHELVES,OBSERVATION_SOLIDS,ZOO_BOULEVARD,HABITAT_TRAIL,HABITAT_OUTER,SHELTER_TRAIL,zooPromenade } from './home-field-station.js';
 
 // Broader scenic terrace: existing landmarks and paths stay in their authored coordinates.
-const HEADLAND=!/[?&](?:crescent|archipelago|oak)=classic\b/.test(location.search);
+const WING=wingOn(),HEADLAND=!/[?&](?:crescent|archipelago|oak)=classic\b/.test(location.search);
 const R=HEADLAND?HOME_R:11.2, PERCH=[4.4,-.55], TREE=[0,-.05];
-const SPOTS={esports:[2.5,3.0],zootampa:[-1.2,3.6],itpos:[-4.0,1.15],resume:[-2.8,-3.35],contact:[2,-3.65]};
+const SPOTS=WING?WING_SPOTS:{esports:[2.5,3.0],zootampa:[-1.2,3.6],itpos:[-4.0,1.15],resume:[-2.8,-3.35],contact:[2,-3.65]};
 // The civic promenade is a deliberate sequence of discoveries through the
 // garden, not a circuit around the cliff edge. These are the actual navigation
 // centerlines, with shared vertices at each fork; topology is a tree.
@@ -31,12 +34,12 @@ const STATIONS=[
  {id:'itpos', pos:[-5.28,1.51], title:'03 · ZOO IT & POS', sub:'SYSTEMS ANALYST  /  2024–NOW',ref:'pos',scale:1.15},
  {id:'resume', pos:[-3.70,-4.51], title:'04 · THE ARCHIVE', sub:'RÉSUMÉ  /  CREDENTIALS',ref:'creds',scale:1.18},
  {id:'contact', pos:[2.52,-5.05], title:'05 · THE POST HOUSE', sub:'GET IN TOUCH',ref:'postbox',scale:1.30}
-];
+].map(s=>WING&&WING_STATIONS[s.id]?{...s,pos:WING_STATIONS[s.id]}:s);
 const C={wood:'#956744',warmwood:'#b48962',darkwood:'#644d3c',ivory:'#cfbd9e',stone:'#a6a28a',shade:'#626a5d',base:'#536b59',bronze:'#a37049',gold:'#ce955c',charcoal:'#384a4c',roof:'#a16355',tile:'#bf8267',rust:'#925647',warm:'#ffe1ad',sage:'#79967d',leaves:'#547961',darkleaf:'#345644',lime:'#b8c291',water:'#609d9f',ink:'#333943',amber:'#f7bc86',cyan:'#8dd3ca',pale:'#f4e7d4'};
 const OLD_SHAPE=a=>1+.096*Math.cos(2*(a+.25))+.075*Math.cos(3*(a-1.18))-.15*Math.exp(-((Math.atan2(Math.sin(a+.96),Math.cos(a+.96))/.34)**2))-.067*Math.exp(-((Math.atan2(Math.sin(a-2.60),Math.cos(a-2.60))/.40)**2));
-const SHAPE=HEADLAND?FIELD_SHAPE:OLD_SHAPE;
+const SHAPE=WING?livingWingShape:HEADLAND?FIELD_SHAPE:OLD_SHAPE;
 const entrance=a=>[Math.cos(a)*R*SHAPE(a)*.93,Math.sin(a)*R*SHAPE(a)*.93];
-function paths(angles=[]){const p=CAREER_WALKS.slice();if(HEADLAND)p.push(LOOKOUT_PATH,ZOO_BOULEVARD,HABITAT_TRAIL,HABITAT_OUTER,SHELTER_TRAIL,[HOME_SCENIC_DOCKS.workshop,[8.35,-1.24],[6.25,-.95],PERCH]);for(const a of angles){
+function paths(angles=[]){if(WING)return WING_PATHS;const p=CAREER_WALKS.slice();if(HEADLAND)p.push(LOOKOUT_PATH,ZOO_BOULEVARD,HABITAT_TRAIL,HABITAT_OUTER,SHELTER_TRAIL,[HOME_SCENIC_DOCKS.workshop,[8.35,-1.24],[6.25,-.95],PERCH]);for(const a of angles){
  if(HEADLAND){const close=(x,y)=>Math.abs(Math.atan2(Math.sin(x-y),Math.cos(x-y)))<.09;
   if(close(a,Math.atan2(-22.1,4.3))){p.push([HOME_DOCKS.workshop,[.62,-7.65],[.30,-6.1],[.40,-4.4],[.90,-3.30],SOUTH]);continue;}
   if(close(a,Math.atan2(-10.1,-20.5))){p.push([HOME_DOCKS.data,[-7.8,-3.1],[-6.85,-1.9],[-6.68,-.48],[-4.85,-.45],[-3.8,.10],SPOTS.itpos]);continue;}
@@ -64,8 +67,8 @@ function bedFeet(k){const [x,z]=bushes[k],tr={pos:[x,0,z],yaw:k*.79},out=[];
 }
 export function homeSolidPlacements(){
  const props=[];
- for(const [x,z,yaw] of HOME_BENCHES)for(const u of [-.245,-.082,.082,.245])props.push([x+Math.cos(yaw)*u,z-Math.sin(yaw)*u,.155]);
- for(let k=0;k<bushes.length;k++)props.push(...bedFeet(k));
+ if(!WING)for(const [x,z,yaw] of HOME_BENCHES)for(const u of [-.245,-.082,.082,.245])props.push([x+Math.cos(yaw)*u,z-Math.sin(yaw)*u,.155]);
+ if(!WING)for(let k=0;k<bushes.length;k++)props.push(...bedFeet(k));
  for(const s of STATIONS){const tr=localTransform(s);props.push([...convert(tr,-.77,.77),.142]);for(const [x,z] of HOME_LAMP_FEET[s.id])props.push([...convert(tr,x,z),.12]);}
  for(const k of [-1,1])props.push([...convert(ARRIVAL_T,k*1.07,.02),.19],[...convert(ARRIVAL_T,k*1.31,-.25),.12],[...convert(TITLE_T,k*.55,-.03),.053]);
  // The actual enclosed post office front and both sides; the porch ahead
@@ -76,7 +79,7 @@ export function homeSolidPlacements(){
  return props;
 }
 const laneWidth=i=>i===0?1.22:i===3?.94:HEADLAND&&[5,6].includes(i)?1.40:HEADLAND&&[7,8,9].includes(i)?.65:i>=CAREER_WALKS.length?1.08:.88;
-function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}if(HEADLAND){out.push(...HOME_RESERVE);for(const s of STATIONS)out.push(...rearColliders(s).map(([x,z,r])=>[x,z,r+.18]));}return out;}
+function clearings(a=[]){const out=[[...TREE,1.35],[...PERCH,.67],...STATIONS.map(s=>[...s.pos,1.4]),...bushes.map(p=>[...p,.62]),...cypresses.map(p=>[...p,.58])];for(const p of paths(a))for(let i=1;i<p.length;i++){const [A,B]=[p[i-1],p[i]],n=Math.ceil(Math.hypot(B[0]-A[0],B[1]-A[1])/.24);for(let j=0;j<=n;j++)out.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.56]);}if(HEADLAND){if(!WING)out.push(...HOME_RESERVE);for(const s of STATIONS)out.push(...rearColliders(s).map(([x,z,r])=>[x,z,r+.18]));}return out;}
 const solid=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.03,emissive:0x263c3a,emissiveIntensity:.13});
 paintLit(solid,.24);coolShadow(solid,.015,.08,.28,.7);
 const glow=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
@@ -653,7 +656,7 @@ function garden(B,D,G,F,dress,flora){
  // Seats use +Z as their open front; each faces the nearest walk instead
  // of presenting its back to guests. The old southern bench was directly
  // on the new Workshop dock lane, so move it into the adjacent garden.
- for(const [x,z,yaw] of HOME_BENCHES){
+ if(!WING)for(const [x,z,yaw] of HOME_BENCHES){
  const T={pos:[x,0,z],yaw};D.box(.65,.06,.26,'darkwood',0,.26,0,0,0,0,T);for(let i=0;i<3;i++)D.box(.65,.035,.075,'wood',0,.30,(i-1)*.085,0,0,0,T);for(let i=0;i<2;i++)D.box(.64,.063,.055,'warmwood',0,.40+i*.075,-.11,0,0,0,T);
  for(let s of [-1,1])D.box(.07,.24,.20,'stone',s*.245,.13,0,0,0,0,T);
  }
@@ -717,9 +720,8 @@ function farSilhouettes(dress,angles,heightAt=null){
   F.geom(new THREE.CircleGeometry(1.23,12),'stone',0,.024,0,-Math.PI/2,0,0,[1.10,.9,1],T);
  }
  const T=ARRIVAL_T;for(let a of [-1,1])B.box(.22,1.05,.22,'ivory',a*1.07,.532,.02,0,0,0,T);
- for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);
- paveFar(F,angles);
- if(HEADLAND){buildHeadlandPockets(B,B,B,true,lookoutClear);buildReserveGardens(B,F,B,true,null,lookoutClear);fieldTerraceMassing(B,B,F,null,true);}
+ if(!WING){for(const [x,z] of bushes)B.ico(.34,'sage',x,.24,z,[1.05,.95,.87],0);for(const [x,z] of cypresses)B.ico(.43,'leaves',x,.86,z,[.65,2.2,.65],0);paveFar(F,angles);}
+ if(HEADLAND&&!WING){buildHeadlandPockets(B,B,B,true,lookoutClear);buildReserveGardens(B,F,B,true,null,lookoutClear);fieldTerraceMassing(B,B,F,null,true);if(expeditionOn())expeditionArt(B,()=>B,F,null,{far:true,heightAt});}
  B.finish(dress,'AboutSliceFarLandmarks');
  F.finish(dress,'AboutSliceFarWalks',groundMat,true);
 }
@@ -734,7 +736,7 @@ function terrain(base){
   lawnTex=new THREE.CanvasTexture(c);lawnTex.colorSpace=THREE.SRGBColorSpace;lawnTex.wrapS=lawnTex.wrapT=THREE.RepeatWrapping;lawnTex.anisotropy=3;
  }
  const top=base.children.find(o=>o.isMesh&&o.userData.ground);if(!top)return;
- if(HEADLAND){const old=top.geometry;top.geometry=refineFieldTop(old);old.dispose();}
+ if(WING){const old=top.geometry,m=buildWingTerrain().top;top.geometry=m.geometry;old.dispose();top.material=m.material;return;}if(HEADLAND){const old=top.geometry;top.geometry=refineFieldTop(old);old.dispose();}
  const p=top.geometry.attributes.position,uv=new Float32Array(p.count*2);
  for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)/3.1;uv[i*2+1]=p.getZ(i)/3.1;}
  top.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
@@ -774,9 +776,9 @@ function build(dress,angles=[],{heightAt=null}={}){
  const signT=TITLE_T;D.box(1.49,.35,.07,'darkwood',0,.45,-.025,0,0,0,signT);
  for(const j of [-1,1])D.box(.075,.36,.075,'bronze',j*.55,.18,-.03,0,0,0,signT);
  
- pave(F,D,angles);garden(B,D,G,F,dress,flora);const furniture=new THREE.Group();furniture.name="RosestoneSolidFurnishings";furniture.userData.colliders=homeSolidPlacements();dress.add(furniture);if(HEADLAND){buildHeadlandPockets(B,D,flora,false,lookoutClear);buildReserveGardens(B,F,flora,false,dress,lookoutClear);fieldTerraceMassing(B,D,F,dress);}flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
+ if(WING){for(const line of WING_PATHS)ribbon(F,line,.48,'stone',.025);const tr={pos:[WING_CHERRY[0],0,WING_CHERRY[1]],yaw:0};B.cyl(.13,.19,1.1,'darkwood',0,.55,0,8,0,0,0,tr);for(const [x,z,y,r] of [[-.32,0,1.23,.45],[.38,.07,1.38,.49],[0,-.25,1.63,.58],[.12,.35,1.18,.34]]){flora.ico(r,'darkleaf',x,y,z,[1.15,.9,1.1],1,tr);for(let i=0;i<4;i++)B.ico(.065,'rust',x+Math.cos(i*1.57)*r*.77,y-.20,z+Math.sin(i*1.57)*r*.77,[1,1,1],0,tr);}buildCherryMarker(dress,heightAt,{cherry:WING_CHERRY,marker:WING_CHERRY_MARKER,yaw:Math.PI/2});}else{pave(F,D,angles);garden(B,D,G,F,dress,flora);}const furniture=new THREE.Group();furniture.name="RosestoneSolidFurnishings";furniture.userData.colliders=homeSolidPlacements();dress.add(furniture);if(HEADLAND&&!WING){buildHeadlandPockets(B,D,flora,false,lookoutClear);buildReserveGardens(B,F,flora,false,dress,lookoutClear);fieldTerraceMassing(B,D,F,dress);if(expeditionOn()){const parts=[0,1,2,3,4,5].map(()=>new Batch(false,true,heightAt));expeditionArt(B,i=>parts[i],F,dress,{heightAt});for(let i=0;i<parts.length;i++){const m=parts[i].finish(dress,i===5?'SafariExpeditionHeroCrown':'SafariExpeditionCrown'+i,plantMat);if(m)m.userData.coastCanopy=true;}buildCherryMarker(dress,heightAt);}}flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
  plaqueAtlas(dress,heightAt);if(HEADLAND)buildHomeInterpretation(dress,STATIONS,s=>{const tr=localTransform(s);tr.pos[1]=anchor(...s.pos);return tr;});farSilhouettes(dress,angles,heightAt);
 }
-export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,heightAware:HEADLAND,arrivalYaw:HEADLAND?3.0:undefined,turfSupport:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,preserveDynamicScenicDock:HEADLAND,fixedScenicDocks:HEADLAND?{workshop:[12.051424453031354,2.344847291766283],data:[-5.925618943493008,14.932116481964602]}:null,legacyScenicShape:HEADLAND?homeShape:null,safariShape:HEADLAND?homeShape:null,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};
+export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,heightAware:HEADLAND,arrivalYaw:HEADLAND?3.0:undefined,turfSupport:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,preserveDynamicScenicDock:HEADLAND,fixedScenicDocks:HEADLAND?{workshop:[12.051424453031354,2.344847291766283],data:[-5.925618943493008,14.932116481964602]}:null,legacyScenicShape:HEADLAND?homeShape:null,safariShape:HEADLAND?homeShape:null,wing:WING,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};
