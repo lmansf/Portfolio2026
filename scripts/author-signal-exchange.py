@@ -122,24 +122,13 @@ for z in [ez0-.15,ez1+.15]:
 chamfer((5.33,E+.67,-6.12),(.83,.75,.92),'ink','Receiver cabinet',.07)
 revolve((4.84,E+.74,-6.12),[(.36,0),(.38,.05),(.34,.12),(.28,.17),(.23,.17),(.25,.12),(.31,.05)],'bronze','Receiver lens collar',axis=(-1,0,0),N=16)
 revolve((4.70,E+.74,-6.12),[(.01,0),(.20,.038),(.22,.065),(.17,.095),(.01,.11)],'glasteal','Baked optical lens',axis=(-1,0,0),N=12)
-# One functional architectural bridge ties both roof/receiving structures.
-# Open truss, spans 3u over actual walking corridor. No solid roof or fill
-# above the lane; no collision on the overhead frame, all support in wings.
-# Structural footing and cable ends physically enter real apparatus.
-Z=-5.55;Y=3.40
-for dz in [-.15,.15]:
- beam((1.65,Y,Z+dz),(4.82,Y,Z+dz),.085,'bronze','Signal bridge lower chord')
- beam((1.65,Y+.42,Z+dz),(4.82,Y+.42,Z+dz),.075,'timber','Signal bridge upper chord')
-for i in range(5):
- a=1.65+i*(3.17/5);b=a+3.17/5
- for dz in [-.15,.15]:beam((a,Y,Z+dz),(b,Y+.42,Z+dz),.052,'bronze','Open truss diagonal')
-for x in [1.65,2.44,3.23,4.02,4.82]:beam((x,Y,Z-.15),(x,Y,Z+.15),.06,'timber','Bridge cross tie')
-for x,y in [(1.65,base+1.77),(4.82,E+1.57)]:
- beam((x,y,Z),(x,Y+.42,Z),.12,'bronze','Load-bearing conductor upright')
-# Three insulated translucent conductor capsules within open beam, with
-# copper junction conduits at both ends. Small and credible rather than UI.
-for x in [2.25,3.25,4.25]:revolve((x,Y+.17,Z),[(.055,-.12),(.08,-.09),(.08,.09),(.055,.12)],'glasteal','Insulated signal conductor',axis=(1,0,0),N=8)
-for a,b in [((.80,base+.83,-4.15),(1.52,base+.83,-4.15)),((1.52,base+.83,-4.15),(1.65,base+.98,Z)),((1.65,base+.98,Z),(1.65,Y+.18,Z)),((4.82,Y+.18,Z),(4.82,E+.84,Z)),((4.82,E+.84,Z),(4.72,E+.74,-6.12))]:beam(a,b,.055,'brass','Physical signal conduit')
+# The working pair connects through low, fitted service conduits entering
+# their actual foundations, with the underground run not rendered. Keep
+# the entire central thoroughfare open and the Academy silhouette clear.
+for a,b in [((.80,base+.83,-4.15),(1.50,base+.83,-4.15)),((1.50,base+.83,-4.15),(1.50,base+.20,-5.54)),((1.50,base+.20,-5.54),(1.66,base+.12,-5.54)),((4.82,E+.84,-6.12),(4.89,E+.22,-5.52)),((4.89,E+.22,-5.52),(4.70,E+.12,-5.52))]:beam(a,b,.065,'brass','Physical side signal conduit')
+for x,y,z in [(1.64,base+.17,-5.54),(4.72,E+.17,-5.52)]:
+ chamfer((x,y,z),(.18,.23,.27),'bronze','Grounded conduit terminal',.03)
+ revolve((x,y,z),[(.07,0),(.07,.08),(.043,.115)],'ink','Recessed conduit socket',axis=(1 if x<3 else -1,0,0),N=8)
 # Warm work lights are baked into actual material surfaces; no actual lights.
 for x,z,y in [(1.52,-3.36,base+1.62),(1.52,-4.92,base+1.62),(4.91,-6.12,E+1.57)]:
  chamfer((x,y,z),(.13,.16,.13),'bronze','Service lamp cage',.018);box((x-.017,y-.015,z),(.145,.095,.095),'glassamber','Service lamp pane')
@@ -200,10 +189,11 @@ for c in charts:
  rgb=np.clip(rgb*illum,0,255).astype(np.uint8);tile=np.pad(rgb,((PAD,PAD),(PAD,PAD),(0,0)),mode='edge');img[c['py']:c['py']+h,c['px']:c['px']+w]=tile
 # Export one mesh / texture original UV. GLB UV origin top-left, image atlas
 # PNG raw baked colors, no PBR lights needed.
-pos=[];norm=[];uv=[]
+pos=[];norm=[];uv=[];triangleTags=[]
 for c in charts:
  p=c['p'];q=(c['q']-c['mn'])/np.maximum(c['mx']-c['mn'],1e-6);tex=np.stack([(c['px']+PAD+q[:,0]*(c['w']-2*PAD-1)+.5)/S,(c['py']+PAD+q[:,1]*(c['h']-2*PAD-1)+.5)/S],1)
  for i in range(1,len(p)-1):
+  triangleTags.append(c['tag']);
   for j in [0,i,i+1]:pos.append(p[j]);norm.append(c['n']);uv.append(tex[j]);
 P=np.array(pos,dtype='<f4');N=np.array(norm,dtype='<f4');U=np.array(uv,dtype='<f4');png=io.BytesIO();Image.fromarray(img).save(png,format='PNG',optimize=True);image=png.getvalue();(out/'signal-exchange-atlas.png').write_bytes(image)
 # Original editable OBJ with exact UV charts and semantic groups in source.
@@ -212,12 +202,15 @@ with (out/'signal-exchange.obj').open('w') as f:
 (out/'signal-exchange.mtl').write_text('newmtl atlas\nKd 1 1 1\nmap_Kd signal-exchange-atlas.png\n')
 # Exact indexed vertex welding within each UV chart. No quantization or positional changes.
 combined=np.concatenate([P,N,U],1);unique,inv=np.unique(combined,axis=0,return_inverse=True);P=unique[:,:3].astype('<f4');N=unique[:,3:6].astype('<f4');U=unique[:,6:].astype('<f4');IND=inv.astype('<u2');
+# Exact shared-surface far mesh: same atlas UVs, actual structural silhouette
+# intact. Drop small details only (no runtime simplification or color shift).
+omit={'Standing seam joint','Knee joint','Drawer handle','Drawer face','Instrument dials','Receiver probe tip','Service lamp cage','Service lamp pane','Tool cabinet','Transmission chamber','Post capital','King post','Offset dish probe','Recessed control lip','Physical side signal conduit','Recessed conduit socket'};FAR=IND.reshape(-1,3)[[t not in omit for t in triangleTags]].reshape(-1).astype('<u2');
 buf=bytearray();views=[]
-for ar,target in [(P,34962),(N,34962),(U,34962),(IND,34963),(image,None)]:
+for ar,target in [(P,34962),(N,34962),(U,34962),(IND,34963),(FAR,34963),(image,None)]:
  b=ar.tobytes()if hasattr(ar,'tobytes')else ar;off=len(buf);buf+=b;buf+=b'\0'*((-len(buf))%4);v={'buffer':0,'byteOffset':off,'byteLength':len(b)}
  if target:v['target']=target
  views.append(v)
-acc=[{'bufferView':i,'componentType':5126,'count':len(P),'type':ty,**({'min':P.min(0).tolist(),'max':P.max(0).tolist()}if i==0 else {})}for i,ty in enumerate(['VEC3','VEC3','VEC2'])]+[{'bufferView':3,'componentType':5123,'count':len(IND),'type':'SCALAR','min':[int(IND.min())],'max':[int(IND.max())]}]
-glb={'asset':{'version':'2.0','generator':'Original Wren Signal Exchange native bake'},'extensionsUsed':['KHR_materials_unlit'],'scene':0,'scenes':[{'nodes':[0]}],'nodes':[{'name':'SignalExchangeOpaque','mesh':0}],'meshes':[{'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'TEXCOORD_0':2},'indices':3,'material':0}]}],'materials':[{'name':'Baked architectural atlas','doubleSided':False,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':1},'extensions':{'KHR_materials_unlit':{}}}],'textures':[{'sampler':0,'source':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'images':[{'bufferView':4,'mimeType':'image/png'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+acc=[{'bufferView':i,'componentType':5126,'count':len(P),'type':ty,**({'min':P.min(0).tolist(),'max':P.max(0).tolist()}if i==0 else {})}for i,ty in enumerate(['VEC3','VEC3','VEC2'])]+[{'bufferView':3,'componentType':5123,'count':len(IND),'type':'SCALAR','min':[int(IND.min())],'max':[int(IND.max())]},{'bufferView':4,'componentType':5123,'count':len(FAR),'type':'SCALAR','min':[int(FAR.min())],'max':[int(FAR.max())]}]
+glb={'asset':{'version':'2.0','generator':'Original Wren Signal Exchange native bake'},'extensionsUsed':['KHR_materials_unlit'],'scene':0,'scenes':[{'nodes':[0,1]}],'nodes':[{'name':'SignalExchangeOpaque','mesh':0},{'name':'SignalExchangeFar','mesh':1}],'meshes':[{'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'TEXCOORD_0':2},'indices':3,'material':0}]},{'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'TEXCOORD_0':2},'indices':4,'material':0}]}],'materials':[{'name':'Baked architectural atlas','doubleSided':False,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':1},'extensions':{'KHR_materials_unlit':{}}}],'textures':[{'sampler':0,'source':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'images':[{'bufferView':5,'mimeType':'image/png'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
 j=json.dumps(glb,separators=(',',':')).encode();j+=b' '*((-len(j))%4);raw=struct.pack('<4sII',b'glTF',2,12+8+len(j)+8+len(buf))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(buf),b'BIN\0')+buf;(out/'signal-exchange.glb').write_bytes(raw)
-print(json.dumps(dict(faces=len(faces),triangles=len(IND)//3,vertices=len(P),atlas=S,density=D,atlasHeight=pack(D),pngBytes=len(image),glbBytes=len(raw),bounds=[P.min(0).tolist(),P.max(0).tolist()])))
+print(json.dumps(dict(faces=len(faces),triangles=len(IND)//3,farTriangles=len(FAR)//3,vertices=len(P),atlas=S,density=D,atlasHeight=pack(D),pngBytes=len(image),glbBytes=len(raw),bounds=[P.min(0).tolist(),P.max(0).tolist()])))

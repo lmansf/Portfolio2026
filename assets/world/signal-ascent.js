@@ -3,12 +3,14 @@
 import * as T from './vendor/three.module.min.js';
 import {villageSurfaceTexture,villageMasonry} from './keeper-village-art.js';
 import {keeperStoryMaterials,keeperTheme} from './keeper-story-surfaces.js';
+import {TERRAIN_DATA} from './keeper-terrain-data.js';
+function bakedTerrain(){const decode=(s,C)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new C(u.buffer);},g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(decode(TERRAIN_DATA.position,Float32Array),3));const palette=decode(TERRAIN_DATA.colorPalette,Float32Array),ci=decode(TERRAIN_DATA.colorIndices,Uint16Array),c=new Float32Array(ci.length*3);for(let i=0;i<ci.length;i++){const j=ci[i]*3;c[i*3]=palette[j];c[i*3+1]=palette[j+1];c[i*3+2]=palette[j+2];}g.setAttribute('color',new T.BufferAttribute(c,3));g.setAttribute('uv',new T.BufferAttribute(decode(TERRAIN_DATA.uv,Float32Array),2));g.setIndex(new T.BufferAttribute(decode(TERRAIN_DATA.index,TERRAIN_DATA.indexBytes===2?Uint16Array:Uint32Array),1));for(const v of TERRAIN_DATA.groups)g.addGroup(v.start,v.count,v.materialIndex);g.computeVertexNormals();return g;}
 import {makeVillageGreybox,villageRoutes,villagePaths} from './signal-village-geometry.js';
 export const chapterHeights={quack:.32,robot:.55,factory:.80,library:1.35,lighthouse:3.45};
 export const ascentPaths=villageRoutes.map(r=>r.p);
 export const paths=villagePaths;
 export function makeSignalAscentGeometry(story=false){
- const geometry=makeVillageGreybox({includeSkirt:false,story});return {geometry,samples:geometry.attributes.position.count,triangles:geometry.index.count/3};
+ const geometry=story&&(typeof location==='undefined'||new URLSearchParams(location.search).get('keeperTerrain')!=='source')?bakedTerrain():makeVillageGreybox({includeSkirt:false,story});return {geometry,samples:geometry.attributes.position.count,triangles:geometry.index.count/3};
 }
 export function greyTerrain(base,{phone=false}={}){
  const story=new URLSearchParams(location.search).get('keeperDirection')!=='legacy',top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeSignalAscentGeometry(story);if(!top)throw Error('Village requires actual rendered terrain');

@@ -106,8 +106,10 @@ function atlasUV(geo,f){
  }
  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
 }
+const bakedOpaque=new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff'});
+bakedOpaque.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n#ifdef USE_COLOR\ndiffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb*.87,.16);\n#endif');};bakedOpaque.customProgramCacheKey=()=> 'AiStaticNativePaint';
 const opaque=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.07,roughness:.86,emissive:'#41545b',emissiveIntensity:.24});paintLit(opaque,.43);
-function setupSurface(){if(!opaque.map){opaque.map=craftMap=makeCraft();opaque.needsUpdate=true}}
+function setupSurface(){if(!opaque.map){opaque.map=craftMap=makeCraft();opaque.needsUpdate=true;bakedOpaque.map=craftMap;bakedOpaque.needsUpdate=true}}
 // A single world-aligned albedo sheet anchors piers and precincts in a
 // landscaped campus. Soft shade and worn route verges are painted, no shadows.
 function terrainMaterial(base){
@@ -829,12 +831,15 @@ function keeperArrivalCraft(b,heightAt,cols,theme){
 // walk with no overhead collider; all actual structure feet are surveyed.
 let exchangeArt=null;
 if(!/[?&]nomodels\b/.test(location.search))try{
- const glb=await gltfLoader().loadAsync(new URL('./models/signal-exchange.glb',import.meta.url).href),m=glb.scene.getObjectByName('SignalExchangeOpaque');
- if(!m?.isMesh||!m.material?.map)throw Error('Missing Signal Exchange atlas');
- m.geometry.translate(-3,0,4.70);m.geometry.computeBoundingSphere();m.name='AiSignalExchangeNear';m.material.side=THREE.FrontSide;m.material.toneMapped=false;m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;exchangeArt=m;
+ const glb=await gltfLoader().loadAsync(new URL('./models/signal-exchange.glb',import.meta.url).href),m=glb.scene.getObjectByName('SignalExchangeOpaque'),f=glb.scene.getObjectByName('SignalExchangeFar');
+ if(!m?.isMesh||!m.material?.map||!f?.isMesh)throw Error('Missing Signal Exchange shared atlas or far shell');
+ // glTF shares near/far accessor buffers. Clone before translating so
+ // independent geometries are not accidentally translated twice.
+ for(const [a,name]of [[m,'AiSignalExchangeNear'],[f,'AiSignalExchangeFar']]){a.geometry=a.geometry.clone();a.geometry.translate(-3,0,4.70);a.geometry.computeBoundingSphere();a.name=name;a.material.side=THREE.FrontSide;a.material.toneMapped=false;a.userData.noCollide=true;a.castShadow=false;a.receiveShadow=false;}
+ f.userData.lodStats={high:m.geometry.index.count/3,low:f.geometry.index.count/3,sharedAtlas:true};exchangeArt={near:m,far:f};
 }catch(e){console.warn('Signal Exchange unavailable, preserving receiving gallery',e);}
 function keeperSignalExchange(phone){
- if(!exchangeArt)return null;const g=new THREE.Group();g.name='AiSignalExchange';g.position.set(3,0,-4.70);g.add(phone?keeperAssetLod(exchangeArt,{name:'AiSignalExchangeFar',cell:.145,omit:.15,distance:17.0}):exchangeArt.clone());
+ if(!exchangeArt)return null;const g=new THREE.Group();g.name='AiSignalExchange';g.position.set(3,0,-4.70);if(phone){const lod=new THREE.LOD();lod.name='AiSignalExchangeLOD';lod.userData.noCollide=true;lod.addLevel(exchangeArt.near.clone(),0);lod.addLevel(exchangeArt.far.clone(),13.0,.12);g.add(lod);}else g.add(exchangeArt.near.clone());
  const footprints=[[.10,-3.1,.29],[.1,-4.25,.34],[.1,-5.3,.32],[1.65,-2.78,.19],[1.65,-3.65,.19],[1.65,-4.65,.19],[1.65,-5.56,.19],[.48,-3.12,.36],[.43,-4.1,.37],[.43,-5.18,.36],[5.32,-6.12,.47],[5.92,-6.12,.28],[4.81,-5.52,.19],[4.81,-6.73,.20]];g.userData.colliders=footprints.map(([x,z,r])=>[x-3,z+4.70,r]);return g;
 }
 function keeperWorkingGallery(b,heightAt,cols,theme){
@@ -1000,7 +1005,8 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
     else if(m.name.endsWith('Silhouette')&&group.name!=='AiObservatory'){exterior.push(m.geometry.clone().applyMatrix4(group.matrix).applyMatrix4(m.matrix));group.remove(m);}
   }
  }
- if(exterior.length){const geo=mergeGeometries(exterior);exterior.forEach(g=>g.dispose());applyKeeperNativeExterior(geo);const m=new THREE.Mesh(geo,opaque);m.name='AiSliceExterior';m.userData.colliders=[];m.castShadow=false;m.receiveShadow=true;legacy.add(m);}
+ if(exterior.length){const geo=mergeGeometries(exterior);exterior.forEach(g=>g.dispose());applyKeeperNativeExterior(geo);const useBaked=phone&&keeperTheme().id==='copper'&&new URLSearchParams(location.search).get('keeperStatic')!=='standard';const m=new THREE.Mesh(geo,useBaked?bakedOpaque:opaque);m.name='AiSliceExterior';m.userData.colliders=[];m.castShadow=false;m.receiveShadow=true;legacy.add(m);}
+ if(phone&&keeperTheme().id==='copper'&&new URLSearchParams(location.search).get('keeperStatic')!=='standard')for(const group of legacy.children)if(/^Ai(FactoryFoundry|LearningArchive|KnowledgeBeacon|ResearchGardens)$/.test(group.name))for(const m of group.children)if(m.isMesh&&m.material===opaque)m.material=bakedOpaque;
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
 
 }
