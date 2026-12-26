@@ -76,16 +76,22 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function polyTriangles(poly){return T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]);}
 function xy(p,y){return[p[0],y,p[1]];}
 function color(x){return new T.Color(x).toArray();}
-export function makeVillageGreybox({includeSkirt=true}={}){
- const positions=[],colors=[],uv=[],index=[],groups=[],tags=[];
+export function makeVillageGreybox({includeSkirt=true,story=false}={}){
+ const positions=[],colors=[],uv=[],index=[],groups=[[],[],[]],tags=[];
  const cols=new Map();function face(a,b,c,col,up=false,role=null){
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=c[0]-a[0],ey=c[1]-a[1],ez=c[2]-a[2],nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
   if(nx*nx+ny*ny+nz*nz<1e-11)return;if(up&&ny<0)[b,c]=[c,b];
+  let material=up?(role==='road'||typeof role==='string'&&role.startsWith('court:')?1:0):2;
+  if(story){if(material===1)col=role==='road'?(col==='#ded0b4'?'#f0ece2':'#c1b5a6'):'#eadfcd';else if(material===0)col=col==='#6c825e'?'#ced9bb':'#d2d6bc';else col=col==='coping'?'#ede2ca':(col==='#65746c'?'#979c91':'#d1c8b7');}
   let paint=cols.get(col);if(!paint){paint=color(col);cols.set(col,paint);}
-  let road=null;if(role==='road')road=villageCharts.roadSegment((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3);
-  for(const q of [a,b,c]){index.push(positions.length/3);positions.push(...q);colors.push(...paint);if(road)uv.push(...villageCharts.road(road,q));else if(role&&role.startsWith('court:'))uv.push(...villageCharts.court(role.slice(6),q));else if(up)uv.push(...villageCharts.turf(q));else uv.push(...villageCharts.wall());}
+  let road=null;if(!story&&role==='road')road=villageCharts.roadSegment((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3);
+  let wall=typeof role==='object'&&role?role:null;if(story&&material===2&&!wall){const L=Math.hypot(b[0]-a[0],b[2]-a[2])||1;wall={a:[a[0],a[2]],dir:[(b[0]-a[0])/L,(b[2]-a[2])/L],arc:0};}
+  for(const q of [a,b,c]){const i=positions.length/3;(story?groups[material]:index).push(i);positions.push(...q);
+   if(story&&material===2){const shade=.93+.07*Math.max(0,Math.min(1,q[1]/3.5));colors.push(paint[0]*shade,paint[1]*shade,paint[2]*shade);uv.push((wall.arc+(q[0]-wall.a[0])*wall.dir[0]+(q[2]-wall.a[1])*wall.dir[1])/3.85,q[1]/1.75);}
+   else {colors.push(...paint);if(story)uv.push(q[0]/(material===1?3.2:4.0),q[2]/(material===1?3.2:4.0));else if(road)uv.push(...villageCharts.road(road,q));else if(role&&typeof role==='string'&&role.startsWith('court:'))uv.push(...villageCharts.court(role.slice(6),q));else if(up)uv.push(...villageCharts.turf(q));else uv.push(...villageCharts.wall());}
+  }
  }
- const quad=(a,b,c,d,col,up=false)=>{face(a,b,c,col,up);face(a,c,d,col,up);};
+ const quad=(a,b,c,d,col,up=false,role=null)=>{face(a,b,c,col,up,role);face(a,c,d,col,up,role);};
  function top(poly,y,col,role=null){for(const [i,j,k] of polyTriangles(poly))face(xy(poly[i],y),xy(poly[j],y),xy(poly[k],y),col,true,role);}
  // Actual closed terrain body, one horizontal low town, broad faceted
  // natural outer cliff. All plateau sides extend to the lower ground.
@@ -94,7 +100,17 @@ export function makeVillageGreybox({includeSkirt=true}={}){
  for(const court of [...villageLandShelves,...villageCourts]){
    const y=court.h+baseY,poly=court.poly;
    top(poly,y,court.color,villageCourts.includes(court)?'court:'+court.id:null);
-   for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];quad(xy(a,baseY-.05),xy(b,baseY-.05),xy(b,y),xy(a,y),court.wall);}
+   let arc=0,area=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];area+=a[0]*b[1]-a[1]*b[0];}
+   for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),w={a,dir:[dx/L,dz/L],arc};arc+=L;
+    // The upper coping is part of the structural face. A shallow projecting
+    // chamfer returns to the exact surveyed top edge, never an added floor.
+    if(story&&villageCourts.includes(court)&&court.h>.22){const mx=(a[0]+b[0])*.5,mz=(a[1]+b[1])*.5;let near=99;for(const r of villageRoutes)for(let j=1;j<r.p.length;j++){const A=r.p[j-1],B=r.p[j],u=B[0]-A[0],v=B[1]-A[1],t=clamp(((mx-A[0])*u+(mz-A[1])*v)/(u*u+v*v||1),0,1);near=Math.min(near,Math.hypot(mx-A[0]-u*t,mz-A[1]-v*t));}
+     if(near>1.10){const n=area>0?[dz/L,-dx/L]:[-dz/L,dx/L],A=[a[0]+n[0]*0,y-.037,a[1]+n[1]*0],B=[b[0]+n[0]*0,y-.037,b[1]+n[1]*0];
+      quad(xy(a,baseY-.05),xy(b,baseY-.05),xy(b,y-.10),xy(a,y-.10),court.wall,false,w);
+      quad(xy(a,y-.10),xy(b,y-.10),B,A,'coping',false,w);quad(A,B,xy(b,y),xy(a,y),'coping',false,w);continue;}
+    }
+    quad(xy(a,baseY-.05),xy(b,baseY-.05),xy(b,y),xy(a,y),court.wall,false,w);
+   }
    if(court.garden)top(court.garden,y+.004,'#6c825e');
  }
  // One actual continuous road mesh. Narrow graded ribbons are unioned
@@ -148,8 +164,16 @@ export function makeVillageGreybox({includeSkirt=true}={}){
  }
 
  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){const a=at(i,j),b=at(i+1,j),c=at(i,j+1),d=at(i+1,j+1);if(Math.min(a.d,b.d,c.d,d.d)>pathHalf+shoulder+.36)continue;clipRoad([a,c,b]);clipRoad([b,c,d]);}
- for(const [A,B] of edges.values()){const a=[A[0],baseY-.045,A[2]],b=[B[0],baseY-.045,B[2]];quad(a,b,B,A,'#8f8774');}
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(index);geo.computeVertexNormals();geo.userData.roadEdges=[...edges.values()];return geo;
+ if(story){
+  // Boundary fragments came from a clipped union, not independent ribbons.
+  // Walk each contiguous edge chain to assign real arclength, so mortar
+  // courses continue over adjacent segments rather than reset every tile.
+  const all=[...edges.values()],adj=new Map(),used=new Set(),key=p=>id(p);for(let i=0;i<all.length;i++)for(const p of all[i]){const k=key(p);if(!adj.has(k))adj.set(k,[]);adj.get(k).push(i);}
+  for(let i=0;i<all.length;i++){if(used.has(i))continue;let [A,B]=all[i],arc=0,j=i;while(j!=null&&!used.has(j)){used.add(j);const dx=B[0]-A[0],dz=B[2]-A[2],L=Math.hypot(dx,dz);if(L>1e-8){const w={a:[A[0],A[2]],dir:[dx/L,dz/L],arc};quad([A[0],baseY-.045,A[2]],[B[0],baseY-.045,B[2]],B,A,'#8f8774',false,w);arc+=L;}const k=key(B),next=(adj.get(k)||[]).find(n=>!used.has(n));if(next==null)break;const e=all[next];A=B;B=key(e[0])===k?e[1]:e[0];j=next;}}
+ }else for(const [A,B] of edges.values()){const a=[A[0],baseY-.045,A[2]],b=[B[0],baseY-.045,B[2]];quad(a,b,B,A,'#8f8774');}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ if(story){const ix=groups.flat();geo.setIndex(ix);let offset=0;for(let i=0;i<groups.length;i++){geo.addGroup(offset,groups[i].length,i);offset+=groups[i].length;}}else geo.setIndex(index);
+ geo.computeVertexNormals();geo.userData.roadEdges=[...edges.values()];return geo;
 }
 // Simple labelled volumes for a genuinely 3D massing study (not art assets).
 export const greyboxMasses=[

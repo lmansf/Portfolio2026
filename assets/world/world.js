@@ -2883,7 +2883,8 @@ export async function init(root) {
       // ?layout=v2: every content island's map baked at the v2 sizes (Tech Art r5, light-<id>-v2.webp, studio/techart-qa-r5 9ae98c1).
       // Falls back to the plain map if the v2 file isn't there yet, so v2 never loses its bake.
       const v2 = LAYOUT2 && id in V2_BAKE_R, oakBake = OAK_SLICE && id==='oak', expanded=ARCHIPELAGO&&!!g.userData.slice; let tex, isV2 = false;
-      const spatial = expanded ? buildArchipelagoLight(g.userData.def,g.userData.def._paths,g.userData.def._slice.bakeColliders?.(colliders[g.userData.i])||colliders[g.userData.i]) : null;
+      const bakeCols=expanded?(g.userData.def._slice.bakeColliders?.(colliders[g.userData.i])||colliders[g.userData.i]):null;
+      const spatial = expanded ? (g.userData.def._slice.lightMap?.(g.userData.def,g.userData.def._paths,bakeCols)||buildArchipelagoLight(g.userData.def,g.userData.def._paths,bakeCols)) : null;
       if(expanded)tex=spatial.texture;else if(oakBake&&ARCHIPELAGO)tex=buildOakForestLight(colliders[g.userData.i],CRESCENT?expandedAngles('oak'):expandedAngles('oak')[0]);else try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}${oakBake ? '-elderwood' : v2 ? '-v2' : ''}.webp`); isV2 = v2; } catch (e) { if (oakBake || !v2) return; try { tex = await loader.loadAsync(`/assets/world/baked/light-${id}.webp`); } catch (e2) { return; } }
       tex.channel = 1; tex.colorSpace = THREE.LinearSRGBColorSpace;
       const R = expanded?spatial.radius:oakBake ? OAK_BAKE_R : isV2 ? V2_BAKE_R[id] : r * 1.03; // a v2 map spans the island's widest lobe; the plain map keeps r x 1.03
@@ -2895,7 +2896,7 @@ export async function init(root) {
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
         const old=o.material,groundMat=o.userData.facetedRockGround&&Array.isArray(old)?old[0]:old;
         const baked=new THREE.MeshBasicMaterial({ map: groundMat.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!groundMat.vertexColors, ...(!groundMat.map && !groundMat.vertexColors && groundMat.color ? { color: groundMat.color } : {}) });
-        o.material=o.userData.facetedRockGround&&Array.isArray(old)?[baked,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff',lightMap:tex,lightMapIntensity:BAKE_GAIN})]:baked; // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
+        o.material=o.userData.storyGround&&Array.isArray(old)?old.map(m=>new THREE.MeshBasicMaterial({map:m.map,lightMap:tex,lightMapIntensity:BAKE_GAIN,vertexColors:!!m.vertexColors,side:m.side,color:'#ffffff'})):o.userData.facetedRockGround&&Array.isArray(old)?[baked,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff',lightMap:tex,lightMapIntensity:BAKE_GAIN})]:baked; // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
       });
     }));
