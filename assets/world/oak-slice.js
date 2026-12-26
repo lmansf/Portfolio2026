@@ -573,6 +573,9 @@ function buildOakStorySlice(angle){
  for(const s of STATIONS){const i=s.id==='owl-park'?0:1,g=lodGroup(i===0?owlPark():crowGame(),lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);models.push([s.pos[0],s.pos[1],1.55]);}
  const placed=[];let rejected=0;
  const pathClear=(x,z,r)=>{
+   // Ground continuity repair must not silently populate or rearrange the
+   // published prop layout merely because the authored shelf became gentler.
+   const locked=OAK_STORY.layout.lockedPlacementSites;if(locked&&!locked.some(p=>Math.hypot(x-p[0],z-p[1])<.0001))return false;
    const q=oakStorySurface(x,z);if(q&&q.d<r+q.r.width*.52+.17)return false;
    if(Math.hypot(x,z+.2)<r+1.82||models.some(([a,b,c])=>Math.hypot(x-a,z-b)<r+c))return false;
    if([...Object.values(OAK_SPOTS),...Object.values(OAK_NARRATIVE_DOCKS),...Object.values(OAK_NARRATIVE_SCENIC),OAK_PERCH].some(([a,b])=>Math.hypot(x-a,z-b)<r+.64))return false;

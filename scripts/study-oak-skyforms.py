@@ -50,7 +50,7 @@ def rootwake():
  # An expanded asymmetric Storm's Wake crown with Updraft's through-cut
  # rock column, a low route beneath an actual exposed root, and a second
  # cross-island circuit. The original dock and project coordinates remain.
- v=storm();v.update(name='Rootwake Reach',key='rootwake',depth=12.8)
+ v=storm();v.update(name='Rootwake Reach',key='rootwake',depth=12.8,lockedPlacementSites=[[5.95, 3.05], [-6.2, 2.85], [-6.9, -5.25], [-7.2, -4], [-4.8, -7], [-1.8, 3.5], [6.6, 3.5], [4.25, -5.65], [3.3, -6.4], [1.5, -7.9], [-0.95, -8.62], [0.05, -8.6], [-5.05, -0.15000000000000013], [-5.35, 3.3499999999999996], [0.3, 3.2], [4.2, -1.3], [-0.6, -6.1]])
  old=v['perch'];v['perch']=[-3.65,5.5]
  for route in v['routes']:
   route['points']=[[*v['perch'],p[2]] if p[:2]==old else p for p in route['points']]
@@ -144,12 +144,15 @@ def solve(var,limit=.245):
  # Keep a genuine lookout terrace at the intended route height if feasible:
  # objective encourages it but does not fabricate support or relax grades.
  nearRoute=np.min(np.array(td),axis=0);ix=np.where(nearRoute<.55+extent*.80)[0]
+ outside=np.setdiff1d(np.arange(len(T)),ix) if var['key']=='rootwake' else np.array([],dtype=int)
  weights=1+12*np.exp(-d*d/.18);cost=np.r_[np.zeros(n),weights]
  rr=[];cc=[];vv=[];bb=[];row=0
  def rows(k,co,lim):
   nonlocal row
   t=T[k];l=len(k);rr.extend(np.repeat(np.arange(row,row+l),3));cc.extend(t.ravel());vv.extend(co.ravel());bb.extend(np.full(l,lim));row+=l
- for ang in np.arange(16)*np.pi/8:rows(ix,GX[ix]*math.cos(ang)+GZ[ix]*math.sin(ang),limit*math.cos(np.pi/16))
+ for ang in np.arange(16)*np.pi/8:
+  rows(ix,GX[ix]*math.cos(ang)+GZ[ix]*math.sin(ang),limit*math.cos(np.pi/16))
+  if len(outside):rows(outside,GX[outside]*math.cos(ang)+GZ[outside]*math.sin(ang),.58*math.cos(np.pi/16))
  for s in [-1,1]:
   rr.extend(np.repeat(np.arange(row,row+n),2));cc.extend(np.stack([np.arange(n),np.arange(n)+n],1).ravel());vv.extend(np.tile([s,-1],n));bb.extend(s*desire);row+=n
  mat=coo_matrix((vv,(rr,cc)),shape=(row,2*n)).tocsr()
@@ -244,7 +247,7 @@ def solve(var,limit=.245):
  vv=np.asarray(verts);ff=np.asarray(faces);edges=Counter(tuple(sorted((int(a),int(b)))) for f in ff for a,b in zip(f,np.roll(f,-1)))
  deg=np.linalg.norm(np.cross(vv[ff[:,1]]-vv[ff[:,0]],vv[ff[:,2]]-vv[ff[:,0]]),axis=1)<1e-9
  vol=float(np.sum(np.einsum('ij,ij->i',vv[ff[:,0]],np.cross(vv[ff[:,1]],vv[ff[:,2]])))/6)
- meta.update(dict(triangles=len(ff),cliffTris=len(ff)-len(T),edges=len(edges),nonManifold=sum(v!=2 for v in edges.values()),degens=int(deg.sum()),closedVolume=vol,euler=len(set(ff.ravel()))-len(edges)+len(ff),tunnel=tunnelInfo,minY=float(H.min()),maxY=float(H.max()),maxDepth=float(-vv[:,1].min()),maxRouteTriangleGrade=float(G[ix].max()),skyHeight=surface(var['sky'][:2]),routeResults=ps,samples=sum(r['samples'] for r in ps),miss=sum(r['miss'] for r in ps),grade=max(r['grade'] for r in ps),crossGrade=max(r['cross'] for r in ps),footing=footing,maxExtent=float(np.linalg.norm(P,axis=1).max())))
+ meta.update(dict(triangles=len(ff),cliffTris=len(ff)-len(T),edges=len(edges),nonManifold=sum(v!=2 for v in edges.values()),degens=int(deg.sum()),closedVolume=vol,euler=len(set(ff.ravel()))-len(edges)+len(ff),tunnel=tunnelInfo,minY=float(H.min()),maxY=float(H.max()),maxDepth=float(-vv[:,1].min()),maxRouteTriangleGrade=float(G[ix].max()),maxAllTopTriangleGrade=float(G.max()),skyHeight=surface(var['sky'][:2]),routeResults=ps,samples=sum(r['samples'] for r in ps),miss=sum(r['miss'] for r in ps),grade=max(r['grade'] for r in ps),crossGrade=max(r['cross'] for r in ps),footing=footing,maxExtent=float(np.linalg.norm(P,axis=1).max())))
  # Shape is only a conservative radial envelope; exact native support
  # determines all walkability of the concave notch and actual cliff.
  return meta,dict(layout=var,topV=[[round(x,6),round(y,6),round(z,6)]for x,y,z in vv[:n]],topI=T.ravel().tolist(),rockV=[[round(x,6),round(y,6),round(z,6)]for x,y,z in vv],rockI=ff[len(T):].ravel().tolist(),boundary=loop.tolist(),report=meta)
