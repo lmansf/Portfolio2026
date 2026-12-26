@@ -46,6 +46,17 @@ def bankoffset(B,d):
    n=BN[i-1]+BN[i];n=n/max(1e-8,np.dot(n,BN[i]))
   out.append(p+n*d)
  return np.array(out)
+# Exact model-local lower foundation rects; actual model yaw faces the ring.
+rects={'software-factory':[-1.12,-.74,1.12,.85],'learning-labs':[-1.085,-.876,1.085,.967],'lighthouse':[-.98,-.91,.98,.95],'quack-query':[-1.025,-.70,1.025,.77]}
+PADS=[]
+for st in D['villageStations']:
+ x,z,h=st['pos'];ring=st['ring'];yaw=math.pi/2 if st['id']=='quack-query' else math.atan2(ring[0]-x,ring[1]-z);sc=1 if st['id']=='quack-query' else st['scale']
+ a,b,c,d=rects[st['id']];m=.045;a-=m;b-=m;c+=m;d+=m
+ poly=[]
+ for xx,zz in [(a,b),(c,b),(c,d),(a,d)]:poly.append([x+sc*(xx*math.cos(yaw)+zz*math.sin(yaw)),z+sc*(-xx*math.sin(yaw)+zz*math.cos(yaw))])
+ PADS.append({'id':st['id'],'poly':np.array(poly),'h':h+.02})
+x,z,h=D['villageRobot'];PADS.append({'id':'robot-yard','poly':np.array([[x-.88,z-.79],[x+.88,z-.79],[x+.88,z+.79],[x-.88,z+.79]]),'h':h+.02})
+PADS.append({'id':'signal-relay','poly':np.array([[-1.8,-2.0],[1.8,-2.0],[1.8,1.85],[-1.8,1.85]]),'h':.17})
 def surface(p):
  p=np.array(p);x,z=p.T;h=np.zeros(len(p))+.02; role=np.zeros(len(p),int)
  # Geological shelf: soft strata outside structural courts. No independent face.
@@ -63,6 +74,8 @@ def surface(p):
  for B in BANKS:
   bd,arc=bankproj(B,p);kit=np.maximum(kit,smooth((.9-bd)/.55))
  w=smooth(((1.62-.20*kit)-dist)/(.52-.20*kit));h=h*(1-w)+(.02+rh)*w;role[dist<.82]=3
+ for pad in PADS:
+  dp=signed(p,pad['poly']);wp=smooth((.28-dp)/.28);h=h*(1-wp)+pad['h']*wp
  for B in BANKS:
   bd,arc=bankproj(B,p);od=signed(p,B['poly']);bank=(bd-np.abs(od)<.10)&(arc>.12)&(arc<B['arc'][-1]-.12)&(dist>1.18);role[bank&(od>.025)&(od<B['width']+.04)]=5;role[bank&(od>=-.10)&(od<=.025)]=6
  return h,dist,role
@@ -74,8 +87,11 @@ outer=sample_poly(O,.43); parts=[outer]
 for r in routes:
  for a,b in zip(r['p'],r['p'][1:]):
   a,b=np.array(a[:2]),np.array(b[:2]);v=b-a;length=np.linalg.norm(v);n=np.array([-v[1],v[0]])/length
-  line=np.linspace(a,b,max(2,math.ceil(length/.39)+1));parts.extend([line+n*w for w in [-1.12,-.72,0,.72,1.12]])
+  line=np.linspace(a,b,max(2,math.ceil(length/.32)+1));parts.extend([line+n*w for w in [-1.2,-.98,-.72,-.42,0,.42,.72,.98,1.2]])
 for c in courts:parts.append(sample_poly(np.array(c['poly']),.60))
+for pad in PADS:
+ poly=pad['poly'];parts.append(sample_poly(poly,.30));parts.append(np.array([poly.mean(0)]));mn=poly.min(0);mx=poly.max(0);grid0=np.array([(x,z) for x in np.arange(mn[0]+.12,mx[0],.32) for z in np.arange(mn[1]+.12,mx[1],.32)])
+ if len(grid0):parts.append(grid0[inside(grid0,poly)])
 # Shared true cap, batter and toe contour samples. No overlay triangles.
 for B in BANKS:
  # Real staggered tiny course relief along a continuous batter profile. Shared
@@ -93,19 +109,37 @@ points=np.array(keep);tri=Delaunay(points);F=tri.simplices;mid=points[F].mean(1)
 # Upward winding in x,y,z is clockwise in XZ; force top winding.
 cross=np.cross(points[F[:,1]]-points[F[:,0]],points[F[:,2]]-points[F[:,0]]);F[cross>0]=F[cross>0][:,[0,2,1]]
 h,d,role=surface(points)
+_,profile=near(points);locked=d<.075;h[locked]=.02+profile[locked]
+for pad in PADS:
+ m=signed(points,pad['poly'])<1e-7;h[m]=pad['h'];locked|=m
 # Enforce grade on the actual connected mesh only where playable shoulders lie.
-E=np.unique(np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),axis=1),axis=0);eligible=(d[E[:,0]]<=1.10)&(d[E[:,1]]<=1.10); EE=E[eligible]; length=np.linalg.norm(points[EE[:,0]]-points[EE[:,1]],axis=1); limits=.205*length
+E=np.unique(np.sort(np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]),axis=1),axis=0);eligible=(d[E[:,0]]<=1.02)&(d[E[:,1]]<=1.02); EE=E[eligible]; length=np.linalg.norm(points[EE[:,0]]-points[EE[:,1]],axis=1); limits=.205*length
 for _ in range(24):
  for (i,j),lim in zip(EE,limits):
-  dif=h[i]-h[j];err=max(0,abs(dif)-lim)*.5;h[i]-=np.sign(dif)*err;h[j]+=np.sign(dif)*err
+  dif=h[i]-h[j];err=max(0,abs(dif)-lim);den=int(not locked[i])+int(not locked[j]);
+  if den:
+   if not locked[i]:h[i]-=np.sign(dif)*err/den
+   if not locked[j]:h[j]+=np.sign(dif)*err/den
 # Constrain the plane gradient, not only edges: a narrow triangle can
 # have a steeper interior gradient than any three sampled edge slopes.
-cf=F[d[F].min(1)<.90]
-xy=points[cf];mat=np.stack([xy[:,1]-xy[:,0],xy[:,2]-xy[:,0]],axis=1); inv=np.linalg.inv(mat)
-for k in range(280):
- for f,I in zip(cf,inv):
-  h0=h[f];g=I@np.array([h0[1]-h0[0],h0[2]-h0[0]]);mag=np.linalg.norm(g)
-  if mag>.235:h[f]=h0.mean()+(h0-h0.mean())*.235/mag
+# Constrained projection of the exact physical triangle gradients.
+# Independent fixed pad heights remain true ground. Project only free
+# vertices using the derivative of gradient norm, not arbitrarily dragging
+# every free vertex toward a locked foundation and flattening whole slopes.
+cf=F[d[F].max(1)<1.08]
+xy=points[cf];mat=np.stack([xy[:,1]-xy[:,0],xy[:,2]-xy[:,0]],axis=1);inv=np.linalg.inv(mat)
+G=inv @ np.array([[-1,1,0],[-1,0,1]])
+free=~locked[cf];target=h.copy()
+for k in range(530):
+ order=range(len(cf)) if k%2==0 else range(len(cf)-1,-1,-1)
+ for j in order:
+  f=cf[j];J=G[j];g=J@h[f];mag=np.linalg.norm(g)
+  if mag<=.226:continue
+  mask=free[j];grad=(J.T@(g/max(1e-10,mag)))*mask;den=np.dot(grad,grad)
+  if den>1e-10:h[f]-=grad*((mag-.226)/den)
+ # Preserve authored scale outside final tightly converged projection.
+ if k<80 and k%4==0:
+  m=(d<1.08)&~locked;h[m]=h[m]*.995+target[m]*.005
 # Exact material-chart regions are clipped into the physical top triangles.
 # Every crossed original edge gets one shared interpolated vertex seen by both
 # adjacent faces. This removes centroid-painted triangular patches without
@@ -193,6 +227,7 @@ for j,(f,rr) in enumerate(zip(faces,faceRole)):
  if rr==5:
   v=verts[f];B=BANKS[wallBank[j]];_,arc=bankproj(B,v[:,[0,2]]);wallUV.extend(np.column_stack([np.clip(arc/7.306,0,1),np.clip((v[:,1]-B['toe'])/2.1,0,1)]).reshape(-1).tolist())
 
+report['supportPads']=[{'id':pad['id'],'target':pad['h'],'min':float(np.nanmin(query(np.vstack([pad['poly'],pad['poly'].mean(0)])))),'max':float(np.nanmax(query(np.vstack([pad['poly'],pad['poly'].mean(0)]))))}for pad in PADS]
 report['structuralBank']={'sharedBoundarySplitVertices':len(crossing),'length':float(sum(b['arc'][-1] for b in BANKS)),'wallTriangles':faceRole.count(5),'capTriangles':faceRole.count(6),'geometry':'integral selective course-level batter cap+toe, no overlay'}
 (dst/'terrain-geometry.json').write_text(json.dumps({'positions':verts.tolist(),'faces':faces.tolist(),'role':faceRole,'wallUV':wallUV}));(dst/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
 

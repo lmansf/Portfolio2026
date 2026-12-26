@@ -8,7 +8,8 @@ import {spatialLayout} from './spatial-village-layout.js';
 export const {villageOutline,villageRadius,villagePerch,villageStations,villageRobot,villageQuackApproach,villageRobotApproach,villageDocks,villageScenicDocks,villageCourts,villageLandShelves,villageRoutes}=spatialLayout;
 export function villageShape(angle){const dx=Math.cos(angle),dz=Math.sin(angle);let r=Infinity;for(let i=0;i<villageOutline.length;i++){const a=villageOutline[i],b=villageOutline[(i+1)%villageOutline.length],sx=b[0]-a[0],sz=b[1]-a[1],den=dx*sz-dz*sx;if(Math.abs(den)<1e-8)continue;const t=(a[0]*sz-a[1]*sx)/den,u=(a[0]*dz-a[1]*dx)/den;if(t>0&&u>=0&&u<=1)r=Math.min(r,t);}return Number.isFinite(r)?r/villageRadius:1;}
 export const villagePaths=()=>villageRoutes.map(r=>r.p.map(([x,z])=>[x,z]));
-export const villageCharts=makeVillageCharts(villageCourts,villageRoutes);
+// Spatial blockout uses its own vertex-color manifold terrain, not the old atlas packer.
+export const villageCharts=typeof location!=='undefined'&&new URLSearchParams(location.search).has('spatial')?null:makeVillageCharts(villageCourts,villageRoutes);
 const pathHalf=.75,shoulder=.35,baseY=.020;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function polyTriangles(poly){return T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]);}
