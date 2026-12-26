@@ -4,7 +4,7 @@ import {WORKSHOP_STUDY as K} from '../assets/world/workshop-terrain-study-K.js';
 import {attachTerrainSupport} from '../assets/world/terrain-integration.js';
 import {makeTrailPlanner} from '../assets/world/archipelago-route.js';import {nativeRidgeMesh} from '../assets/world/workshop-native-ridge.js';
 import {SURVEY_WALL_X,SURVEY_WALL_NORTH,SURVEY_WALL_SOUTH,SURVEY_WALL_COLLIDERS,SURVEY_INSTRUMENT,SURVEY_M_BENCH_COLS,courtContains,surveyRoomTiles} from '../assets/world/workshop-survey-court.js';
-assert.equal(WS_FORM,'M');assert.deepEqual(WS_CENTERS,K.centers);assert.deepEqual(WS_DOCKS,K.docks);assert.deepEqual(WS_SCENIC,K.scenic);for(let i=0;i<K.paths.length;i++)if(i!==8)assert.deepEqual(WS_PATHS[i],K.paths[i]);
+assert(['M','N'].includes(WS_FORM));assert.deepEqual(WS_CENTERS,K.centers);assert.deepEqual(WS_DOCKS,K.docks);assert.deepEqual(WS_SCENIC,K.scenic);for(let i=0;i<K.paths.length;i++)if(i!==8)assert.deepEqual(WS_PATHS[i],K.paths[i]);
 const m=makeWorkshopSwitchbackGeometry(),base=new T.Group(),isle=new T.Group(),mesh=new T.Mesh(m.geometry,new T.MeshBasicMaterial({side:T.DoubleSide}));mesh.userData.ground=true;base.add(mesh);const s=attachTerrainSupport(isle,base,{id:'workshop',heightAware:true});
 let foundation=0;for(let x=.18;x<2.92;x+=.035)for(let z=-13.32;z<-10.19;z+=.035)if(courtContains(x,z,.015)){assert(s.height(x,z)!==null);assert(Math.abs(s.surface(x,z)-2.82)<1e-5);foundation++;}
 const tiles=surveyRoomTiles();assert(tiles.length>=50);for(const tile of tiles){for(const pt of [...tile.corners,[tile.x,tile.z]])assert(s.height(...pt)!==null&&Math.abs(s.surface(...pt)-2.82)<.006);}

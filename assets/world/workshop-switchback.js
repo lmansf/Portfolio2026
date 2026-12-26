@@ -15,11 +15,11 @@ import {WORKSHOP_STUDY as STUDY_J} from './workshop-terrain-study-J.js';
 import {WORKSHOP_STUDY as STUDY_K} from './workshop-terrain-study-K.js';
 import {WORKSHOP_STUDY as STUDY_M} from './workshop-terrain-study-M.js';
 export const WS_FORM=typeof location!=='undefined'?new URLSearchParams(location.search).get('tinkeringTerrain'):typeof process!=='undefined'?process.env.WS_STUDY:null;
-const studyId=WS_FORM==='E'?'D':WS_FORM==='F'?'C':WS_FORM==='L'?'K':WS_FORM;
+const studyId=WS_FORM==='E'?'D':WS_FORM==='F'?'C':WS_FORM==='L'?'K':WS_FORM==='N'?'M':WS_FORM;
 export const WS_STUDY=studyId==='A'?STUDY_A:studyId==='B'?STUDY_B:studyId==='C'?STUDY_C:studyId==='D'?STUDY_D:studyId==='G'?STUDY_G:studyId==='H'?STUDY_H:studyId==='I'?STUDY_I:studyId==='J'?STUDY_J:studyId==='K'?STUDY_K:studyId==='M'?STUDY_M:null;
 export const WS_RADIUS=7.3;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-export const WS_SHAPE=a=>{const base=1+.13*Math.cos(2*(a+.33))+.070*Math.cos(3*(a-.54))+.035*Math.sin(4*a)-.12*Math.exp(-((wrap(a-1.63)/.37)**2));if(!WS_STUDY)return base+.38*Math.exp(-((wrap(a+1.57)/.44)**2));const b=base+.052*Math.exp(-((wrap(a-1.76)/.35)**2)),g=(c,w)=>Math.exp(-((wrap(a-c)/w)**2));if(studyId==='A')return b+.67*g(-1.57,.58)+.12*g(-1.93,.48);if(['C','G','H','I','J','K','M'].includes(studyId))return b+(['I','J','K','L','M'].includes(studyId)?.15*g(-1.39,.29):0)+(['J','K','M'].includes(studyId)?.035*g(-.43,.22)+.035*g(.88,.26)+.023*g(-1.41,.22):0)+ (['K','M'].includes(studyId)?.10*g(-1.34,.18)+.024*g(.88,.22):0)+(studyId==='M'?.04*g(-1.29,.17):0)+.99*g(-1.57,.59)+.31*g(-1.94,.42)-.64*g(-1,.19)+.13*g(-.53,.23);if(studyId==='D')return b+.025+.94*g(-1.62,.47)+.36*g(-1.93,.38)+.46*g(-2.78,.32)+.48*g(.55,.45)-.28*g(-1.01,.21)-.19*g(2,.22);return b+.90*g(-1.50,.67)+.26*g(-1.94,.44);};
+export const WS_SHAPE=a=>{const base=1+.13*Math.cos(2*(a+.33))+.070*Math.cos(3*(a-.54))+.035*Math.sin(4*a)-.12*Math.exp(-((wrap(a-1.63)/.37)**2));if(!WS_STUDY)return base+.38*Math.exp(-((wrap(a+1.57)/.44)**2));const b=base+.052*Math.exp(-((wrap(a-1.76)/.35)**2)),g=(c,w)=>Math.exp(-((wrap(a-c)/w)**2));if(studyId==='A')return b+.67*g(-1.57,.58)+.12*g(-1.93,.48);if(['C','G','H','I','J','K','M'].includes(studyId))return b+(['I','J','K','L','M','N'].includes(studyId)?.15*g(-1.39,.29):0)+(['J','K','M'].includes(studyId)?.035*g(-.43,.22)+.035*g(.88,.26)+.023*g(-1.41,.22):0)+ (['K','M'].includes(studyId)?.10*g(-1.34,.18)+.024*g(.88,.22):0)+(studyId==='M'?.04*g(-1.29,.17):0)+.99*g(-1.57,.59)+.31*g(-1.94,.42)-.64*g(-1,.19)+.13*g(-.53,.23);if(studyId==='D')return b+.025+.94*g(-1.62,.47)+.36*g(-1.93,.38)+.46*g(-2.78,.32)+.48*g(.55,.45)-.28*g(-1.01,.21)-.19*g(2,.22);return b+.90*g(-1.50,.67)+.26*g(-1.94,.44);};
 export const WS_PERCH=WS_STUDY?.perch??[-4.46,3.60];
 export const WS_CENTERS=WS_STUDY?.centers??{tv:[-4.84,-2.55],desk:[.15,-8.05],key:[4.95,-2.42],mast:[4.78,3.02],cat:[2.19,1.47],shed:[-1.85,-.70]};
 export const WS_SPOTS=WS_STUDY?.spots??{'roku-takeover':[-3.62,-2.0],'owl-os':[.14,-6.78],'ring-unlock':[3.80,-2.70],'cat-finder':[3.8,2.25]};
@@ -82,11 +82,11 @@ const outline=(x,z)=>WS_RADIUS*WS_SHAPE(Math.atan2(z,x))*.99-Math.hypot(x,z);
 // shares the identical boundary coordinates and never enters walk support.
 function studyGeometry(){
  const decode=(data,Type)=>new Type(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
- const pos=decode(WS_STUDY.positions,Float32Array),originalIdx=decode(WS_STUDY.topIndices,Uint16Array),sideIdx=decode(WS_STUDY.sideIndices,Uint16Array),native=['G','H','I','J','K','L','M'].includes(WS_FORM)?cutNativeRidge(pos,originalIdx,['I','J','K','L','M'].includes(WS_FORM)?'I':WS_FORM==='H'):null,idx=native?.topIndices??originalIdx;
+ const pos=decode(WS_STUDY.positions,Float32Array),originalIdx=decode(WS_STUDY.topIndices,Uint16Array),sideIdx=decode(WS_STUDY.sideIndices,Uint16Array),native=['G','H','I','J','K','L','M','N'].includes(WS_FORM)?cutNativeRidge(pos,originalIdx,['I','J','K','L','M','N'].includes(WS_FORM)?'I':WS_FORM==='H'):null,idx=native?.topIndices??originalIdx;
  const R=WS_STUDY.R,uv=[],color=[],rock=[];
  for(let j=0;j<pos.length;j+=3){const x=pos[j],y=pos[j+1],z=pos[j+2];uv.push(.5+x/(2*R),.5+z/(2*R));color.push(1,1,1);const t=Math.max(0,Math.min(1,(y+7.3)/7.5)),s=.92+.11*Math.sin(y*5.6+.4*Math.sin(x*.8)+.4*Math.cos(z*.53));const c=new T.Color('#3c3a48').lerp(new T.Color('#727775'),t).multiplyScalar(s);rock.push(c.r,c.g,c.b);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(new T.BufferAttribute(idx,1));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
- const side=new T.BufferGeometry();side.setAttribute('position',new T.BufferAttribute(pos,3));side.setAttribute('color',new T.Float32BufferAttribute(rock,3));side.setIndex(new T.BufferAttribute(sideIdx,1));side.computeVertexNormals();side.computeBoundingSphere();side.computeBoundingBox();if(['H','I','J','K','L','M'].includes(WS_FORM))ridgeUV(side,['J','K','L','M'].includes(WS_FORM)?'I':WS_FORM);
+ const side=new T.BufferGeometry();side.setAttribute('position',new T.BufferAttribute(pos,3));side.setAttribute('color',new T.Float32BufferAttribute(rock,3));side.setIndex(new T.BufferAttribute(sideIdx,1));side.computeVertexNormals();side.computeBoundingSphere();side.computeBoundingBox();if(['H','I','J','K','L','M','N'].includes(WS_FORM))ridgeUV(side,['J','K','L','M','N'].includes(WS_FORM)?'I':WS_FORM);
  return {geometry:g,sideGeometry:side,samples:pos.length/3,triangles:idx.length/3,rimTriangles:sideIdx.length/3,R,native};
 }
 export function makeWorkshopSwitchbackGeometry(){
@@ -142,7 +142,7 @@ export function makeWorkshopSwitchbackGeometry(){
 function terrainMap(mesh){const S=768,R=mesh.R,C=document.createElement('canvas');C.width=C.height=S;const q=C.getContext('2d'),X=x=>S*(x+R)/(2*R),Y=z=>S*(R-z)/(2*R),U=r=>S*r/(2*R);q.fillStyle='#819276';q.fillRect(0,0,S,S);
  const B=256,raw=document.createElement('canvas');raw.width=raw.height=B;const ctx=raw.getContext('2d'),im=ctx.createImageData(B,B),support=makeHomeTurfSupport(mesh.geometry),H=new Float32Array(B*B),step=2*R/B;H.fill(-99);
  for(let j=0;j<B;j++)for(let i=0;i<B;i++){const xx=(i+.5)*step-R,zz=R-(j+.5)*step,yy=support.surface(xx,zz);if(yy!=null)H[j*B+i]=yy;}
- for(let j=0;j<B;j++)for(let i=0;i<B;i++){const k=j*B+i,h=H[k];if(h<-98)continue;const l=i?H[k-1]:h,r=i<B-1?H[k+1]:h,d=j?H[k-B]:h,u=j<B-1?H[k+B]:h;const gx=((r>-98?r:h)-(l>-98?l:h))/(2*step),gz=((u>-98?u:h)-(d>-98?d:h))/(2*step),grade=Math.hypot(gx,gz);const xx=(i+.5)*step-R,zz=R-(j+.5)*step,art=['H','I','J','K','L','M'].includes(WS_FORM);let rock=smooth(.38,.77,grade)*smooth(.14,.43,h);const chapter=smooth(.38,1.1,h);let turf=[122-18*chapter,140-10*chapter,113+6*chapter],slate=[121,130,128];if(art){const root=Math.min(Math.hypot((xx+3.46)/1.3,(zz+7.95)/1.85),Math.hypot((xx-.61)/1.38,(zz+7.78)/1.75));rock=Math.max(rock,1-smooth(.75,1.4,root));const v=5*Math.sin(xx*5.9+zz*2.8)+3*Math.sin(zz*7.7);turf=[111+v,132+v,103+v];slate=ridgeColor(xx,h,zz,['J','K','L','M'].includes(WS_FORM)?'I':WS_FORM);}const light=.96+.14*Math.max(-1,Math.min(1,-.38*gx+.31*gz));for(let c=0;c<3;c++)im.data[k*4+c]=Math.round(light*(turf[c]*(1-rock)+slate[c]*rock));im.data[k*4+3]=255;}
+ for(let j=0;j<B;j++)for(let i=0;i<B;i++){const k=j*B+i,h=H[k];if(h<-98)continue;const l=i?H[k-1]:h,r=i<B-1?H[k+1]:h,d=j?H[k-B]:h,u=j<B-1?H[k+B]:h;const gx=((r>-98?r:h)-(l>-98?l:h))/(2*step),gz=((u>-98?u:h)-(d>-98?d:h))/(2*step),grade=Math.hypot(gx,gz);const xx=(i+.5)*step-R,zz=R-(j+.5)*step,art=['H','I','J','K','L','M','N'].includes(WS_FORM);let rock=smooth(.38,.77,grade)*smooth(.14,.43,h);const chapter=smooth(.38,1.1,h);let turf=[122-18*chapter,140-10*chapter,113+6*chapter],slate=[121,130,128];if(art){const root=Math.min(Math.hypot((xx+3.46)/1.3,(zz+7.95)/1.85),Math.hypot((xx-.61)/1.38,(zz+7.78)/1.75));rock=Math.max(rock,1-smooth(.75,1.4,root));const v=5*Math.sin(xx*5.9+zz*2.8)+3*Math.sin(zz*7.7);turf=[111+v,132+v,103+v];slate=ridgeColor(xx,h,zz,['J','K','L','M','N'].includes(WS_FORM)?'I':WS_FORM);}const light=.96+.14*Math.max(-1,Math.min(1,-.38*gx+.31*gz));for(let c=0;c<3;c++)im.data[k*4+c]=Math.round(light*(turf[c]*(1-rock)+slate[c]*rock));im.data[k*4+3]=255;}
  ctx.putImageData(im,0,0);q.drawImage(raw,0,0,S,S);
  // Distinct chapter floors as subtle color changes solely for layout readability.
 
@@ -153,17 +153,17 @@ function terrainMap(mesh){const S=768,R=mesh.R,C=document.createElement('canvas'
  // One legible expedition route. Secondary docking spurs and the overlook
  // have quieter tones, rather than the previous uniform road carpet.
  for(const phase of [0,1]){
-  for(const [i,line]of WS_PATHS.entries()){const main=i===0||i===3,side=i>=4&&i!==8,wide=main?1.29:side?.95:1.12;trace(line);q.lineWidth=U(wide+(phase?0:.16));q.strokeStyle=['H','I','J','K','L','M'].includes(WS_FORM)?(phase?(main?'#c6b798':side?'#aea98b':'#b4ab91'):'#817b6a'):(phase?(main?'#d0bb8e':side?'#b5ae92':'#c3b496'):'#716d60');q.stroke();}
+  for(const [i,line]of WS_PATHS.entries()){const main=i===0||i===3,side=i>=4&&i!==8,wide=main?1.29:side?.95:1.12;trace(line);q.lineWidth=U(wide+(phase?0:.16));q.strokeStyle=['H','I','J','K','L','M','N'].includes(WS_FORM)?(phase?(main?'#c6b798':side?'#aea98b':'#b4ab91'):'#817b6a'):(phase?(main?'#d0bb8e':side?'#b5ae92':'#c3b496'):'#716d60');q.stroke();}
  }
  }
- if(['H','I','J','K','L','M'].includes(WS_FORM)){
+ if(['H','I','J','K','L','M','N'].includes(WS_FORM)){
   // Tactile ground finish is baked into one existing map, not thousands of
   // small stones or an extra surface. Fine granules follow all existing lanes.
   const lane=document.createElement('canvas');lane.width=lane.height=S;const lc=lane.getContext('2d');lc.lineCap='round';lc.lineJoin='round';lc.strokeStyle='#fff';for(const [i,line] of WS_PATHS.entries()){lc.beginPath();line.forEach(([x,z],j)=>j?lc.lineTo(X(x),Y(z)):lc.moveTo(X(x),Y(z)));lc.lineWidth=U(i===0||i===3?1.18:.85);lc.stroke();}const mask=lc.getImageData(0,0,S,S).data;let seed=23752,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<12000;i++){const x=Math.floor(rand()*S),y=Math.floor(rand()*S);if(mask[(y*S+x)*4+3]<200)continue;q.fillStyle=i%3===0?'#786d554a':'#eee2c73c';q.fillRect(x,y,.55+rand()*1.65,.55+rand()*.95);}
   // The small sheltered working nook receives a warm, restrained pool.
   const x=X(-2.18),y=Y(-9.48),g=q.createRadialGradient(x,y,0,x,y,U(.62));g.addColorStop(0,'#efd49b55');g.addColorStop(1,'#efd49b00');q.fillStyle=g;q.fillRect(x-U(.62),y-U(.62),U(1.24),U(1.24));
  }
- if(['K','L','M'].includes(WS_FORM)){
+ if(['K','L','M','N'].includes(WS_FORM)){
   // A fine slate setting-out pattern confined to already supported summit
   // pads: actual stone joints and brass reference pins, never a new path.
   q.save();q.beginPath();for(const P of WS_PADS.filter(p=>p.h>2.7&&p.a[0]>.8&&p.a[1]>-12.3)){q.moveTo(X(P.a[0]+P.r*.96),Y(P.a[1]));q.arc(X(P.a[0]),Y(P.a[1]),U(P.r*.96),0,Math.PI*2);}q.clip();
@@ -173,7 +173,7 @@ function terrainMap(mesh){const S=768,R=mesh.R,C=document.createElement('canvas'
   for(let j=0;j<16;j++){const a=j*2*Math.PI/16;q.strokeStyle=j%4===0?'#e4c37f':'#8a7959';q.beginPath();q.moveTo(sx+Math.cos(a)*U(.23),sz+Math.sin(a)*U(.23));q.lineTo(sx+Math.cos(a)*U(.28),sz+Math.sin(a)*U(.28));q.stroke();}
   q.restore();
  }
- if(['J','K','L','M'].includes(WS_FORM)){
+ if(['J','K','L','M','N'].includes(WS_FORM)){
  // Exact visual guard: every genuinely nonwalkable, steep triangle is rock,
  // using its actual face slope rather than the coarse sampled gradient. A
  // narrow stone line follows the real boundary and the steep face perimeter,
@@ -188,4 +188,4 @@ function terrainMap(mesh){const S=768,R=mesh.R,C=document.createElement('canvas'
  // Single surface paint, no flat mesh strips, real ramps remain visible.
  const tx=new T.CanvasTexture(C);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=2;return tx;
 }
-export function workshopSwitchbackTerrain(base){const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeWorkshopSwitchbackGeometry();if(!top)throw Error('Workshop shared terrain missing');top.geometry.dispose();top.geometry=m.geometry;top.material=new T.MeshStandardMaterial({map:terrainMap(m),color:'#ffffff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';if(WS_STUDY){for(const child of [...base.children])if(child!==top)base.remove(child);delete base.userData.underLod;delete base.userData.underFar;}const side=new T.Mesh(m.sideGeometry,['H','I','J','K','L','M'].includes(WS_FORM)?ridgeMaterial(['J','K','L','M'].includes(WS_FORM)?'I':WS_FORM):new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);if(m.native)base.add(nativeRidgeMesh(m.native.rock,['I','J','K','L','M'].includes(WS_FORM)?'I':WS_FORM==='H'));base.traverse(o=>{if(/^(OuterGrass|RimTufts|CliffRoots)$/.test(o.name)&&o.isInstancedMesh)o.count=0;});}
+export function workshopSwitchbackTerrain(base){const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeWorkshopSwitchbackGeometry();if(!top)throw Error('Workshop shared terrain missing');top.geometry.dispose();top.geometry=m.geometry;top.material=new T.MeshStandardMaterial({map:terrainMap(m),color:'#ffffff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';if(WS_STUDY){for(const child of [...base.children])if(child!==top)base.remove(child);delete base.userData.underLod;delete base.userData.underFar;}const side=new T.Mesh(m.sideGeometry,['H','I','J','K','L','M','N'].includes(WS_FORM)?ridgeMaterial(['J','K','L','M','N'].includes(WS_FORM)?'I':WS_FORM):new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);if(m.native)base.add(nativeRidgeMesh(m.native.rock,['I','J','K','L','M','N'].includes(WS_FORM)?'I':WS_FORM==='H'));base.traverse(o=>{if(/^(OuterGrass|RimTufts|CliffRoots)$/.test(o.name)&&o.isInstancedMesh)o.count=0;});}

@@ -44,7 +44,7 @@ for(const [name,c,p,col]of [
 for(let x=-2.69;x<=-1.06;x+=.27)cols.push([x,-1.30,.09]);
 for(let z=-1.03;z<=-.09;z+=.27)cols.push([-2.69,z,.09],[-1.01,z,.09]);
 cols.push([-2.69,-.1,.09],[-2.45,-.1,.09],[-1.73,-.1,.09],[-1.49,-.1,.09],[-1.25,-.1,.09],[-1.01,-.1,.09],[-.46,-1.28,.27],[-2.9,-.88,.29],[-2.94,-1.33,.24],[-1,-1.95,.58],[3.38,3.55,.36],[2.95,3.55,.36],[2.52,3.55,.36]);
-if(WS_FORM==='M'){cols.push(...SURVEY_WALL_COLLIDERS,[...SURVEY_INSTRUMENT,.26],...SURVEY_M_BENCH_COLS.map(([x,z,r])=>[WS_BENCH[0]+x,WS_BENCH[1]+z,r]));}else for(const x of [-.28,0,.28])cols.push([WS_BENCH[0]+x,WS_BENCH[1],.15]);
+if(['M','N'].includes(WS_FORM)){cols.push(...SURVEY_WALL_COLLIDERS,[...SURVEY_INSTRUMENT,.26],...SURVEY_M_BENCH_COLS.map(([x,z,r])=>[WS_BENCH[0]+x,WS_BENCH[1]+z,r]));}else for(const x of [-.28,0,.28])cols.push([WS_BENCH[0]+x,WS_BENCH[1],.15]);
 const planner=makeTrailPlanner({radius:WS_RADIUS,shape:WS_SHAPE,paths:WS_PATHS,colliders:cols,terrain:s,maxStep:.045});
 const goals=[...Object.entries(WS_SPOTS),...Object.entries(WS_DOCKS),...Object.entries(WS_SCENIC).map(([id,p])=>['scenic '+id,p]),['atlas',[2.95,2.77]],['shed',[-2.15,-.1+.33]],['outlook',WS_OUTLOOK]];
 const routes=goals.map(([name,p])=>({name,clear:planner.clear(...p),reachable:!!planner.route(WS_PERCH,p)}));

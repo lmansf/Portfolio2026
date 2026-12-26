@@ -1655,7 +1655,7 @@ export async function init(root) {
         else if(prefixed(o,SLICE_FAR,g))o.layers.set(near?31:0);
       });
     }
-    setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|RokuTvScreen|RokuGlow|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static)|ShedInteriorStatic|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|WorkshopShedRoofJoinery|WorkshopWindowMullion|ShedDoorPlanks)/);
+    setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|RokuTvScreen|RokuGlow|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static)|ShedInteriorStatic|ShedInteriorField|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|WorkshopShedRoofJoinery|WorkshopWindowMullion|ShedDoorPlanks)/);
   }
   function cloneMatKeep(m) {
     const c = m.clone();
@@ -2035,7 +2035,7 @@ export async function init(root) {
       if(f&&dest)routes.push({f,dest,from,to,fromId:pair[0],toId:pair[1],kind});
     }
     return routes;
-  },invitationDock,{foregroundOcclusion:['L','M'].includes(WS_FORM)});
+  },invitationDock,{foregroundOcclusion:['L','M','N'].includes(WS_FORM)});
   const inviteRings=routeInvites.rings,inviteFrom=new THREE.Vector3();
   function passRouteGate(t){
     if(arcade?.engaged)return;
@@ -2105,7 +2105,7 @@ export async function init(root) {
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
   function updateRouteInvitations(t,force=false){
     if(!CRESCENT)return;
-    const groundView=['L','M'].includes(WS_FORM)&&ISLANDS[cur]?.id==='workshop'&&!airborne&&launchT<0&&!guidance&&!dockIntent&&!dockShown&&
+    const groundView=['L','M','N'].includes(WS_FORM)&&ISLANDS[cur]?.id==='workshop'&&!airborne&&launchT<0&&!guidance&&!dockIntent&&!dockShown&&
       Math.hypot(owl.position.x-isles[cur].position.x-WS_OUTLOOK[0],owl.position.z-isles[cur].position.z-WS_OUTLOOK[1])<1.8;
     routeInvites.update({visible:!arcade?.engaged&&mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx,
       airborne,cur,player:owl.position,cameraPos:camera.position,groundView,heading:moveDir.lengthSq()>.001?Math.atan2(moveDir.x,moveDir.z):owl.rotation.y,time:t,force,reduced:reduce.matches});
