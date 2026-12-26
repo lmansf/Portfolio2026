@@ -19,10 +19,10 @@ def ground(x,z):
  if not len(k):raise ValueError((x,z))
  i=k[0];return float(u[i]*TT[i,0,1]+v[i]*TT[i,1,1]+(1-u[i]-v[i])*TT[i,2,1])
 COL={
- 'sand':'#cbb48a','sand2':'#baa57e','cap':'#e0c89c','rock':'#978b75','recess':'#726655',
- 'roof':'#658f8c','roof2':'#749f95','roof3':'#547f7d','eave':'#3b6360','seam':'#9aaea1',
- 'wood':'#846849','wood2':'#ac8a62','dark':'#4d463c','brass':'#c5a26b','bronze':'#9c7650',
- 'glow':'#e9ba70','glass':'#74a8a4','leaf':'#718653','leaf2':'#8b9b64','leaf3':'#586f4d','soil':'#6d6850',
+ 'sand':'#ad906a','sand2':'#927958','cap':'#c5a97b','rock':'#766e60','recess':'#5f564a',
+ 'roof':'#4c7871','roof2':'#638d81','roof3':'#3d6965','eave':'#31534e','seam':'#819b89',
+ 'wood':'#67513b','wood2':'#987951','dark':'#4d463c','brass':'#c7a46b','bronze':'#86654a',
+ 'glow':'#e9ba70','glass':'#6eb9b1','leaf':'#627e48','leaf2':'#879959','leaf3':'#425e3e','soil':'#6d6850',
  'flower':'#d8bc78','lilac':'#c4a2a1'}
 def rgb(key):
  s=COL.get(key,key).lstrip('#');v=np.array([int(s[k:k+2],16)/255 for k in (0,2,4)])
@@ -92,23 +92,43 @@ class Mesh:
     lip=[pos(r,t,z) for z in [z1,z1+.045] for r in [rx+thick*.16,rx+thick*.82] for t in [a+.012,b-.012]]
     self.convex(lip,'sand2',tag)
  def roof(self,cx,cy,z0,z1,rx,ry,tag):
-  # True continuous barrel vault shell, teal copper with restrained seams.
-  # Roof soffit, eave return and profile all modeled; no fake paper plane.
-  N=12 if self.far else 18
-  def v(i,z,inner=False):
-   t=i*math.pi/N;r0=rx-(.10 if inner else 0);r1=ry-(.10 if inner else 0);return [cx+r0*math.cos(t),cy+r1*math.sin(t),z]
-  for i in range(N):
-   m=['roof','roof2','roof','roof3'][i%4]
-   a,b,c,d=v(i,z1),v(i+1,z1),v(i+1,z0),v(i,z0)
-   # Outer normal up; verify order using cross product.
-   if np.cross(np.array(b)-a,np.array(c)-a)[1]<0:self.quad(d,c,b,a,m,tag)
-   else:self.quad(a,b,c,d,m,tag)
-   self.quad(v(i,z1,True),v(i+1,z1,True),v(i+1,z0,True),v(i,z0,True),'eave',tag)
-   self.oriented(v(i,z1,True),v(i+1,z1,True),v(i+1,z1),v(i,z1),'seam',tag,[0,0,1])
-   self.oriented(v(i,z0),v(i+1,z0),v(i+1,z0,True),v(i,z0,True),'eave',tag,[0,0,-1])
-   if not self.far and i%2==0:self.cylinder(v(i,z0-.03),v(i,z1+.03),.023,.023,'roof2',6,tag)
-  for i in (0,N):
-   self.oriented(v(i,z0),v(i,z0,True),v(i,z1,True),v(i,z1),'eave',tag,[0,-1,0])
+  # Distinct asymmetric maritime signal loft, not a second barrel archive.
+  # Split clerestory between two physically thick copper/slate roof shells.
+  # Offset ridge and short upper wing make a recognisable cut silhouette
+  # even at phone scale. All eaves/front/rear/soffit faces closed.
+  profile=[(-1.45,1.63),(-.43,2.42),(-.15,2.48),(-.15,2.24),(1.45,1.58)]
+  Y=cy-1.34
+  for j,((x0,y0),(x1,y1)) in enumerate(zip(profile,profile[1:])):
+   vertical=abs(x0-x1)<1e-6
+   def v(x,y,z,inside=False):return [cx+x-(.055 if vertical and inside else 0),Y+y-(.10 if inside and not vertical else 0),z]
+   a,b,c,d=v(x0,y0,z1),v(x1,y1,z1),v(x1,y1,z0),v(x0,y0,z0)
+   A,B,C,D=v(x0,y0,z1,True),v(x1,y1,z1,True),v(x1,y1,z0,True),v(x0,y0,z0,True)
+   target=[1,0,0] if vertical else [0,1,0];m='glass' if vertical else ('roof2' if j<2 else 'roof')
+   self.oriented(a,b,c,d,m,tag,target);self.oriented(A,B,C,D,'eave',tag,[-x for x in target]);self.oriented(A,B,b,a,'seam',tag,[0,0,1]);self.oriented(D,C,c,d,'eave',tag,[0,0,-1])
+   if j==0:self.oriented(a,d,D,A,'eave',tag,[-1,0,0])
+   if j==len(profile)-2:self.oriented(b,c,C,B,'eave',tag,[1,0,0])
+   # Seam rails run fore/aft, subtle linework rather than black brick stamp.
+   if not vertical:
+    for t in np.linspace(0,1,3 if self.far else 5):
+     x=x0+(x1-x0)*t;y=y0+(y1-y0)*t
+     self.cylinder(v(x,y+.016,z0-.025),v(x,y+.016,z1+.025),.017,.017,'roof3',6,tag)
+   elif not self.far:
+    for zz in np.linspace(z0+.13,z1-.13,5):self.chamfer_box([cx+x0+.015,Y+(y0+y1)/2,zz],[.055,.20,.035],'brass',.01,tag)
+  # Front and rear structural dark timber trusses, genuine beams and
+  # sloped braces under the high roof, keeping telescope face open.
+  for zz in (z1-.14,z0+.15):
+   for (a,b) in [((cx-1.15,Y+1.40,zz),(cx-.43,Y+2.39,zz)),((cx-.43,Y+2.39,zz),(cx+1.15,Y+1.40,zz)),((cx-1.15,Y+1.40,zz),(cx+1.15,Y+1.40,zz))]:
+    self.cylinder(a,b,.063,.063,'wood',6,'roof-truss')
+  for x in (cx-1.09,cx+1.09):self.chamfer_box([x,Y+1.49,(z0+z1)/2],[.19,.19,z1-z0+.06],'wood',.025,'roof-truss','wood2')
+ def fitted_foundation(self,cx,cz,y,w,d,tag):
+  # Contour-backed physical footing: octagonal chamfer perimeter samples
+  # actual top triangles at EVERY vertex, never a slab over sloping land.
+  k=.14;hx=w/2;hz=d/2;outline=[(-hx+k,-hz),(hx-k,-hz),(hx,-hz+k),(hx,hz-k),(hx-k,hz),(-hx+k,hz),(-hx,hz-k),(-hx,-hz+k)]
+  E=[(cx+x,cz+z) for x,z in outline];top=[(x,y+.026,z)for x,z in E];low=[(x,min(y-.19,ground(x,z)-.065),z) for x,z in E]
+  for j in range(8):
+   k=(j+1)%8;target=[(E[j][0]+E[k][0])/2-cx,0,(E[j][1]+E[k][1])/2-cz]
+   self.oriented(top[j],top[k],low[k],low[j],'rock',tag,target)
+  for j in range(1,7):self.tri(top[0],top[j+1],top[j],'sand2',tag);self.tri(low[0],low[j],low[j+1],'rock',tag)
  def leaf(self,x,z,y,h,w,tag,angle):
   # Sculpted narrow blade, three faces of real geometry, varying tangent
   # and curvature. No intersecting textured sheets or expensive transparency.
@@ -134,16 +154,16 @@ class Mesh:
   # Main signal court: all anchor points are actual ground coordinates.
   cx=.12;cz=-4.53;y=ground(cx,cz)-.01
   x0,x1=-1.19,1.43;z0,z1=-5.80,-3.23
-  self.chamfer_box([cx,y-.16,cz],[2.72,.39,2.69],'rock',.09,'foundation','sand2')
-  self.chamfer_box([cx,y+.042,cz],[2.76,.105,2.75],'cap',.035,'foundation','sand2')
+  self.fitted_foundation(cx,cz,y,2.72,2.69,'foundation')
+  self.chamfer_box([cx,y+.042,cz],[2.74,.095,2.71],'cap',.027,'foundation','sand2')
   # Front arched gate and side arcade are intentionally open. Deep
   # recycled stone walls are only at the rear, never in the relay sightline.
   for x in (cx-1.09,cx+1.09):
    for z in (z1+.03,z0+.17):self.column(x,z,y,'stone-pier')
   # Explicit arch spanning front and rear support at 1.37 tall. Real roof
   # visible from arrival; no crossing any flight approach or ordinary route.
-  self.arch(cx,y+1.32,z1-.14,z1+.11,1.02,.86,.22,'front-arch')
-  self.arch(cx,y+1.32,z0+.04,z0+.27,1.02,.86,.22,'rear-arch')
+  self.arch(cx,y+1.32,z1-.14,z1+.11,1.02,.37,.15,'front-arch')
+  self.arch(cx,y+1.32,z0+.04,z0+.27,1.02,.37,.15,'rear-arch')
   self.roof(cx,y+1.34,z0-.12,z1+.13,1.36,1.08,'vault')
   # Low parapet on west rear, leaving east working aisle open.
   for x in (cx-1.26,cx+1.26):
@@ -167,10 +187,10 @@ class Mesh:
   self.cylinder([cx+.20,y+.58,cz+.18],[cx+.20,y+.72,cz+.18],.22,.17,'bronze',10,'instrument')
   self.cylinder([cx+.20,y+.72,cz+.18],[cx+.20,y+1.04,cz+.18],.055,.045,'brass',8,'instrument')
   # Horizontal brass telescope tilted toward summit; visible lens teal.
-  a=np.array([cx+.03,y+1.02,cz+.29]);b=np.array([cx+.51,y+1.19,cz-.02]);v=norm(b-a)
-  self.cylinder(a,b,.14,.20,'bronze',10,'instrument')
-  self.cylinder(b,b+v*.08,.21,.21,'brass',10,'instrument')
-  self.cylinder(b+v*.079,b+v*.095,.165,.165,'glass',10,'instrument')
+  a=np.array([cx-.37,y+1.02,cz+.34]);b=np.array([cx+.24,y+1.27,cz+.01]);v=norm(b-a)
+  self.cylinder(a,b,.11,.17,'roof3',10,'instrument')
+  self.cylinder(b,b+v*.08,.19,.19,'brass',10,'instrument')
+  self.cylinder(b+v*.079,b+v*.095,.150,.150,'glass',10,'instrument')
   # Physical clamps/spools and modest amber guide lamp.
   for i in range(2 if self.far else 3):
    x=cx-.40+i*.16;self.cylinder([x,y+.595,cz+.39],[x,y+.69,cz+.39],.055,.065,'brass',7,'workbench')
@@ -215,11 +235,13 @@ class Mesh:
    result[i]=(.72+.26*max(0,np.dot(d,L))*(1-.72*KEY[i]))*(1-.20*AO[i])
   # Warm/cool color separation intentional, gently brighten exposed edge.
   out=base*result[:,None];out*=np.array([1.045,1.,.955])[None,:]
-  enc=lambda a:base64.b64encode(np.asarray(a,np.float32).tobytes()).decode()
-  return {'positions':enc(v),'normals':enc(n),'colors':enc(np.clip(out,0,1)),'colliders':self.cols,'triangles':len(tri),'vertices':N,'bounds':[v.min(0).tolist(),v.max(0).tolist()],'aoMean':float(AO.mean()),'keyOccluded':int(KEY.sum()),'tags':{t:self.tags.count(t) for t in set(self.tags)}}
+  enc=lambda a:base64.b64encode(a.tobytes()).decode()
+  qv=np.rint(v*1000).astype(np.int16);qn=np.rint(np.clip(n,-1,1)*127).astype(np.int8);qc=np.rint(np.clip(out,0,1)*255).astype(np.uint8)
+  merged=np.column_stack([qv,qn.astype(np.int16),qc.astype(np.int16)]);unique,idx=np.unique(merged,axis=0,return_inverse=True);assert len(unique)<65535
+  return {'positions':enc(unique[:,:3].astype(np.int16)),'normals':enc(unique[:,3:6].astype(np.int8)),'colors':enc(unique[:,6:9].astype(np.uint8)),'index':enc(idx.astype(np.uint16)),'quantized':True,'shadeResolution':255,'positionScale':.001,'uniqueVertices':len(unique),'colliders':self.cols,'triangles':len(tri),'vertices':N,'bounds':[v.min(0).tolist(),v.max(0).tolist()],'aoMean':float(AO.mean()),'keyOccluded':int(KEY.sum()),'tags':{t:self.tags.count(t) for t in set(self.tags)}}
 out={}
 for far in [False,True]:
- m=Mesh(far);m.scene();name='far' if far else 'near';out[name]=m.bake();print(name,{k:v for k,v in out[name].items() if k not in ['positions','normals','colors','colliders']})
+ m=Mesh(far);m.scene();name='far' if far else 'near';out[name]=m.bake();print(name,{k:v for k,v in out[name].items() if k not in ['positions','normals','colors','index','colliders']})
 (ROOT/'assets/world/signal-hero-mesh-data.js').write_text('// Original authored hero geometry, offline baked: scripts/author-signal-hero.py\nexport const SIGNAL_HERO_MESH='+json.dumps(out,separators=(',',':'))+';\n')
-report={n:{k:v for k,v in m.items() if k not in ['positions','normals','colors']} for n,m in out.items()}
+report={n:{k:v for k,v in m.items() if k not in ['positions','normals','colors','index']} for n,m in out.items()}
 Path('/tmp/wren-keeper-hero-mesh-model-report.json').write_text(json.dumps(report,indent=2))
