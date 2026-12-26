@@ -5,7 +5,7 @@ import {makeVillageGreybox,villageRoutes} from '../assets/world/signal-village-g
 import {makeSignalAscentGeometry} from '../assets/world/signal-ascent.js';
 import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
 const original=makeVillageGreybox({includeSkirt:false}),story=makeVillageGreybox({includeSkirt:false,story:true});
-const A=makeHomeTurfSupport(original,{maxSlope:.65}),B=makeHomeTurfSupport(story,{maxSlope:.65});let probes=0,mismatch=0,maxDelta=0;
+const A=makeHomeTurfSupport(original,{maxSlope:.65,worldEdgeTolerance:2e-6}),B=makeHomeTurfSupport(story,{maxSlope:.65,worldEdgeTolerance:2e-6});let probes=0,mismatch=0,maxDelta=0;
 for(let x=-12;x<=15;x+=.075)for(let z=-18;z<=9;z+=.075){const a=A.height(x,z),b=B.height(x,z);probes++;if((a===null)!==(b===null))mismatch++;if(a!==null&&b!==null)maxDelta=Math.max(maxDelta,Math.abs(a-b));}
 assert.equal(mismatch,0,'story surface changed physical support');assert(maxDelta<1e-6,'story surface changed rendered walk height');
 assert.equal(story.groups.length,3,'three shared material roles');assert.equal(story.groups.reduce((n,g)=>n+g.count,0),story.index.count,'all face groups accounted for');
