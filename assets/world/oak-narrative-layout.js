@@ -1,8 +1,13 @@
+import {oakStories} from './oak-story-data.js';
+import {oakSkyforms} from './oak-skyform-data.js';
+export const OAK_STORY_ID=typeof location!=='undefined'?new URLSearchParams(location.search).get('oakStory'):(typeof process!=='undefined'?process.env.OAK_STORY:null);
+export const OAK_STORY=oakSkyforms[OAK_STORY_ID]??oakStories[OAK_STORY_ID]??null;
+export const OAK_RADICAL=OAK_STORY?.radical??null;
 // Root to Roost: an intentionally single-valued woodland terrain sketch.
 // Existing project/flight XZ anchors stay unchanged. Heights are local to Oak.
 export const OAK_NARRATIVE_DOCKS={data:[5.068634793048172,4.130538830965295],ai:[6.340535672146163,-3.411947446894796]};
 export const OAK_NARRATIVE_SCENIC={data:[-6.566678705175494,4.46386586138334],ai:[-3.8712268534528693,-4.293941047250337]};
-export const OAK_NARRATIVE_PADS=[
+const LEGACY_OAK_PADS=[
  {id:'owl-park',ring:[-3.83,-1.11],model:[-4.65,-2.20],level:-.48,inner:1.22,outer:4.6},
  {id:'crow-game',ring:[3.22,-3.25],model:[1.80,-4.50],level:-.87,inner:1.18,outer:4.9},
  {id:'patch-board',ring:[6.80,1.72],model:[7.05,-.10],level:1.20,inner:1.22,outer:4.65}
@@ -11,7 +16,7 @@ const s=(a,b,x)=>{let t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 const seg=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);};
 // Shared height-and-path graph. Three distinct landforms keep the old hero
 // at mid-grade; each historic flight pad stays on its original level.
-export const OAK_NARRATIVE_PATHS=[
+const LEGACY_OAK_PATHS=[
  {kind:'arrival',width:1.24,points:[[-5.68,3.55,0],[-4.18,4.05,0],[-3.62,3.73,0],[-2.64,3.83,0],[-1.50,3.63,0],[-.65,2.88,0],[0,2.45,0],[0,1.56,0]]},
  {kind:'sanctuary',width:1.12,points:[[-4.18,4.05,0],[-4.80,3.13,-.025],[-4.80,1.65,-.17],[-4.52,.18,-.29],[-4.20,-.40,-.40],[-3.83,-1.11,-.48]]},
  {kind:'watchpost',width:1.15,points:[[0,2.45,0],[1.17,2.64,.12],[2.34,2.98,.31],[3.61,2.66,.53],[4.70,2.48,.78],[5.75,2.24,1.01],[6.80,1.72,1.20]]},
@@ -21,6 +26,12 @@ export const OAK_NARRATIVE_PATHS=[
  {kind:'data-scenic',width:1.16,points:[[...OAK_NARRATIVE_SCENIC.data,0],[-5.68,3.55,0],[-4.18,4.05,0]]},
  {kind:'ai-scenic',width:1.16,points:[[...OAK_NARRATIVE_SCENIC.ai,0],[-2.55,-4.18,-.02],[-2.30,-3.24,-.14],[-2.55,-2.30,-.27],[-3.15,-1.65,-.40],[-3.83,-1.11,-.48]]}
 ];
+export const OAK_NARRATIVE_PATHS=OAK_STORY?OAK_STORY.layout.routes:LEGACY_OAK_PATHS;
+export const OAK_NARRATIVE_PADS=OAK_STORY?OAK_STORY.layout.stations.map(s=>({...s,inner:s.pad,outer:s.pad+2.2})):LEGACY_OAK_PADS;
+export const OAK_STORY_PATHS=OAK_STORY?OAK_NARRATIVE_PATHS:[];
+export function oakStorySurface(x,z){
+ let nearest=null;for(const r of OAK_STORY_PATHS)for(let i=1;i<r.points.length;i++){const d=seg(x,z,r.points[i-1],r.points[i]);if(!nearest||d<nearest.d)nearest={d,r};}return nearest;
+}
 const segments=OAK_NARRATIVE_PATHS.flatMap(p=>p.points.slice(1).map((b,i)=>[p.points[i],b]));
 function grade(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));return [Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz),a[2]+(b[2]-a[2])*t];}
 export function oakNarrativeOffset(x,z,shape,radius=8.3){

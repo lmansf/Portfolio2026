@@ -1,3 +1,4 @@
+import {createAfterStormScene} from './after-storm-scene.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
 // Sky islands: the site as a small archipelago floating in the sky, a chain
 // that runs off one way as a volcano would leave it, joined in order by rope
@@ -61,6 +62,9 @@ import { CRESCENT_POS, CRESCENT_LINKS, expandCrescentPosition, transferPath, cho
 import { OAK_RADIUS, OAK_PERCH, OAK_SPOTS, OAK_BAKE_R, oakShape, oakClearings, oakPaths, buildOakSlice, oakRouteNodes, oakTerrainMaterial, buildOakForestLight, buildElderCrown } from './oak-slice.js';
 // Isolated vertical slice. ?oak=classic is a comparison escape hatch; other island layouts remain unchanged.
 const OAK_SLICE = !/[?&]oak=classic\b/.test(location.search);
+const OAK_STORY_REVIEW=/[?&]oakStory=(?:A|B|storm|updraft|rootwake)(?:&|$)/.test(location.search)&&OAK_SLICE;
+const OAK_PATCH_FALLBACK=OAK_STORY_REVIEW?EXHIBITS.find(x=>x.id==='patch-board'&&x.isle==='oak'):null;
+if(OAK_PATCH_FALLBACK)EXHIBITS.splice(EXHIBITS.indexOf(OAK_PATCH_FALLBACK),1);
 let oakExpanded = false;
 // Expanded review default with a deliberate comparison escape hatch. Legacy
 // construction runs first so all original interactive model references survive.
@@ -473,7 +477,7 @@ export async function init(root) {
   // Yield between heavy island construction on a cold, covered visit. Preserve build order and RNG.
   const coveredBoot = !!window.__twLoaderOpaque;
   const breathe = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); if (LAYOUT2) wrap.dataset.layout = 'v2';
+  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); let arcade=null; if (LAYOUT2) wrap.dataset.layout = 'v2';
   const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
@@ -485,7 +489,9 @@ export async function init(root) {
     if(d.id==='data'&&attendancePark){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='Visit Tomorrow Park ↗';b.dataset.attendanceVisit='true';li.append(b);whereList.append(li);}
     if(d.id==='workshop'&&atlasBench){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='Visit Atlas field bench ↗';b.dataset.atlasVisit='true';li.append(b);whereList.append(li);}
     if(d.id==='ai'&&robotYard){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='Visit crew workyard ↗';b.dataset.yardVisit='true';li.append(b);whereList.append(li);}
-    for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; if(x.id==='quack-query'&&quackSluice){li.style.cssText='display:flex;align-items:center;gap:4px';b.dataset.quackVisit='true';b.textContent='Quack Query ↗';b.style.cssText='flex:1;min-width:0;width:auto;min-height:44px';const detail=document.createElement('button');detail.type='button';detail.dataset.id=x.id;detail.textContent='Details';detail.setAttribute('aria-label','Quack Query project details');detail.style.cssText='width:auto;flex:none;min-height:44px;color:#e8d5ac;padding:7px 10px';li.append(b,detail);}else{b.dataset.id = x.id;li.append(b);}whereList.append(li); } }
+    for (const x of EXHIBITS.filter(x => x.isle === d.id)) { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = x.title; if(x.id==='quack-query'&&quackSluice){li.style.cssText='display:flex;align-items:center;gap:4px';b.dataset.quackVisit='true';b.textContent='Quack Query ↗';b.style.cssText='flex:1;min-width:0;width:auto;min-height:44px';const detail=document.createElement('button');detail.type='button';detail.dataset.id=x.id;detail.textContent='Details';detail.setAttribute('aria-label','Quack Query project details');detail.style.cssText='width:auto;flex:none;min-height:44px;color:#e8d5ac;padding:7px 10px';li.append(b,detail);}else{b.dataset.id = x.id;li.append(b);}whereList.append(li); }
+    if(d.id==='oak'&&OAK_PATCH_FALLBACK){const li=document.createElement('li'),a=document.createElement('a');a.href='/projects#patch-board';a.textContent='Patch Board project details ↗';li.append(a);whereList.append(li);}
+  }
   whereBtn.addEventListener('click', () => whereOpen(whereList.hidden && whereList.children.length > 0));
   whereList.addEventListener('click', ev => {if(ev.target.closest('[data-quack-visit]')){whereOpen(false);if(mode==='map')setMode('walk');approachQuackCanal();wrap.focus({preventScroll:true});return;}if(ev.target.closest('[data-atlas-visit]')){whereOpen(false);if(mode==='map')setMode('walk');approachAtlasBench();wrap.focus({preventScroll:true});return;}if(ev.target.closest('[data-attendance-visit]')){whereOpen(false);if(mode==='map')setMode('walk');approachAttendancePark();return;}if(ev.target.closest('[data-yard-visit]')){whereOpen(false);if(mode==='map')setMode('walk');approachRobotYard();return;}if(ev.target.closest('[data-free-flight]')){whereOpen(false);if(mode==='map')setMode('walk');startFreeFlight();return;} const f=ev.target.closest('[data-flight-to]');if(f){whereOpen(false);if(mode==='map')setMode('walk');requestFlight(+f.dataset.flightTo,f.dataset.flightScenic==='true');return;}if(ev.target.closest('.tw-guidebtn')) { whereOpen(false); if(mode==='map')setMode('walk'); card.classList.add('open'); card.querySelector('.tw-card__head')?.setAttribute('aria-expanded','true'); card.querySelector('.tw-card__head')?.focus({preventScroll:true}); return; } const b = ev.target.closest('button[data-id]'); if (!b) return; whereOpen(false); const e = ex.list.find(x => x.id === b.dataset.id); if (e) { whereBtn.focus({preventScroll:true}); walkToExhibit(e); } });
   wrap.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if(!whereList.hidden) { whereOpen(false); whereBtn.focus(); } else if(card.classList.contains('open')) closeGuide(true); } });
@@ -714,7 +720,7 @@ export async function init(root) {
     for(const c of [...grp.children])grp.remove(c);
     const clear=oakClearings(entranceAngle);
     const {base,grass}=withTwilightSeed(89342,()=>{
-      const b=islandBase(def.r,3,'grass',{footprint:oakShape,clear,lawn:false,meadow:false, nativeDetail:.44});oakTerrainMaterial(b);if(oakConfig?.heightAware){oakConfig.terrainMaterial(b);attachTerrainSupport(grp,b,oakConfig);}
+      const b=oakConfig?.nativeBase?.()||islandBase(def.r,3,'grass',{footprint:oakShape,clear,lawn:false,meadow:false, nativeDetail:.44});if(!oakConfig?.nativeBase)oakTerrainMaterial(b);if(oakConfig?.heightAware){oakConfig.terrainMaterial(b);attachTerrainSupport(grp,b,oakConfig);}
       b.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots|OuterGrass)$/.test(m.name)){if(m.userData.grass&&m.isInstancedMesh)m.count=0;m.name='OakMapDetail'+m.name;}});
       const gf=grassField(def.r*.9,560,b.userData.grassAvoid,0,def.r,.58,.15);gf.userData.grass=true;gf.name='OakMapDetailGrass';gf.count=0;const sage=m=>{m.material.color.set('#a1ac81');m.material.emissiveIntensity*=.58;};sage(gf);b.traverse(m=>{if(m.isInstancedMesh&&m.userData.grass)sage(m);});return {base:b,grass:gf};
     });
@@ -973,6 +979,7 @@ export async function init(root) {
     onClose:()=>{if(reduce.matches)requestAnimationFrame(()=>draw());},
     onOpen: e => { clearViewKeys();shiftHeld = false; clearRoll(); stopAirActions(); emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {
+    if(arcade?.engaged||arcade?.modal)return;
     authoredStationFraming=null;
     if(CRESCENT)clearGuidance(true);
     coachTo(1); if (mode !== 'walk') setMode('walk');
@@ -1131,6 +1138,7 @@ export async function init(root) {
   function resumeReducedInput(){if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}}
   const keys = new Set(), WALK = { w: 'f', arrowup: 'f', s: 'b', arrowdown: 'b', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r' };
   addEventListener('keydown', e => {
+    const arcadeKey=e.key.toLowerCase();if(arcade?.engaged||arcade?.modal){if(arcadeKey==='escape'){e.preventDefault();arcade.exit();return;}if(arcade.modal){if(arcadeKey===' '||WALK[arcadeKey])e.preventDefault();return;}if(!(WALK[arcadeKey]||arcadeKey==='q'||arcadeKey==='e'||arcadeKey==='shift')){e.preventDefault();return;}}
     if (menu.open || e.target.closest('input,textarea,select,[contenteditable],[role=dialog]') || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if(k==='q'||k==='e'){if(mode==='walk'&&!ex.openEx&&!dragNow&&whereList.hidden&&!card.classList.contains('open')){e.preventDefault();viewKeys.add(k);camSwing=null;resumeReducedInput();}return;}
@@ -1143,6 +1151,7 @@ export async function init(root) {
     // F is the single contextual keyboard interaction. Enter retains native
     // button behavior, and held F cannot repeatedly trigger an action.
     if (!e.repeat && (k==='f'||(k==='enter'&&!e.target.closest('button,a'))) && mode==='walk'&&!airborne&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open')) {
+      if(k==='f'&&arcade?.offer()){e.preventDefault();return;}
       if(k==='f'&&lighthouseQuest?.collect()){e.preventDefault();return;}
       if(k==='f'&&lighthouseQuest?.toggle()){e.preventDefault();return;}
       if(k==='f'&&questScene.openOS()){e.preventDefault();return;}
@@ -1174,15 +1183,16 @@ export async function init(root) {
   // Reduced motion retains intentional keyboard locomotion, without restarting the scenic animation loop.
   function reducedWalkTick(now) {
     reducedWalkRaf = 0;
-    if (!reduce.matches || (!keys.size && !viewKeys.size && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
     const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
-    advanceKeyboardOrbit(dt);walk(dt, clock.elapsedTime);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
+    if(!arcade?.modal){advanceKeyboardOrbit(dt);walk(dt, clock.elapsedTime);}arcade?.tick(dt);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
     reducedWalkRaf = requestAnimationFrame(reducedWalkTick);
   }
   const mapBtn = wrap.querySelector('.tw-mapbtn');
   mapBtn.addEventListener('click', () => setMode(mode === 'walk' ? 'map' : 'walk'));
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
+    if(arcade?.engaged||arcade?.modal)return;
     if (m !== 'walk' && CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();}
     if (m !== 'walk') { authoredArrivalFraming=null;authoredStationFraming=null;clearViewKeys();spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); shiftHeld = false; clearRoll(); stopAirActions(); }
     mode = m; if(m !== 'walk')course.hide(); wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
@@ -1762,6 +1772,7 @@ export async function init(root) {
   const perchWorld = i => isles[i].localToWorld(isles[i].userData.perch.clone());
   let fromP = new THREE.Vector3(), toP = new THREE.Vector3(), ctrlP = new THREE.Vector3(), fly = 1, flyDur = 1;
   function go(i) {
+    if(arcade?.engaged||arcade?.modal)return;
     if(CRESCENT){clearTouchFlight();dockIntent=null;launchT=-1;}
     if(CRESCENT)clearGuidance(i===cur);
     if (i === cur) return;
@@ -2007,6 +2018,7 @@ export async function init(root) {
   },invitationDock);
   const inviteRings=routeInvites.rings,inviteFrom=new THREE.Vector3();
   function passRouteGate(t){
+    if(arcade?.engaged)return;
     if(!CRESCENT||!airborne||guidance||fly<1||mode!=='walk'||pendingEx||target||menu.open||ex.openEx)return;
     const pass=routeInvites.pass(inviteFrom,owl.position,t,rechargeAirDash);
     if(pass)emit('route-gate-pass',pass);
@@ -2026,6 +2038,7 @@ export async function init(root) {
   function clearTouchFlight(){touchDirection.set(0,0);touchFlapHeld=false;if(!spaceHeld)levelFlight.reset();stickPointer=null;flapPointer=null;stickKnob.style.transform='translate(-50%,-50%)';flapButton.removeAttribute('data-held');}
   function returnFromFreeFlight(){if(cur<0)return;const i=cur;clearTouchFlight();airborne=false;vy=0;launchT=-1;cur=-1;go(i);}
   function startFreeFlight(gate=null){
+    if(arcade?.engaged||arcade?.modal)return;
     if(!CRESCENT||fly<1||airborne||launchT>=0||mode!=='walk'||menu.open||ex.openEx)return;
     clearGuidance(false);target=null;route=[];pendingEx=null;dockIntent=null;keys.clear();clearTouchFlight();closeGuide();whereOpen(false);
     if(gate){const dest=(gate.scenic?scenicGates:flightGates).find(f=>f.from===gate.to&&f.to===gate.from),q=dest?flightRoutePoint(gateWorld(gate),gateWorld(dest),gate.scenic?.20:.24,gate.scenic?'scenic':'direct',ISLANDS[gate.from].id,ISLANDS[gate.to].id):isles[gate.to].position,dx=q.x-owl.position.x,dz=q.z-owl.position.z;camYaw=Math.atan2(-dx,-dz);camSwing=null;}
@@ -2034,6 +2047,7 @@ export async function init(root) {
   }
   function updateFlightControls(){
     if(!CRESCENT)return;
+    if(arcade?.engaged){dockPrompt.hidden=true;freeFlightHud.hidden=true;flightHud.style.display='none';dockShown=null;dockIntent=null;return;}
     const open=mode==='walk'&&fly>=1&&!menu.open&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open');
     const mobileAir=phone&&open&&!guidance&&(airborne||launchT>=0);
     if(freeFlightHud.hidden===mobileAir){freeFlightHud.hidden=!mobileAir;if(!mobileAir)clearTouchFlight();}
@@ -2065,12 +2079,13 @@ export async function init(root) {
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
   function updateRouteInvitations(t,force=false){
     if(!CRESCENT)return;
-    routeInvites.update({visible:mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx,
+    routeInvites.update({visible:!arcade?.engaged&&mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx,
       airborne,cur,player:owl.position,cameraPos:camera.position,heading:moveDir.lengthSq()>.001?Math.atan2(moveDir.x,moveDir.z):owl.rotation.y,time:t,force,reduced:reduce.matches});
   }
   function refreshFlightHud(){flightHud.style.display=guidance?'flex':'none';flightHud.hidden=!guidance;if(!guidance)return;flightHud.querySelector('span').textContent=(guidance.phase==='approach'?'Walking to • ':guidance.scenic?'Scenic flight • ':'Flying to • ')+ISLANDS[guidance.to].label;flightHud.querySelector('[data-flight-dash]').hidden=guidance.phase!=='flight'||guidance.dashed;}
   function clearGuidance(returnHome){if(!guidance)return;dockIntent=null;const old=guidance;guidance=null;guideRings.visible=false;route=[];target=null;refreshFlightHud();if(returnHome&&old.phase==='flight'){airborne=false;vy=0;cur=-1;go(old.from);}}
   function requestFlight(to,scenic=false){
+    if(arcade?.engaged||arcade?.modal)return false;
     dockIntent=null;clearTouchFlight();
     if(!CRESCENT||cur<0||to===cur||airborne||fly<1)return false;
     clearGuidance(false);const gates=scenic?scenicGates:flightGates,f=gates.find(g=>g.from===cur&&g.to===to),b=gates.find(g=>g.from===to&&g.to===cur);
@@ -2194,6 +2209,7 @@ export async function init(root) {
   }
   // Space: on the ground, crouch first (anticipation), then launch; in the air, flap.
   function flap() {
+    if(arcade?.engaged||arcade?.modal)return;
     if(CRESCENT&&guidance?.phase==='flight'){clearGuidance(false);}
     if (fly < 1 || launchT >= 0) return;
     if (airborne) { vy = Math.max(vy, 2.6); flapT = .35; audio.playFlap(false); return; }
@@ -2254,6 +2270,11 @@ export async function init(root) {
     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
       clearRoll(); shiftHeld = false;
+      if(arcade?.engaged){ // no upward power, launch or cross-island landing in this local game
+        arcade.beginGlide();vy=Math.min(0,Math.max(-1.7,vy-4.4*dt));owl.position.y+=vy*dt;flapT=0;
+        if(moving){moveDir.normalize();const x=owl.position.x+moveDir.x*1.7*dt,z=owl.position.z+moveDir.z*1.7*dt,rock=terracedFlightFloor(x,z);if(rock===null||owl.position.y>=rock+.04){owl.position.x=x;owl.position.z=z;}const a=Math.atan2(moveDir.x,moveDir.z);turnTo(owl,a,dt*8);}
+        return;
+      }
       // Gliding: steer with the same keys, flap with Space, sink slowly.
       const oldAirY=owl.position.y,oldAirX=owl.position.x,oldAirZ=owl.position.z;
       const manual=!guidance&&!target&&!pendingEx&&!menu.open&&!ex.openEx&&!safari?.boarding&&fly>=1;
@@ -2358,7 +2379,7 @@ export async function init(root) {
         const c = Math.cos(turn), sn = Math.sin(turn), x = moveDir.x * c - moveDir.z * sn, z = moveDir.x * sn + moveDir.z * c;
         if ((gr = tryMove(owl.position.x + x * step, owl.position.z + z * step))) { walk.side = Math.sign(turn) || 1; moveDir.set(x, 0, z); break; }
       }
-      if (!gr) { const edge = ground(owl.position.x + moveDir.x * .3, owl.position.z + moveDir.z * .3); if (!edge && !target && !reduce.matches) { airborne = true; vy = 1.6; flapT = .25; } target = null; }
+      if (!gr) { const edge = ground(owl.position.x + moveDir.x * .3, owl.position.z + moveDir.z * .3); if (!edge && !target && (!reduce.matches||arcade?.engaged)) { airborne = true; vy = arcade?.engaged?0:1.6; flapT = arcade?.engaged?0:.25;arcade?.engaged&&arcade.beginGlide(); } target = null; }
       const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       const wantBank = THREE.MathUtils.clamp(-dy * .22, -.14, .14);
       owlBank += (wantBank - owlBank) * Math.min(1, dt * 10);
@@ -2415,7 +2436,9 @@ export async function init(root) {
   const HEADSET = /OculusBrowser/.test(navigator.userAgent), TAP = HEADSET ? 40 : 6;
   function pick(e) {
     const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    ray.setFromCamera(ndc, camera); return ray.intersectObjects([...isles, ...(skyBr.deckMesh ? [skyBr.deckMesh] : [])], true).find(h => !h.object.isPoints && !h.object.isLine && h.object.visible && !(h.object.userData && h.object.userData.cutFading)); // fireflies, hidden and fading walls never block a tap
+    ray.setFromCamera(ndc, camera); const hits=ray.intersectObjects([...isles, ...(skyBr.deckMesh ? [skyBr.deckMesh] : [])], true).filter(h => !h.object.isPoints && !h.object.isLine && h.object.visible && !(h.object.userData && h.object.userData.cutFading));
+    const first=hits[0];if(first?.object.userData.rootWakePassage&&mode==='walk'&&ISLANDS[cur]?.id==='oak'&&!airborne){const g=isles[cur],walk=planner(cur);for(const h of hits.slice(1)){if(h.object.name!=='OakNarrativeTurf'||isleOf(h.object)!==g)continue;const p=g.worldToLocal(h.point.clone());if(p.x>=-1.95&&p.x<=1.95&&Math.abs(p.z+3.1)<.82&&walk?.clear(p.x,p.z))return h;break;}}
+    return first; // fireflies, hidden and fading walls never block a tap
   }
   // Of the rings along the ray, take the one whose axis passes closest to it,
   // so a ring behind another can still be clicked.
@@ -2521,8 +2544,11 @@ export async function init(root) {
     lastDrag = performance.now();
     dragNow = false; const d = down; down = null; if (!d || d.moved > TAP) return; if (HEADSET) e = { clientX: d.x, clientY: d.y, pointerType: 'touch' };
     if (card.classList.contains('open') && !card.dataset.ducked) { card.classList.remove('open'); const hd = card.querySelector('.tw-card__head'); if (hd) hd.setAttribute('aria-expanded', 'false'); } // a tap on the world folds the card, so rings under it can be reached (Playtester 19:01)
+    if(arcade?.engaged){if(e.pointerType==='mouse'&&!arcade.modal&&e.button===0){const hit=pick(e),g=isles[cur],p=hit&&isleOf(hit.object)===g?g.worldToLocal(hit.point.clone()):null;arcade.fire(p?[p.x,p.z]:null);}return;}
+    if(arcade?.modal)return;
     if(CRESCENT&&(guidance||airborne||launchT>=0))return;
     const h = pick(e), xh = pickExhibit();
+    if(arcade?.owns(h?.object)&&arcade.offer())return;
     if(mode==='walk'&&h?.object&&(!xh||h.distance<xh.distance-.05)){if(questScene.ownsOS(h.object)&&questScene.openOS())return;if(questScene.ownsScorer(h.object)&&questScene.inspect())return;for(let n=h.object;n;n=n.parent){if(n===ws.ring){if(lighthouseQuest?.collect())return;break;}if(n===beaconObject){if(lighthouseQuest?.toggle())return;break;}}}
     if(mode==='walk'&&cur===dataIdx&&attendancePark){const task=attendancePark.hit(h?.object);if(task){if(task.approach)approachAttendancePark();return;}}
     if(mode==='walk'&&quackSluice?.hit(h?.object,!!xh&&(!h||xh.distance<h.distance-.20)))return;
@@ -2837,7 +2863,7 @@ export async function init(root) {
       if (fly >= 1 && !pendingEx && cur >= 0 && ISLANDS[cur].id === 'ai') {wakeSignalLoom(t,reduce.matches);if(!keys.size&&!dragNow)camSwing = ARCHIPELAGO?(ISLANDS[cur]._slice?.arrivalYaw??sliceYaw.ai):-Math.PI*.52;}
       if (fly >= 1 && pendingEx) assignProjectRoute(pendingEx);
     } else if (mode === 'walk') {
-      advanceKeyboardOrbit(dt);walk(dt, t);
+      if(!arcade?.modal){advanceKeyboardOrbit(dt);walk(dt, t);}arcade?.tick(dt);
       aState = { onGround: !airborne, flapping: airborne && (flapT > 0 || vy > 0), flare: airborne && vy < 0 && airH < .45, rollPose: rollPose, dash: dashPose, carrierDelta:safariCarry };
       if (!down && performance.now() - lastDrag > 1500) {const scenic=ARCHIPELAGO&&OAK_SLICE&&airborne&&!reduce.matches&&owl.position.y>5;camPitch += ((CRESCENT&&guidance?.phase==='flight'?.29:scenic?.72:.5) - camPitch) * Math.min(1, dt * 1.5);}
     } else {
@@ -2887,11 +2913,11 @@ export async function init(root) {
     }
     if(cur>=0&&ISLANDS[cur].id==='ai')updateRelayGuide(t);
     chickenCampfire?.update(mode==='walk',cur===aboutIdx,owl.position,t,reduce.matches,fly>=1&&!airborne);
-    ex.update(dt, t, owl.position, mode === 'walk' ? cur : -1, fly >= 1 && mode === 'walk' && !airborne);
+    ex.update(dt, t, owl.position, mode === 'walk'&&!arcade?.engaged ? cur : -1, fly >= 1 && mode === 'walk' && !airborne&&!arcade?.engaged);
     const scratch=homeTortoise?.update(dt,t,canTortoiseScratch(),owl.position,reduce.matches,tortoiseActor())||null;
     if(scratch)turnTo(owl,Math.atan2(scratch.look.x-owl.position.x,scratch.look.z-owl.position.z)+Math.PI/2*scratch.turn,dt*12);
     let lookEx = ex.nearest;
-    if (!lookEx && mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {
+    if (!lookEx && !arcade?.engaged&&mode === 'walk' && fly >= 1 && !airborne && cur >= 0) {
       let bd = 1.2;
       for (const e of ex.list) { if (e.group.userData.i !== cur) continue; const d = Math.hypot(e.world.x - owl.position.x, e.world.z - owl.position.z); if (d < bd) { bd = d; lookEx = e; } }
     }
@@ -2970,9 +2996,25 @@ export async function init(root) {
         feet: u.rig.children.filter(c => c.userData && c.userData.side).map(f => [r3(f.position), +f.rotation.x.toFixed(3)]), crow: crowM.visible ? r3(crowM.position) : null, hqCrow: hqc.o ? [+hqc.o.rotation.y.toFixed(3), +hqc.o.position.y.toFixed(3)] : null, geese: geese.visible ? r3(geese.position) : null, minis: minis.map(m => m.state), spin: turnstileAngle(), cat: (c => c ? [r3(c.position), +c.rotation.y.toFixed(3), c.userData.tail ? +c.userData.tail.rotation.y.toFixed(3) : null] : null)(isles[wsI] && isles[wsI].userData.dress.userData.ws && isles[wsI].userData.dress.userData.ws.userData.cat) });
       if (L.length > 600) L.shift(); }
   }
+  if(/[?&]afterStorm=on(?:&|$)/.test(location.search)&&/[?&]oakStory=rootwake(?:&|$)/.test(location.search)&&oakIdx>=0){
+    const g=isles[oakIdx],local=(p)=>g.worldToLocal(p.clone()),world=(p,y)=>g.localToWorld(new THREE.Vector3(p[0],y,p[1]));
+    const adapter={
+      canOffer:()=>cur===oakIdx&&mode==='walk'&&!airborne&&fly>=1&&!guidance&&!pendingEx&&!menu.open&&!ex.openEx,
+      position:()=>{const p=local(owl.position);return{p:[p.x,p.z],y:p.y,yaw:owl.rotation.y};},
+      height:(x,z)=>{const p=world([x,z],0),h=ground(p.x,p.z);return h?.isle===oakIdx&&!h.blocked?h.y-g.position.y:null;},
+      clear:(x,z)=>!!planner(oakIdx)?.clear(x,z),direct:(a,b)=>!!planner(oakIdx)?.segmentClear(a,b),route:(a,b)=>planner(oakIdx)?.route(a,b),
+      focus:()=>{wrap.focus({preventScroll:true});if(arcade?.engaged)resumeReducedInput();},clearInput:clearMoveKeys,
+      capture:()=>({p:local(owl.position),rot:owl.rotation.clone(),camYaw,camPitch,camSwing,camZoom,yawOff,authoredArrivalFraming,authoredStationFraming,oakArrivalFraming}),
+      enter:()=>{clearGuidance(false);clearMoveKeys();target=null;route=[];pendingEx=null;dockIntent=null;closeGuide();whereOpen(false);authoredArrivalFraming=null;authoredStationFraming=null;oakArrivalFraming=false;wrap.focus({preventScroll:true});resumeReducedInput();},
+      restore:(q)=>{clearMoveKeys();target=null;route=[];pendingEx=null;dockIntent=null;airborne=false;vy=0;launchT=-1;flapT=0;fly=1;owl.position.copy(g.localToWorld(q.p.clone()));owl.rotation.copy(q.rot);camYaw=q.camYaw;camPitch=q.camPitch;camSwing=q.camSwing;camZoom=q.camZoom;yawOff=q.yawOff;authoredArrivalFraming=q.authoredArrivalFraming;authoredStationFraming=q.authoredStationFraming;oakArrivalFraming=q.oakArrivalFraming;wrap.focus({preventScroll:true});updateFlightControls();},
+      safeReturn:(q)=>{clearMoveKeys();airborne=false;vy=0;launchT=-1;flapT=0;const p=world(q.p,q.y);const h=ground(p.x,p.z);if(h?.isle===oakIdx&&!h.blocked)p.y=h.y;owl.position.copy(p);owl.rotation.set(0,q.yaw,0);},
+      input:(k,on)=>{if(!arcade?.engaged||arcade.modal)return;if(k==='roll'){shiftHeld=on;rollRequested=on;}else if(on)keys.add(k);else keys.delete(k);target=null;route=[];pendingEx=null;resumeReducedInput();}
+    };
+    arcade=createAfterStormScene({THREE,island:g,wrap,adapter});
+  }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,wingRuntime,get homeCore(){return homeCoreMarker?{collected:homeCoreCollected,marker:homeCoreMarker.getWorldPosition(new THREE.Vector3()).toArray()}:null;},get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { get arcade(){return arcade?.state||null;},safari,wingRuntime,get homeCore(){return homeCoreMarker?{collected:homeCoreCollected,marker:homeCoreMarker.getWorldPosition(new THREE.Vector3()).toArray()}:null;},get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
