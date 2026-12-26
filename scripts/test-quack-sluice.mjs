@@ -10,16 +10,15 @@ assert(PHRASES.every(p=>/^SELECT /.test(p.sql)));
 assert.deepEqual(DUCKS.map(r=>r.id),[1,2,3,4,5,6]);
 console.log('PASS: six unchanged fictional rows, deterministic exact filter/order, unsupported language rejected');
 import {QUACK_CENTER,QUACK_FACING,QUACK_APPROACH,QUACK_COLLIDERS} from '../assets/world/quack-sluice.js';
-const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const shape=a=>1+.09*Math.cos(2*(a-.33))+.075*Math.cos(3*(a+.12))-.12*Math.exp(-((wrap(a-1.44)/.36)**2))+.075*Math.exp(-((wrap(a+.78)/.45)**2));
+import {radius,shape,dockLamps,docks} from '../assets/world/ai-terrace-layout.js';
 let edge=Infinity,station=Infinity;
 for(let x=-1.03;x<=1.04;x+=.02)for(let z=-.65;z<=.66;z+=.02){
  const X=QUACK_CENTER[0]+x*Math.cos(QUACK_FACING)+z*Math.sin(QUACK_FACING),Z=QUACK_CENTER[1]-x*Math.sin(QUACK_FACING)+z*Math.cos(QUACK_FACING);
- edge=Math.min(edge,7.1*.9*shape(Math.atan2(Z,X))-Math.hypot(X,Z));
+ edge=Math.min(edge,radius*.9*shape(Math.atan2(Z,X))-Math.hypot(X,Z));
  station=Math.min(station,Math.hypot(X+4.18,Z-3.31));
 }
-assert(edge>.20,'canal overhangs walkable ground');assert(station>1.08,'canal overlaps old info station');
-assert(Math.hypot(QUACK_APPROACH[0]+2.95,QUACK_APPROACH[1]-2.37)>1.1,'canal approach too near old info ring');
+assert(edge>.20,'canal overhangs walkable ground');assert(station>.40,'canal overlaps former garden location');
+
 assert(QUACK_COLLIDERS.every(c=>c[2]>0&&c[2]<.6));
 console.log('PASS: separate trail approach and stone canal footprint edge clearance',edge.toFixed(3),'old mill clearance',station.toFixed(3));
 import {buildDuckGeometry} from '../assets/world/quack-sluice.js';
@@ -67,14 +66,11 @@ console.log('PASS: all 9 transitions',segments,'exact swept segments,',steps,'sa
 // Verified deployed legacy welcome lamp at (-5.012675,1.766218) was
 // inside the wet plane. Its corrected shore position is outside swept
 // water/stone and preserves the existing western dock center.
-const oldPost=[-5.012675468834016,1.7662183000667895],post=[-5.55,2.10],postR=.20;
+const postR=.20;
 const localPost=p=>[QUACK_CENTER[1]-p[1],p[0]-QUACK_CENTER[0]];
 const waterGap=p=>{const [x,z]=localPost(p);return Math.hypot(Math.max(WATER.minX-x,0,x-WATER.maxX),Math.max(WATER.minZ-z,0,z-WATER.maxZ));};
-assert(waterGap(oldPost)===0,'baseline lamp collision no longer reproduced');
-assert(waterGap(post)>postR+.08,'relocated lamp still overlaps water');
-assert(7.1*.9*shape(Math.atan2(post[1],post[0]))-Math.hypot(...post)>.18);
-assert(Math.hypot(post[0]+5.737505915384174,post[1]-1.1850117770559874)>.85,'lamp obstructs existing dock');
-console.log('PASS: legacy lamp moved clear of entire wet plane by',waterGap(post).toFixed(3),'units before radius');
+for(const post of dockLamps){assert(waterGap(post)>postR+.08,'dock lamp overlaps canal water');assert(radius*.9*shape(Math.atan2(post[1],post[0]))-Math.hypot(...post)>.18,'dock lamp off shore');for(const dock of Object.values(docks))assert(Math.hypot(post[0]-dock[0],post[1]-dock[1])>.85,'lamp obstructs dock');}
+console.log('PASS: all four revised dock lamps clear the canal and both direct docks');
 import {QUACK_INFO} from '../assets/world/quack-sluice.js';
 const separation=Math.hypot(QUACK_INFO[0]-QUACK_APPROACH[0],QUACK_INFO[1]-QUACK_APPROACH[1]);
 assert(separation<.8&&separation>.45,'information ring is not part of same station apron');

@@ -18,6 +18,7 @@ import { createExhibits, EXHIBITS } from './exhibits.js';
 import { createBlackbirdQuest } from './blackbird-quest.js';
 import { createBlackbirdScene } from './blackbird-scene.js';
 import { createLighthouseQuest } from './lighthouse-quest.js';
+import { blocksSweep, recoverSolid } from './solid-collision.js';
 import { RELAY_STEP, RELAY_LEAD, RELAY_DURATION } from './ai-arrival.js';
 import { dressProps, tickProps, crow as cpCrow, goose as cpGoose, streamReceiver, setScreen, CITY_META, triggerAiSwarm, wakeSignalLoom, cycleRokuChannel } from './props.js';
 import { oakScreens } from './oakscreens.js';
@@ -30,6 +31,7 @@ import { createRouteInvitations } from './route-invitations.js';
 import { RING_KICK_DURATION, ringKickSpeed } from './ring-kick.js';
 import { withTwilightSeed } from './twilight.js';
 import { DATA_SLICE } from './data-slice.js';
+import { DATA_CITY_ROOTS } from './data-layout.js';
 import { createAttendancePark } from './attendance-park.js';
 import { AI_SLICE } from './ai-slice.js';
 import { createQuackSluice } from './quack-sluice.js';
@@ -333,7 +335,7 @@ function dress(def) {
     // A lantern-lit data city: stone towers and halls whose walls carry live
     // screens (the fraud model, attendance forecast, member segments, a query),
     // screens set into the street, and light flowing along lanes in the paving.
-    const screens = [], deco = new THREE.Group(); deco.userData.noCollide = true; g.add(deco);
+    const screens = [], deco = new THREE.Group(); deco.name='LegacyDataLanes';deco.userData.noCollide = true; g.add(deco);
     const face = .25; // turn screens toward the usual camera
     const tower = (x, z, r, h, kind, sw = .7) => {
       const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = face; g.add(t);
@@ -355,14 +357,16 @@ function dress(def) {
         const sc = tadd(t, new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, h * .52, d / 2 + .05); sc.castShadow = false; }
       return t;
     };
-    const hq = tower(.35, -1.3, .55, 2.4, 'fraud', .9);
+    const hq = tower(.35, -1.3, .55, 2.4, 'fraud', .9);hq.name='CityHQFallback';
     const spire = tadd(hq, new THREE.CylinderGeometry(.015, .02, .6, 6), SM(TW.metal), 0, 2.4 + .14 + .55 * 2.4 + .25, 0);
     tadd(hq, new THREE.SphereGeometry(.07, 14, 10), new THREE.MeshBasicMaterial({ color: TW.lamp[0], toneMapped: false }), 0, 2.4 + .14 + .55 * 2.4 + .58, 0);
-    hall(-1.55, -1.05, .95, .62, 1.05, .55, 'kpi');
-    tower(1.85, -.55, .38, 1.6, 'forecast', .6);
-    hall(2.2, .85, .78, .55, .8, -1.0, 'segments');
-    tower(-2.3, .05, .34, 1.35, 'sql', .56);
-    tower(-.75, -2.45, .32, 1.9, null); tower(1.35, -2.3, .28, 1.3, null);
+    const shift=(root,name)=>{if(ARCHIPELAGO){const p=DATA_CITY_ROOTS[name];root.position.x=p.to[0];root.position.z=p.to[1];root.scale.y=p.sy;root.name='DataFallbackBuilding';}return root;};
+    if(ARCHIPELAGO){hq.position.x=.5;hq.position.z=-1.35;}
+    shift(hall(-1.55, -1.05, .95, .62, 1.05, .55, 'kpi'),'CityBlock3');
+    shift(tower(1.85, -.55, .38, 1.6, 'forecast', .6),'CityTowerB');
+    shift(hall(2.2, .85, .78, .55, .8, -1.0, 'segments'),'CityKiosk');
+    shift(tower(-2.3, .05, .34, 1.35, 'sql', .56),'CityTowerA');
+    shift(tower(-.75, -2.45, .32, 1.9, null),'CityBlock2');shift(tower(1.35, -2.3, .28, 1.3, null),'CityBlock4');
     // Screens set into the street, showing data in motion.
     for (const [x, z, w, h, rot] of [[.35, -.15, 1.3, .7, face], [-1.0, .35, .9, .45, .6]]) {
       const tex = twScreen('flow', 256, 128); screens.push(tex);
@@ -651,7 +655,7 @@ export async function init(root) {
       // Each author may replace the shared grass texture/vertex palette with a
       // local material. Preserve baked-light tag and world-aligned UVs.
       if(slice.terrainMaterial)slice.terrainMaterial(base);else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
-      if(slice.headland){const turf=base.children.find(o=>o.isMesh&&o.userData.ground);grp.userData.turfSupport=turf?makeHomeTurfSupport(turf.geometry):null;}
+      if(slice.headland||slice.turfSupport||slice.id==='data'){const turf=base.children.find(o=>o.isMesh&&o.userData.ground);grp.userData.turfSupport=turf?makeHomeTurfSupport(turf.geometry):null;}
       // Larger land should not balloon the old rim-decoration instance count.
       // The authored architecture/landscaping reads at map distance instead.
       base.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots|OuterGrass)$/.test(m.name)){
@@ -997,7 +1001,10 @@ export async function init(root) {
   const geese = new THREE.Group(); for (let i = 0; i < 7; i++) { const gz = cpGoose() || twGoose(), k = Math.ceil(i / 2) * (i % 2 ? 1 : -1); gz.position.set(k * .55, 0, -Math.abs(k) * .5); geese.add(gz); } geese.visible = false; scene.add(geese);
   const tk = { holding: false, on: false, crow: 'away', ct: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), ctrl: new THREE.Vector3(), gT: -1, gFrom: new THREE.Vector3(), gTo: new THREE.Vector3() };
   const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const perchTop = out => ws.mon.localToWorld(out.set(0, .34 + .26, -.02));
+  // True monitor-top contact for the sculpted crow. Measure once against
+  // the actual authored monitor mesh; retain the established x/z landing.
+  let crowSeatY=.60;if(crowM.userData.supportOffset){ws.mon.updateWorldMatrix(true,true);const v=ws.mon.localToWorld(new THREE.Vector3(0,.60,-.02)),ray=new THREE.Raycaster(v.clone().add(new THREE.Vector3(0,1,0)),new THREE.Vector3(0,-1,0),0,2),hit=ray.intersectObject(ws.mon,true)[0];if(hit&&Math.abs(hit.point.y-v.y)<.14)crowSeatY=ws.mon.worldToLocal(hit.point.clone()).y+.001;}
+  const perchTop = out => ws.mon.localToWorld(out.set(0, crowSeatY, -.02));
   // A point in the camera's own view: x and y in screen space (-1..1), d units out. Used so the exits are seen, not behind you.
   const inView = (out, x, y, d) => out.set(x, y, .5).unproject(camera).sub(camera.position).normalize().multiplyScalar(d).add(camera.position);
   function crowGo(inbound) { tk.from.copy(crowM.visible ? crowM.position : ws.mon.localToWorld(tv2.set(-6, 3, -4))); if (inbound) perchTop(tk.to); else inView(tk.to, 1.25, .85, 9);
@@ -1040,18 +1047,21 @@ export async function init(root) {
       const flare = tk.crow === 'in' ? Math.max(0, (raw - .72) / .28) : 0, crouch = tk.crow === 'out' && raw < .1 ? Math.sin(raw / .1 * Math.PI) : 0;
       const glide = tk.crow === 'in' && raw > .3 && raw < .7, rate = flare > 0 ? 30 : 20, amp = glide ? .15 : (flare > 0 ? 1.2 : .9);
       const f = crouch ? .2 : Math.sin(t * rate) * amp + (glide ? -.55 : 0) - flare * .3;
+      // Visual-only wing unfolding on the existing shoulder pivots. The
+      // summon, flight arc, landing point and quest state remain unchanged.
+      const easeWing=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};crowM.userData.setSpread?.(tk.crow==='in'?easeWing(raw/.15)*(1-easeWing((raw-.64)/.20)):easeWing((raw-.10)/.18),dt);
       crowM.userData.wings[0].rotation.z = f; crowM.userData.wings[1].rotation.z = -f;
       crowM.rotation.x = tk.crow === 'in' ? -.6 * flare + .2 * (1 - flare) * Math.min(1, raw * 3) : .35 * Math.min(1, raw * 4);
       crowM.scale.set(1, 1 - crouch * .2, 1);
-      if (raw >= 1) { if (tk.crow === 'in') { tk.crow = 'here'; tk.landT = t; } else { tk.crow = 'away'; crowM.visible = false; crowM.scale.set(1, 1, 1); } }
+      if (raw >= 1) { if (tk.crow === 'in') { if(crowM.userData.supportOffset)crowM.position.y+=crowM.userData.supportOffset();tk.crow = 'here'; tk.landT = t; } else { tk.crow = 'away'; crowM.visible = false; crowM.scale.set(1, 1, 1); } }
     } else if (tk.crow === 'here') {
       // Perched: settle from the landing, then hop-turn to keep an eye on the owl, a head bob, a wing ruffle now and then.
-      perchTop(crowM.position); const since = t - (tk.landT || 0), settle = Math.max(0, 1 - since / .35);
+      crowM.userData.setSpread?.(0,dt);perchTop(crowM.position); const since = t - (tk.landT || 0), settle = Math.max(0, 1 - since / .35);
       crowM.scale.set(1 + settle * .12, 1 - settle * .22, 1 + settle * .12);
       const hop = Math.max(0, Math.sin(t * 1.3)) > .97 ? Math.sin((t * 1.3 % (Math.PI * 2)) * 8) * .03 : 0; crowM.position.y += Math.max(0, hop);
       crowM.lookAt(tv2.set(owl.position.x, crowM.position.y, owl.position.z));
       const ruffle = (t % 6) < .3 ? Math.sin(t * 40) * .25 : 0; crowM.userData.wings[0].rotation.z = ruffle; crowM.userData.wings[1].rotation.z = -ruffle;
-      crowM.rotation.x = Math.sin(t * 2.4) * .08 + (settle * -.3);
+      crowM.rotation.x = Math.sin(t * 2.4) * .08 + (settle * -.3);if(crowM.userData.supportOffset)crowM.position.y+=crowM.userData.supportOffset();
     }
     if (tk.gT >= 0) { tk.gT += dt / 10; geese.position.lerpVectors(tk.gFrom, tk.gTo, tk.gT); geese.position.y += Math.sin(tk.gT * 6) * .2;
       geese.children.forEach((gz, i) => { const f = Math.sin(t * 7 + i) * .6; gz.userData.wings[0].rotation.z = f; gz.userData.wings[1].rotation.z = -f; });
@@ -1877,14 +1887,14 @@ export async function init(root) {
     for (let i = 0; i < isles.length; i++) {
       const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
       const interior=dx*dx+dz*dz<r*r,terrain=g.userData.turfSupport;
-      // Only the expanded Home uses the actual rendered turf support; every
-      // other island keeps its original analytic footprint verbatim.
+      // Expanded Home, Data and AI use actual rendered turf support; the
+      // other islands retain their original analytic footprint.
       const supportY=terrain?terrain.height(dx,dz):null;
       if (terrain?supportY!==null:interior) {
         const odx = ox - g.position.x, odz = oz - g.position.z;
-        if ((ox !== x || oz !== z) && catAt.i === i) for (const [cx, cz, cr] of catAt.circles) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; } // live cat proxy is solid (QA-42, CAT_PROXY)
+        if ((ox !== x || oz !== z) && catAt.i === i && blocksSweep(catAt.circles,odx,odz,dx,dz)) return {blocked:true}; // live cat proxy is solid (QA-42, CAT_PROXY)
         if((ox!==x||oz!==z)&&i===aboutIdx&&homeTortoise?.blocks(x,z,ox,oz))return {blocked:true};
-        if (ox !== x || oz !== z) for (const [cx, cz, cr] of colliders[i]) { const rr = (cr + .1) ** 2, nd = (dx - cx) ** 2 + (dz - cz) ** 2; if (nd < rr && nd <= (odx - cx) ** 2 + (odz - cz) ** 2) return { blocked: true }; }
+        if ((ox !== x || oz !== z) && blocksSweep(colliders[i],odx,odz,dx,dz)) return {blocked:true};
         // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
         const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
         return { y: g.position.y + (terrain&&!interior?supportY+.005:.02) + plinthHeight(i, dx, dz), isle: i };
@@ -2120,10 +2130,17 @@ export async function init(root) {
     anim.crouch(); launchT = anim.CROUCH;
   }
   // Standing inside a prop (after a landing): ease back out to its edge.
-  function pushOut(dt) {
-    const i = cur; if (i < 0) return; const g = isles[i], dx = owl.position.x - g.position.x, dz = owl.position.z - g.position.z;
-    for (const [cx, cz, cr] of colliders[i]) { const ex2 = dx - cx, ez = dz - cz, d = Math.hypot(ex2, ez), rr = cr + .1; if (d < rr && d > 1e-4) { const k = Math.min(rr - d, dt * 2.5); owl.position.x += ex2 / d * k; owl.position.z += ez / d * k; } }
-    if (i === catAt.i) for (const [cx, cz, cr] of catAt.circles) { const ex2 = dx - cx, ez = dz - cz, d = Math.hypot(ex2, ez), rr = cr + .1; if (d < rr && d > 1e-4) { const k = Math.min(rr - d, dt * 2.5); owl.position.x += ex2 / d * k; owl.position.z += ez / d * k; } }
+  function pushOut(dt,support) {
+    // The actual support determines the island, not the previously active
+    // presentation (which may lag behind during a landing/bridge crossing).
+    if(airborne||safari?.riding||fly<1)return;
+    const i=support?.isle;if(i==null||i<0)return;
+    const g=isles[i],dx=owl.position.x-g.position.x,dz=owl.position.z-g.position.z;
+    // Avoid allocations on the overwhelmingly common non-overlapping frame.
+    let cs=colliders[i];
+    if(i===catAt.i&&catAt.circles.length&&(cs.some(c=>(dx-c[0])**2+(dz-c[1])**2<(c[2]+.1)**2)||catAt.circles.some(c=>(dx-c[0])**2+(dz-c[1])**2<(c[2]+.1)**2)))cs=cs.concat(catAt.circles);
+    const at=recoverSolid(cs,dx,dz,dt*2.5,(x,z)=>ground(x+g.position.x,z+g.position.z)?.isle===i);
+    if(at){owl.position.x=at[0]+g.position.x;owl.position.z=at[1]+g.position.z;return true;}
   }
   const WALK_SPEED = 1.4, WALK_ACCEL = WALK_SPEED / .26; let walkV = 0;
   let owlBank = 0, owlSlope = 0;
@@ -2277,8 +2294,8 @@ export async function init(root) {
       if(deck&&owl.position.y-deck.y<=.13){owl.position.y=deck.y;return;}
       safari.leave();emit('safari-off');airborne=true;vy=0;return;
     }
-    pushOut(dt);
-    const here = ground(owl.position.x, owl.position.z);
+    let here=ground(owl.position.x,owl.position.z);
+    if(pushOut(dt,here))here=ground(owl.position.x,owl.position.z);
     if (here && !here.blocked) {
       owl.position.y += (here.y - owl.position.y) * Math.min(1, dt * 14);
       const wantSlope = moving ? THREE.MathUtils.clamp(-(owl.position.y - prevY) / Math.max(.005, dt * WALK_SPEED) * .42, -.2, .2) : 0;

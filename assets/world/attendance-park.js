@@ -4,7 +4,8 @@
 import { THREE as T } from './kit.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { paintLit } from './models.js';
-export const ATTENDANCE_PARK_CENTER=[6.10,-.35];
+import { DATA_PARK } from './data-layout.js';
+export const ATTENDANCE_PARK_CENTER=DATA_PARK;
 const YAW=-Math.PI/2+.12, HEIGHT=.51, TAU=Math.PI*2;
 const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.06,emissive:0x284044,emissiveIntensity:.16});paintLit(mat,.2);
 const colors={ivory:'#ddd2a9',bronze:'#ab8352',stone:'#7b8b88',slate:'#364955',green:'#81976b',forest:'#355b4d',water:'#60a6ab',cream:'#f4dba8',rose:'#b46c5c',teal:'#3e8580',ink:'#273841',gold:'#e8bb70'};

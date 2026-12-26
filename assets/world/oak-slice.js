@@ -336,7 +336,7 @@ function gardenRuins(){
  const b=new Batch('OakOwlGarden'),x=-5.70,z=-3.95,cols=[];
  // sanctuary horseshoe: curved pergola with weathered upright slate piers
  for(let i=0;i<4;i++){let a=Math.PI*.89+i*Math.PI*.22,X=x+Math.sin(a)*1.8,Z=z+Math.cos(a)*1.62,H=1.05+.20*Math.cos(i*1.68);
-   b.box(.25,H,.27,'stone',X,H*.5,Z,.025*Math.sin(i),a).box(.34,.11,.35,'slate',X,H+.05,Z,0,a);b.box(.38,.14,.39,'moss',X,.07,Z,0,a);cols.push([X,Z,.18]);
+   b.box(.25,H,.27,'stone',X,H*.5,Z,.025*Math.sin(i),a).box(.34,.11,.35,'slate',X,H+.05,Z,0,a);b.box(.38,.14,.39,'moss',X,.07,Z,0,a);cols.push([X,Z,.272]);
    if(i<3){let a2=a+Math.PI*.22,X2=x+Math.sin(a2)*1.8,Z2=z+Math.cos(a2)*1.62;b.beam([X,H+.08,Z],[X2,1.08+.20*Math.cos((i+1)*1.68),Z2],.17,'wood');for(let j=0;j<4;j++){let d=(j+.5)/4,xx=X+(X2-X)*d,zz=Z+(Z2-Z)*d;b.sphere(.17,'moss',xx,H+.17,zz,[1,.50,.9],1);}}
  }
  for(const [i,[X,Z]] of [[-6.84,-2.35],[-6.9,-3.10],[-4.84,-4.75],[-4.24,-4.18]].entries()){fern(b,X,Z,1.24,88+i*32);b.sphere(.16,'stone',X,.07,Z,[1.2,.46,.9],0);}
@@ -350,17 +350,17 @@ function crowGorge(){
  const cg=new THREE.CatmullRomCurve3(pts.map(([x,z])=>new THREE.Vector3(x,.031,z))),P=[],C=[],I=[],n=25;
  for(let j=0;j<=n;j++){let t=j/n,p=cg.getPoint(t),d=cg.getTangent(t),w=.22+.10*Math.sin(t*Math.PI);for(let side of [-1,0,1]){P.push(p.x-d.z*w*side,p.y+(side===0?.004:0),p.z+d.x*w*side);};if(j<n){let a=j*3;I.push(a,a+1,a+3,a+1,a+4,a+3,a+1,a+2,a+4,a+2,a+5,a+4);}}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setIndex(I);geo.computeVertexNormals();b.geom(geo,'#6a9c91');
- for(let i=0;i<17;i++){let t=i/16,pt=cg.getPoint(t),tan=cg.getTangent(t);for(let side of [-1,1]){let x=pt.x-tan.z*.44*side,z=pt.z+tan.x*.44*side;b.sphere(.20+R()*.25,i%3?'slate':'stone',x,.08+R()*.09,z,[1.0,.50+R()*.5,.74],1);if(i%3===0)fern(b,x,z,.63,90+i*87+side);}}
- for(const [x,z,h] of [[1.0,-5.52,.76],[.7,-6.07,.95],[3.91,-5.98,.80],[4.36,-5.48,.60]]){b.sphere(.46,'slate',x,h*.31,z,[.82,h,.93],1).sphere(.38,'moss',x-.10,h*.64,z,[.92,.22,.76],1);cols.push([x,z,.24]);}
+ for(let i=0;i<17;i++){let t=i/16,pt=cg.getPoint(t),tan=cg.getTangent(t);for(let side of [-1,1]){let x=pt.x-tan.z*.44*side,z=pt.z+tan.x*.44*side;const rad=.20+R()*.25,y=.08+R()*.09,sy=.50+R()*.5;b.sphere(rad,i%3?'slate':'stone',x,y,z,[1.0,sy,.74],1);if(y+rad*sy>.20)cols.push([x,z,rad]);if(i%3===0)fern(b,x,z,.63,90+i*87+side);}}
+ for(const [x,z,h] of [[1.0,-5.52,.76],[.7,-6.07,.95],[3.91,-5.98,.80],[4.36,-5.48,.60]]){b.sphere(.46,'slate',x,h*.31,z,[.82,h,.93],1).sphere(.38,'moss',x-.10,h*.64,z,[.92,.22,.76],1);cols.push([x,z,.43]);}
  return b.finish(cols)
 }
 function watchCliffs(){
  const b=new Batch('OakWatchCliffs'),cols=[];
  // Far east a sheltered lookout, stone parapet segment (NOT a blocked route).
  for(let k=0;k<5;k++){let a=-.92+k*.40,x=6.48+Math.cos(a)*.91,z=1.20+Math.sin(a)*1.63,H=.28+.07*k;
-  b.sphere(.34,k%2?'slate':'stone',x,.14,z,[1.05,.52,.79],1);b.box(.26,.51,.24,'wood',x,.34,z,0,a);b.box(.32,.075,.32,'stone',x,.63,z,0,a);cols.push([x,z,.18]);
+  b.sphere(.34,k%2?'slate':'stone',x,.14,z,[1.05,.52,.79],1);b.box(.26,.51,.24,'wood',x,.34,z,0,a);b.box(.32,.075,.32,'stone',x,.63,z,0,a);cols.push([x,z,.355]);
   if(k<4){let v=a+.4;b.beam([x,.57,z],[6.48+Math.cos(v)*.91,.57,1.20+Math.sin(v)*1.63],.070,'wood');}}
- for(const [x,z,h] of [[5.81,2.74,.50],[6.84,-.33,.45],[6.4,2.98,.50]]){b.sphere(.36,'slate',x,.20,z,[1.1,h,.78],1);fern(b,x,z,.9,177+Math.round(x*31));}
+ for(const [x,z,h] of [[5.81,2.74,.50],[6.84,-.33,.45],[6.4,2.98,.50]]){b.sphere(.36,'slate',x,.20,z,[1.1,h,.78],1);cols.push([x,z,.396]);fern(b,x,z,.9,177+Math.round(x*31));}
  return b.finish(cols);
 }
 function elderHedges(){
@@ -493,7 +493,7 @@ export function buildOakSlice(angle){const group=new THREE.Group();group.name='O
  // inward to useful sheltered pockets. Existing colliders follow them.
  for(const [x,z,ry] of benches){const at=(u,v)=>[x+u*Math.cos(ry)+v*Math.sin(ry),z-u*Math.sin(ry)+v*Math.cos(ry)];for(const side of [-1,1]){const q=at(side*.23,0);furnishings.box(.07,.25,.09,'slate',q[0],.125,q[1],0,ry);}furnishings.box(.60,.055,.22,'lightwood',x,.27,z,0,ry);const back=at(0,-.10);furnishings.box(.58,.20,.05,'wood',back[0],.39,back[1],0,ry);}
  for(const [x,z] of mileposts){furnishings.cyl(.035,.055,.72,'darkwood',x,.37,z,8);furnishings.box(.13,.06,.13,'gold',x,.07,z);lantern(furnishings,x,.82,z,.75);}
- const fg=furnishings.finish([...benches.map(([x,z])=>[x,z,.30]),...mileposts.map(([x,z])=>[x,z,.06])]);group.add(fg);
+ const fg=furnishings.finish([...benches.flatMap(([x,z,a])=>[-.23,-.077,.077,.23].map(u=>[x+Math.cos(a)*u,z-Math.sin(a)*u,.145])),...mileposts.map(([x,z])=>[x,z,.092])]);group.add(fg);
  const markers=new Batch('OakStoneEdging');const r=rng(442);for(const [k,t] of OAK_TRAILS.entries())for(let i=0;i<t.points.length-1;i++){const a=t.points[i],b=t.points[i+1],d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.floor(d/(k===0?.40:.64)),ux=(b[0]-a[0])/d,uz=(b[1]-a[1])/d;for(let j=0;j<n;j++){if((i+j)%3===1)continue;const f=(j+.5)/n,side=(i+j)%2?1:-1,w=t.width*.5+.07,x=a[0]+(b[0]-a[0])*f-uz*w*side,z=a[1]+(b[1]-a[1])*f+ux*w*side;markers.sphere(.07+r()*.06,j%2?'stone':'slate',x,.039,z,[1.05,.38,.75],0);}}const mg=markers.finish(),archMesh=archive.children[0],merged=mergeGeometries([mg.children[0].geometry,paving.children[0].geometry,archMesh.geometry]);archive.remove(archMesh);archMesh.geometry.dispose();const stoneMesh=new THREE.Mesh(merged,solidMat);stoneMesh.name='OakTrailStones';stoneMesh.userData.noCollide=true;group.add(stoneMesh);mg.children[0].geometry.dispose();paving.children[0].geometry.dispose();
  // Sunbreak: two very soft, static warm rays pierce the new crown.
  const shafts=[];for(const [x,y,z,w,h,rot] of [[-1.1,2.7,2.05,1.25,5.4,.73],[1.5,2.95,-.50,.82,5.8,1.04]]){const g=new THREE.PlaneGeometry(w,h);g.rotateY(rot);g.rotateZ(-.38);g.rotateX(.24);g.translate(x,y,z);shafts.push(g);}const sh=new THREE.Mesh(mergeGeometries(shafts),new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:'varying vec2 V;void main(){V=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec2 V;void main(){float x=pow(sin(V.x*3.14159),3.0)*smoothstep(0.0,.25,V.y)*(1.0-smoothstep(.74,1.0,V.y));gl_FragColor=vec4(.64,.36,.13,x*.095);}' }));shafts.forEach(g=>g.dispose());sh.name='OakMapDetailSunbreak';sh.userData.noCollide=true;sh.raycast=()=>{};group.add(sh);

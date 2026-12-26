@@ -74,7 +74,7 @@ export function signalLoom(){
  for(let i=0;i<12;i++){const a=i*Math.PI/6;box(.027,.018,.055,Math.sin(a)*.284,.87,Math.cos(a)*.284,IVORY,'metal',[0,a,0]);}
  // Dark pedestal and a copper socket beneath the lens.
  cyl(.095,.14,.11,.31,INK);cyl(.13,.095,.06,.395,BRONZE,'metal');cyl(.105,.13,.035,.442,HONEY,'metal');
- const g=f.finish();g.name='AiResearchHub';g.userData.toy='swarm';g.userData.colliders=[[0,0,.32]];
+ const g=f.finish();g.name='AiResearchHub';g.userData.toy='swarm';g.userData.colliders=[[0,0,.39]];
  const lens=new THREE.Mesh(new THREE.IcosahedronGeometry(.18,1),new THREE.MeshStandardMaterial({color:'#397f94',metalness:.17,roughness:.27,flatShading:true,emissive:'#2a8cad',emissiveIntensity:.45}));
  lens.name='LoomLens';lens.position.y=.74;lens.scale.y=1.25;g.add(lens);
  // One thin orbit gives the suspended lens a distinct orientation.
@@ -91,9 +91,9 @@ export function relayGateway(){
  // Low stone posts at the rear are a frame, not a competing landmark.
  for(const x of [-.45,.45]){f.box(.22,.065,.30,x,.033,0,INK);f.box(.15,.37,.19,x,.252,0,SILT);f.box(.18,.035,.23,x,.46,0,BRONZE,'metal');f.ball(.057,x,.53,0,'#b0d1ce','glass');}
  f.curve([[-.45,.47,0],[-.32,.64,0],[0,.69,0],[.32,.64,0],[.45,.47,0]],.027,BRONZE);
- const g=f.finish();g.name='AiCoreArch';g.userData.toy='swarm';g.userData.colliders=[[-.45,0,.16],[.45,0,.16]];return g;
+ const g=f.finish();g.name='AiCoreArch';g.userData.toy='swarm';g.userData.colliders=[[-.45,0,.19],[.45,0,.19]];return g;
 }
-export function signalCourtyard(S=1){
+export function signalCourtyard(S=1,stops=STOPS){
  const f=groupBuilder('RelayCourtyard');
  // A single material batch: radial slate segments and the mineral inlays
  // beyond the walkable focal dais. No simulated glow at idle.
@@ -110,7 +110,7 @@ export function signalCourtyard(S=1){
  }
  // Four brushed-metal conductors deliberately stop short of the selectable
  // exhibit rings: the rings remain the only project navigation targets.
- for(const [x,z] of STOPS){
+ for(const [x,z] of stops){
    const d=Math.hypot(x,z),dx=x/d,dz=z/d,a=Math.atan2(dx,dz);
    const end=Math.max(.98,d*S-.09),start=.92,L=Math.max(.07,end-start),mid=(start+end)/2;
    box(.075,.013,L,dx*mid,.032,dz*mid,BRONZE,'metal',[0,a,0]);
@@ -123,7 +123,7 @@ export function signalCourtyard(S=1){
 // Four identical, inexpensive instanced light capsules: one draw for the
 // traveling signals and one for the receiver lights; no point lights.
 export const RELAY_STEP=1.35, RELAY_LEAD=.35, RELAY_TRAVEL=1.02, RELAY_DURATION=6.7;
-export function makeRelay(S=1){
+export function makeRelay(S=1,stops=STOPS){
  const g=new THREE.Group();g.name='SignalRelay';g.userData.noCollide=true;
  const make=(geom,name,n)=>{const m=new THREE.InstancedMesh(geom,new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false}),n);m.name=name;m.frustumCulled=false;m.castShadow=false;m.userData.noCollide=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);g.add(m);return m;};
  const packets=make(new THREE.IcosahedronGeometry(.055,1),'RelayPackets',12);
@@ -151,7 +151,7 @@ export function makeRelay(S=1){
  const docks=make(new THREE.CylinderGeometry(.064,.064,.025,12),'RelayReceivers',4);
  const mat=new THREE.Matrix4(),q=new THREE.Quaternion(),v=V(0,0,0),sc=V(1,1,1);
  const colors=['#ffcf8a','#b9e3d5','#f6ce9b','#a8d6df'].map(c=>new THREE.Color(c));
- const ends=STOPS.map(([x,z])=>{const d=Math.hypot(x,z),e=Math.max(.98,d*S-.09);return [x/d*e,z/d*e];});
+ const ends=stops.map(([x,z])=>{const d=Math.hypot(x,z),e=Math.max(.98,d*S-.09);return [x/d*e,z/d*e];});
  const set=(m,i,x,y,z,s,sy=s)=>{mat.compose(v.set(x,y,z),q.identity(),sc.set(s,sy,s));m.setMatrixAt(i,mat);};
  for(let i=0;i<4;i++){docks.setColorAt(i,colors[i]);for(let j=0;j<3;j++)packets.setColorAt(i*3+j,colors[i]);}
  packets.instanceColor.needsUpdate=docks.instanceColor.needsUpdate=true;

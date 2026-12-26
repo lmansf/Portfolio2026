@@ -3,63 +3,12 @@
 // remain intact. The silhouette batch is always visible; finer craft is
 // suppressed off-island by the shared AiSliceDetail layer.
 import { THREE } from './kit.js';
-import { QUACK_CENTER,QUACK_APPROACH,QUACK_INFO } from './quack-sluice.js';
+import { radius,shape,perch,stations,spots,paths,clearings,docks,scenicDocks,gardenTrees,gardenBeds,benches,dockLamps,arrivalLamp } from './ai-terrace-layout.js';
 import { paintLit } from './models.js';
+import { AI_SOLID_COLS,AI_V3_SHADOW_PROXIES } from './ai-solid-footprints.js';
 import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
-const radius = 7.1;
-const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
-const shape = a => 1+.09*Math.cos(2*(a-.33))+.075*Math.cos(3*(a+.12))
-  -.12*Math.exp(-((wrap(a-1.44)/.36)**2))+.075*Math.exp(-((wrap(a+.78)/.45)**2));
-const perch = [-.1,3.7];
-const stations = [
- {id:'software-factory', pos:[-4.35,-3.15], ring:[-3.20,-2.28], title:'SOFTWARE FACTORY', sub:'01 · ORCHESTRATION', angle:-2.51},
- {id:'learning-labs', pos:[3.05,-4.32], ring:[2.13,-3.02], title:'LEARNING LABS', sub:'02 · SKILLS ARCHIVE', angle:-.94},
- {id:'quack-query', pos:QUACK_CENTER, ring:QUACK_INFO, title:'QUACK QUERY', sub:'03 · THE QUERY MILL', angle:2.46},
- {id:'lighthouse', pos:[4.40,2.40], ring:[3.0,1.62], title:'LIGHTHOUSE', sub:'04 · LOCAL KNOWLEDGE', angle:.51},
-];
-const spots = Object.fromEntries(stations.map(s=>[s.id,s.ring]));
-// Open campus tree: arrival turns into a longitudinal research promenade.
-// Four separate discovery arms terminate at the project precincts. No rim lap.
-const spine=[[-1.78,-3.14],[-.25,-3.3],[0,-2.12],[0,-1.58],[0,-.80],[-.63,-.32],[-.62,.58],[0,1.45],[0,2.4],[-.1,3.7]];
-const branches=[
- [[-1.78,-3.14],[-2.38,-2.90],spots['software-factory']],
- [[-.25,-3.3],[.84,-3.40],spots['learning-labs']],
- [[0,2.4],[1.44,2.55],[2.3,2.14],spots.lighthouse],
- [[0,2.4],[-1.52,2.65],[-2.28,1.40],spots['quack-query'],QUACK_APPROACH]
-];
-const gates=[[-1.78,-3.14],[-.25,-3.3],[0,2.4],perch];
-const entry = a => [Math.cos(a)*radius*shape(a)*.93,Math.sin(a)*radius*shape(a)*.93];
-function entryPath(a){
- const p=entry(a),r=radius*shape(a),via0=[Math.cos(a)*r*.84-Math.sin(a)*.68,Math.sin(a)*r*.84+Math.cos(a)*.68],gatesSorted=gates.slice().sort((s,t)=>Math.abs(wrap(Math.atan2(s[1],s[0])-a))-Math.abs(wrap(Math.atan2(t[1],t[0])-a)));
- // The Data bridge enters NW. First follow the deck inward to .895 (the
- // physical ground starts at .90), then turn west of the stream receiver.
- // A second lane curves around the planters to the north discovery junction.
- if(Math.abs(wrap(a+2.02))<.35){
-   const u=[Math.cos(a),Math.sin(a)],v=[-u[1],u[0]];
-   return [p,u.map(x=>x*r*.895),u.map((x,i)=>x*r*.87-v[i]*.50),[-1.78,-3.14]];
- }
- // Pick a radial lane that clears the four observatories. If a bridge arrives
- // behind a precinct, bend just inside the rim around its building.
- const clear=(u,v)=>stations.every(s=>{
-  const [x,z]=s.pos, dx=v[0]-u[0],dz=v[1]-u[1],q=Math.max(0,Math.min(1,((x-u[0])*dx+(z-u[1])*dz)/(dx*dx+dz*dz||1)));
-  return Math.hypot(x-u[0]-dx*q,z-u[1]-dz*q)>1.40;
- });
- for(const q of gatesSorted) if(clear(via0,q))return [p,via0,q];
- const q=gatesSorted[0],b=Math.atan2(q[1],q[0]);let turn=wrap(b-a);
- const mid=a+turn*.62, rr=.91*radius*shape(mid), via=[Math.cos(mid)*rr,Math.sin(mid)*rr];
- return [p,via0,via,q];
-}
-const paths = angles => [spine,...branches,...angles.map(entryPath)];
-function clearings(angles){
- const out=[[0,0,2.38],...stations.map(s=>[...s.pos,1.40]),[...perch,.7],[...QUACK_CENTER,1.30]];
- for(const line of paths(angles))for(let i=1;i<line.length;i++){
-   const [u,v]=[line[i-1],line[i]],n=Math.ceil(Math.hypot(v[0]-u[0],v[1]-u[1])/.22);
-   for(let j=0;j<=n;j++)out.push([u[0]+(v[0]-u[0])*j/n,u[1]+(v[1]-u[1])*j/n,.65]);
- }
- return out;
-}
 const P={ink:'#202c38', slate:'#485862', stone:'#74858a', limestone:'#c5c5aa', ivory:'#d8d3b5', bronze:'#a17d53', brass:'#d6b477', cyan:'#75b6b9', aqua:'#a4e3dd', glass:'#487986', teal:'#294f56', maroon:'#925c56', lavender:'#9c8ba8', terracotta:'#946955', ash:'#52656b', gold:'#d2a35d', warm:'#f4d3a0', reed:'#7d937c'};
 const hex=c=>P[c]||c;
 // Research-campus craft atlas, nine distinct padded 256px swatches. Gray-scale
@@ -159,37 +108,66 @@ function setupSurface(){if(!opaque.map){opaque.map=craftMap=makeCraft();opaque.n
 // landscaped campus. Soft shade and worn route verges are painted, no shadows.
 function terrainMaterial(base){
  if(!turfMap){
-  const S=512,E=8.4,c=canvas(S),q=c.getContext('2d'),r=rng(44193),X=x=>S*(x+E)/(2*E),Y=z=>S*(E-z)/(2*E);
-  q.fillStyle='#8caf83';q.fillRect(0,0,S,S);
-  for(let k=0;k<45;k++){let x=r()*S,y=r()*S;wash(q,x,y,22+r()*72,['#497a51a0','#c3c48ba2','#608d6aa0','#b4c78d95'][k%4],'#81a48600')}
-  for(const path of paths([-2.0189])){const curve=new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'catmullrom',.08),pts=curve.getPoints(90).map(v=>[X(v.x),Y(v.z)]);
-   q.lineCap='round';q.lineJoin='round';line(q,pts,'#5e786857',42);line(q,pts,'#b2b8a078',29);}
-  for(const st of stations){let x=X(st.pos[0]),y=Y(st.pos[1]);wash(q,x+3,y+4,50,'#395c4b8b','#395c4b00');wash(q,x,y,31,'#b1ba9b85','#b1ba9b00')}
-  const grove=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.18,3.31]];
-  for(const [x,z] of grove){wash(q,X(x+.24),Y(z+.22),32,'#355c4591','#355c4500');wash(q,X(x),Y(z),16,'#5d755283','#5d755200')}
-  // Short brush clusters are sparing; avoid green scribble on paths.
-  const lanes=paths([-2.0189]).flatMap(path=>new THREE.CatmullRomCurve3(path.map(([x,z])=>new THREE.Vector3(x,0,z))).getPoints(75));
-  for(let i=0;i<92;i++){const x=r()*S,y=r()*S,wx=(x/S*2-1)*E,wz=(1-y/S*2)*E;if(lanes.some(v=>Math.hypot(v.x-wx,v.z-wz)<.76))continue;
-   for(let j=0;j<12;j++){const xx=x+(r()-.5)*22,yy=y+(r()-.5)*16;line(q,[[xx,yy],[xx+1.2,yy-2-r()*2]],['#467447c0','#c2bf83b0','#85ad7ea8'][i%3],.95)}
+  const S=768,E=radius*1.20,c=canvas(S),q=c.getContext('2d'),r=rng(44193),X=x=>S*(x+E)/(2*E),Y=z=>S*(E-z)/(2*E),px=u=>u*S/(2*E);
+  // Pale mineral on sage: retain the muted living palette, but give each
+  // surface an unmistakable material and scale. Paths are one raster union
+  // on the surveyed turf; no floating slabs or overlapping z-fighting.
+  q.fillStyle='#a0b99b';q.fillRect(0,0,S,S);
+  for(let k=0;k<36;k++){const x=r()*S,y=r()*S;wash(q,x,y,22+r()*74,['#7e9e8490','#c4cba2a1','#8eac9080'][k%3],'#a0b99b00');}
+  for(const [x,z] of gardenTrees){wash(q,X(x),Y(z),px(.57),'#6e8c7270','#a0b99b00');}
+  // Meadow detail is hand-brush-like, very fine and low contrast. Painting
+  // pavement after it means no grass scribbles can encroach onto routes.
+  for(let i=0;i<130;i++){const x=r()*S,y=r()*S;for(let j=0;j<8;j++){const xx=x+(r()-.5)*13,yy=y+(r()-.5)*10;line(q,[[xx,yy],[xx+(r()-.5)*3,yy-1-r()*3]],['#75997550','#c2ce9e70','#91b18e68'][i%3],.8);}}
+  const lines=paths([]);
+  function lane(ctx,p){
+    // Rounded transitions are bounded .13u from the validated centerline.
+    // Long straight segments remain true to their physical planner lanes.
+    const P=p.map(([x,z])=>[X(x),Y(z)]);ctx.beginPath();ctx.moveTo(...P[0]);
+    for(let i=1;i<P.length-1;i++){const A=P[i-1],B=P[i],C=P[i+1],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,R=Math.hypot(C[0]-B[0],C[1]-B[1])||1,t=Math.min(px(.13),L*.3,R*.3);ctx.lineTo(B[0]+(A[0]-B[0])*t/L,B[1]+(A[1]-B[1])*t/L);ctx.quadraticCurveTo(B[0],B[1],B[0]+(C[0]-B[0])*t/R,B[1]+(C[1]-B[1])*t/R);}
+    ctx.lineTo(...P.at(-1));ctx.stroke();
   }
-  // A quiet mineral reading terrace receives the lighthouse's threshold;
-  // a ferny pocket to its south interrupts the formerly blank grassy field.
-  wash(q,X(3.8),Y(2.5),47,'#cbc7a586','#cbc7a500');
-  wash(q,X(4.0),Y(4.21),38,'#5b865690','#5b865600');
-  for(let j=0;j<24;j++){let x=X(3.9)+(r()-.5)*37,y=Y(4.25)+(r()-.5)*37;line(q,[[x,y],[x-2,y-4],[x-4,y-5]],'#54834bb0',1.3);line(q,[[x,y],[x+2,y-5]],'#a5b56d95',1.1)}
-  for(const [x,z] of [[-.85,3.7],[.9,2.9],[-3.5,-2.4],[2.2,-3.1],[3.1,1.8],[-2.5,2.5]])wash(q,X(x),Y(z),23,'#e5ce9350','#e5ce9300');
+  const courts=stations.map((st,i)=>({st,rx:[.98,.95,.94,.96][i],rz:[.78,.91,.85,.95][i],tone:['#ced6cc','#e0dac7','#c8d6d1','#ded6c2'][i]}));
+  const court=(ctx,x,z,rx,rz,tone,bleed=0)=>{ctx.beginPath();ctx.ellipse(X(x),Y(z),px(rx+bleed),px(rz+bleed),0,0,Math.PI*2);ctx.fillStyle=tone;ctx.fill();};
+  function union(ctx,fill,width,bleed){
+    ctx.strokeStyle=fill;ctx.lineWidth=px(width);ctx.lineCap='round';ctx.lineJoin='round';lines.forEach(p=>lane(ctx,p));
+    for(const {st,rx,rz}of courts)court(ctx,...st.ring,rx,rz,fill,bleed);
+    court(ctx,...perch,.94,.84,fill,bleed);
+  }
+  union(q,'#748f8e',1.42,.075); // narrow dark-cut stone shoulder
+  const pav=canvas(S),v=pav.getContext('2d'),mask=canvas(S),m=mask.getContext('2d');
+  v.fillStyle='#c3d1cb';v.fillRect(0,0,S,S);
+  // Irregular staggered limestone flags, softly worn edges, not a repeated
+  // chequerboard. Low-contrast joint lines remain crisp even at owl height.
+  let y=0,row=0;const hues=['#bacbc3','#ccd8d1','#c3d1cc','#b5c8c9','#d2ddd2','#bbcfcd'];
+  while(y<S){const h=px(.27+r()*.17);let x=-(row%2)*px(.36);
+    while(x<S){const w=px(.44+r()*.35);v.fillStyle=hues[Math.floor(r()*hues.length)];v.fillRect(x+.36,y+.36,w-.72,h-.72);v.strokeStyle='#91a9a5';v.lineWidth=.64;v.beginPath();v.moveTo(x,y+h);v.lineTo(x+w,y+h);v.lineTo(x+w,y);v.stroke();if((Math.round(x+y)%5)===0){v.strokeStyle='#e2e7d640';v.lineWidth=.52;v.beginPath();v.moveTo(x+w*.26,y+h*.28);v.lineTo(x+w*.62,y+h*.45);v.lineTo(x+w*.83,y+h*.42);v.stroke();}x+=w;}y+=h;row++;}
+  // The chosen threshold stones shift subtly with precinct palette. No
+  // seams between court and path: color is blended on the same slab field.
+  for(const {st,rx,rz,tone}of courts){const [x,z]=st.ring;v.globalAlpha=.62;court(v,x,z,rx,rz,tone);v.globalAlpha=1;}
+  v.globalAlpha=.56;court(v,...perch,.94,.84,'#e4dcc5');v.globalAlpha=1;
+  v.globalAlpha=.50;v.strokeStyle='#759e9d';v.lineWidth=px(.035);v.lineCap='round';v.lineJoin='round';lane(v,lines[0]);v.globalAlpha=1;
+  union(m,'#fff',1.23,0);v.globalCompositeOperation='destination-in';v.drawImage(mask,0,0);q.drawImage(pav,0,0);
+  // The low-profile physical chart inlay is batched with garden furniture
+  // below. This court keeps its base stone visible between brass lines.
+  // Three unmistakably different subtle engravings identify courts without
+  // clutter: factory parallel index marks, archive open book, beacon rays,
+  // canal ripple. They sit outside the .32u project ring, not under controls.
+  for(const [i,{st}]of courts.entries()){const [x,z]=st.ring,cx=X(x),cy=Y(z),u=px(.1);q.strokeStyle=['#9b9c83','#b29f79','#8baaa5','#ae956b'][i];q.lineWidth=1.25;q.beginPath();
+    if(i===0){for(let k=-1;k<=1;k++){q.moveTo(cx+k*2*u,cy+4*u);q.lineTo(cx+k*2*u,cy+5.8*u);}}
+    if(i===1){q.moveTo(cx-2*u,cy+4*u);q.lineTo(cx,cy+5*u);q.lineTo(cx+2*u,cy+4*u);q.moveTo(cx,cy+5*u);q.lineTo(cx,cy+6*u);}
+    if(i===2){for(let k=0;k<3;k++){q.moveTo(cx-2*u,cy+(4+k*.65)*u);q.quadraticCurveTo(cx,cy+(3.6+k*.65)*u,cx+2*u,cy+(4+k*.65)*u);}}
+    if(i===3){for(let k=-1;k<=1;k++){q.moveTo(cx,cy+4*u);q.lineTo(cx+k*1.7*u,cy+5.6*u);}}q.stroke();}
   turfMap=texture(c);
  }
  base.traverse(o=>{if(!o.isMesh)return;
   // Native crossed cyan grass cards look like neon Xs at the approach.
   // The authored ground brushwork and grove replace them at lower overdraw.
   if(o.name==='OuterGrass'&&o.isInstancedMesh){o.count=0;o.name='ArchipelagoDetailOuterGrass';return;}
-  if(o.userData.ground){const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=.5+p.getX(i)/16.8;uv[i*2+1]=.5+p.getZ(i)/16.8;}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:turfMap,color:'#c6d9a7',emissive:'#84985e',emissiveMap:turfMap,emissiveIntensity:.54,vertexColors:!!o.geometry.attributes.color,roughness:.99});}
+  if(o.userData.ground){const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=.5+p.getX(i)/(radius*2.40);uv[i*2+1]=.5+p.getZ(i)/(radius*2.40);}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:turfMap,color:'#d5dfcf',emissive:'#a1b39c',emissiveMap:turfMap,emissiveIntensity:.44,vertexColors:!!o.geometry.attributes.color,roughness:.99});}
  });
 }
 
 const emission=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
-const paving=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:.02});paintLit(paving,.25);
 class Batch{
  constructor(name){this.group=new THREE.Group();this.group.name=name;this.solid=[];this.detail=[];this.light=[];}
  geom(src,c,x=0,y=0,z=0,rot=[0,0,0],scale=[1,1,1],kind='solid'){
@@ -360,7 +338,7 @@ function factory(){
  }
  for(const x of [-.62,0,.62])for(const j of [-1,1])
    b.b(.084,.018,.033,edge,x+j*.030,.802,.281,'detail',[0,0,j*.60]);
- return b.finish([[-.83,.0,.32],[.83,0,.32],[0,-.24,.57]]);
+ return b.finish(AI_SOLID_COLS.factory);
 }
 // ARC-06 Lantern Scriptorium: authored sculpt with high-to-low pigment and
 // ambient-occlusion bake. Runtime mesh shares the station's exact footprint,
@@ -383,7 +361,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // book stacks visible behind the open front. Two roof sections give a strong
 // silhouette and unmistakable "library", not another science instrument.
 function library(){
- if(archiveArt){const g=new THREE.Group();g.name='AiLearningArchive';g.userData.colliders=[[-.79,0,.30],[.79,0,.30],[0,-.52,.53]];g.add(archiveArt.clone());return g;}
+ if(archiveArt){const g=new THREE.Group();g.name='AiLearningArchive';g.userData.colliders=AI_SOLID_COLS.library;g.add(archiveArt.clone());return g;}
  const b=new Batch('AiLearningArchive');pedestal(b,2.10,1.65);
  for(const x of [-.79,.79]){
   b.b(.26,.95,.24,'stone',x,.70,.52).b(.30,.10,.28,'bronze',x,1.22,.52)
@@ -464,7 +442,7 @@ function library(){
  }
  for(let j=0;j<7;j++){const a=(j+.45)*Math.PI/7;b.b(.08,.055,.035,'limestone',Math.cos(a)*.69,1.25+Math.sin(a)*.50,.69,'detail',[0,0,a]);}
  postLamp(b,-.91,.49,.62);postLamp(b,.91,.49,.62);
- return b.finish([[-.79,0,.30],[.79,0,.30],[0,-.52,.53]]);
+ return b.finish(AI_SOLID_COLS.library);
 }
 // Original concept-first Knowledge Beacon: actual high-source sculpt,
 // purpose-built game topology, one painted atlas and one vertex-colored
@@ -490,7 +468,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // elegant copper collar and fins. Unlike the data-city spires, an unmistakable
 // cream lighthouse with open lantern and reading desk at a broad overlook.
 function light(){
- if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=[[0,-.25,.63],[0,.52,.44]];g.add(beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
+ if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;g.add(beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
  const b=new Batch('AiKnowledgeBeacon');pedestal(b,1.96,1.67);
  b.cy(.60,.66,.22,'stone',0,.335,-.25,12).cy(.49,.55,.10,'bronze',0,.49,-.25,12);
  b.cy(.29,.47,1.92,'ivory',0,1.50,-.25,12);
@@ -520,7 +498,7 @@ function light(){
   .b(.48,.215,.022,'glass',0,1.02,.62,'detail',[-.30,0,0]);
  for(let i=0;i<3;i++) b.b(.29-i*.055,.019,.028,i%2?'warm':'aqua',-.06,1.035-i*.046,.635+i*.015,'light',[-.30,0,0]);
  postLamp(b,-.79,.48,.68);postLamp(b,.79,.48,.68);
- return b.finish([[0,-.25,.63],[0,.52,.44]]);
+ return b.finish(AI_SOLID_COLS.lighthouse);
 }
 // Open observatory. Four slender piers frame the old working demonstrator
 // without touching its live station refs, couriers, or collider. The brass
@@ -553,7 +531,7 @@ function gardens(){
  const b=new Batch('AiResearchGardens'),cols=[];
  // Small cultivated groves frame the two discovery crossroads and bridge,
  // leaving broad natural meadow pockets. Mixed foliage, not an evenly spaced ring.
- const plants=[[-1.24,5.03],[1.60,4.62],[-2.41,4.43],[.64,-4.70],[-1.75,-4.36],[3.9,4.25],[-4.18,3.31]];
+ const plants=gardenTrees;
  for(const [i,[x,z]] of plants.entries()){
    const s=i%3===1?1.14:.9,h=(i===0||i===2||i===4||i===6)?1.72:1.12;
    b.cy(.30*s,.34*s,.08,'ink',x,.04,z,7,'detail').cy(.28*s,.31*s,.10,'stone',x,.13,z,7,'detail').cy(.25*s,.25*s,.025,'reed',x,.19,z,7,'detail');
@@ -561,100 +539,57 @@ function gardens(){
    b.ico(.35*s,i%3?'#527e66':'#759d72',x,.19+.54*s*h,z,[.98,1.09*h,.99],'detail',1);
    b.ico(.27*s,i%3?'#8ba881':'#a6b583',x-.11*s,.19+.78*s*h,z+.035,[.86,1.10*h,.90],'detail',i%3?1:0);
    b.ico(.20*s,'#638c76',x+.14*s,.19+.72*s*h,z-.06,[.91,1.06,.87],'detail',0);
-   b.cy(.25*s,.27*s,.023,'brass',x,.18,z,7,'detail');cols.push([x,z,.32*s]);
+   b.cy(.25*s,.27*s,.023,'brass',x,.18,z,7,'detail');cols.push([x,z,.34*s]);
  }
  // A reading court and low granite rain-bed off the southern promenade.
  // No colliders across the stone path. The beds are flat, not miniature walls.
- for(const [x,z,R] of [[2.30,4.48,.52],[-3.45,-.02,.40],[3.15,-1.52,.55]]){
+ for(const [x,z,R] of gardenBeds){
    b.cy(R,R*.94,.047,'#8d9e90',x,.025,z,8,'detail').cy(R*.85,R*.85,.032,'#75634a',x,.053,z,8,'detail');
    for(let j=0;j<5;j++){const a=j*2.4,R0=R*.55,xx=x+Math.cos(a)*R0,zz=z+Math.sin(a)*R0;
      b.ico(.14,j%2?'#538662':'#729b67',xx,.115,zz,[.9,1.36,.84],'detail',0);
      if(j%2===0)b.ico(.057,'#e4c078',xx,.246,zz,[.90,.80,.90],'detail',0);
    }
-   cols.push([x,z,R*.80]);
+   cols.push([x,z,R]);
  }
  // Seat pockets at the arrival and two southern research arms, rather
  // than behind a planter or alone at the distant empty rim. Backless
  // seats face both ways; align their long axes to the adjacent walk.
- for(const [x,z,yaw] of [[.78,4.62,2.47],[-.93,-4.24,.10],[1.85,-2.25,2.86]]){
+ for(const [x,z,yaw] of benches){
    // Warm timber bench slats set on tapered dark mineral end supports.
    b.b(.86,.07,.30,'#896741',x,.365,z,'detail',[0,yaw,0]);
    for(const n of [-1,0,1]){const dz=n*.104;b.b(.88,.032,.092,n===0?'#b69b68':'#a67e4c',x+Math.sin(yaw)*dz,.416,z+Math.cos(yaw)*dz,'detail',[0,yaw,0]);}
    for(const s of [-1,1]){const dx=Math.cos(yaw)*s*.31,dz=-Math.sin(yaw)*s*.31;b.b(.095,.29,.25,'ink',x+dx,.185,z+dz,'detail',[0,yaw,0]);b.b(.14,.035,.31,'brass',x+dx,.329,z+dz,'detail',[0,yaw,0]);}
-   cols.push([x,z,.27]);
+   cols.push([x-Math.cos(yaw)*.22,z+Math.sin(yaw)*.22,.27],[x+Math.cos(yaw)*.22,z-Math.sin(yaw)*.22,.27]);
+ }
+ // The arrival bench frames the right foreground, looking into the court.
+ // A short brass lamp marks this quiet seat bay, not the walking surface.
+ postLamp(b,arrivalLamp[0],arrivalLamp[1],.52);cols.push([...arrivalLamp,.12]);
+ // Restore a small, low, open sky-chart. Its vertices lie beyond the
+ // landing circle and inside the mineral court; no collision or new light.
+ const [ox,oz]=perch,chart=[[-.59,-.26],[-.28,-.61],[.31,-.57],[.61,-.05],[.32,.53],[-.47,.38]];
+ for(let i=0;i<chart.length;i++){const a=chart[i],d=chart[(i+1)%chart.length];
+   b.beam([ox+a[0],.041,oz+a[1]],[ox+d[0],.041,oz+d[1]],.016,'brass','detail');
+   b.ico(.029,i%2?'aqua':'warm',ox+a[0],.057,oz+a[1],[1,.45,1],'light',0);
+ }
+ // Sparse small indicator segments repeat the chart's material language
+ // at the promenade junctions. All geometry shares the existing batches.
+ for(const [x,z,yaw] of [[-3.25,-2.40,0],[-3.25,2.40,0],[3.32,-2.20,0],[3.32,2.20,0],[.90,3.58,Math.PI/2],[-.10,-3.40,Math.PI/2]]){
+   b.b(.067,.009,.15,'brass',x,.036,z,'detail',[0,yaw,0]);
+   b.b(.023,.008,.09,'aqua',x,.045,z,'light',[0,yaw,0]);
  }
  return b.finish(cols);
 }
 // Wide meandering main spine, narrower branch walks; a fan-shaped arrival
 // court and rectangular observatory reading terrace replace the repeated halo.
-function pathMesh(angles){
- const b=new Batch('AiResearchTrail'),slate=['#b7c3ba','#b3c0b7','#bec6bc','#c1c5b6','#b2c0bf','#b9c0b4'],branchPal=['#b0c0b7','#b8c2b2','#b1bdb8','#b4bfaf'];
- const tri=(verts,color,kind='solid')=>{const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();const n=geo.attributes.normal;if(n.getY(0)<0){for(let i=0;i<verts.length;i+=3)[verts[i+1],verts[i+2]]=[verts[i+2],verts[i+1]];geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flat(),3));geo.computeVertexNormals();}b.geom(geo,color,0,0,0,[0,0,0],[1,1,1],kind);};
- const lines=paths(angles);
- for(let h=0;h<lines.length;h++){
-  const line=lines[h],pts=line.map(([x,z])=>new THREE.Vector3(x,0,z));
-  const curve=pts.length>2?new THREE.CatmullRomCurve3(pts,false,'catmullrom',.06):new THREE.LineCurve3(pts[0],pts[1]);
-  const len=curve.getLength(),N=Math.max(1,Math.ceil(len/(h===0?.40:.34)));
-  // Deliberate wide paver spine and small discovery arms. Narrow at actual
-  // central collider throat; bridge tapers so paving cannot overhang the deck.
-  const width=(p,u)=>{if(h===0)return .27+.30*Math.min(1,Math.max(0,(Math.abs(p.z)-1.25)/1.38));
-     if(h>=5)return .25+.20*Math.min(1,u*3);return .41+.055*Math.sin(u*Math.PI);};
-  const point=(u,side)=>{const f=Math.max(0,Math.min(1,u)),p=curve.getPointAt(f),d=curve.getTangentAt(f).normalize(),w=width(p,f);return[p.x+d.z*side*w,.037+h*.001,p.z-d.x*side*w];};
-  for(let i=0;i<N;i++){
-    // Shared cross-sections at joints eliminate slivers, and the
-    // slight vertical layering at junctions avoids coplanar z-fighting.
-    const A=i/N,B=(i+1)/N,l0=point(A,1),r0=point(A,-1),l1=point(B,1),r1=point(B,-1);
-    const M=j=>.08*Math.sin(j*.83+h),m0=point(A,M(i)),m1=point(B,M(i+1)),pal=h===0?slate:branchPal;
-    tri([l0,m0,l1,m0,m1,l1],pal[(i+h)%pal.length]);tri([m0,r0,m1,r0,r1,m1],pal[(i+2+h)%pal.length]);
-    if(i%6===0){const p0=curve.getPointAt((i+.5)/N),d=curve.getTangentAt((i+.5)/N).normalize(),yaw=Math.atan2(d.x,d.z);
-      // Inlaid directional index marks are sparse and tactile, not continuous road markings.
-      b.b(.075,.012,.15,'bronze',p0.x,.053,p0.z,'detail',[0,yaw,0]);
-      b.b(.027,.009,.09,'aqua',p0.x,.065,p0.z,'light',[0,yaw,0]);
-    }
-  }
- }
- // Arrival fan: a small, many-sided masonry apron, with broken fragments
- // of a sky chart picked out in brass. A walk passes THROUGH this court.
- const fan=[[-1.35,3.52],[-.86,2.65],[.76,2.65],[1.38,3.53],[.98,4.07],[-.95,4.12]],center=[-.06,.031,3.34];
- for(let i=0;i<fan.length;i++){const A=[fan[i][0],.031,fan[i][1]],B=[fan[(i+1)%fan.length][0],.031,fan[(i+1)%fan.length][1]];tri([A,B,center],slate[(i+2)%slate.length]);}
- // Square-in-diamond chart inset, no circular ring. Individual inlays carry
- // a distinctive scientific motif without filling the screen with decals.
- const pts=[[-.43,-.38],[.04,-.75],[.50,-.35],[.67,.05],[.19,.53],[-.42,.38]];
- for(let i=0;i<pts.length-1;i++){const a=pts[i],c=pts[i+1];b.beam([center[0]+a[0],.057,center[2]+a[1]],[center[0]+c[0],.057,center[2]+c[1]],.018,'brass','detail');}
- for(let i=0;i<pts.length;i++){const p=pts[i];b.ico(.038,i%2?'warm':'aqua',center[0]+p[0],.061,center[2]+p[1],[1,.45,1],'light',0);}
- // Narrow rectilinear stone seats flank the existing circular Signal Loom
- // base; these are not another concentric paved halo.
- for(const [x,z,w,d] of [[-1.1,-.28,.87,1.22],[.94,-.18,.84,1.02]]){
-   for(let j=0;j<4;j++){const xx=x-w/2+j*w/4+.005,xr=xx+w/4-.01, a=[xx,.027,z-d/2],c=[xr,.027,z-d/2],d0=[xx,.027,z+d/2],e=[xr,.027,z+d/2];tri([a,d0,c,c,d0,e],slate[(j+1)%slate.length]);}
- }
- const g=b.finish([]);g.userData.noCollide=true;
- for(const c of g.children){c.userData.noCollide=true;c.castShadow=false;c.receiveShadow=false;if(c.name.endsWith('Silhouette')){c.name='AiSliceDetailResearchTrailPavers';c.userData.ground=true;}}
- return g;
-}
-function farPath(angles){
- const b=new Batch('AiTrailMap');for(const [j,line] of paths(angles).entries())for(let i=1;i<line.length;i++){
- const [a,z]=line[i-1],[x,y]=line[i],len=Math.hypot(x-a,y-z);
- b.geom(new THREE.PlaneGeometry(j===0?1.02:.82,len+.1).rotateX(-Math.PI/2),'#74898b',(a+x)/2,.035,(z+y)/2,[0,Math.atan2(x-a,y-z),0]);
- }
- const g=b.finish([]);g.userData.noCollide=true;
- for(const c of g.children){c.name='AiSliceFarTrail';c.userData.noCollide=true;c.userData.ground=true;c.layers.set(31);}
- return g;
-}
-function bridgeGate(angles){
- const b=new Batch('AiBridgeWelcome');let cols=[];
- for(const a of angles){
-   const r=radius*shape(a)*.77,p=[Math.cos(a)*r,Math.sin(a)*r],sx=-Math.sin(a),sz=Math.cos(a);
-   for(const side of [-1,1]){
-     let x=p[0]+sx*side*.82,z=p[1]+sz*side*.82;
-     // A legacy welcome lamp was actually standing in the Query Canal's
-     // left rear basin. Move only that decorative post outward along the
-     // shore; its paired flight dock/route position remains untouched.
-     if(Math.abs(z-QUACK_CENTER[1])<1.21&&Math.abs(x-QUACK_CENTER[0])<.83){x=-5.55;z=2.10;}
+function bridgeGate(_angles){
+ const b=new Batch('AiBridgeWelcome');const cols=[];
+ // Small lanterns stand in deliberately separate planting pockets,
+ // outside the actual dock landing circle and approach.
+ for(const [x,z] of dockLamps){
      b.cy(.13,.20,.10,'stone',x,.065,z,6,'detail').cy(.09,.13,.82,'slate',x,.50,z,7,'detail');
      b.cy(.135,.11,.07,'brass',x,.94,z,8,'detail');
      b.ico(.11,'warm',x,1.06,z,[.75,1.15,.75],'light',1);
-     cols.push([x,z,.18]);
-   }
+     cols.push([x,z,.20]);
  }
  return b.finish(cols);
 }
@@ -672,7 +607,7 @@ function signs(legacy){
  for(let i=0;i<stations.length;i++){
   const s=stations[i];if(s.id==='quack-query')continue;const yaw=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]),dx=Math.sin(yaw),dz=Math.cos(yaw);
   const archiveRecess=s.id==='learning-labs'&&!!archiveArt,recessed=(s.id==='lighthouse'&&!!beaconArt)||archiveRecess;
-  const geo=new THREE.PlaneGeometry(recessed?1.20:1.26,recessed?.265:.315);const uv=geo.attributes.uv;
+  const geo=new THREE.PlaneGeometry((recessed?1.20:1.26)*s.scale,(recessed?.265:.315)*s.scale);const uv=geo.attributes.uv;
   for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/4);
   // Placed along the base edge, readable from the interaction ring.
   // Beacon plaque follows the lower foundation's front edge. Tilt it
@@ -680,7 +615,7 @@ function signs(legacy){
   if(recessed)geo.rotateX(-.43);
   // Archive plaque is a sloped inset mount; lift/front-offset plane to its visible face.
   const reach=archiveRecess?.887:.86, height=archiveRecess?.218:recessed?.195:.37;
-  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*reach,height,s.pos[1]+dz*reach);geos.push(geo);
+  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*reach*s.scale,height*s.scale,s.pos[1]+dz*reach*s.scale);geos.push(geo);
  }
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));m.name='AiSliceDetailWayfinding';m.userData.noCollide=true;legacy.add(m);
@@ -692,11 +627,16 @@ function build(legacy,entranceAngles,{phone=false}={}){
  setupSurface(phone);
  // Move only the old decorative city tree away from north gate; all live
  // relay screens, animations, core and station transforms remain untouched.
- const oldTree=legacy.children.find(o=>Math.abs(o.position.x-.28)<.015&&Math.abs(o.position.z+1.78)<.015);
- if(oldTree&&!oldTree.userData.live&&!oldTree.userData.toy)oldTree.position.set(.86,0,-2.0);
+ const aiScale=legacy.userData.aiScale||1;
+ const legacyTreeA=legacy.children.find(o=>Math.abs(o.position.x-.28*aiScale)<.015&&Math.abs(o.position.z+1.78*aiScale)<.015);
+ const legacyTreeB=legacy.children.find(o=>Math.abs(o.position.x+1.70*aiScale)<.015&&Math.abs(o.position.z-1.25*aiScale)<.015);
+ const oldLamp=legacy.children.find(o=>Math.abs(o.position.x-1.48*aiScale)<.015&&Math.abs(o.position.z-1.18*aiScale)<.015);
+ if(legacyTreeA)legacyTreeA.position.set(-.82,0,-5.74);
+ if(legacyTreeB)legacyTreeB.position.set(-6.28,0,-2.75);
+ if(oldLamp)oldLamp.position.set(2.55,0,5.0);
  const fns=[factory,library,null,light];
- for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);if(s.id==='lighthouse')g.scale.y=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
- legacy.add(observatory(),gardens(),bridgeGate(entranceAngles),pathMesh(entranceAngles),farPath(entranceAngles));signs(legacy);
+ for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ legacy.add(observatory(),gardens(),bridgeGate(entranceAngles));signs(legacy);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.
  const exterior=[],glow=[];
@@ -714,4 +654,4 @@ function build(legacy,entranceAngles,{phone=false}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths,clearings,build,stations,views,terrainMaterial};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths,clearings,build,stations,views,terrainMaterial,docks,scenicDocks,turfSupport:true,arrivalYaw:.15,bakeColliders:()=>AI_V3_SHADOW_PROXIES};

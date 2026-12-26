@@ -368,62 +368,113 @@ function signalGarden(dress){
 // courtyard wedges and both route edges. Texture aggregate provides detail;
 // tessellation itself must not appear as alternating polygon bands.
 function clayTint(x,z){return .965+.018*Math.sin(x*1.65+z*.92)+.012*Math.cos(z*2.0-x*.58);}
-function pathGeometry(line,w,col,y){
- const arr=line.map(p=>new THREE.Vector3(p[0],y,p[1])),curve=new THREE.CatmullRomCurve3(arr,false,'centripetal'),n=Math.max(3,Math.ceil(curve.getLength()/.20));
- const P=[],C=[],UV=[],colr=tint(col),verts=[];
- for(let i=0;i<=n;i++){const p=curve.getPoint(i/n),t=curve.getTangent(i/n);verts.push([[p.x-t.z*w*.5,y,p.z+t.x*w*.5],[p.x+t.z*w*.5,y,p.z-t.x*w*.5]]);}
- function tri(a,b,c){P.push(...a,...b,...c);for(const p of [a,b,c]){const v=colr.clone().multiplyScalar(clayTint(p[0],p[2]));C.push(v.r,v.g,v.b);UV.push(p[0]*.75,p[2]*.75);}}
- for(let j=1;j<verts.length;j++){const[a,b]=verts[j-1],[c,d]=verts[j];tri(a,c,b);tri(b,c,d);}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.computeVertexNormals();return g;
+// Shared-street paving: the Foundry's paths are one planar ownership
+// partition. Junctions no longer paint a rim across the entrance to another
+// path. Identical world UVs and normals join every clipped fragment.
+const PAVE_EPS=1e-8;
+function pathArea(p){let a=0;for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length];a+=u[0]*v[1]-v[0]*u[1];}return a*.5;}
+function pathClean(p){let out=p.filter((v,i)=>!i||Math.hypot(v[0]-p[i-1][0],v[1]-p[i-1][1])>1e-6);if(out.length>2&&Math.hypot(out[0][0]-out.at(-1)[0],out[0][1]-out.at(-1)[1])<1e-6)out.pop();
+ if(out.length<3||Math.abs(pathArea(out))<PAVE_EPS)return [];
+ if(pathArea(out)<0)out.reverse();return out;
 }
-function courtyardGeometry(c,scale,col,y){
- const {p,rx,rz,phase}=c,P=[],C=[],UV=[],color=tint(col),n=12;
- const ring=Array.from({length:n},(_,i)=>{const a=i*6.283/n,k=(1+.12*Math.sin(a*3+phase)+.055*Math.sin(a*5-phase))*scale;return [p[0]+Math.cos(a)*rx*k,y,p[1]+Math.sin(a)*rz*k]});
- for(let i=0;i<n;i++){const k=i+1===n?0:i+1;for(const q of [[p[0],y,p[1]],ring[k],ring[i]]){P.push(...q);const v=color.clone().multiplyScalar(clayTint(q[0],q[2]));C.push(v.r,v.g,v.b);UV.push(q[0]*.75,q[2]*.75);}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.computeVertexNormals();return g;
+const PATH_BOUNDS=new WeakMap();
+function pathBounds(p){let b=PATH_BOUNDS.get(p);if(b)return b;b=[Infinity,-Infinity,Infinity,-Infinity];for(const [x,z] of p){b[0]=Math.min(b[0],x);b[1]=Math.max(b[1],x);b[2]=Math.min(b[2],z);b[3]=Math.max(b[3],z);}PATH_BOUNDS.set(p,b);return b;}
+function pathOverlap(a,b){return a[0]<b[1]+1e-7&&a[1]>b[0]-1e-7&&a[2]<b[3]+1e-7&&a[3]>b[2]-1e-7;}
+function halfPath(poly,a,b,inside=true){
+ if(!poly.length)return [];
+ const dx=b[0]-a[0],dz=b[1]-a[1],sign=inside?1:-1,dist=p=>sign*(dx*(p[1]-a[1])-dz*(p[0]-a[0])),out=[];
+ for(let i=0;i<poly.length;i++){const u=poly[i],v=poly[(i+1)%poly.length],A=dist(u),B=dist(v),aIn=A>=-PAVE_EPS,bIn=B>=-PAVE_EPS;
+  if(aIn)out.push(u);
+  if(aIn!==bIn&&Math.abs(A-B)>PAVE_EPS){const t=Math.max(0,Math.min(1,A/(A-B)));out.push([u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t]);}
+ }
+ return pathClean(out);
+}
+function pathMinus(poly,clip){
+ if(!pathOverlap(pathBounds(poly),pathBounds(clip))||!pathIntersection(poly,clip).length)return [poly];
+ const outside=[];let active=poly;
+ for(let i=0;i<clip.length&&active.length;i++){const a=clip[i],b=clip[(i+1)%clip.length],part=halfPath(active,a,b,false);if(part.length)outside.push(part);active=halfPath(active,a,b,true);}
+ return outside;
+}
+function pathIntersection(p,clip){for(let i=0;i<clip.length&&p.length;i++)p=halfPath(p,clip[i],clip[(i+1)%clip.length],true);return p;}
+function pathUnion(polys){const done=[];for(const poly of polys){let rest=[pathClean(poly)].filter(p=>p.length);for(const owned of done){if(!rest.length)break;rest=rest.flatMap(p=>pathMinus(p,owned));}done.push(...rest);}return done;}
+const LANTERNS=[[-4.70,.80],[-1.88,.82],[-1.8,2.70],[-.28,2.88],[4.16,1.25],[2.1,-.42],[2.2,-3.85],[-2.58,-3.05]];
+const REST_BENCH={x:-3.05,z:5.02,yaw:-.58};
+const WAYPOST=[-3.72,2.77];
+const laneWidth=i=>i===0?1.16:i>=7?1.06:i===5?.80:.90;
+function pathPolys(angles,inset=0){
+ const polys=[],lines=paths(angles);
+ // Courtyards come first and own their junctions. Slightly wider shoulders
+ // stay within the existing landscape clearings; no change to station poses.
+ for(const {p,rx,rz,phase} of courtyards){
+  const scale=(inset===0?1.09:1)-inset*.12;
+  const ring=Array.from({length:14},(_,i)=>{const a=i*2*Math.PI/14,k=(1+.12*Math.sin(a*3+phase)+.055*Math.sin(a*5-phase))*scale;return [p[0]+Math.cos(a)*rx*k,p[1]+Math.sin(a)*rz*k]});
+  for(let i=0;i<ring.length;i++)polys.push([p,ring[i],ring[(i+1)%ring.length]]);
+ }
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],w=laneWidth(i)-inset,curve=new THREE.CatmullRomCurve3(line.map(([x,z])=>new THREE.Vector3(x,0,z)),false,'centripetal'),n=Math.max(3,Math.ceil(curve.getLength()/.20)),edges=[];
+  for(let j=0;j<=n;j++){const p=curve.getPoint(j/n),t=curve.getTangent(j/n),half=(w-(i>=7?.24*Math.max(0,1-j/4):0))*.5;edges.push([[p.x-t.z*half,p.z+t.x*half],[p.x+t.z*half,p.z-t.x*half]]);}
+  for(let j=1;j<edges.length;j++){const[a,b]=edges[j-1],[c,d]=edges[j];const q=pathClean([a,b,d,c]);let convex=q.length===4;
+   for(let k=0;k<4&&convex;k++){const u=q[k],v=q[(k+1)%4],w=q[(k+2)%4];if((v[0]-u[0])*(w[1]-v[1])-(v[1]-u[1])*(w[0]-v[0])<-1e-7)convex=false;}
+   if(convex)polys.push(q);else polys.push([a,b,c],[b,d,c]);}
+ }
+ return pathUnion(polys);
+}
+function pathArtGeo(polys,edge=false){
+ const pos=[],colors=[],uv=[],pale=tint(edge?'#c6b391':'#f0ddba'),court=tint('#f0e5cb'),y=.027;
+ for(const poly of polys)for(let i=1;i<poly.length-1;i++){
+  const a=poly[0],b=poly[i+1],c=poly[i];
+  if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<PAVE_EPS)continue;
+  for(const [x,z] of [a,b,c]){
+   const cf=edge?0:Math.max(0,...courtyards.map(q=>Math.max(0,1-Math.hypot((x-q.p[0])/q.rx,(z-q.p[1])/q.rz))));
+   const col=pale.clone().lerp(court,cf*.72).multiplyScalar(clayTint(x,z));
+   pos.push(x,y,z);colors.push(col.r,col.g,col.b);uv.push(x*.75,z*.75);
+  }
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;
+}
+export function workshopPlacement(angles){
+ const inner=pathPolys(angles,.19),outer=pathPolys(angles),edge=outer.flatMap(p=>[p]);
+ let rim=edge;for(const p of inner)rim=rim.flatMap(q=>pathMinus(q,p));
+ const x=REST_BENCH.x,z=REST_BENCH.z,yaw=REST_BENCH.yaw;
+ const colliders=[...LANTERNS.map(([x,z])=>[x,z,.13]),[...WAYPOST,.11]];
+ for(const u of [-.28,0,.28])colliders.push([x+Math.cos(yaw)*u,z-Math.sin(yaw)*u,.15]);
+ return {outer,inner,rim,colliders,lanterns:LANTERNS,bench:REST_BENCH,post:WAYPOST};
 }
 function pathsArt(dress,angles){
  const pth=new THREE.Group();pth.name='WorkshopTrail';pth.userData.noCollide=true;dress.add(pth);
- const lines=paths(angles),pieces=[];
- for(let i=0;i<lines.length;i++){
-  const line=lines[i],w=i===0?1.16:i>=7?1.06:i===5?.80:.90,y=.024+i*.00017;
-  pieces.push(pathGeometry(line,w,'#c6b391',y));pieces.push(pathGeometry(line,w-.19,'#f0ddba',y+.006));
- }
- // Hand-shaped open pockets define the street's decision points. Lighter
- // compacted sandstone courts are distinguishable from the clay lanes.
- for(const c of courtyards){pieces.push(courtyardGeometry(c,1.06,'#c9b48e',.037));pieces.push(courtyardGeometry(c,1.0,'#f0e5cb',.043));}
+ const lines=paths(angles),placement=workshopPlacement(angles),pieces=[pathArtGeo(placement.rim,true),pathArtGeo(placement.inner)];
  const geo=mergeGeometries(pieces);pieces.forEach(g=>g.dispose());const mesh=new THREE.Mesh(geo,pathMaterial());mesh.name='WorkshopPathWalk';mesh.userData.noCollide=true;mesh.userData.ground=true;pth.add(mesh);
+ // Collision-only sibling, so the decorative merged paving and lights remain
+ // noncolliding. Tight footprints protect the real furniture, not whole batches.
+ const solid=new THREE.Group();solid.name='WorkshopTrailFurnitureColliders';solid.userData.colliders=placement.colliders;dress.add(solid);
  const furniture=new Batch('WorkshopSliceDetailTrailFurniture'),lights=new Batch('WorkshopSliceDetailTrailGlow'),stones=new Batch('WorkshopSliceDetailTrailCobbles'),rnd=seeded(3962);
- // Lanterns shepherd the route through the villages and the fork, not a full
- // equidistant loop. Place them off the main lane, at its memorable turning points.
- for(const [x,z] of [[-4.75,2.18],[-3.18,1.12],[-1.76,2.57],[-.28,2.74],[2.01,3.38],[4.02,1.38],[2.10,-1.02],[2.36,-3.80],[-3.02,-1.38],[-2.58,-3.05]]){
+ // Eight wayfinding lights, never on the walkable ribbon. Leave Atlas' ground
+ // resident and camera meadow untouched; no extra lamp in that reserved area.
+ for(const [x,z] of LANTERNS){
   lantern(furniture,lights,x,.51,z,.82);furniture.box(.09,.38,.09,'dark',x,.21,z).box(.18,.085,.18,'stone',x,.05,z);
  }
- // Old fitted paving is used deliberately only at thresholds, not
- // strewn down every path. The lane reads as continuous worn gravel.
- for(let j=1;j<lines.length;j++){
- const line=lines[j],c=new THREE.CatmullRomCurve3(line.map(p=>new THREE.Vector3(p[0],.048,p[1])),false,'centripetal'),end=j>=7?0:1;
+ // Only arrival thresholds carry fitted cobbles. No loose strips at project
+ // rings or stacked Maker Yard junction courses.
+ for(let j=7;j<lines.length;j++){
+ const line=lines[j],c=new THREE.CatmullRomCurve3(line.map(p=>new THREE.Vector3(p[0],.034,p[1])),false,'centripetal');
  for(let row=0;row<2;row++){
-  const t=Math.max(.05,Math.min(.95,end+(end?-1:1)*(.045+row*.05))),p=c.getPoint(t),dir=c.getTangent(t),yaw=Math.atan2(dir.x,dir.z);
+  const t=.12+row*.05,p=c.getPoint(t),dir=c.getTangent(t),yaw=Math.atan2(dir.x,dir.z);
   for(let k=-1;k<=1;k++){
    const a=k*.22,xx=p.x-dir.z*a,zz=p.z+dir.x*a;
-   stones.box(.20+rnd()*.025,.015,.17,['#857d6b','#9b907a','#918876'][(k+row+4)%3],xx,.049,zz,0,yaw,0);
+   stones.box(.20+rnd()*.025,.009,.17,['#857d6b','#9b907a','#918876'][(k+row+4)%3],xx,.0345,zz,0,yaw,0);
   }
  }
  }
- // Three intentionally fitted rows at the central Maker Yard. The stones
- // occupy a compact, rectilinear work pad, with subtle patinated metal joints.
- for(let i=0;i<3;i++)for(let j=0;j<3;j++)stones.box(.24,.016,.185,['#a59b84','#8c8476','#9b917d'][(i+j)%3],YARD[0]+(i-1)*.27,.055,YARD[1]+(j-1)*.215,0,.08,0);
  // A landing rest bench faces the arrival spur and village court. Its
  // timber back is on the landscape side, not between guest and seat.
- const X=-3.05,Z=5.02;
- const yaw=-.58,at=(u,v)=>[X+Math.cos(yaw)*u+Math.sin(yaw)*v,Z-Math.sin(yaw)*u+Math.cos(yaw)*v];
+ const {x:X,z:Z,yaw}=REST_BENCH;
+ const at=(u,v)=>[X+Math.cos(yaw)*u+Math.sin(yaw)*v,Z-Math.sin(yaw)*u+Math.cos(yaw)*v];
  furniture.box(.85,.09,.23,'wood',X,.25,Z,0,yaw);
  for(const h of [.38,.47]){const [x,z]=at(0,.10);furniture.box(.84,.063,.048,'wood',x,h,z,0,yaw);furniture.box(.85,.012,.052,'gold',x,h+.029,z,0,yaw);}
  for(const off of [-.32,.32]){let [x,z]=at(off,0);furniture.box(.09,.22,.20,'stone',x,.13,z,0,yaw);[x,z]=at(off,.105);furniture.box(.052,.25,.065,'dark',x,.36,z,0,yaw);}
 
  // Tiny hand-built direction marker at the Maker Yard's western split.
- const postX=-3.76,postZ=2.43;furniture.box(.10,.93,.10,'dark',postX,.475,postZ).box(.15,.12,.15,'stone',postX,.075,postZ);
+ const [postX,postZ]=WAYPOST;furniture.box(.10,.93,.10,'dark',postX,.475,postZ).box(.15,.12,.15,'stone',postX,.075,postZ);
  for(let j=0;j<2;j++){
  const yaw=j*.4,Y=.73+j*.17,X=postX+.13;
  furniture.box(.62,.14,.045,j?'patina':'wood',X,Y,postZ,0,yaw,0).box(.055,.14,.05,'gold',postX+.44,Y,postZ);
@@ -486,7 +537,7 @@ function bloom(B,x,y,z,r,col){
  const core=new THREE.BufferGeometry();core.setAttribute('position',new THREE.Float32BufferAttribute(A,3));core.computeVertexNormals();B.add(core,'cream');
 }
 function gardenBeds(dress,angles,phone=false){
- const clear=clearings(angles),rng=seeded(11821),west=new Batch('WorkshopSliceDetailWestBeds'),east=new Batch('WorkshopSliceDetailEastBeds');
+ const clear=[...clearings(angles),...LANTERNS.map(([x,z])=>[x,z,.28]),[...WAYPOST,.30],[REST_BENCH.x,REST_BENCH.z,.55]],rng=seeded(11821),west=new Batch('WorkshopSliceDetailWestBeds'),east=new Batch('WorkshopSliceDetailEastBeds');
  const points=[[-4.6,2.3],[-3.65,1.25],[-2.9,2.0],[-2.1,.3],[-3.5,-.4],[-2.7,-1.65],[-1.2,-2.2],[.15,-2.0],[1.85,-1.95],[2.92,-.9],[3.2,.25],[1.78,.82],[.22,3.06],[2.95,3.82],[-1.25,5.0],[1.2,5.12],[-4.4,-3.57],[-5.65,-1.33],[5.15,1.58]];
  for(const [X,Z] of points){const B=X<0?west:east;if(Math.hypot(X,Z)>R*shape(Math.atan2(Z,X))*.88)continue;
   for(let i=0;i<19;i++){const a=rng()*Math.PI*2,r=.28+rng()*.38,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r;if(clear.some(([x0,z0,r0])=>Math.hypot(x-x0,z-z0)<r0+.06))continue;

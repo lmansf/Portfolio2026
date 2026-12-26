@@ -5,7 +5,9 @@ import { THREE } from './kit.js';
 import { paintLit } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
-export const YARD_CENTER = [-4.48, -1.10];
+import { YARD_CENTER } from './ai-terrace-layout.js';
+import { AI_SOLID_COLS } from './ai-solid-footprints.js';
+export { YARD_CENTER };
 const T = THREE, V = T.Vector3, C = T.Color;
 const palette={dark:'#24333e',slate:'#526673',stone:'#97a9a4',cream:'#e8dfc8',ivory:'#d6d3bc',brass:'#bd985c',gold:'#e7c07c',teal:'#497e7c',glass:'#87cfd2',wood:'#b78b58',darkwood:'#78523d',leaf:'#7caa77',fern:'#477e69',rose:'#d6a27f',ink:'#151d2b',wren:'#a8e4d5',claude:'#f7b967',google:'#bfa8f4',water:'#71b8c1'};
 const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.08,roughness:.74,emissive:'#314451',emissiveIntensity:.13});
@@ -116,7 +118,7 @@ export function createRobotYard(parent,wrap,{onEvent=()=>{},isReduced=()=>false,
  const group=new T.Group();group.name='RobotYard';group.position.set(YARD_CENTER[0],.012,YARD_CENTER[1]);group.rotation.y=Math.PI/2;
  // Only the miniature stage has a collision footprint; the adjacent walking
  // approach and old paths remain open. Robots are noncolliding and hover.
- group.userData.colliders=[[0,-.07,.51]];
+ group.userData.colliders=AI_SOLID_COLS.robot;
  parent.add(group);
  const staticG=geos(),deckZ=-.065;
  chamfer(staticG,1.48,1.21,.064,'dark',0,.028,deckZ);

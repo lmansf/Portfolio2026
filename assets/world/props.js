@@ -8,7 +8,10 @@
 // builder returns a fresh Group, or null when its file couldn't load, so the
 // caller can keep its code-built fallback. Node names lose their dots in
 // three.js ("TinkerDesk.Screen" -> "TinkerDeskScreen").
+import { RELAY_MINIS, relayStops } from './ai-terrace-layout.js';
+import { AI_SOLID_COLS } from './ai-solid-footprints.js';
 import * as THREE from './vendor/three.module.min.js';
+import { buildCrow } from './crow-character.js';
 import { gltfLoader } from './gltf.js'; // meshopt-aware loader (Tech Art & QA)
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { PM, screen as twScreen } from './twilight.js';
@@ -21,6 +24,8 @@ import { reinforceBillboard } from './city-billboard-detail.js';
 import { addSoftwareFactoryGantry } from './model-detail-ai-factory.js';
 import { addOakBark } from './oak-bark.js';
 import { decorateCityHQ } from './city-hq-detail.js';
+import { DATA_CITY_ROOTS, DATA_CITY_COLLIDERS } from './data-layout.js';
+const DATA_HARBOUR=!/[?&]archipelago=classic\b/.test(location.search);
 
 const ROOTS = {};
 // Painted colour keeps reading on faces the dusk lights barely reach (the same
@@ -200,7 +205,33 @@ reinforceBillboard(ROOTS.CityBillboard, paintLit);
 // them, QA-24); the round 2 skyline is laid out so every ring clears its
 // building by .5 or more.
 if (ROOTS.CityHQ) decorateCityHQ(ROOTS.CityHQ);
-if (ROOTS.CityHQ) { const city = new THREE.Group(); city.name = 'City'; for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD' && !/Lod$/.test(n))) city.add(ROOTS[n]); mergeStatic(city, KEEP.City); ROOTS.City = city; }
+if (ROOTS.CityHQ) {
+  const city = new THREE.Group(); city.name = 'City';
+  for (const n of Object.keys(ROOTS).filter(n => /^City/.test(n) && n !== 'CityDrone' && n !== 'CityLOD' && !/Lod$/.test(n))) {
+    const root=ROOTS[n],p=DATA_CITY_ROOTS[n];
+    // Real root transforms BEFORE batching: doors/screens/materials remain
+    // attached, and original HQ, skybridge and resident perch are exact.
+    if(DATA_HARBOUR&&n==='CityStreets')continue;
+    if(DATA_HARBOUR&&p){root.position.x=p.to[0];root.position.z=p.to[1];root.scale.y*=p.sy;}
+    city.add(root);
+  }
+  mergeStatic(city, KEEP.City); ROOTS.City = city;
+  if(DATA_HARBOUR&&ROOTS.CityLOD){
+    // The original far geometry is already low-poly and painted. Move each
+    // physically attributed triangle as a rigid building part, retaining
+    // its actual silhouette/UV/colour, omitting obsolete street clutter.
+    ROOTS.CityLOD.traverse(o=>{if(!o.isMesh)return;const src=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone(),pos=src.attributes.position,attrs=Object.keys(src.attributes),arr=Object.fromEntries(attrs.map(k=>[k,[]]));
+      const buildings=Object.values(DATA_CITY_ROOTS);
+      for(let i=0;i<pos.count;i+=3){const x=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,y=(pos.getY(i)+pos.getY(i+1)+pos.getY(i+2))/3,z=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3;
+        let pick=null,dist=Infinity;for(const p of buildings){const dx=Math.abs(x-p.from[0]),dz=Math.abs(z-p.from[1]);if(dx>p.half[0]+.12||dz>p.half[1]+.12)continue;const D=dx*dx+dz*dz;if(D<dist){dist=D;pick=p;}}
+        const bridge=x> -1.35&&x<.27&&z>-1.55&&z< -1.05&&y>1.05&&y<1.55;if(bridge)pick={from:[0,0],to:[0,0],sy:1};
+        if(!pick)continue;
+        for(let j=i;j<i+3;j++)for(const k of attrs){const a=src.attributes[k],v=a.array.subarray(j*a.itemSize,(j+1)*a.itemSize);for(let l=0;l<v.length;l++){let value=v[l];if(k==='position'){if(l===0)value+=pick.to[0]-pick.from[0];if(l===1)value*=pick.sy;if(l===2)value+=pick.to[1]-pick.from[1];}arr[k].push(value);}}
+      }
+      const g=new THREE.BufferGeometry();for(const k of attrs){const a=src.attributes[k];g.setAttribute(k,new THREE.BufferAttribute(new a.array.constructor(arr[k]),a.itemSize,a.normalized));}g.computeVertexNormals();g.computeBoundingSphere();src.dispose();o.geometry=g;
+    });
+  }
+}
 
 // Wrap a prop group's children in a real THREE.LOD if a companion *Lod/*LOD root exists in the GLB.
 // Preserves all userData handles (cutaway, colliders, screens, spinners) on the outer group.
@@ -251,7 +282,7 @@ export function cyberCity() {
   if (!ROOTS.City) return null;
   const g = ROOTS.City.clone(true);
   const m = CITY_META;
-  g.userData = { colliders: m.colliders,
+  g.userData = { colliders: DATA_HARBOUR?DATA_CITY_COLLIDERS:m.colliders,
     screens: m.screens.map(s => ({ mesh: find(g, s.mesh), kind: s.kind })).filter(s => s.mesh),
     streams: m.streams.map(n => find(g, n)).filter(Boolean) };
   // Far city (round 5, Performance): real THREE.LOD switching between full city (level 0) and
@@ -707,11 +738,11 @@ function aiResearchHub() {
 const crowMats = new Map();
 function crowSheen(m) {
   let c = crowMats.get(m); if (c) return c;
-  c = m.clone(); c.roughness = Math.min(c.roughness ?? .7, .42);
-  c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * 0.28;\n#endif\nfloat crowFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.30, 0.28, 0.66) * crowFr * 0.5;'); };
+  c = m.clone(); c.roughness = Math.min(c.roughness ?? .7, .48);
+  c.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * 0.28;\n#endif\nfloat crowFr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.6);\ntotalEmissiveRadiance += vec3(0.28, 0.32, 0.48) * crowFr * 0.32;'); };
   c.customProgramCacheKey = () => 'cpCrow'; crowMats.set(m, c); return c;
 }
-export const crow = () => { const g = winged('Crow', 'CrowWingL', 'CrowWingR'); if (g) g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) o.material = crowSheen(o.material); }); return g; };
+export const crow = () => { const g = ROOTS.Crow ? buildCrow() : null; if (g) g.traverse(o => { if (o.isMesh && o.material && !o.material.isMeshBasicMaterial) o.material = crowSheen(o.material); }); return g; };
 export const goose = () => { const g = winged('Goose', 'GooseWingL', 'GooseWingR'); if (g) g.traverse(o => { if (o.isMesh) o.castShadow = false; }); return g; };
 // The cat walks, so the static collider scan skips it (userData.live). It ships its own collision proxy instead:
 // a capsule (two circles, cat-local x/z/r) separate from the render mesh, sized to the body's footprint
@@ -975,10 +1006,10 @@ export function dressProps(id, g) {
     // 1. Software Factory (bespoke triple-monitor command desk + glowing orchestrator server spire behind [-.85, -.62])
     const fac = prop('AiFactoryStation') || posCorner();
     if (fac) {
-      const fx = -1.05 * S, fz = -1.42 * S;
-      fac.position.set(fx, 0, fz); fac.rotation.y = -.56; fac.scale.setScalar(.78);
+      const {at:[fx,fz],yaw,scale}=RELAY_MINIS.factory;
+      fac.position.set(fx, 0, fz); fac.rotation.y = yaw; fac.scale.setScalar(scale);
       fac.name = 'AiFactoryStation';
-      fac.userData.colliders = [[-.28, 0, .18], [.16, 0, .18], [.44, -.06, .16]];
+      fac.userData.colliders = AI_SOLID_COLS.factoryRelay;
       fac.userData.toy = 'swarm';
       const fScr = find(fac, 'AiFactoryScreen') || fac.userData.screen;
       if (fScr) {
@@ -1004,10 +1035,10 @@ export function dressProps(id, g) {
     // 2. Educational Material (bespoke pitched-roof timber library kiosk + colorful notebooks + lab tablet behind [.85, -.62])
     const edu = prop('AiLearningStation') || credBoard();
     if (edu) {
-      const ex = 1.36 * S, ez = -1.04 * S;
-      edu.position.set(ex, 0, ez); edu.rotation.y = face(ex, ez, .85 * S, -.62 * S); edu.scale.setScalar(.84);
+      const {at:[ex,ez],yaw,scale}=RELAY_MINIS.learning;
+      edu.position.set(ex, 0, ez); edu.rotation.y = yaw; edu.scale.setScalar(scale);
       edu.name = 'AiLearningStation';
-      edu.userData.colliders = [[-.28, 0, .18], [.28, 0, .18]];
+      edu.userData.colliders = AI_SOLID_COLS.learningRelay;
       const eScr = find(edu, 'AiLearningScreen');
       if (eScr) {
         const tex = careerCanvas('aiLearnTab', 224, 132, (x, w2, h2) => {
@@ -1029,10 +1060,10 @@ export function dressProps(id, g) {
     // 3. Quack Query (bespoke DuckDB SQL analytics console + golden duck figurine behind [-.92, .62])
     const quack = prop('AiQuackStation') || esportsCorner();
     if (quack) {
-      const qx = -1.01 * S, qz = 1.43 * S;
-      quack.position.set(qx, 0, qz); quack.rotation.y = -2.53; quack.scale.setScalar(.84);
+      const {at:[qx,qz],yaw,scale}=RELAY_MINIS.quack;
+      quack.position.set(qx, 0, qz); quack.rotation.y = yaw; quack.scale.setScalar(scale);
       quack.name = 'AiQuackStation';
-      quack.userData.colliders = [[-.28, 0, .18], [.24, 0, .18]];
+      quack.userData.colliders = AI_SOLID_COLS.quackRelay;
       const sqlTex = twScreen('sql', 256, 160);
       screens.push(sqlTex);
       const qScr = find(quack, 'AiQuackScreen') || (quack.userData.screens && quack.userData.screens.find(m => /EsportsCornerScreen$/.test(m.name)));
@@ -1043,10 +1074,10 @@ export function dressProps(id, g) {
     // 4. Lighthouse (bespoke tall stylized twilight lighthouse tower + local-search lectern behind [.92, .62])
     const lh = prop('AiLighthouseStation') || posCorner();
     if (lh) {
-      const lx = 1.48 * S, lz = .42 * S;
-      lh.position.set(lx, 0, lz); lh.rotation.y = face(lx, lz, .92 * S, .62 * S); lh.scale.setScalar(.88);
+      const {at:[lx,lz],yaw,scale}=RELAY_MINIS.lighthouse;
+      lh.position.set(lx, 0, lz); lh.rotation.y = yaw; lh.scale.setScalar(scale);
       lh.name = 'AiLighthouseStation';
-      lh.userData.colliders = [[0, -.06, .28], [0, .30, .18]];
+      lh.userData.colliders = AI_SOLID_COLS.lighthouseRelay;
       AI_ANIM.beacon = find(lh, 'AiLighthouseBeacon');
       if (AI_ANIM.beacon) {
         const bh = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: '#ffe2a3', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: .75 }));

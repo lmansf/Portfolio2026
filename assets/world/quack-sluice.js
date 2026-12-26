@@ -19,8 +19,11 @@ export function resultFor(key){
  if(key==='large')rows.sort((a,b)=>b.size-a.size||a.id-b.id);
  return {sql:p.sql,rows};
 }
-export const QUACK_CENTER=[-4.80,1.12], QUACK_FACING=Math.PI/2, QUACK_APPROACH=[-3.12,1.12], QUACK_INFO=[-3.10,1.77];
-export const QUACK_COLLIDERS=[[-.66,0,.45],[0,0,.50],[.66,0,.45]];
+import { QUACK_CENTER, QUACK_APPROACH, QUACK_INFO } from './ai-terrace-layout.js';
+import { AI_SOLID_COLS } from './ai-solid-footprints.js';
+export { QUACK_CENTER, QUACK_APPROACH, QUACK_INFO };
+export const QUACK_FACING=Math.PI/2;
+export const QUACK_COLLIDERS=AI_SOLID_COLS.quack;
 const q=new T.Quaternion(),m=new T.Matrix4(),p=new T.Vector3(),s=new T.Vector3(),yaw=new T.Vector3(0,1,0);
 function batch(parts){
  let geos=[];for(const [g,col,x,y,z,sx,sy,sz] of parts){

@@ -6,50 +6,64 @@ import { THREE } from './kit.js';
 import { gltfLoader } from './gltf.js';
 import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
+import { DATA_RADIUS, DATA_PARK, DATA_PARK_RADIUS, DATA_CITY_KEEP, DATA_CITY_ROOTS } from './data-layout.js';
 
-const R=8.6, TAU=Math.PI*2;
+const R=DATA_RADIUS, BAKE=12.2, TAU=Math.PI*2;
 const shape=a=>1+.075*Math.cos(2*(a+.31))+.04*Math.cos(3*(a-.65))+.028*Math.sin(5*a-.3)-.10*Math.exp(-((Math.atan2(Math.sin(a+1.62),Math.cos(a+1.62))/.24)**2));
-const perch=[.20,5.78];
+const perch=[.20,7.25];
 const spots={
-  fraud:[.35,-.25], attendance:[4.72,1.42], rfm:[-3.88,3.55],
-  usl:[3.52,3.88], nowcast:[-4.72,-.35], 'roll-call':[3.72,-3.90],
-  'owl-park-pipeline':[-3.38,-4.05]
+  fraud:[.35,-.25], attendance:[6.05,1.80], rfm:[-5.0,4.54],
+  usl:[3.68,5.03], nowcast:[-6.45,-.65], 'roll-call':[4.40,-5.00],
+  'owl-park-pipeline':[-5.20,-4.35]
 };
 // A crescent of legible districts, no two stations share a silhouette. Local
 // +Z of every precinct looks down its short approach toward the visitor.
 const precincts=[
- {id:'attendance',c:[6.13,1.65],radius:1.05,title:'FORECAST',subtitle:'ATTENDANCE',kind:'observatory'},
- {id:'rfm',c:[-5.20,4.55],radius:1.03,title:'MEMBER MOSAIC',subtitle:'SEGMENTATION',kind:'mosaic'},
- {id:'usl',c:[4.56,5.12],radius:.96,title:'MATCH DAY',subtitle:'USL · DEMAND',kind:'arena'},
- {id:'nowcast',c:[-6.28,-.60],radius:1.00,title:'NOWCAST',subtitle:'SIGNAL OBSERVATORY',kind:'gauge'},
- {id:'roll-call',c:[4.67,-5.38],radius:1.00,title:'BLUE SPRING',subtitle:'ROLL CALL',kind:'spring'},
- {id:'owl-park-pipeline',c:[-3.97,-5.27],radius:.97,title:'DATA ARCHITECTURE',subtitle:'OWL PARK · MEDALLION',kind:'medallion'}
+ {id:'attendance',c:[7.62,2.02],radius:1.05,title:'FORECAST',subtitle:'ATTENDANCE',kind:'observatory'},
+ {id:'rfm',c:[-6.52,5.63],radius:1.03,title:'MEMBER MOSAIC',subtitle:'SEGMENTATION',kind:'mosaic'},
+ {id:'usl',c:[4.73,6.45],radius:.96,title:'MATCH DAY',subtitle:'USL · DEMAND',kind:'arena'},
+ {id:'nowcast',c:[-7.96,-.93],radius:1.00,title:'NOWCAST',subtitle:'SIGNAL OBSERVATORY',kind:'gauge'},
+ {id:'roll-call',c:[5.60,-6.43],radius:1.00,title:'BLUE SPRING',subtitle:'ROLL CALL',kind:'spring'},
+ {id:'owl-park-pipeline',c:[-6.72,-5.45],radius:.97,title:'DATA ARCHITECTURE',subtitle:'OWL PARK · MEDALLION',kind:'medallion'}
 ];
 // A civic network rather than a perimeter promenade: the principal north
 // boulevard terminates at HQ. A generous cross-court branches west through
 // the market and east toward the arena; service alleys lead to the two rear
 // precincts and the HQ signal cut joins the forecast district. No closed
 // circumferential street, and the bypass is a short intentional city block.
-const court=[.18,2.76],westJ=[-2.85,3.10],westFork=[-3.80,.75],
-      eastJ=[2.95,2.85],signalJ=[3.65,.62];
+const docks={oak:[-4.679562862474429,-6.88398503735908],about:[8.419572218464577,4.148179483243524]};
+const scenicDocks={oak:[-8.077299870210588,5.490748788176859],about:[-4.954526971452658,6.9727262164057455]};
+const dockSites=[...Object.values(docks),...Object.values(scenicDocks)];
+const court=[.20,3.66],westJ=[-3.56,3.66],westFork=[-5.74,1.22],
+      eastJ=[3.15,3.66],signalJ=[4.40,.35],parkApproach=[5.97,-.53];
 const streets=[
- {kind:'boulevard',line:[perch,[.20,4.94],[.14,3.82],court,[.35,1.52],spots.fraud]},
- {kind:'court',line:[court,[-1.20,2.92],westJ,spots.rfm]},
- {kind:'court',line:[court,[1.48,2.76],eastJ,spots.usl]},
- {kind:'promenade',line:[eastJ,[3.95,2.15],spots.attendance]},
- {kind:'market',line:[westJ,[-3.70,2.10],westFork,spots.nowcast]},
- {kind:'alley',line:[westFork,[-3.90,-1.50],[-3.90,-2.60],spots['owl-park-pipeline']]},
- {kind:'signal',line:[spots.fraud,[1.25,.38],[2.35,.48],signalJ,spots.attendance]},
- {kind:'garden',line:[signalJ,[4.25,-.65],[4.10,-2.05],spots['roll-call']]}
+ {kind:'boulevard',line:[perch,[.20,6.16],[.20,5.18],court,[.35,1.58],spots.fraud]},
+ {kind:'court',line:[court,[-1.53,3.66],westJ,spots.rfm]},
+ {kind:'court',line:[court,[1.63,3.66],eastJ,spots.usl]},
+ {kind:'promenade',line:[eastJ,[4.65,3.40],spots.attendance]},
+ {kind:'market',line:[westJ,[-4.93,2.55],westFork,spots.nowcast]},
+ {kind:'alley',line:[westFork,[-6.12,-1.90],[-6.00,-3.86],spots['owl-park-pipeline']]},
+ {kind:'signal',line:[spots.fraud,[1.58,.30],[2.86,.46],signalJ,spots.attendance]},
+ {kind:'promenade',line:[signalJ,[5.08,-.15],parkApproach]},
+ {kind:'garden',line:[signalJ,[4.25,-1.56],[4.16,-3.20],spots['roll-call']]},
+ {kind:'alley',line:[spots.rfm,[-5.82,3.83],[-7.65,3.82],[-8.28,4.45],scenicDocks.oak]},
+ {kind:'alley',line:[spots.rfm,[-4.62,5.70],scenicDocks.about]}
 ];
 const civicNodes=streets.flatMap(s=>s.line).filter((p,i,all)=>all.findIndex(q=>q[0]===p[0]&&q[1]===p[1])===i);
 const stationCircles=precincts.map(p=>[...p.c,p.radius]);
+// Three deliberately placed low water gardens, visible in the ordinary arrival
+// and Forecast camera foregrounds. The east court stays open above .20u.
+const civicGardens=[
+ {c:[3.30,1.98],w:1.65,d:.60,yaw:.04,basin:true},
+ {c:[-2.13,5.83],w:.94,d:.38,yaw:Math.PI*.48,basin:false},
+ {c:[2.44,5.75],w:.83,d:.34,yaw:Math.PI*.52,basin:false}
+];
+const gardenKeep=civicGardens.map(p=>[...p.c,Math.hypot(p.w/2,p.d/2)]);
+const solidSites=[...stationCircles,...DATA_CITY_KEEP,...gardenKeep,[...DATA_PARK,DATA_PARK_RADIUS],[-1.17,5.18,.25],[1.53,5.18,.25]];
 const norm=(x,z)=>Math.hypot(x,z);
 const distanceSeg=(p,a,b)=>{const x=b[0]-a[0],z=b[1]-a[1],k=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/Math.max(1e-8,x*x+z*z)));return norm(p[0]-a[0]-x*k,p[1]-a[1]-z*k)};
 const safe=(a,b)=>{
-  for(const c of stationCircles)if(distanceSeg(c,a,b)<c[2]+.46)return false;
-  // The outer connection never traverses the crowded legacy city centre.
-  if(distanceSeg([0,-.55],a,b)<3.58)return false;
+  for(const c of solidSites)if(distanceSeg(c,a,b)<c[2]+.61)return false;
   for(let k=0;k<=20;k++){const t=k/20,x=a[0]*(1-t)+b[0]*t,z=a[1]*(1-t)+b[1]*t;if(norm(x,z)>R*shape(Math.atan2(z,x))*.956)return false}
   return true;
 };
@@ -72,7 +86,7 @@ function linkEntrance(a){
 function streetSpecs(angles=[]){return [...streets,...angles.map(a=>({kind:'bridge',line:linkEntrance(a)}))]}
 function paths(angles=[]){return streetSpecs(angles).map(s=>s.line)}
 function clearings(angles=[]){
- const out=[[0,-.38,3.7],[...perch,.68],...stationCircles.map(c=>[c[0],c[1],c[2]+.28])];
+ const out=[[...perch,1.35],...solidSites.map(c=>[c[0],c[1],c[2]+.28]),...dockSites.map(p=>[...p,1.05])];
  for(const line of paths(angles))for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(norm(b[0]-a[0],b[1]-a[1])/.28);for(let k=0;k<=n;k++){const t=k/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.72])}}
  return out;
 }
@@ -153,21 +167,22 @@ function beveledBox(w,h,d,ch){
 let meadowMap=null;
 function terrainMaterial(base){
  if(!meadowMap){
-   const c=document.createElement('canvas');c.width=c.height=768;const q=c.getContext('2d'),r=rng(72293),W=c.width,K=10.1,U=W/(K*2),X=x=>(x+K)*U,Y=z=>(K-z)*U;
+   const c=document.createElement('canvas');c.width=c.height=768;const q=c.getContext('2d'),r=rng(72293),W=c.width,K=BAKE,U=W/(K*2),X=x=>(x+K)*U,Y=z=>(K-z)*U;
    q.fillStyle='#939c7d';q.fillRect(0,0,W,W);
    // A planted civic green, quiet ochre along high banks with deep shady
    // greens near the urban core, brushed at a much broader scale than grass.
    function wash(x,z,rx,rz,a,col){q.save();q.translate(X(x),Y(z));q.rotate(a);q.scale(rx*U,rz*U);const g=q.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore()}
-   for(let i=0;i<65;i++)wash((r()-.5)*19,(r()-.5)*19,.65+r()*2.15,.18+r()*1.0,r()*TAU,['#b6b57fbb','#658065a8','#a8926bad','#5c796797','#c6b47aaa'][i%5]);
+   for(let i=0;i<65;i++)wash((r()-.5)*23,(r()-.5)*23,.65+r()*2.15,.18+r()*1.0,r()*TAU,['#b6b57fbb','#658065a8','#a8926bad','#5c796797','#c6b47aaa'][i%5]);
    for(const p of precincts)wash(p.c[0],p.c[1],p.radius*1.45,p.radius*1.26,0,'#40595bc7');
-   wash(.2,5.68,1.55,1.55,0,'#5a696fa8');wash(-1.17,4.05,.44,.59,.4,'#405453ac');wash(1.53,4.05,.44,.59,.4,'#405453ac');
+   wash(.2,7.25,1.55,1.55,0,'#5a696fa8');wash(-1.17,5.18,.44,.59,.4,'#405453ac');wash(1.53,5.18,.44,.59,.4,'#405453ac');
+   wash(DATA_PARK[0],DATA_PARK[1],1.6,1.4,0,'#81967aa8');for(const [x,z,r] of DATA_CITY_KEEP)wash(x,z,r*1.8,r*1.8,0,'#40595ba0');
    for(const {kind,line} of streets){const width=STREET_STYLE[kind].w||.9;q.strokeStyle='#596b5898';q.lineWidth=(width+.15)*U;q.lineCap='round';q.lineJoin='round';q.beginPath();for(const [i,p] of line.entries())i?q.lineTo(X(p[0]),Y(p[1])):q.moveTo(X(p[0]),Y(p[1]));q.stroke();}
    for(let k=0;k<6500;k++){const x=r()*W,y=r()*W;q.strokeStyle=k%4?'#4f63575c':'#d5cda67b';q.lineWidth=.45+r()*.55;q.beginPath();q.moveTo(x,y);q.lineTo(x+1+r()*2.5,y-1-r()*2);q.stroke();}
    for(let k=0;k<800;k++){q.fillStyle=k%3?'#4f594c2e':'#d4bf9469';q.fillRect(r()*W,r()*W,.7+r()*1.5,.6+r()*1.3)}
    meadowMap=new THREE.CanvasTexture(c);meadowMap.colorSpace=THREE.SRGBColorSpace;meadowMap.anisotropy=2;
  }
  base.traverse(o=>{if(o.isInstancedMesh&&o.name==='OuterGrass'){o.count=0;return;}if(!o.isMesh||!o.userData.ground)return;const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);
-  for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)+10.1)/20.2;uv[i*2+1]=(p.getZ(i)+10.1)/20.2;}
+  for(let i=0;i<p.count;i++){uv[i*2]=(p.getX(i)+BAKE)/(BAKE*2);uv[i*2+1]=(p.getZ(i)+BAKE)/(BAKE*2);}
   o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map:meadowMap,vertexColors:!!o.geometry.attributes.color,roughness:.93});
  });
 }
@@ -249,13 +264,13 @@ const STREET_STYLE={
  // Outer margin, deck, shoulders. Only the principal axis and signal cut
  // have brass/cyan inlay; courtyards and side alleys are quieter stone.
  boulevard:{w:1.48,edge:'#aaa899',deck:'#7b8387',rail:'brass',joint:.72},
- court:{w:1.19,edge:'#969d93',deck:'#7f8783',joint:.63},
- promenade:{w:1.05,edge:'#8e9e99',deck:'#607580',joint:.61},
- market:{w:.94,edge:'#a8a48e',deck:'#7d8279',joint:.56},
- alley:{w:.80,edge:'#929a91',deck:'#637875',joint:.70},
- signal:{w:.83,edge:'#8a98a1',deck:'#526a7d',rail:'cyan',joint:.59},
- garden:{w:.88,edge:'#9ca79a',deck:'#6a7f79',joint:.72},
- bridge:{w:1.08,edge:'#a4ada4',deck:'#5b727a',joint:.62}
+ court:{w:1.46,edge:'#969d93',deck:'#7f8783',joint:.63},
+ promenade:{w:1.44,edge:'#8e9e99',deck:'#607580',joint:.61},
+ market:{w:1.28,edge:'#a8a48e',deck:'#7d8279',joint:.56},
+ alley:{w:1.20,edge:'#929a91',deck:'#637875',joint:.70},
+ signal:{w:1.40,edge:'#8a98a1',deck:'#526a7d',rail:'cyan',joint:.59},
+ garden:{w:1.24,edge:'#9ca79a',deck:'#6a7f79',joint:.72},
+ bridge:{w:1.30,edge:'#a4ada4',deck:'#5b727a',joint:.62}
 };
 // Keep road markings clear of actual junctions, forecourts and other
 // traversable street ribbons. The route graph remains byte-for-byte unchanged.
@@ -263,7 +278,7 @@ const STREET_STYLE={
 function streetMarkingClear(p,own,specs,width=0){
  const margin=.10+width;
  if(norm(p[0]-perch[0],p[1]-perch[1])<1.34+margin)return false;
- if(precincts.some(q=>norm(p[0]-q.c[0],p[1]-q.c[1])<1.25+margin))return false;
+ if(precincts.some(q=>norm(p[0]-q.c[0],p[1]-q.c[1])<1.25+margin)||Object.values(spots).some(q=>norm(p[0]-q[0],p[1]-q[1])<.52+margin)||dockSites.some(q=>norm(p[0]-q[0],p[1]-q[1])<.55+margin))return false;
  if(norm((p[0]-court[0])/1.55,(p[1]-court[1])/.84)<1+margin)return false;
  for(const [i,s] of specs.entries()){
    if(i===own)continue;
@@ -291,10 +306,35 @@ function streetRail(B,line,kind,own,specs,side,tint,y){
  }
 }
 function paving(B,ang){
- const block=[[-3.46,-.76],[-3.15,-2.41],[-1.72,-3.08],[1.79,-3.10],[2.52,-2.72],[3.46,-.98],[3.38,.80],[2.76,2.44],[1.61,2.54],[-1.42,2.55],[-2.80,1.91],[-3.45,.85]];
+ const block=[[-5.12,-.52],[-5.35,-3.70],[-3.92,-4.45],[-2.65,-5.68],[-.35,-5.65],[.43,-4.18],[1.15,-2.55],[1.28,-.80],[.52,1.15],[-1.74,2.12],[-3.80,2.14],[-4.72,.48]];
  flatPoly(B,block,'#535a66',.029);
  flatPoly(B,outset(block,.978),'#8a9390',.030);
  flatPoly(B,outset(block,.955),'#657582',.031);
+ // Individual civic foundation courts clarify which structure owns which
+ // space. Flush inlays deliberately sit BELOW the ordinary circulation deck.
+ for(const [name,p] of Object.entries(DATA_CITY_ROOTS)){
+   if(name==='CityHQ')continue;const [x,z]=p.to,rx=p.half[0]+.14,rz=p.half[1]+.14;
+   const pad=clipCourt(x,z,rx,rz,0);flatPoly(B,pad,'#a19a87',.0320);flatPoly(B,outset(pad,.90,p.to),'#536b72',.0330);
+ }
+ // A restrained network of recessed enamel and brass runs through the
+ // western district, pointing from the fixed HQ to subordinate buildings.
+ // The wide paths, ring clearances and signal court win overlap by height.
+ const circuit=[
+   [[.20,-1.20],[-.25,-.78],[-2.30,-.78],[-4.30,-.78],[-4.30,-1.25]],
+   [[-2.30,-.78],[-2.30,-2.82],[-3.23,-3.10],[-3.23,-3.65]],
+   [[-2.30,-2.82],[-2.30,-4.70],[-2.08,-5.12]],
+   [[-2.30,-2.82],[-.54,-2.82],[-.54,-3.43]],
+   [[-.54,-3.43],[-.93,-4.48],[-.93,-5.02]],
+   [[-3.23,-3.10],[-4.60,-3.14]]
+ ];
+ for(const line of circuit){strip(B,line,.095,'#3d4d55',.0337);strip(B,line,.035,'#75a7a7',.0340);}
+ for(const [x,z] of [[-.25,-.78],[-2.30,-.78],[-2.30,-2.82],[-3.23,-3.10],[-.54,-3.43]]){flatDisk(B,.095,'#b9a270',x,z,.0343,6);flatDisk(B,.052,'#416c77',x,z,.0345,6);}
+ for(const p of civicGardens){const pad=clipCourt(p.c[0],p.c[1],p.w*.55,p.d*.67,p.yaw);flatPoly(B,pad,'#9ba58c',.0307);flatPoly(B,outset(pad,.90,p.c),'#56736c',.0310);}
+ // Open bronze-bound forecast terrace, green between the two instruments.
+ // Low horizontal edges highlight the field without any camera-blocking walls.
+ const plaza=clipCourt(DATA_PARK[0]-.16,DATA_PARK[1],1.65,1.25,-.12);
+ flatPoly(B,plaza,'#a2a79a',.033);flatPoly(B,outset(plaza,.93,[DATA_PARK[0]-.16,DATA_PARK[1]]),'#758184',.035);
+ const terraceEdge=outset(plaza,.96,[DATA_PARK[0]-.16,DATA_PARK[1]]);strip(B,[...terraceEdge,terraceEdge[0]],.026,'#baa77d',.0362);
  // The central civic court is an octagonal square, not a radial ring.
  const courtPad=clipCourt(court[0],court[1],1.52,.78,-.035);
  flatPoly(B,courtPad,'#a5aaa0',.035);
@@ -338,15 +378,30 @@ function paving(B,ang){
    const pad=clipCourt(p[0],p[1],x,z,yaw);
    flatPoly(B,pad,'#6d7980',.048);
  }
- // Bronze-and-slate landing medallion. Its inner lines don't compete with
- // the true landing/project rings; they are just crafted civic paving.
- flatDisk(B,1.28,'#a2aaa5',...perch,.0415,32);
- flatDisk(B,1.20,'#657985',...perch,.042,32);
- flatDisk(B,1.08,'#899995',...perch,.0425,32);
- flatDisk(B,.92,'#586b79',...perch,.043,32);
- const compass=new THREE.RingGeometry(.78,.80,36);compass.rotateX(-Math.PI/2);B.geo(compass,'#bca477',[perch[0],.0435,perch[1]]);
- flatDisk(B,.72,'#a18f79',...perch,.044,24);flatDisk(B,.61,'#657688',...perch,.045,24);flatDisk(B,.46,'#3f5263',...perch,.046,24);
- for(let k=0;k<12;k++){const a=k*TAU/12,dx=Math.sin(a),dz=Math.cos(a);const q=new THREE.PlaneGeometry(.028,.16);q.rotateX(-Math.PI/2);q.rotateY(a);B.geo(q,k%3===0?'#ba9d6b':'#849b9d',[perch[0]+dx*1.00,.047,perch[1]+dz*1.00])}
+ // Signal Exchange concourse. The actual landing ring remains visible,
+ // while the geometric coastal quay connects it to the civic boulevard.
+ const [lx,lz]=perch,apron=[[-1.47,8.30],[1.74,8.30],[1.91,7.84],[1.91,6.90],[1.57,6.30],[.96,5.69],[-.59,5.69],[-1.30,6.30],[-1.57,6.90],[-1.68,7.84]];
+ flatPoly(B,apron,'#a7aa9d',.0415);
+ flatPoly(B,outset(apron,.955,perch),'#415962',.0420);
+ flatPoly(B,outset(apron,.910,perch),'#899995',.0424);
+ flatPoly(B,outset(apron,.866,perch),'#657985',.0430);
+ // A clipped central platform in warm mineral slate, flush, with a true
+ // readable edge framing the arrival ring rather than another circle.
+ const dais=clipCourt(lx,lz,1.13,.91,0);flatPoly(B,dais,'#b2a58d',.044);flatPoly(B,outset(dais,.94,perch),'#4d6972',.0445);flatPoly(B,outset(dais,.87,perch),'#73888b',.0450);
+ // Bronze rails follow the two designed shoulders and turn toward the gate.
+ // Continuous stone grain spans crossings, and the feathered enamel traces
+ // end outside the active landing orb.
+ const rail=outset(apron,.93,perch);strip(B,[...rail,rail[0]],.026,'#c1a972',.046);
+ for(const side of [-1,1]){
+   const x=lx+side*.83;strip(B,[[x,8.10],[x,7.99]],.040,'#bba77a',.0465);
+   strip(B,[[x,6.42],[lx+side*.67,6.17],[lx+side*.67,5.85]],.049,'#bca77c',.0465);
+   strip(B,[[lx+side*.72,6.40],[lx+side*.57,6.15],[lx+side*.57,5.84]],.022,'#7da7a6',.0467);
+ }
+ // Wide hand-laid pale slabs at the quay's two ends, not a new obstacle.
+ for(let i=0;i<4;i++){
+   const x=lx+(i-1.5)*.43,front=clipCourt(x,8.04,.19,.105,0),back=clipCourt(x,6.26,.19,.085,0);
+   flatPoly(B,front,i%2?'#9aada9':'#849c9b',.0461);flatPoly(B,back,i%2?'#9aada9':'#849c9b',.0461);
+ }
  // Three quieter bronze stone inserts frame the junction's axial sightline.
  for(const x of [-1.02,1.02]){
    const bar=new THREE.PlaneGeometry(.10,1.10);bar.rotateX(-Math.PI/2);
@@ -600,18 +655,18 @@ function parkDressing(legacy,mass,D,G,ang,cs){
  const rs=rng(1123),lines=paths(ang),centers=[],treeSites=[];
  // Keep the existing seeded landscape sequence and all remote dock choices.
  // Only remove a complete decoration if its own footprint touches Tomorrow Park.
- const parkOverlap=(x,z,r)=>norm(x-6.10,z+.35)<.94+r+.05;
+ const parkOverlap=(x,z,r)=>norm(x-DATA_PARK[0],z-DATA_PARK[1])<DATA_PARK_RADIUS+r+.15;
  const checkpoint=()=>[mass.arr.length,D.arr.length,G.arr.length,cs.length];
  const drop=mark=>{for(let i=0;i<3;i++)[mass,D,G][i].arr.splice(mark[i]).forEach(g=>g.dispose());cs.splice(mark[3]);};
  const ok=(x,z,r)=>{
-  if(norm(x,z)>R*shape(Math.atan2(z,x))*.88-r||norm(x,z+.2)<3.75+r)return false;
-  if(stationCircles.some(c=>norm(x-c[0],z-c[1])<c[2]+r+.14))return false;
-  if(lines.some(line=>line.slice(1).some((p,i)=>distanceSeg([x,z],line[i],p)<r+.68)))return false;
+  if(norm(x,z)>R*shape(Math.atan2(z,x))*.89-r||norm(x-perch[0],z-perch[1])<1.5+r)return false;
+  if(solidSites.some(c=>norm(x-c[0],z-c[1])<c[2]+r+.16)||dockSites.some(p=>norm(x-p[0],z-p[1])<1.03+r))return false;
+  if(streetSpecs(ang).some(({line,kind})=>line.slice(1).some((p,i)=>distanceSeg([x,z],line[i],p)<r+STREET_STYLE[kind].w*.5+.12)))return false;
   if(centers.some(c=>norm(x-c[0],z-c[1])<c[2]+r+.30))return false;return true;
  };
  // Sculptural cypresses and planters around the edge, never in a route.
- const candidates=[[-7.0,2.05],[6.8,-1.4],[-5.8,-3.3],[-1.8,-6.3],[1.7,-6.35],[6.9,3.45],[4.9,5.1],[-1.55,6.65],[-6.9,3.5],[-.4,-6.45],[-6.0,1.65],[5.5,-4.0],[6.6,.18]];
- for(const [x,z] of candidates){if(!ok(x,z,.30))continue;const mark=checkpoint();centers.push([x,z,.3]);cs.push([x,z,.27]);const s=.82+rs()*.34;plantedGarden(mass,D,x,z,s,centers.length);if(parkOverlap(x,z,.38*s))drop(mark);else treeSites.push([x,z,s]);if(centers.length>=8)break}
+ const candidates=[[-8.2,2.0],[-7.2,-3.5],[-3.1,-7.1],[1.6,-7.2],[7.0,5.0],[5.9,7.1],[-1.65,8.2],[-7.5,4.0],[-.2,-7.75],[-7.8,1.5],[6.9,-4.4],[8.45,-2.9]];
+ for(const [x,z] of candidates){if(!ok(x,z,.38)||x>1.6&&z> -2.1&&z<3.2)continue;const mark=checkpoint();centers.push([x,z,.3]);const s=.82+rs()*.34;cs.push([x,z,.27*s]);plantedGarden(mass,D,x,z,s,centers.length);if(parkOverlap(x,z,.38*s))drop(mark);else treeSites.push([x,z,s]);if(centers.length>=8)break}
  // Fill the remaining landscaped coves with loose shrub groves on irregular
  // ellipses rather than repetition of the same circular tree stand.
  function bed(x,z,s,rot){
@@ -622,19 +677,19 @@ function parkDressing(legacy,mass,D,G,ang,cs){
    for(let k=0;k<3;k++){let a=k*TAU/3+rot+.5,xx=x+Math.cos(a)*.44*s,zz=z+Math.sin(a)*.25*s;D.sphere(.057*s,k%2?'sand':'edge',xx,.054,zz,[1.3,.45,1],0);D.beam([xx,.035,zz],[xx+.035,.19*s,zz+.018],.015,'leaf',true);D.sphere(.025*s,k%2?'warm':'#d6a66d',xx+.035,.19*s,zz+.018,[1.2,.60,1],0)}
  }
  let extra=0;
- for(let k=0;k<280&&extra<14;k++){
-   const a=rs()*TAU,r=4.07+rs()*3.10,x=Math.cos(a)*r,z=Math.sin(a)*r;
-   const sz=.70+rs()*.42,rr=.32*sz;
+ for(let k=0;k<260&&extra<8;k++){
+   const a=rs()*TAU,r=4.85+rs()*3.85,x=Math.cos(a)*r,z=Math.sin(a)*r;
+   const sz=.70+rs()*.42,rr=.56*sz;
    if(!ok(x,z,rr))continue;
-   const mark=checkpoint();centers.push([x,z,rr]);cs.push([x,z,.17*sz]);bed(x,z,sz,rs()*TAU);if(parkOverlap(x,z,.58*sz))drop(mark);extra++;
+   const mark=checkpoint();centers.push([x,z,rr]);cs.push([x,z,.46*sz]);bed(x,z,sz,rs()*TAU);if(parkOverlap(x,z,.58*sz))drop(mark);extra++;
  }
  // Asymmetric low turf berms with unlit stone benches along the edges of
  // districts, not walkable route geometry.
- const benches=[[-2.5,5.42],[2.9,5.85],[-5.72,1.43],[6.22,3.3],[3.9,-5.25],[-1.3,-5.95]];
- for(const [x,z] of benches){if(!ok(x,z,.34))continue;const mark=checkpoint();centers.push([x,z,.34]);cs.push([x,z,.28]);let aim=[0,0],dist=Infinity;for(const line of lines)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(d<dist){aim=q;dist=d;}}const yaw=Math.atan2(aim[0]-x,aim[1]-z),T={c:[x,z],yaw},d=local(D,T);d.box(.55,.046,.22,'stone',0,.25,0);d.box(.52,.07,.04,'bronze',0,.315,-.095);for(const side of [-1,1]){d.box(.06,.22,.20,'shade',side*.21,.13,0);d.box(.055,.18,.045,'bronze',side*.23,.32,-.11)}if(parkOverlap(x,z,.34))drop(mark)}
+ const benches=[[-2.5,6.62],[2.25,6.72],[-7.2,1.75],[7.35,3.30],[3.0,-5.25],[-1.1,-6.95],[6.30,-2.5]];
+ for(const [x,z] of benches){if(!ok(x,z,.34))continue;const mark=checkpoint();centers.push([x,z,.34]);cs.push([x,z,.31]);let aim=[0,0],dist=Infinity;for(const line of lines)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+t*dx,a[1]+t*dz],d=Math.hypot(q[0]-x,q[1]-z);if(d<dist){aim=q;dist=d;}}const yaw=Math.atan2(aim[0]-x,aim[1]-z),T={c:[x,z],yaw},d=local(D,T);d.box(.55,.046,.22,'stone',0,.25,0);d.box(.52,.07,.04,'bronze',0,.315,-.095);for(const side of [-1,1]){d.box(.06,.22,.20,'shade',side*.21,.13,0);d.box(.055,.18,.045,'bronze',side*.23,.32,-.11)}if(parkOverlap(x,z,.34))drop(mark)}
 
  // Small garden beds, ivy-like shrubs and sculpted granite seating in quiet coves.
- const beds=[[-2.0,5.87],[6.5,3.3],[-5.92,2.0],[-1.30,-6.1],[1.72,-6.2],[5.4,-2.75],[-5.85,-2.75],[3.85,5.9]];
+ const beds=[[-2.0,7.55],[8.20,3.6],[-7.0,2.70],[-1.3,-7.1],[2.0,-6.8],[6.7,-2.9],[-6.95,-2.7],[3.0,7.25]];
  for(const [x,z] of beds){if(!ok(x,z,.40))continue;const mark=checkpoint();centers.push([x,z,.40]);cs.push([x,z,.36]);mass.cyl(.35,.40,.16,'shade',x,.11,z,8);D.cyl(.355,.355,.048,'edge',x,.205,z,8);
   for(let j=0;j<5;j++){let a=j*TAU/5;D.sphere(.16,j%2?'#6f9481':'#426b66',x+Math.sin(a)*.15,.29+rs()*.055,z+Math.cos(a)*.15,[1.2,.66,1.1],0)}if(parkOverlap(x,z,.40))drop(mark);
  }
@@ -642,7 +697,7 @@ function parkDressing(legacy,mass,D,G,ang,cs){
  // to the promenade, always outside the walking width.
  const lamps=[];
  for(let j=0;j<civicNodes.length;j+=2){const [x,z]=civicNodes[j],l=norm(x,z),xx=x+(x/l)*.76,zz=z+(z/l)*.76;
-  if(!ok(xx,zz,.13))continue;const mark=checkpoint();centers.push([xx,zz,.14]);cs.push([xx,zz,.12]);lamp(D,xx,zz,.57);G.cyl(.058,.058,.095,'warm',xx,.645,zz,6);if(parkOverlap(xx,zz,.13))drop(mark);else lamps.push([xx,zz])
+  if(!ok(xx,zz,.13)||xx>1.6&&zz>-2.1&&zz<3.2)continue;const mark=checkpoint();centers.push([xx,zz,.14]);cs.push([xx,zz,.12]);lamp(D,xx,zz,.57);G.cyl(.058,.058,.095,'warm',xx,.645,zz,6);if(parkOverlap(xx,zz,.13))drop(mark);else lamps.push([xx,zz])
  }
  return treeSites;
 }
@@ -672,37 +727,74 @@ function pavementJoints(parent,ang){
  B.finish(parent);G.finish(parent);
 }
 
-function landingGarden(D){
+function authoredCivicGarden(D,cs){
+ const r=rng(22713);
+ for(const p of civicGardens){const L=local(D,p),{w,d}=p;
+   // Brushed stone edging, bronze joinery and a continuous quiet enamel
+   // channel between planting beds. The entire raised shape is <.20 high.
+   L.box(w,.065,d,'shade',0,.053,0);L.box(w*.98,.027,d*.98,'stone',0,.097,0);
+   L.box(w*.92,.020,d*.79,p.basin?'#4c7479':'forest',0,.120,0);
+   const inner=w*.42;if(p.basin){
+     L.box(w*.87,.010,d*.07,'bronze',0,.133,0);
+     for(const e of [-1,1])L.box(w*.88,.018,d*.22,'#536f5a',0,.133,e*d*.27);
+   }
+   for(let i=0;i<(p.basin?8:4);i++){
+     const x=((i%4)-1.5)*inner*.50,z=(p.basin?i<4?-1:1:i%2?1:-1)*d*.25;
+     const rad=.046+r()*.025;L.sphere(rad,i%3===0?'#afac78':i%3===1?'#678b71':'#809a78',x,.145,z,[1.24,.63,1],0);
+     if(i%3===0)L.sphere(.026,'#d8bd79',x+.028,.175,z-.018,[1,.7,1],0);
+   }
+   // Tight circles along the long axis cover the low plinth, not the whole
+   // visual garden pocket. This preserves an honest solid/walkable boundary.
+   const rr=d*.50,N=Math.max(2,Math.ceil((w-d)/rr)+1);
+   for(let i=0;i<N;i++){const edge=w/2-rr*.8,x=-edge+i*2*edge/(N-1);cs.push([p.c[0]+Math.cos(p.yaw)*x,p.c[1]-Math.sin(p.yaw)*x,rr]);}
+ }
+}
+function landingGarden(D,cs){
  // Low civic planting pocket, designed to frame the arrival compass and
  // visual axis without adding a collider or obstructing the bridge necks.
  const r=rng(71822);
- for(const [x,z,w,d,yaw] of [[-1.58,6.09,.64,.36,.25],[-1.06,6.69,.44,.29,-.31],[1.44,6.52,.59,.36,-.27]]){
+ for(const [x,z,w,d,yaw] of [[-1.58,7.56,.64,.36,.25],[-1.06,8.07,.44,.29,-.31],[1.48,7.91,.59,.36,-.27]]){
    const T={c:[x,z],yaw},L=local(D,T);
+   for(const off of [-w*.25,w*.25])cs.push([x+Math.cos(yaw)*off,z-Math.sin(yaw)*off,Math.max(.15,d*.55)]);
    L.box(w,.05,d,'shade',0,.045,0);L.box(w*.97,.03,d*.94,'stone',0,.083,0);L.box(w*.84,.012,d*.76,'forest',0,.104,0);
    for(let k=0;k<4;k++){const x0=(k-1.5)*w*.19,z0=(k%2-.5)*d*.29;L.sphere(.075+r()*.028,k%2?'#a4a97a':'#688564',x0,.14+r()*.04,z0,[1.08,.76,.86],0)}
    for(let k=0;k<2;k++){const x0=(k-.5)*w*.42,z0=d*.21;L.cyl(.006,.008,.064,'leaf',x0,.14,z0,5);L.sphere(.025,k?'#ece2bb':'warm',x0,.18,z0,[1.22,.68,1.1],0)}
  }
 }
 
+// An original stepped transit arch, a continuous carved silhouette rather
+// than the former pair of posts and three thin bent beams. Both lower piers
+// stay on the exact old collider footprint and all decoration is attached.
+function archRibbon(B,cx,z,c,depth=.22,outer=1,inner=.80){
+ const top=[[-1.35,1.57],[-1.35,1.76],[-1.13,1.99],[-.84,2.22],[-.43,2.39],[0,2.44],[.43,2.39],[.84,2.22],[1.13,1.99],[1.35,1.76],[1.35,1.57]];
+ const lower=[[-1.16,1.57],[-1.16,1.70],[-.97,1.89],[-.72,2.08],[-.36,2.23],[0,2.27],[.36,2.23],[.72,2.08],[.97,1.89],[1.16,1.70],[1.16,1.57]];
+ // Layered inset bands reuse the same silhouette and fixed spring points.
+ const contour=top.map(([x,y],i)=>new THREE.Vector2(cx+(lower[i][0]+(x-lower[i][0])*outer),lower[i][1]+(y-lower[i][1])*outer));
+ for(let i=lower.length-1;i>=0;i--){const [x,y]=lower[i],o=top[i];const k=inner;contour.push(new THREE.Vector2(cx+x+(o[0]-x)*k,y+(o[1]-y)*k));}
+ const sh=new THREE.Shape(contour);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false,curveSegments:1,steps:1});B.geo(g,c,[0,0,z-depth*.5]);
+}
 function gateway(mass,D,G){
- // Signal Gate: slender asymmetrical skyline fins framing the first view.
- // A clear 2.0-unit aperture; the sideposts sit outside both walk lanes.
- const z=4.05,cx=.18;
- for(const side of [-1,1]){const x=cx+side*1.35;mass.box(.32,.13,.46,'shade',x,.095,z);mass.box(.25,1.48,.28,'stone',x,.88,z);
-   mass.geo(new THREE.BoxGeometry(.11,1.14,.21),'dark',[x+side*.20,.79,z-.10],[0,0,-side*.14]);
-   D.box(.045,1.29,.041,'bronze',x+side*.09,.92,z+.15);D.box(.07,1.30,.034,'glass',x-side*.055,.91,z+.16);G.box(.022,.94,.038,'cyan',x-side*.055,.92,z+.18);
-   D.box(.33,.07,.32,'brass',x,1.57,z);
-   mass.beam([x,1.65,z],[cx+side*.76,2.02,z],.19,'stone');
-   D.beam([x,1.70,z+.033],[cx+side*.76,2.06,z+.033],.05,'brass');
+ const z=5.18,cx=.18;
+ for(const side of [-1,1]){const x=cx+side*1.35;
+   mass.box(.34,.11,.42,'shade',x,.077,z);D.box(.32,.045,.39,'bronze',x,.154,z);mass.box(.30,.20,.34,'dark',x,.276,z);
+   mass.box(.27,1.18,.30,'stone',x,.925,z);D.box(.29,.08,.32,'bronze',x,1.55,z);D.box(.32,.065,.32,'brass',x,1.63,z);
+   // Fitted fluted front and side panels, visibly layered slate and brass.
+   D.box(.21,.98,.034,'dark',x,.915,z+.164);D.box(.155,.90,.041,'glass',x,.925,z+.188);
+   for(const k of [-1,1]){D.box(.025,1.08,.036,'bronze',x+k*.117,.934,z+.179);D.box(.018,.77,.040,'brass',x+k*.062,.935,z+.211);}
+   G.box(.020,.65,.022,'#73c2c0',x,.93,z+.214);
+   for(const y of [.47,1.34]){D.box(.25,.037,.31,'bronze',x,y,z);D.box(.13,.055,.046,'brass',x,y+.025,z+.189);}
+   // A warm glass band crowns each pier without a separate light/shader.
+   D.box(.20,.075,.055,'glass',x,1.66,z+.170);G.box(.105,.028,.021,'warm',x,1.66,z+.201);
  }
- mass.beam([cx-.76,2.02,z],[cx+.76,2.02,z],.18,'shade');
- D.box(1.48,.07,.20,'bronze',cx,2.09,z);
- D.box(1.18,.24,.07,'dark',cx,1.98,z+.13);
- G.box(1.36,.016,.029,'cyan',cx,1.82,z+.14);
- D.cyl(.12,.16,.055,'brass',cx,2.17,z,10);
- D.torus(.17,.021,'brass',cx,2.32,z,0,0,0,TAU,16);
- G.sphere(.068,'cyan',cx,2.32,z,[1,1,.44],1);
- plaque('SIGNAL HARBOUR','DATA · THE CENTRAL CITY',cx,1.98,z+.175,1.12,.196,0);
+ archRibbon(mass,cx,z,'shade',.25,1,0);archRibbon(D,cx,z+.143,'stone',.042,.96,.15);archRibbon(D,cx,z+.172,'bronze',.034,.96,.72);archRibbon(D,cx,z-.144,'bronze',.028,.95,.70);archRibbon(G,cx,z+.194,'#71c2c0',.014,.42,.28);
+ // Central pendant sits under the carved crown, leaving a generous opening
+ // beneath it and a readable label at both normal visitor scales.
+ D.box(1.44,.26,.10,'bronze',cx,1.965,z+.117);D.box(1.35,.205,.047,'dark',cx,1.965,z+.181);
+ G.box(1.19,.017,.018,'#83c2bb',cx,1.840,z+.208);
+ for(const side of [-1,1]){D.beam([cx+side*.56,2.22,z+.06],[cx+side*.56,2.095,z+.15],.037,'brass');}
+ // Compact stepped crest instead of an unrelated floating ring.
+ for(let i=0;i<3;i++)D.box(.30-i*.078,.024,.045,i===1?'bronze':'brass',cx,2.315+i*.035,z+.166);
+ plaque('SIGNAL HARBOUR','DATA · THE CENTRAL CITY',cx,1.965,z+.210,1.26,.186,0);plaque('SIGNAL HARBOUR','DATA · THE CENTRAL CITY',cx,1.965,z+.059,1.26,.186,Math.PI);
 }
 function farArchitecture(parent,trees=[]){
  const F=new Batch('DataSliceFar');
@@ -724,8 +816,8 @@ function farArchitecture(parent,trees=[]){
   else if(c==='spring'){q.geo(new THREE.CylinderGeometry(.79,.83,.18,12),'stone',[0,.18,0],[0,0,0],[1,1,.8]);q.geo(new THREE.CylinderGeometry(.68,.68,.026,12),'water',[0,.282,0],[0,0,0],[1,1,.8]);q.sphere(.44,'#a4b6b4',0,.42,0,[1.2,.50,.70],0);q.sphere(.20,'#aebeba',.36,.44,.04,[1,.8,.92],0);q.box(.16,.78,.18,'stone',-.68,.50,-.45);q.box(.16,.78,.18,'stone',.68,.50,-.45);q.torus(.68,.075,'stone',0,.90,-.45,0,0,0,Math.PI,7)}
   else{q.box(1.64,.19,1.08,'stone',0,.13,0);for(let i=0;i<3;i++){let x=(i-1)*.48,h=.55+i*.28,z=-.13-i*.09,co=['#957050','#a4b4bb','#caa866'][i];q.box(.38,h,.60,co,x,.25+h/2,z);q.box(.45,.075,.68,'stone',x,.28+h,z);q.cyl(.15,.15,.07,co,x,.39+h,z,6,Math.PI/2)}}
  }
- for(const side of [-1,1]){const x=.18+side*1.35;F.box(.30,1.65,.31,'stone',x,.85,4.05);F.beam([x,1.65,4.05],[.18+side*.76,2.02,4.05],.19,'stone');}
- F.beam([-.58,2.02,4.05],[.94,2.02,4.05],.19,'shade');F.torus(.17,.032,'bronze',.18,2.32,4.05,0,0,0,TAU,8);
+ for(const side of [-1,1]){const x=.18+side*1.35;F.box(.32,1.65,.31,'stone',x,.85,5.18);F.box(.17,.92,.026,'glass',x,.92,5.35);}
+ archRibbon(F,.18,5.18,'shade',.22,1,0);archRibbon(F,.18,5.32,'bronze',.03,.96,.70);F.box(1.44,.26,.10,'bronze',.18,1.965,5.29);F.box(1.35,.205,.047,'dark',.18,1.965,5.35);
  for(const [x,z,s] of trees){F.cyl(.022*s,.035*s,.82*s,'#655b53',x,.50*s,z,5);F.sphere(.38*s,'#638d80',x,.93*s,z,[.97,1.2,.9],0)}
  const m=F.finish(parent);if(m)m.visible=false;
 }
@@ -753,7 +845,7 @@ function build(legacyDress,ang=[],{phone=false}={}){
  // central vegetation after the enlargement; near/far city objects retain
  // their existing references, animation and collision metadata.
  const u=legacyDress.userData,city=u.city;civicSkyline(city);
- if(city)for(const c of [...legacyDress.children])if(c!==city&&c!==u.hqCrow&&c!==u.drone&&!c.userData.noCollide)legacyDress.remove(c);
+ for(const c of [...legacyDress.children])if(c.name==='LegacyDataLanes'||city&&c!==city&&c!==u.hqCrow&&c!==u.drone&&!c.userData.noCollide||!city&&!/^(CityHQFallback|DataFallbackBuilding)$/.test(c.name))legacyDress.remove(c);
  const mass=new Batch('DataSliceDetailMass'),pav=new Batch('DataSlicePaving',pavement(),true),details=[],G=new Batch('DataSliceDetailGlow',glow),park=new Batch('DataSliceDetailPark');
  paving(pav,ang);
  const cs=[];
@@ -766,11 +858,11 @@ function build(legacyDress,ang=[],{phone=false}={}){
       gauge:[0,.76,.303,.55,.14],spring:[0,.51,.613,.62,.172],medallion:[0,.44,.527,.77,.127]
    };
    plaqueLocal(p.title,p.subtitle,T,...signs[p.kind]);
-   cs.push([...p.c,p.radius*.88]);
+   cs.push([...p.c,p.radius*.96]);
    details.push(D);
  }
- gateway(mass,park,G);cs.push([-1.17,4.05,.22],[1.53,4.05,.22]);
- const trees=parkDressing(legacyDress,mass,park,G,ang,cs);cs.push([6.10,-.35,.88]);landingGarden(park);
+ gateway(mass,park,G);cs.push([-1.17,5.18,.25],[1.53,5.18,.25]);
+ const trees=parkDressing(legacyDress,mass,park,G,ang,cs);cs.push([DATA_PARK[0]-.027,DATA_PARK[1]-.22,.72],[...DATA_PARK,.72],[DATA_PARK[0]+.027,DATA_PARK[1]+.22,.72]);authoredCivicGarden(park,cs);landingGarden(park,cs);
  // Path stones, buildings, glow and signs are deliberately few merged draw
  // calls. Real colliders sit in a single explicit local group, independent of
  // whichever decorative layers are hidden for map/off-island rendering.
@@ -781,4 +873,4 @@ function build(legacyDress,ang=[],{phone=false}={}){
  const collider=new THREE.Group();collider.name='DataSliceColliders';collider.userData.colliders=cs;legacyDress.add(collider);
 }
 const views=Object.fromEntries([['fraud',.22],...precincts.map(p=>[p.id,pose(p).yaw])]);
-export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:10.1,views,terrainMaterial};
+export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial,docks,scenicDocks};
