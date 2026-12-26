@@ -6,14 +6,14 @@ export const QUACK_CENTER=[-5.80,1.59], QUACK_APPROACH=[-4.12,1.59], QUACK_INFO=
 export const arrivalLamp=[1.76,6.45];
 export const dockLamps=[[-6.10,4.70],[6.57,4.26],[-4.64,-6.56],[7.14,-4.39]];
 const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
-export const shape = a => 1+.09*Math.cos(2*(a-.33))+.075*Math.cos(3*(a+.12))
+export const shape = a => 1.10+.30*Math.exp(-((wrap(a-.10)/.76)**2))+.09*Math.cos(2*(a-.33))+.075*Math.cos(3*(a+.12))
   -.12*Math.exp(-((wrap(a-1.44)/.36)**2))+.075*Math.exp(-((wrap(a+.78)/.45)**2));
 export const perch = [-.1,5.05];
 export const stations = [
  {id:'software-factory', pos:[-5.3,-4.7], ring:[-3.80,-3.72], title:'SOFTWARE FACTORY', sub:'01 · ORCHESTRATION', scale:1.12},
  {id:'learning-labs', pos:[3.55,-5.50], ring:[2.72,-3.82], title:'LEARNING LABS', sub:'02 · SKILLS ARCHIVE', scale:1.15},
  {id:'quack-query', pos:QUACK_CENTER, ring:QUACK_INFO, title:'QUACK QUERY', sub:'03 · THE QUERY MILL', scale:1},
- {id:'lighthouse', pos:[5.20,2.35], ring:[3.52,1.58], title:'LIGHTHOUSE', sub:'04 · LOCAL KNOWLEDGE', scale:1.15},
+ {id:'lighthouse', pos:[8.65,-1.45], ring:[6.76,-1.45], title:'LIGHTHOUSE', sub:'04 · LOCAL KNOWLEDGE', scale:1.15},
 ];
 export const spots = Object.fromEntries(stations.map(s=>[s.id,s.ring]));
 // Reuse proven dock headings, scaled with the shoreline. Reservations keep

@@ -1884,6 +1884,14 @@ export async function init(root) {
     for (const [lx, lz, lr] of proxy) catAt.circles.push([c.position.x + (lx * cs + lz * sn) * sc, c.position.z + (-lx * sn + lz * cs) * sc, lr * sc]);
   }
   syncCatProxy(ws && ws.cat);
+  // A steep bank is solid rock, even where its grade prevents a walking
+  // foothold. This raw geometric surface is only consulted for manual AI
+  // flight, not ground routes or unrelated islands.
+  function terracedFlightFloor(x,z){
+    const g=isles.find(g=>g.userData.terracedTerrain);if(!g)return null;
+    const y=g.userData.turfSupport?.surface(x-g.position.x,z-g.position.z);
+    return y==null?null:g.position.y+y;
+  }
   function ground(x, z, ox = x, oz = z) {
     for (let i = 0; i < isles.length; i++) {
       const g = isles[i], dx = x - g.position.x, dz = z - g.position.z, r = edgeR(ISLANDS[i], dx, dz, .9);
@@ -2209,10 +2217,11 @@ export async function init(root) {
           const step=speed*dt, n=Math.max(1,Math.ceil(step/.055));
           let blocked=false;
           for(let i=0;i<n;i++) {const x=owl.position.x+moveDir.x*step/n,z=owl.position.z+moveDir.z*step/n;const gr=ground(x,z,owl.position.x,owl.position.z);
-            if(gr?.blocked || (gr && (CRESCENT?oldAirY<gr.y-.03:vy<=0 && owl.position.y<=gr.y+.025))){blocked=true;break;}owl.position.x=x;owl.position.z=z;}
+            const rock=terracedFlightFloor(x,z);
+            if(gr?.blocked || (rock!==null&&oldAirY<rock+.04) || (gr && (CRESCENT?oldAirY<gr.y-.03:vy<=0 && owl.position.y<=gr.y+.025))){blocked=true;break;}owl.position.x=x;owl.position.z=z;}
           if (blocked) stopAirActions();
           else if(activeDash) {dashT+=dt;dashPose=Math.sin(Math.PI*Math.min(1,dashT/DASH_DURATION));if(dashT>=DASH_DURATION)clearDash();}
-        } else {const x=owl.position.x+moveDir.x*3.4*dt,z=owl.position.z+moveDir.z*3.4*dt,gr=ground(x,z);if(!CRESCENT||!gr||oldAirY>=gr.y-.03){owl.position.x=x;owl.position.z=z;}}
+        } else {const x=owl.position.x+moveDir.x*3.4*dt,z=owl.position.z+moveDir.z*3.4*dt,gr=ground(x,z),rock=terracedFlightFloor(x,z);if((rock===null||oldAirY>=rock+.04)&&(!CRESCENT||!gr||oldAirY>=gr.y-.03)){owl.position.x=x;owl.position.z=z;}}
 
         const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         wantBank = THREE.MathUtils.clamp(-dy * .45, -.28, .28);
@@ -2225,7 +2234,12 @@ export async function init(root) {
       const deck=!guidance&&!pendingEx&&!target&&vy<=0?safari?.landing(oldAirX,oldAirY,oldAirZ,owl.position.x,owl.position.y,owl.position.z):null;
       const onDeck=!!deck;
       const gr=onDeck?deck:ground(owl.position.x, owl.position.z);
-      airH = gr && !gr.blocked ? owl.position.y - gr.y : 9;
+      const rock=terracedFlightFloor(owl.position.x,owl.position.z);
+      // On a cliff face, hover a foot above the actual mesh until the
+      // visitor glides downhill or flaps away. Never define rock as a
+      // standable plateau, and never tunnel beneath the rendered surface.
+      if(manual&&!gr&&rock!==null&&vy<=0&&oldAirY>=rock-.05&&owl.position.y<rock+.12){owl.position.y=rock+.12;vy=0;}
+      airH = gr && !gr.blocked ? owl.position.y - gr.y : rock!==null?Math.max(0,owl.position.y-rock):9;
       if (vy <= 0 && gr && !gr.blocked && owl.position.y <= gr.y + .02 && (!CRESCENT||oldAirY>=gr.y-.035)) { resetAirSession(); airborne = false; vy = 0; owl.position.y = gr.y; if(onDeck){owl.position.x=deck.x;owl.position.z=deck.z;safari.land();emit('safari-board',{zone:deck.zone});}else safari?.cancelBoard(); owlBank = 0; owlSlope = 0; audio.playLand(); spawnPuff(owl.position.x, owl.position.y, owl.position.z, 6, .12); if (gr.isle >= 0) setIsland(gr.isle); }
       if (owl.position.y < (CRESCENT?Math.min(...isles.map(g=>g.userData.base))-9:-9)) { airborne = false; vy = 0; const i = Math.max(cur, 0); cur = -1; go(i); }
       return;

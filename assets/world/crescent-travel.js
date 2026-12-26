@@ -22,18 +22,23 @@ export function routePoint(a,b,u,kind='direct',from='',to=''){
   const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1, mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
   let nx=-dz/L,nz=dx/L;if(nx*mx+nz*mz<0){nx=-nx;nz=-nz;}
   const sin=Math.sin(Math.PI*u);
+  // V2 headland: raise only the east-facing AI/Workshop link. The dock
+  // positions remain fixed, and the same canonical curve drives invitations
+  // and the guided route, with an unobstructed vertical approach.
+  const headland=[from,to].includes('ai')&&[from,to].includes('workshop'),aiU=from==='ai'?1-u:to==='ai'?u:0;
+  const mountainLift=headland?(kind==='scenic'?5.1:3.0)*Math.pow(aiU,3):0;
   if(kind==='scenic'){
     // With bow <= .13 * chord, the total horizontal heading sweep stays
     // below ~45° and the curvature radius remains generous. Endpoint
     // tangents point gently outward from their flank, not into the island.
     const bow=Math.min(4.0,L*.13),oakU=from==='oak'?1-u:to==='oak'?u:0;
     const lift=1.85+2.15*oakU*oakU,arch=2.25;
-    return {x:a.x+dx*u+nx*bow*sin,y:a.y+(b.y-a.y)*u+lift+arch*sin,z:a.z+dz*u+nz*bow*sin};
+    return {x:a.x+dx*u+nx*bow*sin,y:a.y+(b.y-a.y)*u+lift+arch*sin+mountainLift,z:a.z+dz*u+nz*bow*sin};
   }
   if(isArch){const bow=1.85,lift=1.30,arch=1.45,ss=sin*sin;
     return {x:a.x+dx*u+nx*bow*ss,y:a.y+(b.y-a.y)*u+lift+arch*sin,z:a.z+dz*u+nz*bow*ss};}
   const h=(1-u)*a.y+u*b.y,s=smooth(u);
-  return {x:a.x+dx*u,y:Math.max(h,a.y*(1-s)+b.y*s)+1.45+.68*sin,z:a.z+dz*u};
+  return {x:a.x+dx*u,y:Math.max(h,a.y*(1-s)+b.y*s)+1.45+.68*sin+mountainLift,z:a.z+dz*u};
 }
 
 // Exterior side normal, shared by both directions. A legal dock is on or
@@ -78,7 +83,7 @@ export function transferPath(a,b,kind='direct',from='',to='') {
   // Vertical lift above the empty launch clearing, then a high-air arc and
   // vertical touchdown. Parametric time is arc-length limited in every axis.
   const pts=[],time=[0],add=(x,y,z)=>{const p={x,y,z};const q=pts.at(-1);if(q)time.push(time.at(-1)+Math.max(Math.hypot(x-q.x,y-q.y,z-q.z)/3.4,(y-q.y)/2.6,(q.y-y)/1.7));pts.push(p);};
-  const custom=kind==='scenic'||([from,to].includes('about')&&[from,to].includes('data'));
+  const custom=kind==='scenic'||([from,to].includes('about')&&[from,to].includes('data'))||([from,to].includes('ai')&&[from,to].includes('workshop'));
   if(custom){const p0=routePoint(a,b,0,kind,from,to),p1=routePoint(a,b,1,kind,from,to);
     for(let i=0;i<=20;i++)add(a.x,a.y+(p0.y-a.y)*smooth(i/20),a.z);
     for(let i=1;i<=80;i++){const p=routePoint(a,b,i/80,kind,from,to);add(p.x,p.y,p.z);}
