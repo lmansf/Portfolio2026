@@ -7,9 +7,9 @@ import { makeHomeTurfSupport } from './home-turf-support.js';
 import { OAK_NARRATIVE_PATHS,OAK_NARRATIVE_PADS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakNarrativeOffset,OAK_STORY,OAK_RADICAL,oakStorySurface } from './oak-narrative-layout.js';
 
 // Isolated art study; exact Rootwake geometry and gameplay are unchanged.
-const STORMCUT=OAK_STORY?.layout.key==='rootwake'&&(
- typeof location!=='undefined'?new URLSearchParams(location.search).get('oakArt')==='stormcut':
- typeof process!=='undefined'&&process.env.OAK_ART==='stormcut');
+const OAK_ART=typeof location!=='undefined'?new URLSearchParams(location.search).get('oakArt'):typeof process!=='undefined'?process.env.OAK_ART:null;
+const LASTBLOCK=OAK_STORY?.layout.key==='rootwake'&&OAK_ART==='lastblock';
+const STORMCUT=OAK_STORY?.layout.key==='rootwake'&&(OAK_ART==='stormcut'||LASTBLOCK);
 export const OAK_RADIUS = 8.3;
 export const OAK_PERCH = OAK_RADICAL?OAK_STORY.layout.perch:[-4.18, 4.05];
 export const OAK_SPOTS=Object.fromEntries(OAK_NARRATIVE_PADS.map(p=>[p.id,p.ring.slice()]));
@@ -492,7 +492,7 @@ export function oakRadicalBase(){
  if(hybrid&&typeof document.createElementNS==='function'){
    // Original layout-specific offline baked terrain atlas; use measured
    // vertex normals only for restrained low-cost native terrain shading.
-   new THREE.TextureLoader().load(STORMCUT?'/assets/world/oak-stormcut-surface.webp':'/assets/world/oak-rootwake-surface.webp',map=>{map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;mat.map=map;const attr=g.attributes.color,n=g.attributes.normal,v=g.attributes.position;for(let i=0;i<n.count;i++){const shade=THREE.MathUtils.clamp(.93+.10*n.getY(i)+.10*n.getX(i)-.045*n.getZ(i),.72,1.08);const root=Math.hypot(v.getX(i),v.getZ(i)+.2),a=1-.14*Math.exp(-root*root/2.2);attr.setXYZ(i,shade*a,shade*a,shade*a);}attr.needsUpdate=true;mat.needsUpdate=true;});
+   new THREE.TextureLoader().load(LASTBLOCK?'/assets/world/oak-lastblock-surface.webp':STORMCUT?'/assets/world/oak-stormcut-surface.webp':'/assets/world/oak-rootwake-surface.webp',map=>{map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;mat.map=map;const attr=g.attributes.color,n=g.attributes.normal,v=g.attributes.position;for(let i=0;i<n.count;i++){const shade=THREE.MathUtils.clamp(.93+.10*n.getY(i)+.10*n.getX(i)-.045*n.getZ(i),.72,1.08);const root=Math.hypot(v.getX(i),v.getZ(i)+.2),a=1-.14*Math.exp(-root*root/2.2);attr.setXYZ(i,shade*a,shade*a,shade*a);}attr.needsUpdate=true;mat.needsUpdate=true;});
  }
  const top=new THREE.Mesh(g,mat);top.name='OakNarrativeTurf';top.userData.ground=true;top.userData.terrainCameraSolid=true;top.userData.coastOwnBake=true;root.add(top);
  const RV=data.rockV,RI=data.rockI,colors=[];
@@ -618,10 +618,11 @@ function buildOakStorySlice(angle){
  const models=[];
  for(const s of STATIONS){const i=s.id==='owl-park'?0:1,g=lodGroup(i===0?owlPark():crowGame(),lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);models.push([s.pos[0],s.pos[1],1.55]);}
  const placed=[];let rejected=0;
+ const extraStreetSites=[[5.75,-5.5],[5.2,-7],[7.2,-6.3]];
  const pathClear=(x,z,r)=>{
    // Ground continuity repair must not silently populate or rearrange the
    // published prop layout merely because the authored shelf became gentler.
-   const locked=OAK_STORY.layout.lockedPlacementSites;if(locked&&!locked.some(p=>Math.hypot(x-p[0],z-p[1])<.0001))return false;
+   const locked=OAK_STORY.layout.lockedPlacementSites;if(locked&&!locked.some(p=>Math.hypot(x-p[0],z-p[1])<.0001)&&!(LASTBLOCK&&extraStreetSites.some(p=>Math.hypot(x-p[0],z-p[1])<.0001)))return false;
    const q=oakStorySurface(x,z);if(q&&q.d<r+q.r.width*.52+.17)return false;
    if(Math.hypot(x,z+.2)<r+1.82||models.some(([a,b,c])=>Math.hypot(x-a,z-b)<r+c))return false;
    if([...Object.values(OAK_SPOTS),...Object.values(OAK_NARRATIVE_DOCKS),...Object.values(OAK_NARRATIVE_SCENIC),OAK_PERCH].some(([a,b])=>Math.hypot(x-a,z-b)<r+.64))return false;
@@ -650,6 +651,35 @@ function buildOakStorySlice(angle){
  // street silhouettes are not floating props or an unrelated project.
  function streetBlock(x,z,w,h,d,yaw,seed){
   const r=Math.hypot(w,d)*.5;return put(x,z,r,()=>{const b=new Batch('OakStoryStreet'+seed);
+   if(LASTBLOCK){
+    // Physical stepped masonry row. Foundations are sunk into the measured
+    // native turf; no apparent open door or roof is walkable.
+    const c=['#b3b3a0','#bcc4b2','#c7af91','#a2b3af','#a2aca0'][seed%5],trim='#e1d4b7',glass='#24464b',shadow='#5a6660';
+    const H=h*1.11;
+    b.box(w*.98,.55,d*.98,'#6b766e',0,-.19,0);
+    b.box(w*.9,H,d*.9,c,0,H*.5,0);
+    b.box(w*.945,.06,d*.945,trim,0,.11,0);
+    b.box(w*.86,.31,.021,'#3b514e',0,.26,d*.456);
+    for(const j of [-1,0,1])b.box(.045,.36,.045,trim,j*w*.29,.27,d*.47);
+    b.box(w*.95,.08,d*.95,shadow,0,.46,0);
+    const floors=Math.max(2,Math.floor((H-.52)/.29));
+    for(let k=0;k<floors;k++){
+      const Y=.63+(H-.85)*k/Math.max(1,floors-1);
+      for(const side of [-1,1])for(const j of [-1,1]){
+       b.box(w*.22,.132,.016,glass,j*w*.215,Y,side*(d*.45+.01));
+       b.box(w*.26,.026,.025,trim,j*w*.215,Y+.077,side*(d*.45+.012));
+       b.box(w*.26,.018,.022,shadow,j*w*.215,Y-.081,side*(d*.45+.013));
+      }
+      for(const side of [-1,1])b.box(.016,.132,d*.43,glass,side*(w*.45+.01),Y,0);
+      if(k%2===0)b.box(w*.95,.035,d*.95,trim,0,Y-.10,0);
+    }
+    for(const j of [-1,1])b.box(.032,H*.68,.032,trim,j*w*.425,H*.60,d*.455);
+    b.box(w*.97,.07,d*.97,trim,0,H-.03,0);
+    b.box(w*.78,.095,d*.76,shadow,0,H+.052,0);
+    b.box(w*.59,.17,d*.60,c,0,H+.173,-d*.03);
+    b.box(w*.65,.045,d*.66,trim,0,H+.28,-d*.03);
+    const g=b.finish([[0,0,r]]);g.rotation.y=yaw;return g;
+   }
    if(STORMCUT){
     // Three local street masses ascend in height; original same plan and
     // collision radius. Rounded Deco-inspired corner bands tell Miami
@@ -695,6 +725,7 @@ function buildOakStorySlice(angle){
  // Surveyed replacement masses: city foundations stand on native shelves,
  // not on a billboard or sky prop. Contrasting height persists in silhouette.
  if(OAK_RADICAL)(storm?[[.9,-4,.64,.95,.58,.3],[.9,-2.8,.60,1.2,.57,.2],[3.3,-6.4,.61,1.48,.58,1.2],[1.5,-7.9,.60,1.8,.56,.45]]:[[4.2,-4.9,.61,.90,.59,.5],[3.9,-5.5,.61,1.36,.55,.5],[1.2,-2.5,.60,.85,.56,.4],[1.2,-3.4,.57,1.15,.56,.4],[.3,-5.2,.55,1.7,.56,.15]]).forEach((q,i)=>streetBlock(...q,120+i));
+ if(LASTBLOCK) [[5.75,-5.5,.88,1.13,.64,-.84],[5.2,-7,.84,1.35,.72,-.84],[7.2,-6.3,.86,.95,.65,-.84]].forEach((q,i)=>streetBlock(...q,180+i));
  // A low, camera-safe overlook boundary follows the skyline edge, rather
  // than adding a third project station. Its top is physically grounded.
  function wallAt(x,z,yaw,len){

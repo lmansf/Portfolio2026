@@ -6,7 +6,7 @@ from PIL import Image
 from scipy.interpolate import LinearNDInterpolator
 from scipy.ndimage import gaussian_filter
 # Default input is the exact repository-native mesh, not a cached external file.
-if len(sys.argv)>1: q=json.loads(Path(sys.argv[1]).read_text())
+if len(sys.argv)>1 and sys.argv[1]!='--lastblock': q=json.loads(Path(sys.argv[1]).read_text())
 else: q=json.loads(subprocess.check_output(['node','--input-type=module','-e',"import {oakSkyforms} from './assets/world/oak-skyform-data.js'; const a=oakSkyforms.rootwake; console.log(JSON.stringify({...a.radical,layout:a.layout}));"], text=True))
 N=1024;R=12.5
 x=np.linspace(-R,R,N);z=np.linspace(R,-R,N);X,Z=np.meshgrid(x,z);points=np.stack((X,Z),-1).reshape(-1,2);V=np.array(q['topV']);Y=LinearNDInterpolator(V[:,[0,2]],V[:,1],fill_value=.02)(points).reshape(N,N)
@@ -49,4 +49,15 @@ leaf=(noise>1.35)&(moss<.35)&(t<.10);base[leaf]=base[leaf]*.90+np.array([16,10,3
 for a,b in zip(q['layout']['outline'],q['layout']['outline'][1:]+q['layout']['outline'][:1]):
  dx=b[0]-a[0];dz=b[1]-a[1];u=np.clip(((X-a[0])*dx+(Z-a[1])*dz)/(dx*dx+dz*dz),0,1);rim=np.minimum(rim,np.hypot(X-a[0]-u*dx,Z-a[1]-u*dz))
 r=np.clip((.15-rim)/.09,0,1)*.83;base=base*(1-r[:,:,None])+np.array([117,125,105])*r[:,:,None]
-I=Image.fromarray(np.clip(base,0,255).astype('uint8'),'RGB');I.save('assets/world/oak-stormcut-surface.webp',quality=86,method=6)
+# Native paved district apron and plaza ending the road, preserving native
+# ground continuity and rocky edge. Only the real six buildings inform it.
+if '--lastblock' in sys.argv:
+ street=np.zeros_like(X)
+ for xx,zz in [(4.25,-5.65),(3.3,-6.4),(1.5,-7.9),(5.75,-5.5),(5.2,-7),(7.2,-6.3)]:
+  street=np.maximum(street,np.exp(-((X-xx)**2/1.0+(Z-zz)**2/.82)))
+ plaza=np.exp(-((X+.5)**2/2.4+(Z+7.25)**2/.37))
+ paved=np.clip((np.maximum(street,plaza)-.25)/.32,0,1)*(1-t*.96)*np.clip((rim-.20)/.30,0,1)
+ seams=np.maximum(np.exp(-((np.mod(X+.5,.65)-.325)/.015)**2),np.exp(-((np.mod(Z,.66)-.33)/.015)**2))
+ cobble=np.array([159,156,139])+noise[:,:,None]*3+grain[:,:,None]-.14*seams[:,:,None]*np.array([159,156,139])
+ base=base*(1-paved[:,:,None])+cobble*paved[:,:,None]
+I=Image.fromarray(np.clip(base,0,255).astype('uint8'),'RGB');I.save('assets/world/oak-lastblock-surface.webp' if '--lastblock' in sys.argv else 'assets/world/oak-stormcut-surface.webp',quality=86,method=6)
