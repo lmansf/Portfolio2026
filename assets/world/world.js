@@ -515,7 +515,7 @@ export async function init(root) {
   addEventListener('keydown', unlockAudio, { once: true, passive: true });
 
   const phone = innerWidth < 760 || matchMedia('(pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !(phone&&new URLSearchParams(location.search).get('keeperAA')==='off'), powerPreference: 'high-performance' });
   const maxDpr = Math.min(devicePixelRatio || 1, phone ? 1.35 : 1.5);
   // Start phones at native CSS resolution, then earn detail once frame pacing is stable.
   let curDpr = Math.min(maxDpr, phone ? 1 : 1.25);

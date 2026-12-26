@@ -960,10 +960,10 @@ function storyPlantings(heightAt,theme){
 // stays ordinary ground; the loom/gateway compound still dispatches swarm.
 // Never merge animated lens, orbit, screens, glow, lantern or live actors.
 function mobileLegacyBatches(legacy){
- legacy.updateMatrixWorld(true);const inv=legacy.matrixWorld.clone().invert(),cache=new Map();
+ legacy.updateMatrixWorld(true);const cache=new Map();
  function textureSample(map){if(!map)return null;if(cache.has(map))return cache.get(map);const im=map.image;if(!im?.width||!im?.height){cache.set(map,null);return null;}let data=im.data;if(!data){try{const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0);data=ctx.getImageData(0,0,im.width,im.height).data;}catch{cache.set(map,null);return null;}}const channels=data.length/(im.width*im.height);if(channels<3){cache.set(map,null);return null;}map.updateMatrix();const v={data,w:im.width,h:im.height,channels,map};cache.set(map,v);return v;}
  const col=new THREE.Color(),sample=new THREE.Color(),v=new THREE.Vector2(),tmp=new THREE.Color();
- function merged(re,name,toy){const geos=[],drop=[];legacy.traverse(o=>{if(o.isMesh&&re.test(o.name)&&!o.material.transparent&&!Array.isArray(o.material))drop.push(o);});if(drop.length<2)return;
+ function merged(re,name,toy,root=legacy){root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),geos=[],drop=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name)&&!o.material.transparent&&!Array.isArray(o.material))drop.push(o);});if(drop.length<2)return;
   for(const o of drop){const mat=o.material,src=o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)),geo=src.index?src.toNonIndexed():src;if(geo!==src)src.dispose();const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.color,uv=geo.attributes.uv,tex=textureSample(mat.map),out=new Float32Array(p.count*3);
    for(let i=0;i<p.count;i++){col.copy(mat.color||new THREE.Color('white'));if(mat.vertexColors&&old)col.multiply(tmp.setRGB(old.getX(i),old.getY(i),old.getZ(i)));if(tex&&uv){v.fromBufferAttribute(uv,i).applyMatrix3(tex.map.matrix);const x=Math.floor(((v.x%1+1)%1)*tex.w),y=Math.floor(((v.y%1+1)%1)*tex.h),yy=tex.map.flipY?tex.h-1-y:y,k=(yy*tex.w+x)*tex.channels;sample.setRGB(tex.data[k]/255,tex.data[k+1]/255,tex.data[k+2]/255,tex.map.colorSpace===THREE.SRGBColorSpace?THREE.SRGBColorSpace:THREE.LinearSRGBColorSpace);col.multiply(sample);}
     // Low cost, hand-painted normal fill for immutable surfaces. The old
@@ -971,10 +971,14 @@ function mobileLegacyBatches(legacy){
     if(mat.isMeshStandardMaterial){const ny=n?.getY(i)||0,shade=.81+.17*Math.max(0,ny);col.multiplyScalar(shade);if(mat.emissive&&mat.emissiveIntensity)col.add(tmp.copy(mat.emissive).multiplyScalar(.16*mat.emissiveIntensity));}col.toArray(out,i*3);
    }geo.setAttribute('color',new THREE.BufferAttribute(out,3));for(const k of Object.keys(geo.attributes))if(!['position','normal','color'].includes(k))geo.deleteAttribute(k);if(!geo.attributes.normal)geo.computeVertexNormals();geos.push(geo);
   }
-  const geo=mergeGeometries(geos);geos.forEach(g=>g.dispose());if(!geo)return;for(const o of drop)o.parent.remove(o);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff'}));m.name=name;m.userData.noCollide=true;if(toy)m.userData.toy=toy;m.receiveShadow=false;m.castShadow=false;legacy.add(m);
+  const geo=mergeGeometries(geos);geos.forEach(g=>g.dispose());if(!geo)return;for(const o of drop)o.parent.remove(o);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff'}));m.name=name;m.userData.noCollide=true;if(toy)m.userData.toy=toy;m.receiveShadow=false;m.castShadow=false;root.add(m);
  }
  merged(/^(AiIslandStatic|RelayCourtyardmetal)$/,'AiLegacyWorldBaked',null);
  merged(/^(AiVillageStaticRelaysolid|AiVillageStaticRelaymetal|RelayGatewayglass)$/,'AiLegacyRelayBaked','swarm');
+ // Each real lantern retains its own root, switch/light and glowing glass.
+ // Batch only immutable metal housing and stand material splits, never the
+ // actual bulb/light. Clicking the merged mesh still finds the same root.
+ if(new URLSearchParams(location.search).get('keeperLanternBatch')==='on'){const lamps=[];legacy.traverse(o=>{if(o.userData.lantern)lamps.push(o);});for(const lamp of lamps)merged(/^(LanternStatic|LanternLampStatic)$/,'AiLanternHousingBaked',null,lamp);}
 }
 function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  const anchorY=(x,z)=>heightAt?((heightAt(x,z)??.02)-.02):0;
