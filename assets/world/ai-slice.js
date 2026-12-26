@@ -626,16 +626,19 @@ function signs(legacy,anchorY=()=>0){
 // collision rectangles and no planted obstruction on the summit road.
 function ascentPlantings(heightAt){
  const b=new Batch('AiResearchGardens'),cols=[];
- const trees=[[-7.8,2.5,1.16],[-8.35,3.5,.78],[-7.7,-.7,1.16],[-8.25,-2.5,.78],[-6.9,-5.5,1.00],[-.35,-7.1,1.12],[1.1,-5.7,.78],[4.5,-7.25,1.10],[-3.8,6.55,1.02],[-4.8,7.15,.72],[5.0,7.4,.67],[7.3,6.65,.81]];
+ const trees=[[-7.8,2.5,1.36],[-8.35,3.5,.78],[-7.7,-.7,1.35],[-8.25,-2.5,.78],[-6.9,-5.5,1.15],[-.35,-7.1,1.39],[1.1,-5.7,.78],[4.5,-7.25,1.28],[-3.8,6.55,1.02],[-4.8,7.15,.72],[5.0,7.4,.67],[7.3,6.65,.81]];
  for(const [i,[x,z,s]]of trees.entries()){
    const y=(heightAt(x,z)??.02)-.02;
    // Blue-teal crystalline geometric canopies match the existing island's
    // trees. Varied asymmetric crowns, deeper bases and lower lichen beds.
    b.cy(.27*s,.35*s,.17,'#354e55',x,y+.02,z,7).cy(.28*s,.28*s,.045,'#6a8073',x,y+.125,z,7).cy(.034*s,.061*s,.59*s,'#405b57',x,y+.15+.295*s,z,6);
-   b.ico(.40*s,i%3===0?'#3c727b':'#537f71',x,y+.15+.66*s,z,[1.02,1.04,.83],'solid',0,[.06,i*.8,.04]);
-   b.ico(.30*s,'#6e9c94',x-.11*s,y+.15+.91*s,z-.045*s,[.86,1.24,.93],'solid',0,[.12,i*.4,.11]);
-   b.ico(.16*s,'#a2bd9d',x+.055*s,y+.15+1.15*s,z,[.70,1.25,.75],'solid',0);
-   if(i%3===0)b.ico(.23*s,'#598f84',x+.20*s,y+.15+.71*s,z+.08*s,[1.02,.80,.76],'solid',0);
+   // Three intentionally distinct crown silhouettes, sharing the
+   // futuristic cut-crystal language of the original mature trees.
+   const tall=i%3===1,broad=i%3===0;
+   b.ico(.40*s,broad?'#3d746f':'#477989',x,y+.15+.67*s,z,[broad?1.16:.78,tall?1.42:1.00,.88],'solid',0,[.06,i*.8,.04]);
+   b.ico(.30*s,'#6e9c94',x-.11*s,y+.15+.94*s,z-.045*s,[.86,tall?1.50:1.12,.93],'solid',0,[.12,i*.4,.11]);
+   b.ico(.16*s,'#9fbfa4',x+.055*s,y+.15+1.19*s,z,[.70,1.25,.75],'solid',0);
+   if(broad){b.ico(.27*s,'#598f84',x+.29*s,y+.15+.69*s,z+.08*s,[1.02,.80,.76],'solid',0);b.ico(.21*s,'#79a39a',x-.27*s,y+.15+.73*s,z-.08*s,[1.03,.87,.82],'solid',0);}
    b.cy(.30*s,.30*s,.022,'#9a906d',x,y+.15,z,7,'detail');
    cols.push([x,z,.36*s]);
  }
@@ -656,6 +659,14 @@ function ascentPlantings(heightAt){
  for(const dx of [-.105,0,.105])b.b(.095,.065,.83,'#b79b72',x+dx,y+.34,z,'solid');
  b.b(.065,.16,.83,'#a38764',x-.16,y+.56,z,'solid');for(const dz of [-.29,.29])b.b(.05,.28,.055,'ink',x-.16,y+.45,z+dz);
  cols.push([x,z-.22,.25],[x,z+.22,.25]);
+ // Low split-stone overlook edge, deliberately outside the rest pad's
+ // walking approach, and solid, not a painted rail. Three chamfered
+ // parapet supports frame a quiet side view over neighboring sky.
+ for(const [px,pz]of [[12.28,2.78],[12.45,3.15],[12.40,3.53]]){
+   const py=(heightAt(px,pz)??.02)-.02;
+   b.cy(.15,.17,.23,'slate',px,py+.115,pz,6);b.cy(.18,.15,.065,'limestone',px,py+.25,pz,6);cols.push([px,pz,.181]);
+ }
+
  // The lower cut is deliberately empty and open: a sheltered future
  // exhibition pocket, no floating decorative slab or artificial doorway.
  return b.finish(cols);

@@ -2863,7 +2863,9 @@ export async function init(root) {
         const local = expanded?g.matrixWorld.clone().invert().multiply(o.matrixWorld):o.matrix;
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(local); uv1[i * 2] = v.x / (2 * R) + .5; uv1[i * 2 + 1] = v.z / (2 * R) + .5; }
         o.geometry = o.geometry.clone(); o.geometry.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
-        o.material = new THREE.MeshBasicMaterial({ map: o.material.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!o.material.vertexColors, ...(!o.material.map && !o.material.vertexColors && o.material.color ? { color: o.material.color } : {}) }); // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
+        const old=o.material,groundMat=o.userData.facetedRockGround&&Array.isArray(old)?old[0]:old;
+        const baked=new THREE.MeshBasicMaterial({ map: groundMat.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!groundMat.vertexColors, ...(!groundMat.map && !groundMat.vertexColors && groundMat.color ? { color: groundMat.color } : {}) });
+        o.material=o.userData.facetedRockGround&&Array.isArray(old)?[baked,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff',lightMap:tex,lightMapIntensity:BAKE_GAIN})]:baked; // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
         o.receiveShadow = false; n++;
       });
     }));

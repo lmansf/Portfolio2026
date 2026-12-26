@@ -92,14 +92,22 @@ export function makeSignalAscentGeometry(){
  }
  // Smooth free bank vertices only; never flatten the designed walking grade.
  for(let k=0;k<10;k++){const old=h.slice();for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const q=j*N+i;if(fixed[q])continue;h[q]=old[q]*.30+.175*(old[q-1]+old[q+1]+old[q-N]+old[q+N]);}}
- // Sculpt broad strata relief into *the existing support mesh* on high
- // gradient banks only. Road and pad vertices are untouched. The shallow
- // undulations have no hidden geometry or collision envelopes.
- const rockBefore=h.slice();
- for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i,x=off+i*step,z=off+j*step;if(fixed[k]||x<3.1||rockBefore[k]<.35)continue;
+ // Authored angular geology. Coarse triangulated planes meet the
+ // established road shoulders and courts. All of these vertices remain
+ // part of the one actual support mesh; nothing decorative can be flown
+ // through, and the protected path grades never move.
+ const rockBefore=h.slice(),C=4;
+ function courseHeight(I,J){const y=rockBefore[J*N+I],x=off+I*step,z=off+J*step,b=y+.045*x+.023*z;
+   return y+.085*Math.sin(b*Math.PI*2/.72);}
+ for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const k=j*N+i,x=off+i*step,z=off+j*step;
+   if(fixed[k]||x<3.05||rockBefore[k]<.28)continue;
    const grad=Math.hypot(rockBefore[k+1]-rockBefore[k-1],rockBefore[k+N]-rockBefore[k-N])/(2*step);
-   const rock=smooth(1.25,2.10,grad),strata=rockBefore[k]+.065*x+.028*z;
-   h[k]+=rock*.052*Math.sin(strata*Math.PI*2/.64);
+   if(grad<.68)continue;
+   const I=Math.floor(i/C)*C,J=Math.floor(j/C)*C,I1=Math.min(N-1,I+C),J1=Math.min(N-1,J+C),u=(i-I)/(I1-I||1),v=(j-J)/(J1-J||1);
+   const A=courseHeight(I,J),B=courseHeight(I1,J),C0=courseHeight(I,J1),D=courseHeight(I1,J1);
+   const plane=u+v<=1?A+(B-A)*u+(C0-A)*v:D+(C0-D)*(1-u)+(B-D)*(1-v);
+   const nearest=Math.min(...segs.map(q=>projection(x,z,q.a,q.b)[0])),weight=smooth(.68,1.55,grad)*smooth(1.14,1.60,nearest);
+   h[k]=rockBefore[k]+Math.max(-.22,Math.min(.22,plane-rockBefore[k]))*weight;
  }
  function vertex(x,z,y){return [x,y+.020,z];}
  const positions=[],colors=[],uv=[],idx=[],keys=new Map();
@@ -108,21 +116,57 @@ export function makeSignalAscentGeometry(){
  function boundary(a,b){let lo=0,hi=1;const outside=outline(a[0],a[2])<0;for(let k=0;k<20;k++){const m=(lo+hi)/2,x=a[0]+(b[0]-a[0])*m,z=a[2]+(b[2]-a[2])*m;if((outline(x,z)<0)===outside)lo=m;else hi=m;}let t=(lo+hi)/2;return a.map((v,i)=>v+(b[i]-v)*t);}
  function clip(tri){let poly=[];for(let i=0;i<3;i++){const a=tri[i],b=tri[(i+1)%3],ai=outline(a[0],a[2])>=0,bi=outline(b[0],b[2])>=0;if(ai)poly.push(a);if(ai!==bi)poly.push(boundary(a,b));}if(poly.length>=3)for(let j=1;j<poly.length-1;j++)idx.push(add(poly[0]),add(poly[j]),add(poly[j+1]));}
  for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const x=off+i*step,z=off+j*step,k=j*N+i,a=vertex(x,z,h[k]),b=vertex(x+step,z,h[k+1]),c=vertex(x,z+step,h[k+N]),d=vertex(x+step,z+step,h[k+N+1]);clip([a,c,b]);clip([b,c,d]);}
- const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals();
- const normal=geom.attributes.normal;
- for(let i=0;i<normal.count;i++){const nx=normal.getX(i),ny=normal.getY(i),nz=normal.getZ(i),s=1-smooth(.43,.77,ny);if(s>.01){
-   // Snap steep rock normals toward broad geological facets, while
-   // retaining the true mesh triangles and rounded walking shoulders.
-   const a=Math.atan2(nz,nx),qa=Math.round(a/(Math.PI/6))*Math.PI/6,yq=Math.round(ny*6)/6,flat=Math.sqrt(Math.max(0,1-yq*yq));
-   const vx=nx*(1-s)+Math.cos(qa)*flat*s,vy=ny*(1-s)+yq*s,vz=nz*(1-s)+Math.sin(qa)*flat*s,L=Math.hypot(vx,vy,vz)||1;normal.setXYZ(i,vx/L,vy/L,vz/L);
- }}
- normal.needsUpdate=true;
- // Close the raised contour to the existing floating island's rock rim. Use
- // boundary edges of the actual mesh, never a guessed second surface.
+ // Original index topology is retained for walk and flight support,
+ // but steep faces receive a distinct untextured geological material.
+ // Duplicate only vertices shared by different face color groups.
  const edges=new Map();for(let i=0;i<idx.length;i+=3)for(const[a,b]of [[idx[i],idx[i+1]],[idx[i+1],idx[i+2]],[idx[i+2],idx[i]]]){const k=a<b?a+','+b:b+','+a;if(edges.has(k))edges.delete(k);else edges.set(k,[a,b]);}
- const skirt=[];for(const[a,b]of edges.values()){const A=positions.slice(a*3,a*3+3),B=positions.slice(b*3,b*3+3),C=[A[0],-.095,A[2]],D=[B[0],-.095,B[2]];skirt.push(...A,...C,...B,...B,...C,...D);}
- const side=new T.BufferGeometry();side.setAttribute('position',new T.Float32BufferAttribute(skirt,3));side.computeVertexNormals();
- return {geometry:geom,sideGeometry:side,samples:positions.length/3,triangles:idx.length/3};
+ const groundIndices=[],rockIndices=[],rockKeys=new Map(),rockPalette=['#667d86','#788c93','#596d79','#88999c','#6b808a'],palette=rockPalette.map(c=>new T.Color(c));
+ function shadedFace(ids){const A=positions.slice(ids[0]*3,ids[0]*3+3),B=positions.slice(ids[1]*3,ids[1]*3+3),C=positions.slice(ids[2]*3,ids[2]*3+3),u=B.map((v,i)=>v-A[i]),v=C.map((v,i)=>v-A[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],L=Math.hypot(...n)||1;
+   return {A,B,C,n:n.map(v=>v/L),p:A.map((v,i)=>(v+B[i]+C[i])/3)};}
+ const strata=p=>p[1]+.045*p[0]+.023*p[2],courseU=.74;
+ function slabClip(poly,level,above){
+   const out=[];for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length],a=strata(A)-level,b=strata(B)-level,ina=above?a>=-1e-8:a<=1e-8,inb=above?b>=-1e-8:b<=1e-8;
+     if(ina)out.push(A);if(ina!==inb){const t=a/(a-b);out.push(A.map((v,j)=>v+(B[j]-v)*t));}}
+   return out;
+ }
+ function rockVertex(p,tone,bucket){const key=p.map(v=>Math.round(v*1e5)).join(',')+':'+tone+':'+bucket;let r=rockKeys.get(key);if(r==null){r=positions.length/3;rockKeys.set(key,r);positions.push(...p);uv.push(.5+p[0]/(radius*3.4),.5+p[2]/(radius*3.4));const c=palette[tone].clone().multiplyScalar(bucket/16);colors.push(c.r,c.g,c.b);}return r;}
+ for(let j=0;j<idx.length;j+=3){const ids=idx.slice(j,j+3),{A,B,C,p,n}=shadedFace(ids),near=Math.min(...segs.map(q=>projection(p[0],p[2],q.a,q.b)[0])),pad=pads.some(q=>projection(p[0],p[2],q.a,q.b)[0]<q.r*.96);
+   const isRock=p[0]>2.80&&p[1]>.26&&n[1]<.86&&near>.84&&!pad;
+   if(!isRock){groundIndices.push(...ids);continue;}
+   // Cut the original physical triangle *exactly on the geological plane*.
+   // Subdivision changes neither surface nor collision, but the broad
+   // color courses meet smoothly instead of alternating triangular chips.
+   const lo=Math.floor(Math.min(...[A,B,C].map(strata))/courseU),hi=Math.floor(Math.max(...[A,B,C].map(strata))/courseU);
+   const shade=.96+.10*(-n[0]*.61+n[1]*.66+n[2]*.44),bucket=Math.round(shade*16);
+   for(let c=lo;c<=hi;c++){let poly=slabClip([A,B,C],c*courseU,true);if(poly.length<3)continue;poly=slabClip(poly,(c+1)*courseU,false);if(poly.length<3)continue;
+     const tone=[0,1,2,1,3,4][((c%6)+6)%6];
+     for(let k=1;k<poly.length-1;k++){const tri=[poly[0],poly[k],poly[k+1]],u=tri[1].map((v,i)=>v-tri[0][i]),v=tri[2].map((v,i)=>v-tri[0][i]);if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])<1e-7)continue;rockIndices.push(...tri.map(p=>rockVertex(p,tone,bucket)));}}
+ }
+ const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex([...groundIndices,...rockIndices]);geom.addGroup(0,groundIndices.length,0);geom.addGroup(groundIndices.length,rockIndices.length,1);geom.computeVertexNormals();
+ // Fractured outer rim meets the existing native underside at its real
+ // boundary. Angular coursed slate, cut inward slightly below the turf,
+ // never a smooth cylindrical band or an outward unsupported shelf.
+ const skirt=[],skirtColor=[];
+ const profile=(P,t)=>{const a=Math.atan2(P[2],P[0]),sector=Math.round(a*15)/15,notch=.012*(.5+.5*Math.sin(sector*31)),inset=t===0||t===1?0:t<.5?.011+notch:.019+notch;
+   const y=t===0?P[1]:t===1?-.095:P[1]+(-.095-P[1])*t+.04*Math.sin(sector*17)*Math.sin(t*Math.PI);
+   return [P[0]*(1-inset),y,P[2]*(1-inset)];};
+ function sideTri(A,B,C,course){const a=Math.atan2((A[2]+B[2]+C[2])/3,(A[0]+B[0]+C[0])/3),sector=Math.floor((a+Math.PI)*11),tones=['#50616c','#43535e','#384854','#2d3949'],shade=.77+.12*Math.cos(a-.45)+.035*Math.sin(sector*2.1),c=new T.Color(tones[course]).multiplyScalar(shade);
+   skirt.push(...A,...B,...C);for(let j=0;j<3;j++)skirtColor.push(c.r,c.g,c.b);}
+ // Seal every fine top edge exactly, then coalesce the lower bands
+ // into broader fractured facets. Three/four fine boundary edges share
+ // one lower vertex, so the silhouette grows clearer *and* stays cheap.
+ const next=new Map(edges.values()),first=next.keys().next().value,chain=[first];let at=next.get(first);
+ while(at!=null&&at!==first&&chain.length<=edges.size){chain.push(at);at=next.get(at);}
+ const points=chain.map(id=>positions.slice(id*3,id*3+3));
+ if(at===first&&chain.length===edges.size){
+   for(let i=0;i<points.length;i+=4){const j=Math.min(i+4,points.length),A=points[i],B=points[j%points.length],P=profile(A,.26),Q=profile(B,.26);
+     for(let k=i;k<j;k++)sideTri(points[k],P,points[(k+1)%points.length],0);sideTri(B,P,Q,0);
+     const ts=[.26,.51,.76,1];for(let k=0;k<3;k++){const R=profile(A,ts[k]),S=profile(B,ts[k]),U=profile(A,ts[k+1]),V=profile(B,ts[k+1]);sideTri(R,U,S,k+1);sideTri(S,U,V,k+1);}
+   }
+ }else for(const[a,b]of edges.values()){const A=positions.slice(a*3,a*3+3),B=positions.slice(b*3,b*3+3),C=profile(A,1),D=profile(B,1);sideTri(A,C,B,1);sideTri(B,C,D,1);}
+ const side=new T.BufferGeometry();side.setAttribute('position',new T.Float32BufferAttribute(skirt,3));side.setAttribute('color',new T.Float32BufferAttribute(skirtColor,3));side.computeVertexNormals();
+ return {geometry:geom,sideGeometry:side,samples:positions.length/3,triangles:(groundIndices.length+rockIndices.length)/3,rockTriangles:rockIndices.length/3,rimTriangles:skirt.length/9};
+
 }
 function greyRoadMap(geometry){
  const C=document.createElement('canvas'),S=1024,E=radius*1.7;C.width=C.height=S;const q=C.getContext('2d'),X=x=>S*(x+E)/(2*E),Y=z=>S*(E-z)/(2*E),U=u=>u*S/(2*E);
@@ -138,13 +182,7 @@ function greyRoadMap(geometry){
    const x=(I+.5)*spacing-E,z=E-(J+.5)*spacing,l=I?H[k-1]:h,r=I<B-1?H[k+1]:h,d=J?H[k-B]:h,u=J<B-1?H[k+B]:h;
    const gx=((r>-98?r:h)-(l>-98?l:h))/(2*spacing),gz=((u>-98?u:h)-(d>-98?d:h))/(2*spacing),grade=Math.hypot(gx,gz);
    const lawn=.48+.26*Math.sin(x*.49+z*.28)+.16*Math.cos(z*.72-x*.17),base=mix([95,132,119],[146,163,132],Math.max(0,Math.min(1,lawn)));
-   // Angular slate fractures are broad geological bedding and weathering,
-   // not fine random mottling. Warm pale seams cut across actual heights.
-   const y=h+.065*x+.028*z+.035*Math.sin(z*.67+x*.19),layer=y/.64,band=layer-Math.floor(layer),course=Math.floor(layer);
-   const edge=(1-smooth(.018,.14,Math.min(band,1-band))),variation=.44+.15*Math.sin(course*2.1+x*.31)+.13*Math.cos(z*.47-course*.7);
-   let stone=mix([80,101,114],[149,163,166],Math.max(0,Math.min(1,variation+.30*smooth(.12,.78,band))));
-   stone=mix(stone,[180,190,181],edge*.70);const lichen=smooth(.55,.92,Math.sin(x*.88+z*.58)*Math.cos(z*.62-h*.84))*.22;stone=mix(stone,[137,157,127],lichen);
-   const rock=smooth(.42,.92,grade),rgb=mix(base,stone,rock),shade=.96+.05*Math.max(-1,Math.min(1,.5*gx+.35*gz));
+   const rgb=base,shade=.96+.05*Math.max(-1,Math.min(1,.5*gx+.35*gz));
    for(let j=0;j<3;j++)im.data[k*4+j]=Math.min(255,rgb[j]*shade);im.data[k*4+3]=255;
  }
  ctx.putImageData(im,0,0);q.fillStyle='#829585';q.fillRect(0,0,S,S);q.drawImage(bg,0,0,S,S);
@@ -154,6 +192,15 @@ function greyRoadMap(geometry){
  // widen at actual exhibits and threshold pads, not overlapping sidewalks.
  for(const p of pads){q.beginPath();q.moveTo(X(p.a[0]),Y(p.a[1]));q.lineTo(X(p.b[0]+.001),Y(p.b[1]));q.lineWidth=U(p.r*2);q.strokeStyle='#bcc2af';q.stroke();}
  for(const [width,color] of [[1.51,'#71837b'],[1.36,'#a9bcb0']])for(const l of ascentPaths.filter(l=>l!==summitRoad)){trace(l);q.strokeStyle=color;q.lineWidth=U(width);q.stroke();}
+ // One continuous masked stone bond through the low campus. Grout and
+ // alternating worked slabs cross junctions coherently (no double paths).
+ const tile=document.createElement('canvas'),mask=document.createElement('canvas');tile.width=tile.height=mask.width=mask.height=S;const tq=tile.getContext('2d'),mq=mask.getContext('2d'),W=U(.56),Hh=U(.39);
+ tq.fillStyle='#7f9289';tq.fillRect(0,0,S,S);
+ for(let j=-1;j<Math.ceil(S/Hh)+1;j++)for(let i=-1;i<Math.ceil(S/W)+1;i++){const x=i*W+(j%2)*W*.5,y=j*Hh,tones=['#aebeb0','#bcc7b9','#a6b9ad','#b5c1b4','#b6c5b9'];tq.fillStyle=tones[((i*3+j*7)%5+5)%5];tq.fillRect(x+.42,y+.42,W-.84,Hh-.84);tq.fillStyle='#dce0ca55';tq.fillRect(x+.5,y+.5,W-1,.65);}
+ mq.strokeStyle='#fff';mq.lineCap='round';mq.lineJoin='round';
+ for(const pad of pads){mq.beginPath();mq.moveTo(X(pad.a[0]),Y(pad.a[1]));mq.lineTo(X(pad.b[0]+.002),Y(pad.b[1]));mq.lineWidth=U(pad.r*2-.10);mq.stroke();}
+ for(const l of ascentPaths.filter(l=>l!==summitRoad)){mq.beginPath();l.forEach(([x,z],i)=>i?mq.lineTo(X(x),Y(z)):mq.moveTo(X(x),Y(z)));mq.lineWidth=U(1.30);mq.stroke();}
+ tq.globalCompositeOperation='destination-in';tq.drawImage(mask,0,0);q.drawImage(tile,0,0);
  // The main road is warm split stone with a narrow worked outer course.
  // Its uninterrupted palette leads the visitor from the lower trailhead
  // to the summit; subtle irregular flagstone joints express handcraft.
@@ -180,7 +227,8 @@ function greyRoadMap(geometry){
 }
 export function greyTerrain(base){
  const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeSignalAscentGeometry();if(!top)throw Error('Ascent requires actual rendered terrain');
- top.geometry.dispose();top.geometry=m.geometry;const painted=greyRoadMap(m.geometry);top.material=new T.MeshStandardMaterial({vertexColors:true,map:painted,color:'#ffffff',emissive:'#d9d9cf',emissiveMap:painted,emissiveIntensity:.22,roughness:1});top.name='SignalAscentTerrain';
- const skirt=new T.Mesh(m.sideGeometry,new T.MeshStandardMaterial({color:'#647681',roughness:1,emissive:'#6e7d7e',emissiveIntensity:.22,side:T.DoubleSide}));skirt.name='SignalAscentRockSkirt';skirt.userData.noCollide=true;base.add(skirt);
+ top.geometry.dispose();top.geometry=m.geometry;const painted=greyRoadMap(m.geometry);
+ top.material=[new T.MeshStandardMaterial({vertexColors:true,map:painted,color:'#ffffff',roughness:1}),new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff'})];top.userData.facetedRockGround=true;top.name='SignalAscentTerrain';
+ const skirt=new T.Mesh(m.sideGeometry,new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',side:T.DoubleSide}));skirt.name='SignalAscentRockSkirt';skirt.userData.noCollide=true;base.add(skirt);
  base.traverse(o=>{if(/^(OuterGrass|RimTufts|CliffRoots)$/.test(o.name)&&o.isInstancedMesh)o.count=0;});
 }
