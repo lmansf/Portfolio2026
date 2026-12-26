@@ -1,20 +1,8 @@
 {
-  "fetched_at": "2026-12-25T13:41:50Z",
+  "fetched_at": "2026-12-26T12:58:09Z",
   "user": "lmansf",
   "window_days": 30,
   "activity": [
-    {
-      "day": "2026-12-14",
-      "repo": "lmansf/multi-agent-playground",
-      "events": 1,
-      "pushes": 1
-    },
-    {
-      "day": "2026-12-16",
-      "repo": "lmansf/ring-vault-demo",
-      "events": 7,
-      "pushes": 7
-    },
     {
       "day": "2026-12-20",
       "repo": "lmansf/Attendance-Projections",
@@ -24,13 +12,13 @@
     {
       "day": "2026-12-20",
       "repo": "lmansf/Portfolio2026",
-      "events": 84,
+      "events": 76,
       "pushes": 39
     },
     {
       "day": "2026-12-20",
       "repo": "lmansf/fraud-detection-pipeline",
-      "events": 3,
+      "events": 2,
       "pushes": 1
     },
     {
@@ -66,8 +54,20 @@
     {
       "day": "2026-12-24",
       "repo": "lmansf/Welcome-to-Owl-Park",
-      "events": 11,
+      "events": 12,
       "pushes": 1
+    },
+    {
+      "day": "2026-12-25",
+      "repo": "lmansf/Portfolio2026",
+      "events": 7,
+      "pushes": 5
+    },
+    {
+      "day": "2026-12-25",
+      "repo": "lmansf/Welcome-to-Owl-Park",
+      "events": 9,
+      "pushes": 0
     }
   ],
   "repos": [
@@ -250,7 +250,7 @@
       "repo": "lmansf/Portfolio2026",
       "language": "JavaScript",
       "stars": 1,
-      "pushed_on": "2026-12-25",
+      "pushed_on": "2026-12-26",
       "archived": false
     },
     {
