@@ -40,7 +40,7 @@ export function keeperStoryMaterials(theme=keeperTheme()){
 // real lights or per-frame painting. Actual collider contacts remain.
 export function keeperStoryLight(def,paths,colliders,theme=keeperTheme()){
  const R=def.r*Math.max(...Array.from({length:360},(_,i)=>def._slice.shape(i*Math.PI/180)))*1.055,N=256,c=document.createElement('canvas');c.width=c.height=N;const q=c.getContext('2d'),im=q.createImageData(N,N);
- const pools=[[.64,6.69,1.5,.62],[2.34,6.83,1.55,.65],[2.81,2.60,1.9,.45],[.42,-4.05,2.65,1.25],[0,0,1.7,.85],[-5.8,-4.15,2.1,.78],[-6.4,1.1,1.6,.58],[.6,-10.2,2.2,1],[8.4,-14.0,2.8,1.7], [2.8,3.5,1.15,.6],[3.1,-2.7,1.4,.42],[8.8,-8.6,1.4,.5]];
+ const pools=[[.64,6.69,1.5,.62],[2.34,6.83,1.55,.65],[2.81,2.60,1.9,.45],[.60,-4.20,2.65,1.25],[0,0,1.7,.85],[-5.8,-4.15,2.1,.78],[-6.4,1.1,1.6,.58],[.6,-10.2,2.2,1],[8.4,-14.0,2.8,1.7], [2.8,3.5,1.15,.6],[3.1,-2.7,1.4,.42],[8.8,-8.6,1.4,.5]];
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i/(N-1)*2-1)*R,z=(1-j/(N-1)*2)*R,ratio=Math.hypot(x,z)/(def.r*def._slice.shape(Math.atan2(z,x)));
   // A clear side-light gradient from the southwest, not random flicker.
   let light=.89+.12*Math.max(-1,Math.min(1,(x-z*.35)/15));light*=1-.14*Math.max(0,ratio-.8)/.2;

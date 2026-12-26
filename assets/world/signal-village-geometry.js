@@ -39,6 +39,7 @@ export const villageCourts=[
 // around the original central Loom, not just a visually wide path.
 for(const c of villageCourts.filter(q=>['quack','robot','factory'].includes(q.id))){for(const p of [...c.poly,...(c.garden||[])])p[0]-=.88;}
 villageCourts.push(
+ {id:'receiving',name:'Receiving Hall Court',h:.74,color:'#bdac90',wall:'#8e846e',poly:[[-.72,-2.25],[1.32,-2.18],[1.95,-2.80],[1.95,-5.55],[1.28,-6.18],[-.80,-6.12],[-1.12,-5.48],[-1.10,-3.05]],garden:[[-.92,-3.00],[-.50,-2.69],[-.50,-5.72],[-.86,-5.50]]},
  {id:'signal-commons',name:'Signal Commons',h:.004,color:'#b7af96',wall:'#8d8879',poly:[[-2.13,-1.86],[.3,-2.14],[2.15,-1.34],[2.12,.90],[1.31,2.16],[-1.73,2.18],[-2.15,.83]]},
  {id:'arrival-garden',name:'Arrival Grove',h:.18,color:'#b4aa8f',wall:'#94917b',poly:[[5.15,.25],[7.50,-.76],[10.8,-.24],[12.55,1.45],[11.85,3.37],[9.24,4.45],[7.01,3.81],[5.00,2.43]],garden:[[5.82,.62],[7.56,-.17],[10.47,.25],[11.88,1.52],[11.10,3.00],[9.25,3.86],[7.31,3.19],[5.68,2.25]]},
  {id:'oak-direct',name:'Oak direct dock',h:.04,color:'#c1b6a0',wall:'#8d8879',poly:[[-7.20,3.44],[-6.72,3.22],[-5.78,3.58],[-5.62,4.08],[-6.18,4.58],[-7.12,4.28]]},
@@ -62,7 +63,8 @@ export const villageRoutes=[
  {id:'factory-approach',p:[[-3.15,-2.20,.26],[-3.52,-3.45,.49],[-4.20,-4.03,.66],villageStations[1].ring]},
  {id:'oak-direct',p:[[-3.10,3.40,0],[-3.85,4.15,.015],[-5.28,4.49,.025],[-6.42,4.55,.035],villageDocks.oak]},
  {id:'workshop-direct',p:[villagePerch,[2.95,5.48,.24],[4.45,5.44,.49],villageDocks.workshop]},
- {id:'north-ascension',p:[[.8,3.7,0],[2.62,3.47,.11],[3.04,1.54,.34],[3.08,-.50,.58],[3.18,-2.77,.82],[3.26,-5.12,1.15],[3.1,-7.65,1.35],villageStations[2].ring]},
+ {id:'north-ascension',p:[[.8,3.7,0],[2.62,3.47,.11],[3.04,1.54,.34],[3.08,-.50,.58],[3.18,-2.77,.82],[3.26,-5.12,1.15],[2.95,-6.42,1.25],[2.18,-7.45,1.35],villageStations[2].ring]},
+ {id:'receiving-court',p:[[3.18,-2.77,.82],[2.24,-2.32,.74],[1.28,-2.33,.74]]},
  {id:'academy-court',p:[villageStations[2].ring,[3.5,-9.25,1.35],[4.58,-10.30,1.35]]},
  {id:'summit-ascension',p:[[4.58,-10.30,1.35],[6.48,-9.98,1.70],[8.78,-8.72,2.15],[11.30,-8.60,2.60],[12.46,-10.75,3.0],[11.55,-13.10,3.45],villageStations[3].ring]},
  {id:'orchard-lookout',p:[[8.78,-8.72,2.15],[8.35,-7.61,2.15]]},

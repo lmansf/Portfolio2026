@@ -825,9 +825,9 @@ function keeperArrivalCraft(b,heightAt,cols,theme){
 // roof's broken profile, open galleries and physical signal cabinets read
 // from the actual climb. All supports touch the surveyed garden terrace.
 function keeperWorkingGallery(b,heightAt,cols,theme){
- const X=.42,Z=-4.05,Y=heightAt(X,Z)??.02;
+ const X=.60,Z=-4.20,Y=heightAt(X,Z)??.76,counts=[b.solid.length,b.detail.length,b.light.length];
  const stone='#8f8067',base='#69675a',trim='#b8a68b',oak='#775c42',copper='#aa8050',patina='#557969',glass='#668e8b';
- const block=(w,h,d,c,x,y,z,bev=.018)=>b.geom(keeperCraftBlock(w,h,d,bev),c,X+x,Y+y,Z+z);
+ const block=(w,h,d,c,x,y,z,bev=.018)=>bev>.025?b.geom(keeperCraftBlock(w,h,d,bev),c,X+x,Y+y,Z+z):b.b(w,h,d,c,X+x,Y+y,Z+z);
  // Integral foundation sunk into actual terrace. A low visible stone sill
  // and fitted floor, with open front; protected footprint, not new path.
  block(2.94,.16,1.78,base,0,.04,0,.035);block(2.80,.12,1.63,stone,0,.17,0,.028);block(2.74,.06,1.55,trim,0,.255,0,.015);
@@ -843,7 +843,7 @@ function keeperWorkingGallery(b,heightAt,cols,theme){
  for(const side of [-1,1]){
   b.b(3.18,.075,d,patina,X,Y+1.52,Z+side*.41,'solid',[side*ang,0,0]);
   b.beam([X-1.59,Y+1.40,Z+side*.82],[X+1.59,Y+1.40,Z+side*.82],.065,copper);
-  for(let i=0;i<5;i++){const x=X-1.32+i*.66;b.beam([x,Y+1.43,Z+side*.80],[x,Y+1.76,Z],.033,'#8a997d','solid');}
+  for(let i=0;i<4;i++){const x=X-1.32+i*.88;b.beam([x,Y+1.43,Z+side*.80],[x,Y+1.76,Z],.033,'#8a997d','solid');}
  }
  b.beam([X-1.61,Y+1.77,Z],[X+1.61,Y+1.77,Z],.08,copper);
  // Southern/eastern masonry infill, the open north and west create a
@@ -871,7 +871,7 @@ function keeperWorkingGallery(b,heightAt,cols,theme){
  b.tor(.17,.025,copper,X+.62,Y+2.42,Z+.31,[0,.25,0],'solid',12);
  // Small physically occupied rest of bench and storage, blocked only
  // within the real raised platform. No route overlap.
- for(const z of [-.36,.37]){cols.push([X-1.0,Z+z,.43],[X,Z+z,.44],[X+1.0,Z+z,.43]);}
+ for(const [i,kind]of ['solid','detail','light'].entries())for(const geo of b[kind].slice(counts[i]))geo.translate(-X,0,-Z).rotateY(-Math.PI*.5).translate(X,0,Z);for(const z of [-.36,.37]){cols.push([X-z,Z-1.0,.43],[X-z,Z,.44],[X-z,Z+1.0,.43]);}
 }
 function storyPlantings(heightAt,theme){
  const b=new Batch('AiResearchGardens'),cols=[],kind=theme.id,colors=theme.leaf;let seed=1937;const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -880,7 +880,7 @@ function storyPlantings(heightAt,theme){
  const inside=(poly,x,z)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],c=poly[j];if((a[1]>z)!==(c[1]>z)&&x<(c[0]-a[0])*(z-a[1])/(c[1]-a[1])+a[0])hit=!hit;}return hit;};
  // Rooted trunks & sculpted wind-shaped foliage. No pots; the same earth
  // under the real garden polygons reaches the stone edge.
- for(const [i,[x,z,S]]of trees.entries()){if(x>-1.3&&x<2.1&&z>-5.2&&z<-2.9)continue;const y=yAt(x,z),lean=(i%2?.10:-.13)*S;
+ for(const [i,[x,z,S]]of trees.entries()){if(x>-1.3&&x<2.1&&z>-6.3&&z<-2.1)continue;const y=yAt(x,z),lean=(i%2?.10:-.13)*S;
   b.cy(.04*S,.105*S,.55*S,theme.trunk,x+lean*.30,y+.28*S,z,6,'solid',[0,0,-lean*.30]);
   b.beam([x,y+.33*S,z],[x+lean+.19*S,y+.61*S,z-.09*S],.055*S,theme.trunk,'solid');
   const tall=kind==='storm',orchard=kind==='archive';const H=tall?1.27:orchard?.96:.88;
@@ -901,7 +901,7 @@ function storyPlantings(heightAt,theme){
  for(const c of villageCourts.filter(q=>q.garden)){
   const p=c.garden,x0=Math.min(...p.map(a=>a[0])),x1=Math.max(...p.map(a=>a[0])),z0=Math.min(...p.map(a=>a[1])),z1=Math.max(...p.map(a=>a[1]));let count=0;
   const max=c.id==='arrival-garden'?11:c.id==='academy'?11:c.id==='beacon'?7:5;
-  for(let z=z0+.28;z<z1-.18&&count<max;z+=.63)for(let x=x0+.24;x<x1-.18&&count<max;x+=.62){const xx=x+(r()-.5)*.30,zz=z+(r()-.5)*.28;if(xx>-1.4&&xx<2.2&&zz>-5.35&&zz<-2.75||!inside(p,xx,zz)||pathDistance(xx,zz)<1.13||trees.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.42*t[2])||planted.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.43))continue;const y=yAt(xx,zz),R=.25+r()*.10,rot=r()*6.28;
+  for(let z=z0+.28;z<z1-.18&&count<max;z+=.63)for(let x=x0+.24;x<x1-.18&&count<max;x+=.62){const xx=x+(r()-.5)*.30,zz=z+(r()-.5)*.28;if(xx>-1.4&&xx<2.2&&zz>-6.4&&zz<-2.05||!inside(p,xx,zz)||pathDistance(xx,zz)<1.13||trees.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.42*t[2])||planted.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.43))continue;const y=yAt(xx,zz),R=.25+r()*.10,rot=r()*6.28;
    const low=c.id==='beacon'||kind==='storm';
    // Connected low foliage clusters: darker center and worn stone/soil
    // contact imply a cultivated bed at phone scale.
@@ -1001,4 +1001,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,arrivalFraming:{distancePhone:8.60,distanceDesktop:9.0,pitch:.46,eyeY:1.24,aimX:.35,aimZ:-1.65},stepTerrain:true,lightMap:(def,paths,colliders)=>new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,arrivalFraming:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stepTerrain:true,lightMap:(def,paths,colliders)=>new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
