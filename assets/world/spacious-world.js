@@ -1,3 +1,4 @@
+import {EXPANSE_ROUTE_PROFILES} from './spacious-route-profiles.js';
 // Explicit opt-in combined layout; no change to the existing review when off.
 // World centers are authored separately from rendered local top/support meshes.
 const query=typeof location!=='undefined'?new URLSearchParams(location.search):null;
@@ -8,7 +9,7 @@ export const EXPANSE_ISLETS=Object.freeze([[-125,-2,-75,.75],[118,-2,-45,.7],[12
 export const EXPANSE_LISTENING=Object.freeze({x:22,y:1.2,z:-5.5,r:1.85});
 // Union of both selected workshop options; use measured native geometry later
 // for exact flight/camera validation rather than treating this as collision.
-export const EXPANSE_BOUNDS=Object.freeze({data:[-33.28,26.56,-29.54,31.32],oak:[-26.5,24.5125,-25.94,20.47],ai:[-32.648,30.842,-18.599,49.315],workshop:[-27,26,-27,24],about:[-15.709,42.531,-12.879,53.351]});
+export const EXPANSE_BOUNDS=Object.freeze({data:[-33.281,26.561,-30.561,31.321],oak:[-26.5,24.5125,-25.94,20.47],ai:[-32.648,30.842,-18.599,49.315],workshop:[-27,26,-27,24],about:[-15.709,42.531,-12.879,53.351]});
 export const EXPANSE_SKY_RADIUS=460;
 export const expanseMapFov=(aspect)=>aspect<.8?72:54;
 export const normalPlayFov=aspect=>Math.min(60,Math.max(40,2*Math.atan(Math.tan(15*Math.PI/180)/aspect)*180/Math.PI));
@@ -48,3 +49,6 @@ export function planExpanseProfile(a,b,kind,from,to,highest,{radius=1.2,clearanc
  }
  return best;
 }
+
+if(EXPANSE_ON)for(const p of EXPANSE_ROUTE_PROFILES[EXPANSE_TINKER]??[])setExpanseRouteProfile(p.from,p.to,p.kind,p);
+export const expanseProfileCount=()=>profiles.size;
