@@ -1,3 +1,4 @@
+import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
 // Sky islands: the site as a small archipelago floating in the sky, a chain
 // that runs off one way as a volcano would leave it, joined in order by rope
 // bridges. The big data island is the hub: you land there, and data streams
@@ -2897,6 +2898,7 @@ export async function init(root) {
         const old=o.material,groundMat=o.userData.facetedRockGround&&Array.isArray(old)?old[0]:old;
         const baked=new THREE.MeshBasicMaterial({ map: groundMat.map, lightMap: tex, lightMapIntensity: BAKE_GAIN, vertexColors: !!groundMat.vertexColors, ...(!groundMat.map && !groundMat.vertexColors && groundMat.color ? { color: groundMat.color } : {}) });
         if(o.userData.keeperSingleTerrain&&!Array.isArray(old)){const mat=old.clone();mat.lightMap=tex;mat.lightMapIntensity=BAKE_GAIN;mat.onBeforeCompile=old.onBeforeCompile;mat.customProgramCacheKey=old.customProgramCacheKey;mat.needsUpdate=true;o.material=mat;}else o.material=o.userData.storyGround&&Array.isArray(old)?old.map(m=>new THREE.MeshBasicMaterial({map:m.map,lightMap:tex,lightMapIntensity:BAKE_GAIN,vertexColors:!!m.vertexColors,side:m.side,color:'#ffffff'})):o.userData.facetedRockGround&&Array.isArray(old)?[baked,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff',lightMap:tex,lightMapIntensity:BAKE_GAIN})]:baked; // a plain-coloured ground piece (path stones) keeps its colour // keep Environments' painted turf lip and lawn lift
+        if(id==='ai'&&phone&&o.userData.keeperSingleTerrain&&o.name==='SignalAscentTerrain'&&keeperSpatialEnabled())installKeeperSpatialDraw(o,{cell:5.5});
         o.receiveShadow = false; n++;
       });
     }));
