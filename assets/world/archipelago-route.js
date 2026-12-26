@@ -11,7 +11,7 @@ class MinQueue{
   pop(){const a=this.q,out=a[0],end=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let j=i*2+1;if(j+1<a.length&&a[j+1].f<a[j].f)j++;if(a[j].f>=end.f)break;a[i]=a[j];i=j;}a[i]=end;}return out;}
   get length(){return this.q.length;}
 }
-export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null}){
+export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null,maxStep=null}){
   // Default to the same .90 safe land contour as ground(). Home may pass
   // its exact sampled turf instead. The .115 character collision margin
   // makes interpolated segments robust in either case.
@@ -30,8 +30,10 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
     const pd=pathDist(x,z);weights[i]=.58+Math.min(1.35,Math.pow(pd/.78,1.5)*.62);}
   const segmentClear=(a,b,allowEscape=false)=>{
     const n=Math.max(1,Math.ceil(magnitude(a,b)/.048));
+    let previous=maxStep&&terrain?terrain.height(...a):null;
     for(let k=1;k<=n;k++){
       const t=k/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+      if(maxStep&&terrain){const h=terrain.height(x,z);if(h===null||previous!==null&&Math.abs(h-previous)>maxStep)return false;previous=h;}
       if(clear(x,z))continue;
       if(!allowEscape||!onLand(x,z))return false;
       // When standing slightly inside a live prop footprint, move outward

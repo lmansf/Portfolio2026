@@ -626,7 +626,7 @@ function signs(legacy,anchorY=()=>0){
 // collision rectangles and no planted obstruction on the summit road.
 function ascentPlantings(heightAt){
  const b=new Batch('AiResearchGardens'),cols=[];
- const trees=[[-7.8,2.5,1.36],[-8.35,3.5,.78],[-7.7,-.7,1.35],[-8.25,-2.5,.78],[-6.9,-5.5,1.15],[-.35,-7.1,1.39],[1.1,-5.7,.78],[4.5,-7.25,1.28],[-3.8,6.55,1.02],[-4.8,7.15,.72],[5.0,7.4,.67],[7.3,6.65,.81]];
+ const trees=[[-9.0,1.2,1.20],[-8.9,2.35,.90],[-9.38,-1.7,1.35],[-8.7,-2.65,.82],[-8.5,-5.9,1.20],[-7.85,-4.8,.75],[-1.8,-12.3,1.35],[1.05,-13.8,1.45],[2.8,-13.4,.9],[7.1,-14.85,1.12],[6.25,-14.2,.75],[7.2,-6.75,.85],[8.7,-6.65,1.05],[7.0,.75,1.35],[9.8,1.3,1.25],[10.2,3.05,.83],[6.4,2.4,.75]];
  for(const [i,[x,z,s]]of trees.entries()){
    const y=(heightAt(x,z)??.02)-.02;
    // Blue-teal crystalline geometric canopies match the existing island's
@@ -644,7 +644,7 @@ function ascentPlantings(heightAt){
  }
  // Grounded low leaf/rock beds, in the gaps of three planted rooms, varied
  // heights and colors rather than another ring of identical flower pots.
- for(const [x,z,R]of [[-8.70,1.8,.40],[-7.5,-2.0,.43],[-6.8,-6.45,.43],[.65,-7.5,.40],[-3.7,7.8,.40],[5.75,7.5,.35]]){
+ for(const [x,z,R]of [[-9.35,2.1,.34],[-9.70,-1.6,.36],[-8.55,-6.3,.35],[-1.5,-13.25,.42],[2.25,-14.05,.34],[7.2,-15.45,.34],[8.4,-6.9,.32],[9.15,2.3,.42],[6.0,1.35,.30]]){
    const y=(heightAt(x,z)??.02)-.02;
    b.cy(R*.91,R,.12,'#455e59',x,y-.012,z,7);
    for(let j=0;j<4;j++){const a=j*2.4,R0=R*.52,xx=x+Math.cos(a)*R0,zz=z+Math.sin(a)*R0;
@@ -654,7 +654,7 @@ function ascentPlantings(heightAt){
  }
  // A single outward-facing timber rest seat; its back frames the
  // view rather than crowding the road. Deliberately not an interactable.
- const x=11.91,z=4.03,y=(heightAt(x,z)??.02)-.02;
+ const x=10.96,z=2.45,y=(heightAt(x,z)??.02)-.02;
  for(const dz of [-.28,.28])b.b(.30,.30,.10,'slate',x,y+.15,z+dz);
  for(const dx of [-.105,0,.105])b.b(.095,.065,.83,'#b79b72',x+dx,y+.34,z,'solid');
  b.b(.065,.16,.83,'#a38764',x-.16,y+.56,z,'solid');for(const dz of [-.29,.29])b.b(.05,.28,.055,'ink',x-.16,y+.45,z+dz);
@@ -662,11 +662,24 @@ function ascentPlantings(heightAt){
  // Low split-stone overlook edge, deliberately outside the rest pad's
  // walking approach, and solid, not a painted rail. Three chamfered
  // parapet supports frame a quiet side view over neighboring sky.
- for(const [px,pz]of [[12.28,2.78],[12.45,3.15],[12.40,3.53]]){
+ for(const [px,pz]of [[11.40,2.85],[11.58,2.60],[11.61,2.32]]){
    const py=(heightAt(px,pz)??.02)-.02;
    b.cy(.15,.17,.23,'slate',px,py+.115,pz,6);b.cy(.18,.15,.065,'limestone',px,py+.25,pz,6);cols.push([px,pz,.181]);
  }
 
+ // Mossy crystal clusters form the entrance's visual foreground, with
+ // low leaves varied in silhouette. The open road remains unobstructed.
+ for(const [i,[px,pz,R]] of [[-1.25,5.25,.34],[-2.0,5.45,.42],[3.45,6.15,.36],[4.25,6.20,.39],[6.95,4.80,.36],[4.65,.75,.33],[4.55,-1.42,.41],[5.05,-5.65,.38],[10.2,-10.8,.34]].entries()){
+  const py=(heightAt(px,pz)??.02)-.02;
+  for(let j=0;j<3;j++){const a=j*2.39+i*.7;b.ico(R*(.39+j*.1),j===1?'#85a28a':'#4f7462',px+Math.cos(a)*R*.41,py+.10+j*.05,pz+Math.sin(a)*R*.41,[1.06,1.35,.83],'solid',0);}
+ }
+ // Grounded low evergreen/lichen hummocks nest below existing garden
+ // trees and in the new herb overlook, all outside the actual center tread.
+ for(const [i,[px,pz,R]] of [[-9.15,.35,.42],[-8.8,-.85,.34],[-8.0,-6.60,.38],[-1.72,-11.1,.42],[.2,-14.1,.42],[2.6,-13.7,.46],[6.6,-14.2,.38],[7.5,-15.8,.36],[7.65,-6.45,.39],[9.8,3.3,.47],[8.6,.34,.41],[11.9,-4.0,.42]].entries()){
+  const py=(heightAt(px,pz)??.02)-.02;
+  b.ico(R*.72,'#5c795c',px,py+.12,pz,[1.35,.53,1.1],'solid',0);
+  b.ico(R*.48,i%3?'#91a27c':'#7c9a85',px-.15,py+.10,pz+.12,[1.2,.58,.83],'solid',0);
+ }
  // The lower cut is deliberately empty and open: a sheltered future
  // exhibition pocket, no floating decorative slab or artificial doorway.
  return b.finish(cols);
@@ -683,9 +696,9 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  const legacyTreeA=legacy.children.find(o=>Math.abs(o.position.x-.28*aiScale)<.015&&Math.abs(o.position.z+1.78*aiScale)<.015);
  const legacyTreeB=legacy.children.find(o=>Math.abs(o.position.x+1.70*aiScale)<.015&&Math.abs(o.position.z-1.25*aiScale)<.015);
  const oldLamp=legacy.children.find(o=>Math.abs(o.position.x-1.48*aiScale)<.015&&Math.abs(o.position.z-1.18*aiScale)<.015);
- if(legacyTreeA)legacyTreeA.position.set(-.82,0,-5.74);
- if(legacyTreeB)legacyTreeB.position.set(-6.28,0,-2.75);
- if(oldLamp)oldLamp.position.set(2.55,0,5.0);
+ if(legacyTreeA)legacyTreeA.position.set(-1.8,0,-6.0);
+ if(legacyTreeB)legacyTreeB.position.set(-9.2,0,-3.2);
+ if(oldLamp)oldLamp.position.set(2.0,0,6.3);
  if(heightAt)for(const obj of legacy.children)obj.position.y+=anchorY(obj.position.x,obj.position.z);
  const fns=[factory,library,null,light];
  for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
@@ -713,4 +726,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.83,trailheadReveal:true,bakeColliders:()=>AI_V3_SHADOW_PROXIES};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,stepTerrain:true,bakeColliders:()=>[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};

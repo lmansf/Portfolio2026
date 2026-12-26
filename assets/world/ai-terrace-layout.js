@@ -1,26 +1,23 @@
 // Terraces of Thought: the same four precincts around a walkable central
 // courtyard. Space belongs to paths and planted quiet pockets, not scaled-up
 // clutter. All coordinates are island-local; the course retains its neighbors.
-export const radius = 9.4;
-export const QUACK_CENTER=[-5.80,1.59], QUACK_APPROACH=[-4.12,1.59], QUACK_INFO=[-4.10,2.24], YARD_CENTER=[-5.60,-1.45];
+import {villageRadius,villageShape,villagePerch,villageStations,villageRobot,villageQuackApproach,villageDocks,villageScenicDocks,villagePaths} from './signal-village-geometry.js';
+const xz=p=>p.slice(0,2),station=id=>villageStations.find(s=>s.id===id);
+export const radius=villageRadius,shape=villageShape;
+export const QUACK_CENTER=xz(station('quack-query').pos),QUACK_APPROACH=xz(villageQuackApproach),QUACK_INFO=xz(station('quack-query').ring),YARD_CENTER=xz(villageRobot);
 export const arrivalLamp=[1.76,6.45];
-export const dockLamps=[[-6.10,4.70],[6.57,4.26],[-4.64,-6.56],[7.14,-4.39]];
-const wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
-export const shape = a => 1.10+.30*Math.exp(-((wrap(a-.10)/.76)**2))+.09*Math.cos(2*(a-.33))+.075*Math.cos(3*(a+.12))
-  -.12*Math.exp(-((wrap(a-1.44)/.36)**2))+.075*Math.exp(-((wrap(a+.78)/.45)**2));
-export const perch = [1.35,5.40];
-export const stations = [
- {id:'software-factory', pos:[-5.3,-4.7], ring:[-3.80,-3.72], title:'SOFTWARE FACTORY', sub:'01 · ORCHESTRATION', scale:1.12},
- {id:'learning-labs', pos:[3.55,-5.50], ring:[2.72,-3.82], title:'LEARNING LABS', sub:'02 · SKILLS ARCHIVE', scale:1.15},
- {id:'quack-query', pos:QUACK_CENTER, ring:QUACK_INFO, title:'QUACK QUERY', sub:'03 · THE QUERY MILL', scale:1},
- {id:'lighthouse', pos:[8.65,-1.45], ring:[6.76,-1.45], title:'LIGHTHOUSE', sub:'04 · LOCAL KNOWLEDGE', scale:1.15},
-];
-export const spots = Object.fromEntries(stations.map(s=>[s.id,s.ring]));
-// Reuse proven dock headings, scaled with the shoreline. Reservations keep
-// vertical take-off circles and the path itself outside the four buildings.
-const expand=p=>p.map(x=>x*radius/7.1);
-export const docks={oak:expand([-5.104533396555177,2.7468341147382107]).map(x=>x*.95),workshop:expand([4.625586455254249,3.926574480070314]).map(x=>x*.95)};
-export const scenicDocks={oak:expand([-3.0003702181900787,-5.575687988803231]),workshop:expand([4.65627785024971,-3.8191941917778536])};
+export const dockLamps=[[-7.2,3.9],[6.57,5.26],[-7.4,-10.2],[12.5,-5.45]];
+export const perch=xz(villagePerch);
+const meta={
+ 'software-factory':['SOFTWARE FACTORY','01 · ORCHESTRATION'],
+ 'learning-labs':['LEARNING LABS','02 · SKILLS ARCHIVE'],
+ 'quack-query':['QUACK QUERY','03 · THE QUERY MILL'],
+ 'lighthouse':['LIGHTHOUSE','04 · LOCAL KNOWLEDGE']
+};
+export const stations=['software-factory','learning-labs','quack-query','lighthouse'].map(id=>{const s=station(id);return {...s,pos:xz(s.pos),ring:xz(s.ring),title:meta[id][0],sub:meta[id][1]};});
+export const spots=Object.fromEntries(stations.map(s=>[s.id,s.ring]));
+export const docks=Object.fromEntries(Object.entries(villageDocks).map(([k,v])=>[k,xz(v)]));
+export const scenicDocks=Object.fromEntries(Object.entries(villageScenicDocks).map(([k,v])=>[k,xz(v)]));
 const WN=[-3.25,-3.20],WS=[-3.25,3.20],EN=[3.32,-3.20],ES=[3.02,3.58];
 export const gardenTrees=[[-.78,6.30],[2.42,6.32],[-2.15,5.40],[.54,-6.08],[-1.62,-5.54],[6.55,3.36],[-6.78,-.02],[7.05,-.55]];
 // The four small relay receivers form one central installation. Off-axis
@@ -35,22 +32,7 @@ export const RELAY_MINIS = {
 export const relayStops=S=>Object.values(RELAY_MINIS).map(({at})=>{const n=Math.hypot(...at);return at.map(v=>v*(n-.32)/n/S);});
 export const gardenBeds=[[1.45,5.13,.48],[-4.55,-.30,.40],[4.76,-.88,.50]];
 export const benches=[[1.02,6.12,.05],[.18,-4.80,0],[6.70,.75,Math.PI/2]];
-// Two broad, quiet walks frame (rather than slice through) the central
-// signal sculpture. Primary nodes and exhibit thresholds share a single
-// continuous ground material; no layered duplicate pavement strips.
-const promenade=[WS,[-3.25,0],WN,[-.1,-3.40],EN,[3.32,0],[3.03,1.58],[2.97,2.45],ES,[.9,3.58],[-.1,3.58],WS];
-export const paths = _angles => [
- promenade, [[-.1,3.58],perch],
- [WN,spots['software-factory']],
- [[-3.25,-1.45],[-4.00,-1.45]],
- [[-3.25,1.59],QUACK_APPROACH,QUACK_INFO],
- [EN,spots['learning-labs']],
- [[3.03,1.58],spots.lighthouse],
- [WS,[-4.90,3.62],docks.oak],
- [ES,[3.12,4.30],[4.65,4.75],docks.workshop],
- [WN,[-3.00,-5.52],scenicDocks.oak],
- [EN,[5.38,-3.19],scenicDocks.workshop]
-];
+export const paths=villagePaths;
 export function clearings(angles){
  const out=[[0,0,2.45],...stations.map(s=>[...s.pos,1.65]),[...perch,1.0],[...QUACK_CENTER,1.50]];
  for(const path of paths(angles))for(let i=1;i<path.length;i++){

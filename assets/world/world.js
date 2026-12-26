@@ -827,7 +827,7 @@ export async function init(root) {
     const d=ISLANDS[i];let shape=d._slice?.shape,paths=d._paths;
     if(d.id==='oak'&&OAK_SLICE){shape=oakShape;paths=d._paths||oakPaths(expandedAngles('oak')[0]);}
     if(!shape||!paths)return null;
-    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null});planners.set(i,p);return p;
+    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,maxStep:d._slice?.stepTerrain ? .12 : null});planners.set(i,p);return p;
   }
   function assignProjectRoute(e){
     const i=e.group.userData.i,g=isles[i],p=planner(i);
@@ -2280,7 +2280,9 @@ export async function init(root) {
         if(cur===safariIndex && safari?.blocks(x,z,owl.position.x,owl.position.z))return null;
         const support=safari?.riding?safari.surface(x,z):null;
         if(support&&support.y>owl.position.y+.13)return null; // hood is a physical step: hop up
-        const gr=support||ground(x, z, owl.position.x, owl.position.z); if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
+        const gr=support||ground(x, z, owl.position.x, owl.position.z);
+        if(ISLANDS[cur]?._slice?.stepTerrain&&gr&&!gr.blocked){const from=ground(owl.position.x,owl.position.z);if(from&&!from.blocked&&Math.abs(gr.y-from.y)>.12)return null;}
+        if (gr && !gr.blocked) { owl.position.x = x; owl.position.z = z; return gr; } return null; };
       // Never let the burst advance farther per collision probe than walking.
       const segments = rolling ? Math.max(1, Math.ceil(step / Math.max(.001, WALK_SPEED * dt))) : 1;
       let gr = null, blocked = false;
