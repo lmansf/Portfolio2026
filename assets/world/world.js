@@ -1,4 +1,5 @@
 import {createAfterStormScene} from './after-storm-scene.js';
+import {createListeningIsle,listeningGround} from './listening-isle.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
 // Sky islands: the site as a small archipelago floating in the sky, a chain
 // that runs off one way as a volcano would leave it, joined in order by rope
@@ -772,6 +773,8 @@ export async function init(root) {
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
     if (coveredBoot) await breathe();
   }
+  const listening=CRESCENT?createListeningIsle(scene,wrap):null;
+  if(listening)listening.flight.onclick=()=>startFreeFlight();
   // Walkable arched twilight sky bridges, raised focal plinths, and volumetric sunset shafts
   const skyBr = CRESCENT?{group:new THREE.Group(),curves:[],deckMesh:null}:buildSkyBridges(isles, ISLANDS, outlineAt);
   scene.add(skyBr.group);
@@ -1151,6 +1154,7 @@ export async function init(root) {
     // F is the single contextual keyboard interaction. Enter retains native
     // button behavior, and held F cannot repeatedly trigger an action.
     if (!e.repeat && (k==='f'||(k==='enter'&&!e.target.closest('button,a'))) && mode==='walk'&&!airborne&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open')) {
+      if(listening?.onLand(owl.position)){if(k==='f'&&listening.open())e.preventDefault();return;}
       if(k==='f'&&arcade?.offer()){e.preventDefault();return;}
       if(k==='f'&&lighthouseQuest?.collect()){e.preventDefault();return;}
       if(k==='f'&&lighthouseQuest?.toggle()){e.preventDefault();return;}
@@ -1978,6 +1982,7 @@ export async function init(root) {
         return { y: g.position.y + (terrain&&(g.userData.terracedTerrain||!interior)?supportY+.005:.02) + plinthHeight(i, dx, dz), isle: i };
       }
     }
+    if(listening){const hit=listeningGround(x,z,ox,oz);if(hit)return hit;}
     for (let i = 0; i < islets.length; i++) {
       const g = islets[i], r = ISLETS[i][3] * .85, dx = x - g.position.x, dz = z - g.position.z;
       if (dx * dx + dz * dz < r * r) return { y: g.position.y + .02, isle: -1 };
@@ -2053,7 +2058,7 @@ export async function init(root) {
     if(freeFlightHud.hidden===mobileAir){freeFlightHud.hidden=!mobileAir;if(!mobileAir)clearTouchFlight();}
     const db=freeFlightHud.querySelector('[data-touch-dash]'),disabled=!airborne||!dashAvailable;if(db.disabled!==disabled)db.disabled=disabled;
     let best=null,dist=2.25;
-    if(open&&!airborne&&launchT<0&&!guidance&&!pendingEx&&!target){for(const f of [...flightGates,...scenicGates.filter(g=>g.extraDock)]){if(f.from!==cur)continue;const p=gateWorld(f),d=Math.hypot(p.x-owl.position.x,p.z-owl.position.z);if(d<dist){dist=d;best=f;}}if(dockIntent?.from===cur)best=dockIntent;}
+    if(open&&!airborne&&launchT<0&&!guidance&&!pendingEx&&!target&&!listening?.onLand(owl.position)){for(const f of [...flightGates,...scenicGates.filter(g=>g.extraDock)]){if(f.from!==cur)continue;const p=gateWorld(f),d=Math.hypot(p.x-owl.position.x,p.z-owl.position.z);if(d<dist){dist=d;best=f;}}if(dockIntent?.from===cur)best=dockIntent;}
     // Project discovery has precedence if the owl is actually at a project.
     if(ex.nearest&&Math.hypot(ex.nearest.world.x-owl.position.x,ex.nearest.world.z-owl.position.z)<.65)best=null;
     if(best!==dockShown){dockShown=best;dockPrompt.hidden=!best;if(best)dockPrompt.querySelector('strong').textContent=(best.scenic?'Scenic to ':'To ')+ISLANDS[best.to].label;}
@@ -2436,7 +2441,7 @@ export async function init(root) {
   const HEADSET = /OculusBrowser/.test(navigator.userAgent), TAP = HEADSET ? 40 : 6;
   function pick(e) {
     const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    ray.setFromCamera(ndc, camera); const hits=ray.intersectObjects([...isles, ...(skyBr.deckMesh ? [skyBr.deckMesh] : [])], true).filter(h => !h.object.isPoints && !h.object.isLine && h.object.visible && !(h.object.userData && h.object.userData.cutFading));
+    ray.setFromCamera(ndc, camera); const hits=ray.intersectObjects([...isles,...(listening?.active?[listening.group]:[]), ...(skyBr.deckMesh ? [skyBr.deckMesh] : [])], true).filter(h => !h.object.isPoints && !h.object.isLine && h.object.visible && !(h.object.userData && h.object.userData.cutFading));
     const first=hits[0];if(first?.object.userData.rootWakePassage&&mode==='walk'&&ISLANDS[cur]?.id==='oak'&&!airborne){const g=isles[cur],walk=planner(cur);for(const h of hits.slice(1)){if(h.object.name!=='OakNarrativeTurf'||isleOf(h.object)!==g)continue;const p=g.worldToLocal(h.point.clone());if(p.x>=-1.95&&p.x<=1.95&&Math.abs(p.z+3.1)<.82&&walk?.clear(p.x,p.z))return h;break;}}
     return first; // fireflies, hidden and fading walls never block a tap
   }
@@ -2548,6 +2553,12 @@ export async function init(root) {
     if(arcade?.modal)return;
     if(CRESCENT&&(guidance||airborne||launchT>=0))return;
     const h = pick(e), xh = pickExhibit();
+    if(listening?.active){
+      if(listening.owns(h?.object)&&listening.open())return;
+      const gr=h&&listeningGround(h.point.x,h.point.z);
+      if(gr&&!gr.blocked){const p=ground(h.point.x,h.point.z,owl.position.x,owl.position.z);if(p&&!p.blocked){target=h.point.clone();pendingEx=null;route=[];doneCoach();}return;}
+      return;
+    }
     if(arcade?.owns(h?.object)&&arcade.offer())return;
     if(mode==='walk'&&h?.object&&(!xh||h.distance<xh.distance-.05)){if(questScene.ownsOS(h.object)&&questScene.openOS())return;if(questScene.ownsScorer(h.object)&&questScene.inspect())return;for(let n=h.object;n;n=n.parent){if(n===ws.ring){if(lighthouseQuest?.collect())return;break;}if(n===beaconObject){if(lighthouseQuest?.toggle())return;break;}}}
     if(mode==='walk'&&cur===dataIdx&&attendancePark){const task=attendancePark.hit(h?.object);if(task){if(task.approach)approachAttendancePark();return;}}
@@ -2668,6 +2679,10 @@ export async function init(root) {
     }
   }
   function draw(dt) {
+    if(listening){
+      listening.sync(mode==='walk'&&fly>=1&&!airborne&&!guidance,owl.position,!menu.open&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open'),mode==='map');
+      where.style.visibility=listening.active?'hidden':'';
+    }
     if(CRESCENT&&reduce.matches){updateFlightControls();updateRouteInvitations(clock.elapsedTime,true);}
     streamOpacity.value=ARCHIPELAGO&&mode==='walk'?.43:1;
     if (mode === 'map') { const k = 1 - Math.pow(.02, dt || 1); focus.lerp(focusTo, k); }
