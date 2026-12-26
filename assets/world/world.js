@@ -1,3 +1,4 @@
+import {createHandheldControls} from './handheld-controls.js';
 import {workshopRockHit} from './workshop-geode.js';
 import {createAfterStormScene} from './after-storm-scene.js';
 import {createListeningIsle,listeningGround} from './listening-isle.js';
@@ -484,7 +485,7 @@ export async function init(root) {
   // Yield between heavy island construction on a cold, covered visit. Preserve build order and RNG.
   const coveredBoot = !!window.__twLoaderOpaque;
   const breathe = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); let arcade=null; if (LAYOUT2) wrap.dataset.layout = 'v2';
+  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); let arcade=null,handheld=null; if (LAYOUT2) wrap.dataset.layout = 'v2';
   const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
   const toast = wrap.querySelector('.tw-toast'), where = wrap.querySelector('.tw-where');
   // The island pill opens a list of this island's projects; picking one walks the owl there and opens it (Playtester 19:01).
@@ -1193,7 +1194,7 @@ export async function init(root) {
   // Reduced motion retains intentional keyboard locomotion, without restarting the scenic animation loop.
   function reducedWalkTick(now) {
     reducedWalkRaf = 0;
-    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && touchDirection.lengthSq()<.01 && !touchFlapHeld && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
     const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
     if(!arcade?.modal){advanceKeyboardOrbit(dt);walk(dt, clock.elapsedTime);}arcade?.tick(dt);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
     reducedWalkRaf = requestAnimationFrame(reducedWalkTick);
@@ -2051,7 +2052,7 @@ export async function init(root) {
   freeFlightHud.innerHTML='<div class="tw-flight-stick" role="group" aria-label="Flight steering"><button type="button" class="tw-flight-pad" aria-label="Drag to steer"><svg viewBox="0 0 72 72" aria-hidden="true"><path d="M36 6l-5 7h10zm0 60 5-7H31zM6 36l7 5V31zm60 0-7-5v10z"/></svg><span></span></button><small>STEER</small></div><div class="tw-flight-actions"><button type="button" data-touch-flap aria-label="Hold to climb with centered stick, maintain altitude while steering; release to glide">Flap ↑</button><button type="button" data-touch-dash aria-label="Air dash">Dash</button><button type="button" data-touch-return>Return</button></div>';
   let dockShown=null,stickPointer=null,flapPointer=null;
   const stick=freeFlightHud.querySelector('.tw-flight-pad'),stickKnob=stick.querySelector('span'),flapButton=freeFlightHud.querySelector('[data-touch-flap]');
-  function clearTouchFlight(){touchDirection.set(0,0);touchFlapHeld=false;if(!spaceHeld)levelFlight.reset();stickPointer=null;flapPointer=null;stickKnob.style.transform='translate(-50%,-50%)';flapButton.removeAttribute('data-held');}
+  function clearTouchFlight(){handheld?.clear(false);touchDirection.set(0,0);touchFlapHeld=false;shiftHeld=false;rollRequested=false;if(!spaceHeld)levelFlight.reset();stickPointer=null;flapPointer=null;stickKnob.style.transform='translate(-50%,-50%)';flapButton.removeAttribute('data-held');}
   function returnFromFreeFlight(){if(cur<0)return;const i=cur;clearTouchFlight();airborne=false;vy=0;launchT=-1;cur=-1;go(i);}
   function startFreeFlight(gate=null){
     if(arcade?.engaged||arcade?.modal)return;
@@ -2059,13 +2060,14 @@ export async function init(root) {
     clearGuidance(false);target=null;route=[];pendingEx=null;dockIntent=null;keys.clear();clearTouchFlight();closeGuide();whereOpen(false);
     if(gate){const dest=(gate.scenic?scenicGates:flightGates).find(f=>f.from===gate.to&&f.to===gate.from),q=dest?flightRoutePoint(gateWorld(gate),gateWorld(dest),gate.scenic?.20:.24,gate.scenic?'scenic':'direct',ISLANDS[gate.from].id,ISLANDS[gate.to].id):isles[gate.to].position,dx=q.x-owl.position.x,dz=q.z-owl.position.z;camYaw=Math.atan2(-dx,-dz);camSwing=null;}
     flap();if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}
-    updateFlightControls();toastSay(phone?'Hold Flap with centered stick to climb; steer while holding to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
+    updateFlightControls();toastSay(phone?'Hold A with centered D-pad to climb; steer while holding A to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
   }
   function updateFlightControls(){
     if(!CRESCENT)return;
-    if(arcade?.engaged){dockPrompt.hidden=true;freeFlightHud.hidden=true;flightHud.style.display='none';dockShown=null;dockIntent=null;return;}
+    if(arcade?.engaged||arcade?.modal){handheld?.setVisible(false);dockPrompt.hidden=true;freeFlightHud.hidden=true;flightHud.style.display='none';dockShown=null;dockIntent=null;return;}
     const open=mode==='walk'&&fly>=1&&!menu.open&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open');
-    const mobileAir=phone&&open&&!guidance&&(airborne||launchT>=0);
+    const mobileAir=!handheld&&phone&&open&&!guidance&&(airborne||launchT>=0);
+    if(handheld){handheld.setVisible(open&&!guidance);handheld.setContext(airborne||launchT>=0?'flight':'ground',{dashReady:airborne&&dashAvailable});}
     if(freeFlightHud.hidden===mobileAir){freeFlightHud.hidden=!mobileAir;if(!mobileAir)clearTouchFlight();}
     const db=freeFlightHud.querySelector('[data-touch-dash]'),disabled=!airborne||!dashAvailable;if(db.disabled!==disabled)db.disabled=disabled;
     let best=null,dist=2.25;
@@ -2090,6 +2092,11 @@ export async function init(root) {
     flapButton.onclick=e=>{if(e.detail===0)flap();}; // keyboard/assistive click
     freeFlightHud.querySelector('[data-touch-dash]').onclick=()=>{if(airborne&&dashAvailable)dashRequested=true;};
     freeFlightHud.querySelector('[data-touch-return]').onclick=returnFromFreeFlight;
+    if(phone){handheld=createHandheldControls(wrap,{mode:'normal',onDirection:(x,y)=>{
+      touchDirection.set(x,y);if(x||y){dockIntent=null;if(guidance)clearGuidance(false);target=null;pendingEx=null;route=[];resumeReducedInput();}
+    },onA:on=>{if(on&&(mode!=='walk'||fly<1||arcade?.engaged||arcade?.modal))return;touchFlapHeld=on;if(on){levelFlight.reset();shiftHeld=false;clearRoll();stopAirActions();flap();resumeReducedInput();}else if(!spaceHeld)levelFlight.reset();},onB:on=>{
+      if(!on){shiftHeld=false;rollRequested=false;return;}if(airborne){if(dashAvailable)dashRequested=true;}else if(fly>=1&&launchT<0){shiftHeld=true;rollRequested=true;}resumeReducedInput();
+    },onReturn:returnFromFreeFlight});}
   }
   const guideM=new THREE.Matrix4(),guideQ=new THREE.Quaternion(),guideV=new THREE.Vector3(),guideS=new THREE.Vector3(1,1,1);
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
@@ -2275,7 +2282,7 @@ export async function init(root) {
     if (keys.has('f')) { moveDir.x += fx; moveDir.z += fz; } if (keys.has('b')) { moveDir.x -= fx; moveDir.z -= fz; }
     if (keys.has('r')) { moveDir.x += -fz; moveDir.z += fx; } if (keys.has('l')) { moveDir.x -= -fz; moveDir.z -= fx; }
     if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08 || (moveDir.length() < .45 && catAt.i === cur && Math.hypot(target.x - catAt.x, target.z - catAt.z) < .32)) target = null; } // a waypoint the stopped cat sits on counts as reached
-    if(CRESCENT&&airborne&&touchDirection.lengthSq()>.01){
+    if(CRESCENT&&touchDirection.lengthSq()>.01){
       moveDir.x+=fx*touchDirection.y-fz*touchDirection.x;moveDir.z+=fz*touchDirection.y+fx*touchDirection.x;
     }
     if(safari?.boarding){
@@ -2348,7 +2355,7 @@ export async function init(root) {
     levelFlight.reset();stopAirActions();
     airH = 0;
     const prevY = owl.position.y;
-    const canRoll = moving && !safari?.riding && keys.size > 0 && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
+    const canRoll = moving && !safari?.riding && (keys.size > 0 || (CRESCENT&&touchDirection.lengthSq()>.01)) && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
     if (!canRoll) { rollRequested = false; stopRoll(); }
     settleRoll(dt);
     if (canRoll && (shiftHeld || rollRequested) && rollT < 0 && !rollRecover && !rollBlocked && walkV > .15) { rollT = 0; rollPose = 0; rollRequested = false; }
@@ -3042,11 +3049,11 @@ export async function init(root) {
       safeReturn:(q)=>{clearMoveKeys();airborne=false;vy=0;launchT=-1;flapT=0;const p=world(q.p,q.y);const h=ground(p.x,p.z);if(h?.isle===oakIdx&&!h.blocked)p.y=h.y;owl.position.copy(p);owl.rotation.set(0,q.yaw,0);},
       input:(k,on)=>{if(!arcade?.engaged||arcade.modal)return;if(k==='roll'){shiftHeld=on;rollRequested=on;}else if(on)keys.add(k);else keys.delete(k);target=null;route=[];pendingEx=null;resumeReducedInput();}
     };
-    arcade=createAfterStormScene({THREE,island:g,wrap,adapter});
+    arcade=createAfterStormScene({THREE,island:g,wrap,adapter,mobile:phone});
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { get arcade(){return arcade?.state||null;},safari,wingRuntime,get renderStats(){const r=renderer.info.render;return {calls:r.calls,triangles:r.triangles,points:r.points,lines:r.lines,frame:r.frame,memory:{...renderer.info.memory}};},get homeCore(){return homeCoreMarker?{collected:homeCoreCollected,marker:homeCoreMarker.getWorldPosition(new THREE.Vector3()).toArray()}:null;},get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { get arcade(){return arcade?.state||null;},get handheld(){return arcade?.engaged?arcade.handheld:handheld?.state||null;},safari,wingRuntime,get renderStats(){const r=renderer.info.render;return {calls:r.calls,triangles:r.triangles,points:r.points,lines:r.lines,frame:r.frame,memory:{...renderer.info.memory}};},get homeCore(){return homeCoreMarker?{collected:homeCoreCollected,marker:homeCoreMarker.getWorldPosition(new THREE.Vector3()).toArray()}:null;},get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
