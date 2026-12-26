@@ -6,7 +6,7 @@ import { THREE } from './kit.js';
 import { radius,shape,perch,stations,spots,paths,clearings,docks,scenicDocks,gardenTrees,gardenBeds,benches,dockLamps,arrivalLamp } from './ai-terrace-layout.js';
 import { paintLit } from './models.js';
 import {keeperAssetLod} from './keeper-asset-lod.js';
-import {keeperStoryLight,keeperTheme} from './keeper-story-surfaces.js';
+import {keeperStoryLight,keeperTheme,applyKeeperNativeExterior} from './keeper-story-surfaces.js';
 import {villageCourts,villageRoutes} from './signal-village-geometry.js';
 import { AI_SOLID_COLS,AI_V3_SHADOW_PROXIES } from './ai-solid-footprints.js';
 import { paths as signalPaths,greyTerrain } from './signal-ascent.js';
@@ -996,7 +996,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
     else if(m.name.endsWith('Silhouette')&&group.name!=='AiObservatory'){exterior.push(m.geometry.clone().applyMatrix4(group.matrix).applyMatrix4(m.matrix));group.remove(m);}
   }
  }
- if(exterior.length){const geo=mergeGeometries(exterior);exterior.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,opaque);m.name='AiSliceExterior';m.userData.colliders=[];m.castShadow=false;m.receiveShadow=true;legacy.add(m);}
+ if(exterior.length){const geo=mergeGeometries(exterior);exterior.forEach(g=>g.dispose());applyKeeperNativeExterior(geo);const m=new THREE.Mesh(geo,opaque);m.name='AiSliceExterior';m.userData.colliders=[];m.castShadow=false;m.receiveShadow=true;legacy.add(m);}
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
 
 }

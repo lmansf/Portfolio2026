@@ -2,6 +2,10 @@
 // system supplies actual road/court, retaining-wall and living-ground faces.
 // Three directions are non-production concept studies, not score claims.
 import * as T from './vendor/three.module.min.js';
+import {BAKE_SIZE,BAKE_RADIUS,BAKE_RGB565,BAKE_EXTERIOR,BAKE_VERTEX_COUNT} from './keeper-native-bake.js';
+export const nativeKeeperLight=()=>new URLSearchParams(location.search).get('keeperLight')!=='legacy'&&keeperTheme().id==='copper';
+export function applyKeeperNativeExterior(geo){if(!nativeKeeperLight()||geo.attributes.position.count!==BAKE_VERTEX_COUNT)return false;const a=geo.attributes.color,b=atob(BAKE_EXTERIOR);if(b.length!==a.count*3)throw Error('Native exterior bake mismatch');for(let i=0;i<a.array.length;i++)a.array[i]*=b.charCodeAt(i)*(1.20/255);a.needsUpdate=true;return true;}
+function nativeGroundLight(){const c=document.createElement('canvas');c.width=c.height=BAKE_SIZE;const q=c.getContext('2d'),im=q.createImageData(BAKE_SIZE,BAKE_SIZE),b=atob(BAKE_RGB565);for(let i=0;i<BAKE_SIZE*BAKE_SIZE;i++){const k=(b.charCodeAt(i*2+1)<<8)|b.charCodeAt(i*2),j=i*4;im.data[j]=Math.round((k>>11)/31*255);im.data[j+1]=Math.round(((k>>5)&63)/63*255);im.data[j+2]=Math.round((k&31)/31*255);im.data[j+3]=255;}q.putImageData(im,0,0);const texture=new T.CanvasTexture(c);texture.colorSpace=T.LinearSRGBColorSpace;texture.channel=1;return {texture,radius:BAKE_RADIUS};}
 export const KEEPER_THEMES={
  copper:{id:'copper',name:'The Copper Thread',wall:['#c2ae90','#c6b498','#b9a489','#d0bb9b','#a69885','#b8a487'],grout:'#615c51',flag:['#d1bda0','#c2ac90','#d4c1a5','#c6ad90','#e1c9a6'],joint:'#8a8170',turf:['#a5b09a','#b9c5a8','#91ad99','#c0c6ac'],copper:'#c38e49',shade:[.51,.50,.45],warm:[.18,.115,.055],leaf:['#486b52','#607d5b','#81936b','#a2a985','#597a68'],trunk:'#685343'},
  storm:{id:'storm',name:'Stormglass Ridge',wall:['#778993','#81969e','#5f7583','#8a9da5','#526878','#6e8591'],grout:'#344655',flag:['#a7c1bf','#95b3b9','#b5ccca','#8da9b4','#a0b8c0'],joint:'#667f88',turf:['#4d6f70','#668b83','#395b65','#82978b'],copper:'#9fcec8',shade:[.38,.46,.54],warm:[.055,.16,.17],leaf:['#416c70','#5a8990','#80a69e','#a4bfad','#6b9690'],trunk:'#53636b'},
@@ -39,6 +43,7 @@ export function keeperStoryMaterials(theme=keeperTheme()){
 // summit has the strongest concentrated value. Same one light map, no new
 // real lights or per-frame painting. Actual collider contacts remain.
 export function keeperStoryLight(def,paths,colliders,theme=keeperTheme()){
+ if(nativeKeeperLight())return nativeGroundLight();
  const R=def.r*Math.max(...Array.from({length:360},(_,i)=>def._slice.shape(i*Math.PI/180)))*1.055,N=256,c=document.createElement('canvas');c.width=c.height=N;const q=c.getContext('2d'),im=q.createImageData(N,N);
  const pools=[[.64,6.69,1.5,.62],[2.34,6.83,1.55,.65],[2.81,2.60,1.9,.45],[.60,-4.20,2.65,1.25],[0,0,1.7,.85],[-5.8,-4.15,2.1,.78],[-6.4,1.1,1.6,.58],[.6,-10.2,2.2,1],[8.4,-14.0,2.8,1.7], [2.8,3.5,1.15,.6],[3.1,-2.7,1.4,.42],[8.8,-8.6,1.4,.5]];
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i/(N-1)*2-1)*R,z=(1-j/(N-1)*2)*R,ratio=Math.hypot(x,z)/(def.r*def._slice.shape(Math.atan2(z,x)));
