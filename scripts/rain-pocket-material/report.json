@@ -1,0 +1,70 @@
+{
+  "atlas": [
+    256,
+    256
+  ],
+  "areas": {
+    "bark": {
+      "sourceSamples": [
+        432,
+        432
+      ],
+      "baked": [
+        108,
+        108
+      ],
+      "paddingPx": 4,
+      "normalRMS": 0.4638653773293173
+    },
+    "rock": {
+      "sourceSamples": [
+        448,
+        432
+      ],
+      "baked": [
+        112,
+        108
+      ],
+      "paddingPx": 4,
+      "normalRMS": 0.30918868633252417
+    },
+    "leaf": {
+      "sourceSamples": [
+        432,
+        448
+      ],
+      "baked": [
+        108,
+        112
+      ],
+      "paddingPx": 4,
+      "normalRMS": 0.15282968423076257
+    },
+    "grass": {
+      "sourceSamples": [
+        184,
+        448
+      ],
+      "baked": [
+        46,
+        112
+      ],
+      "paddingPx": 4,
+      "normalRMS": 0.03345228079956009
+    },
+    "water": {
+      "sourceSamples": [
+        200,
+        448
+      ],
+      "baked": [
+        50,
+        112
+      ],
+      "paddingPx": 4,
+      "normalRMS": 0.0264431561832694
+    }
+  },
+  "uncompressedMipPairBytes": 699051,
+  "compressedBytes": 136852
+}
