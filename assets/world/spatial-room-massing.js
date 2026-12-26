@@ -9,7 +9,7 @@ import {spatialLayout as L,spatialId} from './spatial-village-layout.js';
 export function addSpatialRooms(legacy,heightAt){
  if(spatialId!=='B'||!heightAt)return;
  const g=new T.Group();g.name='AiSpatialRooms';const parts=[],cols=[],rejected=[];
- const P={foot:'#6d726d',stone:'#aca999',warm:'#c1b499',slate:'#506d6c',roof:'#516769',ridge:'#7d8580',wood:'#786e5c',shade:'#65736f',light:'#f1d6a5',brass:'#af9065'};
+ const P={foot:'#53615e',stone:'#787e77',warm:'#9f9c8a',slate:'#42615e',roof:'#37565b',ridge:'#66776d',wood:'#675944',shade:'#515f5b',light:'#f1d6a5',brass:'#af9065'};
  const shade=new T.Vector3(-.62,.83,.36).normalize(),n=new T.Vector3(),v=new T.Vector3(),color=new T.Color();
  const yAt=(x,z)=>{const y=heightAt(x,z);return Number.isFinite(y)?y-.02:null};
  const routes=L.villageRoutes.flatMap(r=>r.p.slice(1).map((b,i)=>[r.p[i],b])),rings=[...L.villageStations.map(s=>s.ring),...Object.values(L.villageDocks),...Object.values(L.villageScenicDocks),L.villagePerch,L.villageQuackApproach,L.villageRobotApproach];
@@ -22,6 +22,7 @@ export function addSpatialRooms(legacy,heightAt){
   raw.setAttribute('color',new T.BufferAttribute(cs,3));for(const k of Object.keys(raw.attributes))if(!['position','color','normal'].includes(k))raw.deleteAttribute(k);parts.push(raw);
  }
  function box(w,h,d,c,x,y,z,ry=0){if(w>0&&h>0&&d>0)attach(new T.BoxGeometry(w,h,d),c,x,y,z,ry);}
+ function beam(a,b,w,c){const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),mid=A.clone().add(B).multiplyScalar(.5);const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());const geo=new T.BoxGeometry(w,d.length(),w).applyQuaternion(q);attach(geo,c,mid.x,mid.y,mid.z);}
  function hexpost(x,z,w,h,c='stone',top='warm',r=w*.64){
   if(!clear(x,z,r)){rejected.push(['post',x,z]);return false}const y=yAt(x,z);
   box(w*1.4,.12,w*1.4,'foot',x,y+.05,z);attach(new T.CylinderGeometry(w*.46,w*.58,h-.15,8,1,false),c,x,y+h*.5,z,Math.PI/8);
@@ -62,6 +63,7 @@ export function addSpatialRooms(legacy,heightAt){
    roofProfile(null,p,1.08,3.73,'roof');
    box(.075,.065,2.72,'ridge',-4.88,Y+1.91,2.40);
    box(.105,.105,2.62,'wood',-5.31,Y+1.40,2.40);
+   for(const z of [1.30,3.48]){beam([-5.30,Y+1.40,z],[-4.1,Y+1.45,z],.10,'wood');beam([-5.30,Y+.91,z],[-4.64,Y+1.42,z],.09,'wood');beam([-5.32,Y+1.42,z],[-4.88,Y+1.81,z],.075,'wood');}
   }
  }
  // FACTORY: the existing fabrication gantry is the hero, not replaced.
@@ -71,36 +73,39 @@ export function addSpatialRooms(legacy,heightAt){
   const A=[5.30,-4.25],B=[5.30,-2.40],Y=Math.max(yAt(...A),yAt(...B));
   if(hexpost(...A,.24,1.45,'stone','warm')&&hexpost(...B,.24,1.45,'stone','warm')){
    segment(A,B,1.02,.28,'shade','warm');
-   const p=[[4.12,Y+1.74],[4.66,Y+2.08],[5.58,Y+1.50],[5.58,Y+1.40],[4.66,Y+1.96],[4.12,Y+1.63]];
+   const p=[[4.04,Y+1.99],[5.59,Y+1.51],[5.59,Y+1.41],[4.04,Y+1.88]];
    roofProfile(null,p,-4.51,-2.14,'roof');
-   box(.07,.10,2.40,'ridge',4.66,Y+2.08,-3.325);
+   box(.075,.09,2.40,'ridge',4.04,Y+1.99,-3.325);
+   for(const z of [-4.25,-2.40]){beam([5.28,Y+1.45,z],[4.10,Y+1.94,z],.105,'wood');beam([5.28,Y+.92,z],[4.78,Y+1.67,z],.09,'wood');} 
+   hexpost(4.12,-4.30,.18,1.91,'shade','wood');
+   box(.09,.09,2.34,'wood',4.10,Y+1.88,-3.33);
    box(.12,.12,2.13,'wood',5.29,Y+1.46,-3.30);
   }
  }
  // CREW COURT: low physical workshop boundary is clear of the
  // projected build plot and all route branches. Work remains visible.
- segment([2.02,2.91],[3.30,2.91],.37,.16,'stone','warm');
+ segment([2.02,2.91],[2.55,2.91],.145,.16,'stone','warm');
  // A low waiting perch along the court edge provides purpose, not a
  // redundant kiosk or another caption. The two sides are one structure.
- if(clear(-.42,3.77,.12)&&clear(.65,3.77,.12))segment([-.42,3.77],[.65,3.77],.30,.19,'shade','warm');
+ // Keep the shared approach open: no free-standing bench in this view.
  // ACADEMY: split monumental threshold on the inner bend, two distinct
  // buttresses physically attached to low terrace walls, deliberately no
  // overhead beam across the camera or archive sign. Clear opening >1.9u.
  {
   const a=[-1.96,-6.97],b=[-.52,-5.35];
-  hexpost(...a,.36,1.29,'warm','stone');hexpost(...b,.30,1.07,'stone','warm');
-  segment(a,[-3.10,-7.18],.58,.23,'stone','warm');
-  segment(b,[.23,-6.12],.40,.21,'stone','warm');
-  for(const [x,z,h]of [[...a,1.29],[...b,1.07]]){const y=yAt(x,z);if(y===null)continue;box(.17,.18,.17,'light',x,y+h+.17,z);box(.25,.05,.25,'brass',x,y+h+.27,z);}
+  hexpost(...a,.35,.72,'warm','stone');
+  segment(a,[-3.10,-7.18],.40,.23,'stone','warm');
+  segment(b,[.23,-6.12],.20,.21,'stone','warm');
+  for(const [x,z,h]of [[...a,.72]]){const y=yAt(x,z);if(y===null)continue;box(.17,.18,.17,'light',x,y+h+.17,z);box(.25,.05,.25,'brass',x,y+h+.27,z);}
  }
  // Path-facing parapet on the rising side of the terraced garden. It
  // is intentionally intermittent at orchard and project branch mouths.
- segment([.53,-6.60],[1.27,-7.30],.34,.19,'stone','warm');
- segment([.60,-8.83],[.13,-9.53],.38,.20,'stone','warm');
- segment([-.77,-10.55],[-1.32,-11.33],.37,.20,'stone','warm');
+ segment([.53,-6.60],[1.27,-7.30],.23,.19,'stone','warm');
+ segment([.60,-8.83],[.13,-9.53],.27,.20,'stone','warm');
+ segment([-.77,-10.55],[-1.32,-11.33],.27,.20,'stone','warm');
  // Summit return outlook: continuous low coping and integrated seat, open
  // view to the real working village, no second competing tall structure.
- segment([-1.40,-11.75],[-2.35,-12.10],.42,.22,'stone','warm');
+ segment([-1.40,-11.75],[-2.35,-12.10],.35,.22,'stone','warm');
  for(const [x,z]of [[.53,-6.60],[.60,-8.83],[-1.40,-11.75]])if(clear(x,z,.14)){const y=yAt(x,z);box(.11,.34,.11,'wood',x,y+.17,z);box(.15,.12,.15,'light',x,y+.39,z);box(.21,.055,.21,'roof',x,y+.47,z);}
  if(parts.length){const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());geo.computeBoundingSphere();const m=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,color:'#fff'}));m.name='AiSpatialRoomsSilhouette';m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;g.add(m);}
  g.userData.colliders=cols;g.userData.roomMass={triangles:g.children[0]?.geometry.attributes.position.count/3||0,colliders:cols.length,rejected};legacy.add(g);
