@@ -1,0 +1,23 @@
+// Offline full authored Data build smoke, with a minimal Canvas API stub.
+// It catches initialization/geometry errors, NOT browser performance or art.
+globalThis.location={search:'?nomodels&dataEstuary='+(['F','G'].includes(process.argv[3])?process.argv[3]:'E')+'&dataArt='+(process.argv[2]==='off'?'off':['precinct','waterworks','reservoir','catchment','estuary','bluffs','municipal'].includes(process.argv[2])?process.argv[2]:'on'),href:'http://localhost/world'};if(process.env.DATA_EXPANSION==='oxbow')globalThis.location.search+='&dataExpansion=oxbow';globalThis.matchMedia=()=>({matches:false});
+const noop=()=>{};const grad={addColorStop:(p,c)=>{if(typeof c!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c)&&!/^rgba?\(/.test(c)&&!['white','black'].includes(c))throw Error('bad gradient color '+c);}};
+const ctx=new Proxy({createRadialGradient:()=>grad,createLinearGradient:()=>grad,measureText:s=>({width:s.length*10}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:noop});
+globalThis.document={createElement:()=>({width:1024,height:1024,getContext:()=>ctx}),createElementNS:()=>({width:1024,height:1024,getContext:()=>ctx})};
+const {DATA_SLICE}=await import('../assets/world/data-slice.js');
+const T=await import('../assets/world/vendor/three.module.min.js');
+const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
+let base=new T.Group();const mesh=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());mesh.userData.ground=true;base.add(mesh);
+console.time('terrain');DATA_SLICE.terrainMaterial(base);console.timeEnd('terrain');const support=makeHomeTurfSupport(mesh.geometry,{maxSlope:.65});
+const dress=new T.Group();console.time('build');DATA_SLICE.build(dress,[],{phone:true,heightAt:support.surface});console.timeEnd('build');
+let n=0,m=0;dress.traverse(o=>{if(o.isMesh){m++;n+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});console.log('built actual authored fallback geometry',m,n);if(!m||!Number.isFinite(n))throw Error('missing authored geometry');
+const {dataEstuary:P}=await import('../assets/world/data-estuary-plan.js');
+const {DATA_CITY_COLLIDERS}=await import('../assets/world/data-layout.js');const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');const {oxbowBedAt}=await import('../assets/world/data-oxbow-terrain.js');
+const M=await import('../assets/world/data-oxbow-mesh.js');const actual=makeHomeTurfSupport(mesh.geometry,{maxSlope:.65,firmNativeTop:true,authoritativeTopCount:mesh.geometry.userData.authoritativeTopCount,nonWalkable:DATA_SLICE.nonWalkableTerrain});
+const cs=dress.getObjectByName('DataSliceColliders').userData.colliders.slice();const {x,z,yaw}=P.cityTransform,c=Math.cos(yaw),s=Math.sin(yaw);for(const [a,b,r] of DATA_CITY_COLLIDERS)cs.push([x+c*a+s*b,z-s*a+c*b,r]);
+const paths=DATA_SLICE.paths(),planner=makeTrailPlanner({radius:DATA_SLICE.radius,shape:DATA_SLICE.shape,paths,colliders:cs,terrain:actual,spacing:.34});
+let goals=[['arrival',DATA_SLICE.perch],...Object.entries(DATA_SLICE.spots),['park',P.parkRing.slice(0,2)],...Object.entries(DATA_SLICE.docks),...Object.entries(DATA_SLICE.scenicDocks).map(([k,v])=>['scenic-'+k,v])],bad=[],count=0;for(const [a,p]of goals)for(const [b,q]of goals)if(a!==b&&(!process.env.QUICK_OXBOW||a==='arrival'||b==='arrival')){count++;if(!planner.route(p,q))bad.push([a,b]);}
+let blocked=[],ground=0;
+for(let k=0;k<paths.length;k++)for(let j=1;j<paths[k].length;j++){let a=paths[k][j-1],b=paths[k][j],D=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.ceil(D/.08);for(let i=0;i<=n;i++){let t=i/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(actual.height(x,z)!=null)ground++;if(!planner.clear(x,z))blocked.push({route:k,segment:j,x,z,ground:actual.height(x,z),near:cs.map(q=>({q,d:Math.hypot(x-q[0],z-q[1])-q[2]})).sort((a,b)=>a.d-b.d)[0]});}}
+let stream=dress.getObjectByName('DataOxbowStream');let wt=stream?.geometry.index.count/3,ws=stream?.geometry.attributes.position;let wetAir=0,wetFloat=0,wetUnder=0;for(let i=0;i<(ws?.count??0);i++){const x=ws.getX(i),y=ws.getY(i),z=ws.getZ(i),h=oxbowBedAt(x,z);if(h==null)wetAir++;else if(y-h>.18)wetFloat++;else if(y-h<.008)wetUnder++;}
+console.log(JSON.stringify({radius:DATA_SLICE.radius,goals:goals.map(([id,p])=>({id,p,clear:planner.clear(...p),surface:actual.height(...p)})),count,bad,blocked:blocked.length,blockedFirst:blocked.slice(0,15),ground,colliders:cs.length,waterTriangles:wt,wetAir,wetFloat,wetUnder},null,2));if(bad.length||blocked.length||wetAir||wetFloat||wetUnder)process.exitCode=1;

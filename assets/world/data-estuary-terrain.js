@@ -1,3 +1,4 @@
+import {dataOxbowTerrain} from './data-oxbow-terrain.js';
 // Original Data Island landscape blockout. One exact closed offline terrain;
 // physically sampled support is attached by terrain-integration. No stacked
 // paving, duplicated walls or hidden collision floor.
@@ -6,7 +7,7 @@ import {mergeVertices} from './vendor/jsm/BufferGeometryUtils.js';
 import {dataHeadwaterArt,dataPrecinctArt,dataCatchmentArt,dataEstuaryArt,dataBluffsArt} from './data-art-mode.js';
 import {civicChartForTriangle,civicChartUv,catchmentRockUv,estuaryRockUv} from './data-civic-chart-uv.js';
 import {paintCivicWatershed} from './data-civic-art.js';
-import {dataEstuary,dataEstuaryId} from './data-estuary-plan.js';
+import {dataEstuary,dataEstuaryId,DATA_ESTUARY_PLANS} from './data-estuary-plan.js';
 import {DATA_ESTUARY_MESH_A} from './data-estuary-A-mesh.js';
 import {DATA_ESTUARY_MESH_B} from './data-estuary-B-mesh.js';
 import {DATA_MORPHOLOGY_MESH_D} from './data-morphology-D-mesh.js';
@@ -29,7 +30,7 @@ export function surfaceAtlas(){
  if(precinctTexture)return precinctTexture;
  if(tex)return tex;
  const c=document.createElement('canvas');c.width=c.height=S;const q=c.getContext('2d'),X=x=>4+MAP*(x+E)/(2*E),Y=z=>4+MAP*(E-z)/(2*E),U=x=>MAP*x/(2*E);
- if(dataHeadwaterArt){paintCivicWatershed(dataEstuary,c);tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;return tex;}
+ if(dataHeadwaterArt){paintCivicWatershed(dataEstuary.nativeExpansion?DATA_ESTUARY_PLANS.G:dataEstuary,c);tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;return tex;}
  q.fillStyle='#ffffff';q.fillRect(0,0,S,S);q.fillStyle='#718169';q.fillRect(0,0,1016,1016);
  const poly=(pp,col)=>{q.fillStyle=col;q.beginPath();pp.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.closePath();q.fill()};
  const paintPath=(line,w,c)=>{q.strokeStyle=c;q.lineWidth=U(w);q.lineCap='round';q.lineJoin='round';q.beginPath();line.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.stroke()};
@@ -67,6 +68,7 @@ export function surfaceAtlas(){
  tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;return tex;
 }
 export function dataEstuaryTerrain(base){
+ if(dataEstuary?.nativeExpansion)return dataOxbowTerrain(base,surfaceAtlas());
  const D=dataBluffsArt?DATA_MORPHOLOGY_MESH_J:terrainVariants[dataEstuaryId],v=dec(D.positions,Float32Array),ix=dec(D.faces,Uint16Array),bake=D.bluffShade?dec(D.bluffShade,Float32Array):null;
  const p=new Float32Array(ix.length*3),col=new Float32Array(p.length),uv=new Float32Array(ix.length*2);
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),u=new T.Vector3(),w=new T.Vector3(),n=new T.Vector3(),light=new T.Vector3(-.6,.88,.50).normalize(),rock=new T.Color('#617476'),tmp=new T.Color(),silt=new T.Color('#93836a'),slate=new T.Color('#9b9591'),moss=new T.Color('#626c5b'),cliffA=new T.Color('#505f5c'),cliffB=new T.Color('#96816a');

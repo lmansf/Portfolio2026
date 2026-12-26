@@ -683,9 +683,9 @@ export async function init(root) {
       for(const line of paths)for(let n=1;n<line.length;n++){const a=line[n-1],b=line[n],k=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.30);
         for(let j=0;j<=k;j++)clear.push([a[0]+(b[0]-a[0])*j/Math.max(k,1),a[1]+(b[1]-a[1])*j/Math.max(k,1),.64]);}
       for(const child of [...grp.children])if(child!==g)grp.remove(child);
-      const aiSpacingBase=def.id==='ai'&&aiVillageSpacing;
+      const aiSpacingBase=def.id==='ai'&&aiVillageSpacing, dataSpacingBase=def.id==='data'&&dataEstuary?.nativeExpansion;
       // Native morphology replaces all placeholder terrain children; never generate a massive discarded seed for the enlarged precinct.
-      const base=withTwilightSeed(19091+i*827,()=>islandBase(aiSpacingBase?8.8:def.r,i,'grass',{footprint:aiSpacingBase?()=>1:slice.shape,clear,lawn:true,meadow:false,nativeDetail:.40,nativeFarSpacing:slice.headland?.72:.44,nativeNearSpacing:slice.headland?.40:undefined}));
+      const base=withTwilightSeed(19091+i*827,()=>islandBase(aiSpacingBase?8.8:dataSpacingBase?10.4:def.r,i,'grass',{footprint:(aiSpacingBase||dataSpacingBase)?()=>1:slice.shape,clear,lawn:true,meadow:false,nativeDetail:.40,nativeFarSpacing:slice.headland?.72:.44,nativeNearSpacing:slice.headland?.40:undefined}));
       // Each author may replace the shared grass texture/vertex palette with a
       // local material. Preserve baked-light tag and world-aligned UVs.
       if(slice.terrainMaterial)slice.terrainMaterial(base,{phone});else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
@@ -883,7 +883,7 @@ export async function init(root) {
     const d=ISLANDS[i];let shape=d._slice?.shape,paths=d._paths;
     if(d.id==='oak'&&OAK_SLICE){shape=oakShape;paths=d._paths||oakPaths(expandedAngles('oak')[0]);}
     if(!shape||!paths)return null;
-    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,maxStep:d._slice?.stepTerrain ? .12 : null});planners.set(i,p);return p;
+    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,spacing:(d.id==='data'&&dataEstuary?.nativeExpansion)? .34:.22,maxStep:d._slice?.stepTerrain ? .12 : null});planners.set(i,p);return p;
   }
   function assignProjectRoute(e){
     const i=e.group.userData.i,g=isles[i],p=planner(i);
@@ -1080,7 +1080,7 @@ export async function init(root) {
   // concealed until Lighthouse reveals it, then carries across islands.
   const quest=createBlackbirdQuest(),questAiIdx=ISLANDS.findIndex(d=>d.id==='ai'),questDataIdx=ISLANDS.findIndex(d=>d.id==='data'),questZooIdx=ISLANDS.findIndex(d=>d.id==='about');
   const questScene=createBlackbirdScene({scene,wrap,screen:ws.scr,dataDress:isles[questDataIdx].userData.dress,zooRoot:isles[questZooIdx],workshopRoot:isles[wsI],quest,reduced:()=>reduce.matches,emit:(...args)=>emit(...args),announce:toastSay,requestDraw:()=>{if(reduce.matches)draw();}});
-  if(isles[questDataIdx].userData.terracedTerrain)anchorTerrainRoot(isles[questDataIdx].userData.dress.getObjectByName('BlackbirdFraudScorer'),isles[questDataIdx]);
+  const fraudScorer=isles[questDataIdx].userData.dress.getObjectByName('BlackbirdFraudScorer');if(fraudScorer&&dataEstuary?.nativeExpansion){const tx=dataEstuary.cityTransform;fraudScorer.position.applyAxisAngle(new THREE.Vector3(0,1,0),tx.yaw);fraudScorer.position.x+=tx.x;fraudScorer.position.z+=tx.z;fraudScorer.rotation.y+=tx.yaw;}if(isles[questDataIdx].userData.terracedTerrain)anchorTerrainRoot(fraudScorer,isles[questDataIdx]);
   const beaconObject=isles[questAiIdx].getObjectByName('AiKnowledgeBeacon');
   ws.ring.visible=false;ringGlow.visible=false;
   function takeQuestRing(){if(!quest.state.holding||tk.holding)return;ws.ring.visible=true;ws.ring.getWorldPosition(tv);tk.holding=true;pickupAt=clock.elapsedTime;scene.attach(ws.ring);emit('ring-pickup');audio.playPickup();emit('burst',{color:'#ffd27a',at:tv.toArray()});duckPanels(clock.elapsedTime,2.8);if(!reduce.matches)bursts.push(burst(scene,tv.clone(),'#ffd27a',36));anim.cheer();ringHud.classList.add('on');ringHud.querySelector('span').innerHTML='<b>Ring</b> Bring it to Owl OS';toastSay('You found the physical key. Bring it to Owl OS.');if(reduce.matches)draw();}
@@ -1615,7 +1615,9 @@ export async function init(root) {
     if(/RoseGarden|WestBeds|EastBeds|GardenAndPaving|Park$|PavingJoints|PathInlays|TrailFurniture|TrailCobbles|ResearchTrailPavers.*detail/i.test(n))return 2;
     return 1;
   }
-  function farInterior(dt=0) {
+  function spatialOxbowDetail(renderIsle,stage){
+ if(!dataEstuary?.nativeExpansion||renderIsle!==dataIdx||mode!=='walk')return;const g=isles[dataIdx],local=g.worldToLocal(owl.position.clone()),dress=g.userData.dress,state=g.userData.oxbowDistrictNear??(g.userData.oxbowDistrictNear=new Map());for(const o of dress.children){const p=o.userData.districtCenter;if(!p)continue;const id=o.userData.districtId,distance=Math.hypot(local.x-p[0],local.z-p[1]),prior=state.get(id),near=distance<(prior===true?16.5:14.5);state.set(id,near);const visible=o.userData.districtNear?near:!near;if(o.visible===visible&&o.userData.oxbowStage===stage&&o.userData.oxbowNear===near)continue;o.visible=visible;o.userData.oxbowStage=stage;o.userData.oxbowNear=near;o.traverse(m=>{if(m.isMesh||m.isPoints||m.isSprite)m.layers.set(o.userData.districtNear?(near&&detailTier(m,g)<=stage?0:31):(!near?0:31));});}}
+ function farInterior(dt=0) {
     const next=approachPresentation(),switching=next!==presentation;
     if(switching){
       const first=presentation===-2;presentation=next;presentAge=0;
@@ -1625,7 +1627,7 @@ export async function init(root) {
     const changedStage=stage!==presentStage;presentStage=stage;
     const renderIsle=CRESCENT?presentation:cur;
     if(CRESCENT&&phone&&aiIdx>=0)undersideDetail(isles[aiIdx].children[0],aiIdx===(mode==='map'?cur:renderIsle)&&!(mode==='walk'&&!airborne));
-    if(renderIsle===interiorFor&&cur===interiorLand&&mode===interiorMode&&!changedStage)return;
+    if(renderIsle===interiorFor&&cur===interiorLand&&mode===interiorMode&&!changedStage){spatialOxbowDetail(renderIsle,stage);return;}
     interiorFor=renderIsle;interiorLand=cur;interiorMode=mode;
     wrap.dataset.presentationIsland=String(renderIsle);wrap.dataset.presentationStage=String(stage);
     if(CRESCENT)isles.forEach((g,j)=>undersideDetail(g.children[0],j===(mode==='map'?cur:renderIsle)&&!(phone&&j===aiIdx&&mode==='walk'&&!airborne)));
@@ -1671,6 +1673,7 @@ export async function init(root) {
         else if(prefixed(o,SLICE_FAR,g))o.layers.set(near?31:0);
       });
     }
+    if(dataEstuary?.nativeExpansion&&isles[dataIdx])for(const o of isles[dataIdx].userData.dress.children)if(o.userData.districtCenter)o.userData.oxbowStage=-1;spatialOxbowDetail(renderIsle,stage);
     setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|RokuTvScreen|RokuGlow|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static)|ShedInteriorStatic|ShedInteriorField|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|WorkshopShedRoofJoinery|WorkshopWindowMullion|ShedDoorPlanks)/);
   }
   // Only the optional expanded workshop activates local-sector LOD.  Native

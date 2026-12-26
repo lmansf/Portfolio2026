@@ -25,6 +25,7 @@ import { addSoftwareFactoryGantry } from './model-detail-ai-factory.js';
 import { addOakBark } from './oak-bark.js';
 import { decorateCityHQ } from './city-hq-detail.js';
 import { DATA_CITY_ROOTS, DATA_CITY_COLLIDERS } from './data-layout.js';
+import {dataEstuary} from './data-estuary-plan.js';
 const DATA_HARBOUR=!/[?&]archipelago=classic\b/.test(location.search);
 
 const ROOTS = {};
@@ -302,7 +303,7 @@ export function cyberCity() {
       let isFar = false;
       if (owl && r) {
         owl.getWorldPosition(P); g.getWorldPosition(C); P.y = C.y = 0;
-        isFar = P.distanceTo(C) > r + (wasFar ? .6 : 1);   // a little hysteresis at the rim
+        isFar = P.distanceTo(C) > (dataEstuary?.nativeExpansion?17:r) + (wasFar ? .6 : 1);   // a little hysteresis at the rim
       } else if (cam) {
         g.getWorldPosition(C); isFar = cam.position.distanceTo(C) >= 14;
       }

@@ -1,3 +1,4 @@
+import {oxbowRadius,oxbowWet,oxbowWater} from './data-oxbow-terrain.js';
 // Signal Harbour / Data island — Wren, 24 Dec 2026.
 // A city core retained from the original world, with six inhabited precincts
 // in a landscaped island. The same path network describes both the paving and
@@ -20,8 +21,8 @@ import {municipalSluice,municipalRail,municipalCypress} from './data-municipal.j
 import {dataHeadwaterArt,dataPrecinctArt,dataWaterworksArt,dataReservoirArt,dataCatchmentArt,dataEstuaryArt,dataBluffsArt,dataMunicipalArt} from './data-art-mode.js';
 import {civicTrees,civicSedges,civicStone,sourceStones,civicArtColliders,precinctPlantSites,precinctStoneFeet,precinctSource,precinctArtColliders,nativeFirmCurbs} from './data-civic-landscape.js';
 
-const R=DATA_RADIUS, BAKE=12.2, TAU=Math.PI*2;
-const shape=a=>1+.075*Math.cos(2*(a+.31))+.04*Math.cos(3*(a-.65))+.028*Math.sin(5*a-.3)-.10*Math.exp(-((Math.atan2(Math.sin(a+1.62),Math.cos(a+1.62))/.24)**2));
+const R=DATA_RADIUS, BAKE=dataEstuary?.nativeExpansion?R+1:12.2, TAU=Math.PI*2;
+const shape=a=>dataEstuary?.nativeExpansion?oxbowRadius(a):1+.075*Math.cos(2*(a+.31))+.04*Math.cos(3*(a-.65))+.028*Math.sin(5*a-.3)-.10*Math.exp(-((Math.atan2(Math.sin(a+1.62),Math.cos(a+1.62))/.24)**2));
 const perch=dataEstuary?dataEstuary.perch.slice(0,2):[.20,7.25];
 const spots=dataEstuary?Object.fromEntries([['fraud',dataEstuary.fraud.slice(0,2)],...dataEstuary.stations.map(s=>[s.id,s.ring.slice(0,2)])]):{
   fraud:[.35,-.25], attendance:[6.05,1.80], rfm:[-5.15,1.80],
@@ -813,7 +814,7 @@ function gateway(mass,D,G){
 function farArchitecture(parent,trees=[]){
  const F=new Batch('DataSliceFar');
  for(const p of precincts){
-  const q=local(F,pose(p));
+  const FB=dataEstuary?.nativeExpansion?new Batch('DataSliceFarDistrict-'+p.id):F;const q=local(FB,pose(p));
   const c=p.kind;
   if(c==='observatory'){
    q.cyl(.82,.90,.15,'stone',0,.11,0,8);
@@ -830,6 +831,7 @@ function farArchitecture(parent,trees=[]){
   else if(c==='spring'){q.geo(new THREE.CylinderGeometry(.79,.83,.18,12),'stone',[0,.18,0],[0,0,0],[1,1,.8]);q.geo(new THREE.CylinderGeometry(.68,.68,.026,12),'water',[0,.282,0],[0,0,0],[1,1,.8]);q.sphere(.44,'#a4b6b4',0,.42,0,[1.2,.50,.70],0);q.sphere(.20,'#aebeba',.36,.44,.04,[1,.8,.92],0);q.box(.16,.78,.18,'stone',-.68,.50,-.45);q.box(.16,.78,.18,'stone',.68,.50,-.45);q.torus(.68,.075,'stone',0,.90,-.45,0,0,0,Math.PI,7)}
   else if(c==='patch'){q.cyl(.87,.97,.14,'stone',0,.10,0,8);q.box(.84,1.05,.19,'patina',0,1.15,-.08);q.box(.72,.83,.07,'dark',0,1.15,.05);q.torus(.36,.04,'bronze',0,2.0,-.08,0,0,0,TAU,12);}
   else{q.box(1.64,.19,1.08,'stone',0,.13,0);for(let i=0;i<3;i++){let x=(i-1)*.48,h=.55+i*.28,z=-.13-i*.09,co=['#957050','#a4b4bb','#caa866'][i];q.box(.38,h,.60,co,x,.25+h/2,z);q.box(.45,.075,.68,'stone',x,.28+h,z);q.cyl(.15,.15,.07,co,x,.39+h,z,6,Math.PI/2)}}
+  if(dataEstuary?.nativeExpansion){const m=FB.finish(parent);if(m){m.userData.districtFar=true;m.userData.districtId=p.id;m.userData.districtCenter=p.c.slice();m.visible=false;}}
  }
  for(const side of [-1,1]){const x=.18+side*1.35;F.box(.32,1.65,.31,'stone',x,.85,5.18);F.box(.17,.92,.026,'glass',x,.92,5.35);}
  archRibbon(F,.18,5.18,'shade',.22,1,0);archRibbon(F,.18,5.32,'bronze',.03,.96,.70);F.box(1.44,.26,.10,'bronze',.18,1.965,5.29);F.box(1.35,.205,.047,'dark',.18,1.965,5.35);
@@ -962,24 +964,25 @@ function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
  // Keep every live city screen, HQ crow and drone. Remove redundant old
  // central vegetation after the enlargement; near/far city objects retain
  // their existing references, animation and collision metadata.
- const u=legacyDress.userData,city=u.city;civicSkyline(city);const hqHeight=(heightAt?.(.50,-1.35)??.02)-.02;u.dataHQHeight=hqHeight;if(city)city.position.y+=hqHeight;else for(const o of legacyDress.children)if(/^(CityHQFallback|DataFallbackBuilding)$/.test(o.name))o.position.y+=hqHeight;if(u.hqCrow)u.hqCrow.position.y+=hqHeight;if(u.drone?.userData.flight)u.drone.userData.flight={...u.drone.userData.flight,y:u.drone.userData.flight.y+hqHeight};
+ const u=legacyDress.userData,city=u.city;civicSkyline(city);const ox=dataEstuary?.nativeExpansion,cityTx=dataEstuary?.cityTransform,hqPos=ox?dataEstuary.cityWorld.CityHQ.to:[.50,-1.35],hqHeight=(heightAt?.(...hqPos)??.02)-.02;u.dataHQHeight=hqHeight;if(city){city.position.y+=hqHeight;if(ox){city.position.x=cityTx.x;city.position.z=cityTx.z;city.rotation.y=cityTx.yaw;}}else for(const o of legacyDress.children)if(/^(CityHQFallback|DataFallbackBuilding)$/.test(o.name)){o.position.y+=hqHeight;if(ox){o.position.applyAxisAngle(new THREE.Vector3(0,1,0),cityTx.yaw);o.position.x+=cityTx.x;o.position.z+=cityTx.z;o.rotation.y+=cityTx.yaw;}}if(!ox){if(u.hqCrow)u.hqCrow.position.y+=hqHeight;if(u.drone?.userData.flight)u.drone.userData.flight={...u.drone.userData.flight,y:u.drone.userData.flight.y+hqHeight};}
  for(const c of [...legacyDress.children])if(c.name==='LegacyDataLanes'||city&&c!==city&&c!==u.hqCrow&&c!==u.drone&&!c.userData.noCollide||!city&&!/^(CityHQFallback|DataFallbackBuilding)$/.test(c.name))legacyDress.remove(c);
+ if(ox&&city){if(u.hqCrow)city.add(u.hqCrow);if(u.drone)city.add(u.drone);}
  const mass=new Batch('DataSliceDetailMass'),details=[],G=new Batch('DataSliceDetailGlow',glow),park=new Batch('DataSliceDetailPark');
  // Greybox: all route colour is baked into the actual terrain, no planar
  // paving meshes to float, z-fight or overdraw the sloping surface.
  const cs=[];
  for(const p of precincts){
-   const T=pose(p),D=new Batch('DataSliceDetail'+p.kind),A=local(mass,T),d=local(D,T),g=local(G,T);
+   const T=pose(p),D=new Batch('DataSliceDetail'+p.kind),district=ox?new THREE.Group():legacyDress,DM=ox?new Batch('DataSliceDetailMass'):mass,DG=ox?new Batch('DataSliceDetailGlow',glow):G,A=local(DM,T),d=local(D,T),g=local(DG,T);if(ox){district.name='DataSliceDetailDistrict-'+p.id;district.userData.districtNear=true;district.userData.districtId=p.id;district.userData.districtCenter=p.c.slice();legacyDress.add(district);}
    const authored=p.kind==='observatory'?forecastModel(T):p.kind==='patch'?patchBoard():null;
    if(p.kind==='patch'){authored.position.set(T.c[0],T.y,T.c[1]);authored.rotation.y=T.yaw;authored.scale.setScalar(1.17);}
-   if(authored)legacyDress.add(authored);else art[p.kind](A,d,g);
+   if(authored)district.add(authored);else art[p.kind](A,d,g);
    const signs={
       observatory:forecastArt?[0,.873,.720,.51,.105]:[0,.43,.706,.55,.157],mosaic:[0,.41,.477,.61,.15],arena:[0,.66,-.635,.65,.20],
       gauge:[0,.76,.303,.55,.14],spring:[0,.51,.613,.62,.172],medallion:[0,.44,.527,.77,.127]
    };
    if(p.kind!=='patch')plaqueLocal(p.title,p.subtitle,T,...signs[p.kind]);
    cs.push([...p.c,p.radius*.96]);
-   details.push(D);
+   if(ox){DM.finish(district);D.finish(district);DG.finish(district);}else details.push(D);
  }
  gateway(mass,park,G);cs.push([-1.17,5.18,.25],[1.53,5.18,.25]);
  if(dataEstuary?.overlook){
@@ -1001,6 +1004,15 @@ function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
    if(dataReservoirArt){reservoirWater(dataEstuary,legacyDress);reservoirSpring(dataEstuary,legacyDress);if(dataCatchmentArt)catchmentReeds(mass,catchmentPlants(dataEstuary,heightAt));if(dataBluffsArt)authoredWetBank(mass,wetBankLedges(dataEstuary,heightAt));if(dataEstuaryArt){estuaryLeaves(mass,estuaryBroadleaves(dataEstuary,heightAt));for(const q of estuaryRimSites(dataEstuary,heightAt)){const s=q.scale,col=['#506f4c','#72845c','#66815b','#83936a'];mass.sphere(.105*s,col[q.color],q.x,q.y+.065*s,q.z,[1.50,.85,1.02],0);mass.sphere(.078*s,col[(q.color+1)%4],q.x+.055*s,q.y+.128*s,q.z-.024*s,[1.15,.91,1.10],0);mass.sphere(.073*s,col[(q.color+2)%4],q.x-.075*s,q.y+.093*s,q.z+.031*s,[1.20,.81,1.05],0);}}const S=reservoirHeadwall(dataEstuary,heightAt);if(S){if(dataCatchmentArt){if(dataMunicipalArt)municipalSluice(mass,S);else catchmentMasonry(mass,S);cs.push(...S.sites.map(s=>[s.x,s.z,.13]));}else {for(const s of S.sites){const h=S.spring-s.y;mass.box(.17,h+.075,.23,'#888e7d',s.x,s.y+(h-.075)*.5,s.z);mass.box(.21,.045,.26,'#b5ad93',s.x,S.spring-.022,s.z);cs.push([s.x,s.z,.13]);}mass.box(.61,.09,.23,'#a8a28f',S.x,S.spring+.045,S.z-.035);mass.box(.64,.045,.26,'#c3b89f',S.x,S.spring+.105,S.z-.035);mass.cyl(.035,.047,.17,'bronze',S.x+.22,S.spring+.16,S.z-.035,8);mass.torus(.067,.012,'bronze',S.x+.22,S.spring+.25,S.z-.035,Math.PI/2,0,0,TAU,10);}}headwaterSurface({...dataEstuary,stream:dataEstuary.reservoir.outlet},reservoirBedAt,legacyDress);if(dataMunicipalArt)municipalCypress(mass,dataEstuary);for(const c of reservoirRails(dataEstuary)){if(dataMunicipalArt){municipalRail(mass,c);}else if(dataCatchmentArt){const h=.14,dx=Math.cos(c.yaw),dz=-Math.sin(c.yaw),p=['#8c8f7b','#a19b82','#96957e'];for(let j=0;j<2;j++){const off=(j-.5)*c.len*.48;mass.box(c.len*.48,h,.105,p[(c.i+j)%3],c.x+dx*off,c.y+.067,c.z+dz*off,c.yaw);}mass.geo(beveledBox(c.len-.007,.045,.138,.009),'#b4a88e',[c.x,c.y+.16,c.z],[0,c.yaw,0]);}else{mass.box(c.len,.14,.105,'#9d9c8d',c.x,c.y+.065,c.z,c.yaw);mass.box(c.len+.01,.045,.14,'#c0b59c',c.x,c.y+.16,c.z,c.yaw);}cs.push([c.x,c.z,c.r]);}}else if(dataWaterworksArt){waterworksWater(dataEstuary,heightAt,legacyDress);const W=waterworksDetails(dataEstuary,heightAt);watershedWorks(mass,W);cs.push(...W.blocks.map(q=>[q.x,q.z,q.r]));}else headwaterSurface(dataEstuary,heightAt,legacyDress);
    if(dataHeadwaterArt){civicLandscape(mass,heightAt);cs.push(...civicArtColliders(heightAt,dataPrecinctArt));if(dataPrecinctArt){civicPrecinct(mass,heightAt,dataEstuary,bank);cs.push(...precinctArtColliders(dataEstuary,heightAt,bank));}if(dataEstuary.firmNativeTerrain){for(const [i,c] of nativeFirmCurbs(dataEstuary,heightAt).entries()){mass.geo(beveledBox(c.len,.15,.12,.017),i%2?'#9b9680':'#a9a38b',[c.x,c.y+.047,c.z],[0,c.yaw,0]);mass.geo(beveledBox(c.len+.008,.045,.145,.012),'#b4ad95',[c.x,c.y+.137,c.z],[0,c.yaw,0]);cs.push([c.x,c.z,c.r]);}}}
  }
+ if(ox){oxbowWater(legacyDress);
+  // New actual route bridge has anchored stone/brass handrails. Narrow
+  // side proxy circles cover the rail continuously, not the route center.
+  const a=[-9,23,.10],b=[-5,14,.35],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,nx=-uz,nz=ux,cx=-5.833333333,cz=15.875,half=1.86;
+  for(const side of [-1,1]){
+    const P=t=>{const o=-half+2*half*t,x=cx+ux*o+side*nx*.79,z=cz+uz*o+side*nz*.79,y=heightAt?.(x,z);return [x,y??.1,z];};
+    for(let i=0;i<=24;i++){const q=P(i/24);cs.push([q[0],q[2],.095]);if(i%4===0)mass.box(.075,.16,.075,'stone',q[0],q[1]+.08,q[2]);if(i<24){const r=P((i+1)/24);mass.beam([q[0],q[1]+.19,q[2]],[r[0],r[1]+.19,r[2]],.022,'brass',true);}}
+  }
+ }
  const trees=dataHeadwaterArt?civicTrees:[];cs.push([DATA_PARK[0]-.027,DATA_PARK[1]-.22,.72],[...DATA_PARK,.72],[DATA_PARK[0]+.027,DATA_PARK[1]+.22,.72]);
  // Retain six authored precincts, the original gateway, HQ screens/crow,
  // and Tomorrow Park. Deferred landscape furniture and fine materials
@@ -1012,4 +1024,4 @@ function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
  const collider=new THREE.Group();collider.name='DataSliceColliders';collider.userData.colliders=cs;legacyDress.add(collider);
 }
 const views=Object.fromEntries([['fraud',.22],...precincts.map(p=>[p.id,pose(p).yaw])]);
-export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial:base=>dataEstuary?dataEstuaryTerrain(base):watershedTerrain(base,{radius:R,shape,city:DATA_CITY_ROOTS}),docks,scenicDocks,turfSupport:true,heightAware:true,firmNativeTerrain:!!dataEstuary?.firmNativeTerrain,nonWalkableTerrain:dataEstuary?.reservoir?reservoirWetMask(dataEstuary.reservoir):null,arrivalYaw:-.15,cameraSolidNames:['CityStatic','DataSliceDetailForecastObservatoryArt','DataSliceDetailMass']};
+export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial:base=>dataEstuary?dataEstuaryTerrain(base):watershedTerrain(base,{radius:R,shape,city:DATA_CITY_ROOTS}),docks,scenicDocks,turfSupport:true,heightAware:true,firmNativeTerrain:!!dataEstuary?.firmNativeTerrain,nonWalkableTerrain:dataEstuary?.reservoir?(dataEstuary.nativeExpansion?((x,z,y)=>reservoirWetMask(dataEstuary.reservoir)(x,z,y)||oxbowWet(x,z,y)):reservoirWetMask(dataEstuary.reservoir)):null,arrivalYaw:-.15,cameraSolidNames:['CityStatic','DataSliceDetailForecastObservatoryArt','DataSliceDetailMass']};
