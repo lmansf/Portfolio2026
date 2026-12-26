@@ -168,8 +168,8 @@ export function buildHomeInterpretation(dress,stations,transform){
 }
 // Quiet headland pocket accents, deliberately outside the five future pads.
 // Neither a line of identical trees nor new task markers occupies reserve.
-export function buildHeadlandPockets(B,D,flora,far=false){
- for(let i=0;i<HOME_EDGE_POCKETS.length;i++){const [x,z]=HOME_EDGE_POCKETS[i],h=i===0?.87:.55+(i%2)*.12;
+export function buildHeadlandPockets(B,D,flora,far=false,clear=null){
+ for(let i=0;i<HOME_EDGE_POCKETS.length;i++){const [x,z]=HOME_EDGE_POCKETS[i],h=i===0?.87:.55+(i%2)*.12;if(clear&&clear(x,z,.30))continue;
   if(i===0){B.cyl(.045,.075,.52,'wood',x,.28,z,6);B.ico(.43,'leaves',x,.66,z,[.67,1.65,.70],0);if(!far)flora.ico(.33,'sage',x+.05,.85,z-.04,[.66,1.25,.69],0);}
   else{B.ico(.29,'stone',x-.10,.13,z,[1.10,.55,.76],0);B.ico(.22,'leaves',x+.12,.18,z+.04,[1.02,.81,.92],0);if(!far){for(let k=0;k<3;k++){const a=k*Math.PI*2/3;flora.ico(.11,k%2?'sage':'leaves',x+.18*Math.cos(a),.16,z+.18*Math.sin(a),[1,.8,1],0);flora.ico(.044,k%2?'tile':'warm',x+.19*Math.cos(a),.24,z+.19*Math.sin(a),[1,.8,1],0);}}}
  }

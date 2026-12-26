@@ -3,36 +3,32 @@
 import { THREE } from './kit.js';
 import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
+import { makeHomeTurfSupport } from './home-turf-support.js';
+import { OAK_NARRATIVE_PATHS,OAK_NARRATIVE_PADS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakNarrativeOffset } from './oak-narrative-layout.js';
 
 export const OAK_RADIUS = 8.3;
 export const OAK_PERCH = [-4.18, 4.05];
-export const OAK_SPOTS = {'owl-park':[-4.58,-2.38],'crow-game':[2.45,-4.20],'patch-board':[4.85,1.14]};
+export const OAK_SPOTS=Object.fromEntries(OAK_NARRATIVE_PADS.map(p=>[p.id,p.ring.slice()]));
 // A rooted trail tree rather than a perimeter race track. Every spur is a
 // different walk to a distinct clearing; only the bridge approach is broad.
-const OAK_TRAILS = [
- {kind:'spine',width:1.24,points:[[-5.68,3.55],OAK_PERCH,[-3.62,3.73],[-2.64,3.83],[-1.50,3.63],[-.65,2.88],[0,2.45],[0,1.56]]},
- {kind:'sanctuary',width:.80,points:[OAK_PERCH,[-4.80,3.13],[-4.80,1.65],[-4.52,.18],[-4.46,-1.18],OAK_SPOTS['owl-park']]},
- {kind:'watchpost',width:.97,points:[[0,2.45],[1.17,2.64],[2.34,2.98],[3.61,2.66],OAK_SPOTS['patch-board']]},
- {kind:'ravine',width:.82,points:[[1.17,2.64],[1.92,1.65],[2.13,.88],[2.14,-.25],[1.99,-1.28],[1.72,-2.25],[1.72,-3.35],OAK_SPOTS['crow-game']]}
-];
+const OAK_TRAILS=OAK_NARRATIVE_PATHS.slice(0,4).map(p=>({...p,points:p.points.map(q=>q.slice(0,2))}));
 // Legacy comparison route nodes still use this export: these are now all
 // intersection/end points, not a closed polygon.
 export const OAK_LOOP = OAK_TRAILS.flatMap(p=>p.points);
 const STATIONS = [
- {id:'owl-park', pos:[-5.40,-3.47], face:.72, title:'OWL PARK', subtitle:'THE SANCTUARY', radius:1.23, scale:1.42},
- {id:'crow-game', pos:[2.53,-5.93], face:.05, title:'CROW GAME', subtitle:'THE UNDERPASS', radius:1.28, scale:1.50},
- {id:'patch-board', pos:[6.43,1.15], face:-Math.PI/2, title:'PATCH BOARD', subtitle:'THE WATCHPOST', radius:1.18, scale:1.52},
+ {id:'owl-park', pos:[-4.65,-2.20], face:.72, title:'OWL PARK', subtitle:'THE SANCTUARY', radius:1.23, scale:1.42},
+ {id:'crow-game', pos:[1.80,-4.50], face:.85, title:'CROW GAME', subtitle:'THE UNDERPASS', radius:1.28, scale:1.50},
+ {id:'patch-board', pos:[7.05,-.10], face:-.15, title:'PATCH BOARD', subtitle:'THE WATCHPOST', radius:1.18, scale:1.52},
 ];
 const PALETTE={cream:'#f3dca5', gold:'#b49457', wood:'#9b744d', darkwood:'#54443a', lightwood:'#c4a573', slate:'#4a6262', stone:'#a2a89a', soil:'#534a38', moss:'#65804c', leaf:'#769251', darkleaf:'#315a43', teal:'#79bdad', warm:'#ffd19a', soot:'#1c3435', rust:'#b77448'};
 const C = n=>PALETTE[n] || n;
 function rng(seed=83172){ return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}; }
-export function oakShape(a){return 1+.10*Math.cos(2*(a+.58))+.072*Math.cos(3*(a-.2))-.12*Math.exp(-((Math.atan2(Math.sin(a+.9),Math.cos(a+.9))/.40)**2))-.08*Math.exp(-((Math.atan2(Math.sin(a-1.52),Math.cos(a-1.52))/.31)**2));}
-export const OAK_BAKE_R = 10.1;
+export function oakShape(a){return 1+.10*Math.cos(2*(a+.58))+.072*Math.cos(3*(a-.2))-.12*Math.exp(-((Math.atan2(Math.sin(a+.9),Math.cos(a+.9))/.40)**2))-.08*Math.exp(-((Math.atan2(Math.sin(a-1.52),Math.cos(a-1.52))/.31)**2))+.155*Math.exp(-((Math.atan2(Math.sin(a+.01),Math.cos(a+.01))/.55)**2));}
+export const OAK_BAKE_R = 11.55;
 export function oakEntrance(angle){const R=OAK_RADIUS*oakShape(angle); return [Math.cos(angle)*R*.93,Math.sin(angle)*R*.93];}
 export function oakPaths(angle){
  if(Array.isArray(angle)){
-   const air=angle.map(a=>{const R=OAK_RADIUS*oakShape(a),p=[Math.cos(a)*R*.85,Math.sin(a)*R*.85];return p[1]>=0?[p,[4.85,2.3],[3.61,2.66]]:[p,[4.45,-2.25],[2.8,-2.25],[1.72,-2.25]];});
-   return [...air,...OAK_TRAILS.map(t=>t.points)];
+   return [...OAK_NARRATIVE_PATHS.slice(4),...OAK_NARRATIVE_PATHS.slice(0,4)].map(p=>p.points.map(q=>q.slice(0,2)));
  }
  const end=oakEntrance(angle),path=[end,OAK_TRAILS[0].points[0]];
  return [path,...OAK_TRAILS.map(t=>t.points)];
@@ -351,7 +347,7 @@ function crowGorge(){
  for(let j=0;j<=n;j++){let t=j/n,p=cg.getPoint(t),d=cg.getTangent(t),w=.22+.10*Math.sin(t*Math.PI);for(let side of [-1,0,1]){P.push(p.x-d.z*w*side,p.y+(side===0?.004:0),p.z+d.x*w*side);};if(j<n){let a=j*3;I.push(a,a+1,a+3,a+1,a+4,a+3,a+1,a+2,a+4,a+2,a+5,a+4);}}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setIndex(I);geo.computeVertexNormals();b.geom(geo,'#6a9c91');
  for(let i=0;i<17;i++){let t=i/16,pt=cg.getPoint(t),tan=cg.getTangent(t);for(let side of [-1,1]){let x=pt.x-tan.z*.44*side,z=pt.z+tan.x*.44*side;const rad=.20+R()*.25,y=.08+R()*.09,sy=.50+R()*.5;b.sphere(rad,i%3?'slate':'stone',x,y,z,[1.0,sy,.74],1);if(y+rad*sy>.20)cols.push([x,z,rad]);if(i%3===0)fern(b,x,z,.63,90+i*87+side);}}
- for(const [x,z,h] of [[1.0,-5.52,.76],[.7,-6.07,.95],[3.91,-5.98,.80],[4.36,-5.48,.60]]){b.sphere(.46,'slate',x,h*.31,z,[.82,h,.93],1).sphere(.38,'moss',x-.10,h*.64,z,[.92,.22,.76],1);cols.push([x,z,.43]);}
+ for(const [x,z,h] of [[1.0,-5.52,.76],[.7,-6.07,.95],[3.91,-5.98,.80],[4.36,-6.10,.60]]){b.sphere(.46,'slate',x,h*.31,z,[.82,h,.93],1).sphere(.38,'moss',x-.10,h*.64,z,[.92,.22,.76],1);cols.push([x,z,.43]);}
  return b.finish(cols)
 }
 function watchCliffs(){
@@ -360,14 +356,14 @@ function watchCliffs(){
  for(let k=0;k<5;k++){let a=-.92+k*.40,x=6.48+Math.cos(a)*.91,z=1.20+Math.sin(a)*1.63,H=.28+.07*k;
   b.sphere(.34,k%2?'slate':'stone',x,.14,z,[1.05,.52,.79],1);b.box(.26,.51,.24,'wood',x,.34,z,0,a);b.box(.32,.075,.32,'stone',x,.63,z,0,a);cols.push([x,z,.355]);
   if(k<4){let v=a+.4;b.beam([x,.57,z],[6.48+Math.cos(v)*.91,.57,1.20+Math.sin(v)*1.63],.070,'wood');}}
- for(const [x,z,h] of [[5.81,2.74,.50],[6.84,-.33,.45],[6.4,2.98,.50]]){b.sphere(.36,'slate',x,.20,z,[1.1,h,.78],1);cols.push([x,z,.396]);fern(b,x,z,.9,177+Math.round(x*31));}
+ for(const [x,z,h] of [[7.32,2.74,.50],[6.84,-.33,.45],[7.45,3.05,.50]]){b.sphere(.36,'slate',x,.20,z,[1.1,h,.78],1);cols.push([x,z,.396]);fern(b,x,z,.9,177+Math.round(x*31));}
  return b.finish(cols);
 }
 function elderHedges(){
  const b=new Batch('OakElderHedges'),cols=[];
  // Low beds of sword ferns create negative space and protect the path edges.
  // Avoid the hollow entrance and the destination circles.
- for(const [i,[x,z,s]] of [[-3.11,2.25,1.1],[-2.10,3.15,.92],[-3.12,-.45,.88],[-3.18,-2.13,.94],[2.43,1.72,.95],[3.22,.18,1.03],[2.70,-2.14,.95],[-.63,-2.62,.94],[-1.72,-2.8,.77]].entries()){
+ for(const [i,[x,z,s]] of [[-3.11,2.25,1.1],[-2.10,3.15,.92],[-3.12,-.45,.88],[-3.18,-3.20,.94],[3.38,.78,.95],[3.22,.18,1.03],[3.22,-1.18,.95],[-.63,-2.62,.94],[-1.72,-2.8,.77]].entries()){
   for(let j=0;j<4;j++){let a=j*1.571,x1=x+Math.sin(a)*.35*s,z1=z+Math.cos(a)*.35*s;fern(b,x1,z1,.85*s,127+i*137+j);if(j%2)b.sphere(.15*s,'moss',x1,.07,z1,[1,.45,.88],0)}
   cols.push([x,z,.28*s])
  }
@@ -414,6 +410,44 @@ function forestSurface(trail=false){
 export function oakTerrainMaterial(base){
  const map=forestSurface();base.traverse(o=>{if(!o.isMesh||!o.userData.ground)return;const p=o.geometry.attributes.position,uv=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){uv[i*2]=p.getX(i)*.42;uv[i*2+1]=p.getZ(i)*.42;}o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));o.material=new THREE.MeshStandardMaterial({map,vertexColors:!!o.geometry.attributes.color,roughness:.95});});
 }
+// Graybox terrain: preserve the actual original outermost radial rings and
+// lip; retessellate only the sparse interior of the existing turf. No overlay
+// floor, extra terrain draw, altered island silhouette radius or new texture.
+let narrativeSupport=null;
+export function oakNarrativeHeight(x,z){return narrativeSupport?.surface(x,z)??(.02+oakNarrativeOffset(x,z,oakShape));}
+const narrativeLift=(x,z)=>oakNarrativeHeight(x,z)-.02;
+export function oakNarrativeTerrain(base){
+ const top=base.children.find(o=>o.isMesh&&o.userData.ground);if(!top)throw Error('Oak turf missing');
+ const old=top.geometry,p=old.attributes.position,c=old.attributes.color,N=72,L=p.count/(N+1);if(L!==7)throw Error('Oak radial source unexpected '+p.count);
+ const source=[];for(let i=0;i<=N;i++){let ring=[];for(let j=0;j<L;j++)ring.push(i*L+j);ring.sort((a,b)=>Math.hypot(p.getX(a),p.getZ(a))-Math.hypot(p.getX(b),p.getZ(b)));source.push(ring);}
+ const P=[],C=[],UV=[],I=[],cuts=[18,12,1,1,1,1],R=cuts.reduce((a,b)=>a+b,0),outerMap=new Map(),innerEnd=cuts[0]+cuts[1];
+ const point=(a,b,t,fixed=false)=>{const x=THREE.MathUtils.lerp(p.getX(a),p.getX(b),t),z=THREE.MathUtils.lerp(p.getZ(a),p.getZ(b),t),y0=THREE.MathUtils.lerp(p.getY(a),p.getY(b),t),off=fixed?0:oakNarrativeOffset(x,z,oakShape),y=y0+off;
+  P.push(x,y,z);UV.push(x*.42,z*.42);const shade=1+Math.max(-.13,Math.min(.075,off*.115));for(let q=0;q<3;q++)C.push((c?THREE.MathUtils.lerp(c.array[a*3+q],c.array[b*3+q],t):1)*shade);
+ };
+ for(let i=0;i<=N;i++){const r=source[i];point(r[0],r[0],0);for(let j=0;j<cuts.length;j++)for(let k=1;k<=cuts[j];k++){const at=P.length/3;point(r[j],r[j+1],k/cuts[j],j>=2);if(j>=1&&k===cuts[j])outerMap.set(r[j+1],at);}}
+ for(let i=0;i<N;i++)for(let j=0;j<innerEnd;j++){const a=i*(R+1)+j,b=a+R+1;if(j)I.push(a,a+1,b);I.push(a+1,b+1,b);}
+ // Copy original outer strip triangles, including their exact diagonal.
+ // The inner rim edge is shared with the new surface at the .9 ring.
+ for(let k=0;k<old.index.count;k+=3){const a=old.index.getX(k),b=old.index.getX(k+1),c=old.index.getX(k+2);if(outerMap.has(a)&&outerMap.has(b)&&outerMap.has(c))I.push(outerMap.get(a),outerMap.get(b),outerMap.get(c));}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));g.setIndex(I);g.computeVertexNormals();
+ if(g.attributes.normal.getY(8)<0)throw Error('Oak narrative inner turf winding');
+ g.computeBoundingSphere();old.dispose();top.geometry=g;top.name='OakNarrativeTurf';top.userData.terrainCameraSolid=true;narrativeSupport=makeHomeTurfSupport(g);
+ return top;
+}
+export const OAK_NARRATIVE_TERRAIN={heightAware:true,terrainMaterial:oakNarrativeTerrain,minWalkY:-1.2,arrivalYaw:-.80,arrivalPitch:.64,arrivalFraming:{distance:9.7,pitch:.64,eyeY:1.65,aimOffset:[1.60,-1.23]},views:{'owl-park':.64,'crow-game':.85,'patch-board':.05},viewPitches:{'owl-park':.57,'crow-game':.73,'patch-board':.62},docks:OAK_NARRATIVE_DOCKS,scenicDocks:OAK_NARRATIVE_SCENIC,height:oakNarrativeHeight};
+// The actual prop positions follow the same sampled surface. Landmark and
+// grove LODs are rigid so their near/far silhouette and authored feet remain
+// coherent. Merged local trail details conform at each terrain XYZ vertex.
+function conformOakNarrative(group){
+ for(const child of group.children){
+  if(child.name==='OakMapDetailSunbreak')continue;
+  if(child.isLOD||Math.abs(child.position.x)+Math.abs(child.position.z)>.01){child.position.y+=narrativeLift(child.position.x,child.position.z);continue;}
+  child.updateMatrixWorld(true);child.traverse(o=>{if(!o.isMesh||!o.geometry.attributes.position)return;
+    if(o.name==='OakWayfindingPlaque'){o.position.y+=narrativeLift(o.position.x,o.position.z);return;}
+    const g=o.geometry,p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);p.setY(i,v.y+narrativeLift(v.x,v.z));}p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();
+  });
+ }
+}
 // A low-frequency dappled woodland bake driven by the actual island layout.
 // The crowns cast cool soft shade, paths receive a weak golden sunbreak, and
 // the contact terms ground props. No projected old-layout black rim or runtime lights.
@@ -421,7 +455,7 @@ export function buildOakForestLight(colliders,angle){
  const N=192,R=OAK_BAKE_R,c=document.createElement('canvas');c.width=c.height=N;
  const q=c.getContext('2d'),im=q.createImageData(N,N),paths=oakPaths(angle).flatMap(p=>p);
  const blockers=colliders.filter(([x,z,r])=>r>.07&&Math.hypot(x,z)>1.65);
- const trees=[[-7,.45],[-1.72,6.2],[.63,6.69],[4.82,5.43],[6.65,3.6],[6.42,-1.64],[4.56,-5.87],[-.88,-6.67],[-3.3,-5.65]];
+ const trees=[[-7,.45],[-1.72,6.2],[.63,6.69],[4.82,5.43],[6.42,-1.64],[4.56,-5.87],[-.88,-6.67],[-3.3,-5.65]];
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
   const x=(i/(N-1)*2-1)*R,z=(1-j/(N-1)*2)*R,leaf=(Math.sin(x*1.91+z*.71)*Math.sin(z*1.64-x*.43)+1)*.5;
   const radius=Math.hypot(x,z),rim=Math.max(0,radius/(OAK_RADIUS*oakShape(Math.atan2(z,x)))-.78);
@@ -442,7 +476,7 @@ function pond(){const b=new Batch('OakPool');b.cyl(.89,.94,.055,'soil',0,.035,0,
  // A small stone basin is an ecological vignette, not an obstructed shortcut.
  const high=b.finish([[0,0,.90]]),low=new Batch('OakPoolLOD');low.cyl(.89,.93,.06,'slate',0,.045,0,12).cyl(.72,.73,.023,'teal',0,.088,0,12);for(let i=0;i<10;i++){let a=i/10*6.28;low.sphere(.14,'stone',Math.sin(a)*.78,.08,Math.cos(a)*.78,[1,.45,.8],0);}const g=lodGroup(high,low.finish(),11.0);g.position.set(2.58,0,5.65);g.scale.setScalar(1.55);return g;}
 function cobbles(angle){const b=new Batch('OakPavingInlays'),r=rng(2821);for(const line of oakPaths(angle)){const pts=line.map(p=>new THREE.Vector3(p[0],.037,p[1]));const curve=new THREE.CatmullRomCurve3(pts,false,'centripetal');const L=curve.getLength(),n=Math.floor(L/.52);for(let i=0;i<n;i++){if(i>2 && i<n-3 && i%9>1)continue;let t=(i+.5)/n,v=curve.getPoint(t),d=curve.getTangent(t),yaw=Math.atan2(d.x,d.z);for(const j of [-1,0,1]){let x=v.x+j*.20*d.z,z=v.z-j*.20*d.x;let s=.105+r()*.034;b.cyl(s,s+.01,.010,['#778279','#858878','#9e9c85'][Math.floor(r()*3)],x,.043,z,6,0,yaw+r()*.4);}}}const g=b.finish();g.userData.noCollide=true;return g;}
-function signsNearArrival(){const b=new Batch('OakTrailSign'),signs=[[-5.03,4.63,2.82,'OWL PARK','THE SANCTUARY'],[-2.98,4.65,3.04,'HOLLOW OAK','THE GRAND OAK'],[.84,3.38,2.98,'CROW GAME','PATCH BOARD']];
+function signsNearArrival(){const b=new Batch('OakTrailSign'),signs=[[-3.56,2.76,2.82,'OWL PARK','THE SANCTUARY'],[-2.98,4.65,3.04,'HOLLOW OAK','THE GRAND OAK'],[.84,3.38,2.98,'CROW GAME','PATCH BOARD']];
  // Approach-facing trail signs with the plaque offset along its actual
  // rotated surface (not world +Z). Both faces read for the elevated
  // arrival camera and the approach on foot. Remove arrows which would point in
@@ -454,10 +488,10 @@ function signsNearArrival(){const b=new Batch('OakTrailSign'),signs=[[-5.03,4.63
 // or change of the actual walkable terrain height. A dead-end woodland
 // destination, not another loop around the island's rim.
 function ravineCrossing(){const b=new Batch('OakTrailBoardwalk'),r=b.r;
- const pts=[[-.02,-2.94],[.64,-2.80],[1.21,-2.91],[1.72,-2.83],[2.22,-2.76],[2.70,-2.52]],L=pts.length;
- for(let i=0;i<L-1;i++){const a=pts[i],c=pts[i+1],dx=c[0]-a[0],dz=c[1]-a[1],len=Math.hypot(dx,dz),rot=Math.atan2(dx,dz),x=(a[0]+c[0])*.5,z=(a[1]+c[1])*.5;b.box(.34,.012,len+.09,'#4a8e83',x,.030,z,0,rot);for(let m=-1;m<=1;m+=2){const xx=x+m*dz/len*.24,zz=z-m*dx/len*.24;if(Math.abs(xx-1.72)>.57){b.sphere(.12+r()*.05,'slate',xx,.065,zz,[1.2,.55,1],0);if(i%2===0)fern(b,xx,zz,.43,491+i*33+m);}}}
- for(let j=0;j<7;j++){const z=-2.83+(j-3)*.12;b.box(.82,.037,.108,j%2?'lightwood':'wood',1.72,.058,z,0,.022*Math.sin(j));}
- for(const x of [1.34,2.10])b.box(.065,.048,.94,'darkwood',x,.059,-2.83);
+ const pts=[[1.26,-1.48],[1.90,-1.50],[2.45,-1.65],[3.00,-1.77],[3.55,-1.85],[4.0,-2.00]],L=pts.length;
+ for(let i=0;i<L-1;i++){const a=pts[i],c=pts[i+1],dx=c[0]-a[0],dz=c[1]-a[1],len=Math.hypot(dx,dz),rot=Math.atan2(dx,dz),x=(a[0]+c[0])*.5,z=(a[1]+c[1])*.5;b.box(.34,.012,len+.09,'#4a8e83',x,.030,z,0,rot);for(let m=-1;m<=1;m+=2){const xx=x+m*dz/len*.24,zz=z-m*dx/len*.24;if(Math.abs(xx-2.52)>.57){b.sphere(.12+r()*.05,'slate',xx,.065,zz,[1.2,.55,1],0);if(i%2===0)fern(b,xx,zz,.43,491+i*33+m);}}}
+ for(let j=0;j<7;j++){const z=-1.65+(j-3)*.12;b.box(.82,.037,.108,j%2?'lightwood':'wood',2.53,.058,z,0,.022*Math.sin(j));}
+ for(const x of [2.15,2.91])b.box(.065,.048,.94,'darkwood',x,.059,-1.65);
  const g=b.finish();g.userData.noCollide=true;return g;
 }
 // Hand-carved tree archive treatment: tapered roots and bracket fungi are
@@ -476,17 +510,18 @@ function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);b.cyl(.82,.88,.14,'
 function lodGroup(high,low,dist){const g=new THREE.LOD();g.name=high.name+'LOD';g.userData.colliders=high.userData.colliders;g.addLevel(high,0);g.addLevel(low,dist,.12);return g;}
 export function buildOakSlice(angle){const group=new THREE.Group();group.name='OakVerticalSlice';
  // Paths are opaque authored surfaces, not high-overdraw alpha ribbons; one batch.
- const lines=oakPaths(angle),nAir=Array.isArray(angle)?angle.length:1,geos=lines.map((l,i)=>trailRibbon(l,false,i<nAir?.92:(OAK_TRAILS[i-nAir]?.width??.64),i));const pgeo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const path=new THREE.Mesh(pgeo,new THREE.MeshStandardMaterial({map:forestSurface(true),vertexColors:true,roughness:.98}));path.name='OakPromenade';path.userData.noCollide=true;path.userData.ground=true;const paving=cobbles(angle),archive=treeArchive();group.add(path,pond(),signsNearArrival(),archive,ravineCrossing());
+ const lines=oakPaths(angle),nAir=Array.isArray(angle)?4:1,geos=lines.map((l,i)=>trailRibbon(l,false,Array.isArray(angle)?[...OAK_NARRATIVE_PATHS.slice(4),...OAK_NARRATIVE_PATHS.slice(0,4)][i].width:i<nAir?.92:(OAK_TRAILS[i-nAir]?.width??.64),i));const pgeo=mergeGeometries(geos);geos.forEach(g=>g.dispose());const path=new THREE.Mesh(pgeo,new THREE.MeshStandardMaterial({map:forestSurface(true),vertexColors:true,roughness:.98}));path.name='OakPromenade';path.userData.noCollide=true;path.userData.ground=true;const paving=cobbles(angle),archive=treeArchive();group.add(path,pond(),signsNearArrival(),archive,ravineCrossing());
  const sets=[owlPark(),crowGame(),patchBoard()];sets.forEach((high,i)=>{const s=STATIONS[i],g=lodGroup(high,lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);});if(!Array.isArray(angle))group.add(entrance(angle));
  // Authored landscape pockets at the periphery. Explicit groups and collision
  // proxies let the camera cull each pocket; no collision along the trails.
- const pockets=[[-7.0,.45,1.06],[-1.72,6.20,.86],[.63,6.69,1.10],[4.82,5.43,.87],[6.65,3.6,.82],[6.42,-1.64,.81],[4.56,-5.87,1.0],[-.88,-6.67,.98],[-3.3,-5.65,.93]];
- for(const [i,[x,z,s]] of pockets.entries()){const b=new Batch('OakGrove'+i);elderGrove(b,0,0,s,164+i*33);for(let k=0;k<4;k++){const a=k*1.55+i,rr=.46+.22*b.r();fern(b,Math.cos(a)*rr,Math.sin(a)*rr,.65+b.r()*.42,i*100+k+99);}const high=b.finish([[0,0,.25*s]]),low=new Batch('OakGroveLow'+i);elderGrove(low,0,0,s,164+i*33,true);const g=lodGroup(high,low.finish(),9.4);g.position.set(x,0,z);group.add(g);}
+ const pockets=[[-7.0,.45,1.06],[-1.72,6.20,.86],[.63,6.69,1.10],[4.82,5.43,.87],[7.20,-2.80,.82],[6.42,-1.64,.81],[4.56,-5.87,1.0],[-.88,-6.67,.98],[-3.3,-5.65,.93]];
+ for(const [i,[x,z,s]] of pockets.entries()){if(i===4)continue;const b=new Batch('OakGrove'+i);elderGrove(b,0,0,s,164+i*33);for(let k=0;k<4;k++){const a=k*1.55+i,rr=.46+.22*b.r();fern(b,Math.cos(a)*rr,Math.sin(a)*rr,.65+b.r()*.42,i*100+k+99);}const high=b.finish([[0,0,.25*s]]),low=new Batch('OakGroveLow'+i);elderGrove(low,0,0,s,164+i*33,true);const g=lodGroup(high,low.finish(),9.4);g.position.set(x,0,z);group.add(g);}
  // Woodland precincts around each project: handcrafted environmental shelter
  // and unique stone silhouette, with an open project interaction footprint.
- group.add(gardenRuins(),crowGorge(),watchCliffs(),elderHedges());
+ const shifted=(g,dx,dz)=>{if(Array.isArray(angle)){g.traverse(o=>{if(o.isMesh)o.geometry.translate(dx,0,dz);});g.userData.colliders=(g.userData.colliders||[]).map(([x,z,r])=>[x+dx,z+dz,r]);}return g;};
+ group.add(shifted(gardenRuins(),.75,1.27),shifted(crowGorge(),-.73,1.43),shifted(watchCliffs(),.62,-1.25),elderHedges());
  // Storytelling detail: benches and mileposts with restrained lantern pools.
- const furnishings=new Batch('OakTrailFurniture'),benches=[[-3.03,5.33,3.04],[.45,-4.25,.95],[3.10,3.65,-2.89]],mileposts=[[-5.54,2.80],[-5.12,-1.42],[-3.72,-3.55],[1.75,-4.78],[2.73,-1.22],[4.97,2.11],[2.45,3.69],[-1.22,4.26],[.71,1.84]];
+ const furnishings=new Batch('OakTrailFurniture'),benches=[[-3.03,5.33,3.04],[.45,-4.25,.95],[1.00,4.65,-2.89]],mileposts=[[-5.54,2.80],[-5.12,-1.42],[-3.72,-3.55],[1.75,-4.78],[2.73,-1.22],[4.97,2.11],[2.45,3.69],[-1.22,4.26],[.71,1.84]];
  // A bench's supports and back must rotate with the seat. The old code
  // rotated only the long boards, leaving legs/back offset in world X/Z.
  // Face the three nearby walking trails, and pull the two remote seats
@@ -500,6 +535,7 @@ export function buildOakSlice(angle){const group=new THREE.Group();group.name='O
  // Child collider lists are harvested explicitly by the caller: avoid one giant
  // enclosing collider over all the disconnected structures.
  const colliders=[]; for(const child of group.children){for(const [x,z,R] of child.userData.colliders||[]){const a=child.rotation.y,cs=Math.cos(a),sn=Math.sin(a);colliders.push([child.position.x + (x*cs+z*sn)*child.scale.x,child.position.z+(-x*sn+z*cs)*child.scale.z,R*child.scale.x]);}}group.userData.colliders=colliders;
+ if(Array.isArray(angle)&&narrativeSupport)conformOakNarrative(group);
  return group;}
 
 // Visibility-graph path routing. It is robust to the three stations, bridge

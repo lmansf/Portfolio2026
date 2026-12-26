@@ -951,7 +951,7 @@ export async function init(root) {
       // Look at the project from its open side: away from the nearest building.
       let best = null, bd = 1e9; for (const c of colliders[i]) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]) - c[2]; if (d < bd) { bd = d; best = c; } }
       if (best) camYaw = Math.atan2(e.at[0] - best[0], e.at[1] - best[1]);
-      if(OAK_SLICE&&e.isle==='oak')camYaw=({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??camYaw);
+      if(OAK_SLICE&&e.isle==='oak'){const q=ISLANDS[i]._narrativeTerrain;camYaw=q?.views?.[e.id]??({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??camYaw);if(Number.isFinite(q?.viewPitches?.[e.id]))camPitch=q.viewPitches[e.id];}
       if(ARCHIPELAGO&&ISLANDS[i]._slice&&Number.isFinite(ISLANDS[i]._slice.views?.[e.id]))camYaw=ISLANDS[i]._slice.views[e.id];
       draw(); ex.open(e); draw(); return;
     }
@@ -964,7 +964,7 @@ export async function init(root) {
   // (shown even beyond the usual three, marked), and the status line names it for screen readers.
   function careerArrival() {
     const L = ex.list.filter(x => x.group.userData.i === cur); if (!L.length) return;
-    if(ARCHIPELAGO&&ISLANDS[cur]._slice){camSwing=sliceYaw.about;emit('career-cue',{id:'esports'});return;}
+    if(ARCHIPELAGO&&ISLANDS[cur]._slice){camSwing=ISLANDS[cur]._slice.arrivalYaw??sliceYaw.about;emit('career-cue',{id:'esports'});return;}
     let first = L[0], bd = 1e9; for (const x of L) { const d = Math.hypot(x.world.x - owl.position.x, x.world.z - owl.position.z); if (d < bd) { bd = d; first = x; } }
     if (bd > .3) camSwing = Math.atan2(owl.position.x - first.world.x, owl.position.z - first.world.z);
     ex.cue(first, 6); toastSay(`First stop: ${first.title}. Tap its ring, or pick it from the list.`); emit('career-cue', { id: first.id });
@@ -1150,7 +1150,7 @@ export async function init(root) {
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
     if (m !== 'walk' && CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();}
-    if (m !== 'walk') { clearViewKeys();spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); shiftHeld = false; clearRoll(); stopAirActions(); }
+    if (m !== 'walk') { authoredArrivalFraming=null;clearViewKeys();spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); shiftHeld = false; clearRoll(); stopAirActions(); }
     mode = m; if(m !== 'walk')course.hide(); wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
@@ -1354,17 +1354,22 @@ export async function init(root) {
       const aiView = cur >= 0 && ISLANDS[cur].id === 'ai';
       const oakView = OAK_SLICE && cur >= 0 && ISLANDS[cur].id === 'oak';
       const oakArrive=oakView&&Math.hypot(owl.position.x-isles[cur].position.x-OAK_PERCH[0],owl.position.z-isles[cur].position.z-OAK_PERCH[1])<1.5;
-      if(oakArrivalFraming&&(!oakView||dragNow||keys.size||target||(!oakArrive&&fly>=1)))oakArrivalFraming=false;
-      const framed=oakArrivalFraming&&oakArrive&&fly>=1;
+      if(oakArrivalFraming&&(!oakView||dragNow||keys.size||viewKeys.size||orbitActive()||target||airborne||(!oakArrive&&fly>=1)))oakArrivalFraming=false;
+      const framed=oakArrivalFraming&&oakArrive&&fly>=1,oakShot=framed?ISLANDS[cur]._narrativeTerrain?.arrivalFraming:null;
       if(framed){let a=(ISLANDS[cur]._narrativeTerrain?.arrivalYaw??-.53)-camYaw;a=Math.atan2(Math.sin(a),Math.cos(a));camYaw+=a*Math.min(1,reduce.matches?1:dt*6);camSwing=null;}
       const inRoom = inOak || inShed;
       const expandedView=ARCHIPELAGO&&cur>=0&&!!ISLANDS[cur]._slice;
       const atPerch=expandedView&&Math.hypot(owl.position.x-isles[cur].position.x-isles[cur].userData.perch.x,owl.position.z-isles[cur].position.z-isles[cur].userData.perch.z)<1.0;
       if(aiTrailheadFraming&&(!aiView||!atPerch||dragNow||keys.size||viewKeys.size||orbitActive()||target||airborne||pendingEx||ex.openEx))aiTrailheadFraming=false;
       const aiReveal=aiTrailheadFraming&&aiView&&atPerch&&fly>=1;
+      // Opt-in authored arrival lens, never an experience/camera lock. The
+      // island owns its initial composition. First player movement, orbit,
+      // drag, project, flight or map gives control back permanently for visit.
+      if(authoredArrivalFraming&&(!atPerch||dragNow||keys.size||viewKeys.size||orbitActive()||target||airborne||pendingEx||ex.openEx))authoredArrivalFraming=null;
+      const authoredReveal=fly>=1?authoredArrivalFraming:null;
       const inOuterData=expandedView&&dataView&&Math.hypot(owl.position.x-isles[cur].position.x,owl.position.z-isles[cur].position.z)>3.7;
       const nearStation=expandedView&&ex.list.some(e=>e.group.userData.i===cur&&Math.hypot(owl.position.x-e.world.x,owl.position.z-e.world.z)<.72);
-      const baseD = aiReveal?7.2:inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2));
+      const baseD = oakShot?.distance??(authoredReveal?(innerWidth<760?authoredReveal.distancePhone:authoredReveal.distanceDesktop):aiReveal?7.2:inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2)));
       // Optional workyard visit earns a closer, shallow inspection lens. It
       // never changes the user's zoom setting and releases on manual camera/
       // movement input, project selection, map, or leaving the AI island.
@@ -1403,7 +1408,7 @@ export async function init(root) {
       if(quackFocus&&quackSluice){if(!aiView||airborne||fly<1||dragNow||keys.size||orbitActive()||pendingEx||ex.openEx)quackFocus=false;else{quackCenter=quackSluice.group.getWorldPosition(new THREE.Vector3());const qd=Math.hypot(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);if(!target&&!route.length&&qd>2)quackFocus=false;quackClose=quackFocus&&!target&&!route.length&&qd<2;}}
       if(quackClose){const a=Math.atan2(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
       const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?(innerWidth<760?.86:.78):1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
-      const eyeY = aiReveal?2.1:parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45;
+      const eyeY = oakShot?.eyeY??(authoredReveal?authoredReveal.eyeY:aiReveal?2.1:parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45);
       const effYaw = camYaw - arrEase * .34;
       // Inside the hollow oak or workshop shed: a dollhouse view. The camera-facing
       // shell fades out smoothly while the interior stays cozy and unobstructed.
@@ -1413,18 +1418,18 @@ export async function init(root) {
         // Blocked: first swing round the owl to the nearest clear side (small
         // turns first), only lifting when no side is clear. Not while the
         // player is steering with the keys or dragging the view.
-        if (camBlocked && !framed && !parkClose && !quackClose && !atlasClose && !ticketClose && !inRoom && !keys.size && !dragNow && !orbitActive()) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(effYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
+        if (camBlocked && !framed && !authoredReveal && !parkClose && !quackClose && !atlasClose && !ticketClose && !inRoom && !keys.size && !dragNow && !orbitActive()) for (const o of [.45, -.45, .9, -.9, 1.4, -1.4]) if (!blockedAt(effYaw + o, camPitch, d)) { camSwing = camYaw + o; camBlocked = false; break; }
       }
       if (camSwing !== null && !orbitActive()) { let dy = camSwing - camYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); camYaw += dy * Math.min(1, reduce.matches ? 1 : dt * 2.5); if (Math.abs(dy) < .02 || keys.size || dragNow || orbitActive()) camSwing = null; }
       camLift += (((camBlocked && !framed) ? .6 : 0) - camLift) * Math.min(1, reduce.matches ? 1 : dt * (camBlocked ? 4 : 1.2));
       if (!inRoom) fadeCanopies(dt);
-      const P = aiReveal?.21:parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0));
+      const P = oakShot?.pitch??(authoredReveal?authoredReveal.pitch:aiReveal?.21:parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0)));
       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
       if(atlasShot)camGoal.copy(atlasShot.goal);
       if (!inRoom && !atlasShot) camClip(camGoal, d, dt);
       const snap = snapCam > 0;
-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(aiReveal){camAt.x+=1.15;camAt.z-=1.02;}else if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(aiReveal){at.x+=1.15;at.z-=1.02;}else if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
+      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(authoredReveal){camAt.x+=authoredReveal.aimX;camAt.z+=authoredReveal.aimZ;}else if(aiReveal){camAt.x+=1.15;camAt.z-=1.02;}else if(oakShot){camAt.x+=oakShot.aimOffset[0];camAt.z+=oakShot.aimOffset[1];}else if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(authoredReveal){at.x+=authoredReveal.aimX;at.z+=authoredReveal.aimZ;}else if(aiReveal){at.x+=1.15;at.z-=1.02;}else if(oakShot){at.x+=oakShot.aimOffset[0];at.z+=oakShot.aimOffset[1];}else if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
       updateCutaway(dt, inOak, camPos, snap);
       updateShedCutaway(dt, inShed, snap);
       if(!atlasShot)keepCamOut();
@@ -1446,7 +1451,7 @@ export async function init(root) {
   // If a building or tree sits between the owl and the camera, pull the camera
   // in front of it (quickly), and ease back out once it's clear.
   const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
-  let oakArrivalFraming=false,aiTrailheadFraming=false;
+  let oakArrivalFraming=false,aiTrailheadFraming=false,authoredArrivalFraming=null;
   let occluders = null, camSolids = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
   // The hollow oak and tinkering workshop shed: when the owl steps inside, fade
   // exterior shells smoothly to reveal a cozy dollhouse interior.
@@ -1724,10 +1729,10 @@ export async function init(root) {
     if(CRESCENT)clearGuidance(i===cur);
     if (i === cur) return;
     spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); course.hide(); shiftHeld = false; clearRoll(); resetAirSession();
-    oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;aiTrailheadFraming=!!ISLANDS[i]._slice?.trailheadReveal&&!pendingEx;
+    oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;aiTrailheadFraming=!!ISLANDS[i]._slice?.trailheadReveal&&!pendingEx;authoredArrivalFraming=pendingEx?null:(ISLANDS[i]._slice?.arrivalFraming??null);
     const prev = cur; toast.classList.remove('on');cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
-    if (prev < 0 || reduce.matches || CRESCENT) { owl.position.copy(toP); fly = 1; if(ARCHIPELAGO&&ISLANDS[i]._slice&&!pendingEx){camYaw=ISLANDS[i]._slice.arrivalYaw??sliceYaw[ISLANDS[i].id]??0;camSwing=null;}else if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=ISLANDS[i]._narrativeTerrain?.arrivalYaw??-.53;camSwing=null;} }
+    if (prev < 0 || reduce.matches || CRESCENT) { owl.position.copy(toP); fly = 1; if(ARCHIPELAGO&&ISLANDS[i]._slice&&!pendingEx){camYaw=ISLANDS[i]._slice.arrivalYaw??sliceYaw[ISLANDS[i].id]??0;camSwing=null;}else if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=ISLANDS[i]._narrativeTerrain?.arrivalYaw??-.53;if(Number.isFinite(ISLANDS[i]._narrativeTerrain?.arrivalPitch))camPitch=ISLANDS[i]._narrativeTerrain.arrivalPitch;camSwing=null;} }
     else { fromP.copy(owl.position); ctrlP.copy(fromP).lerp(toP, .5); ctrlP.y = Math.max(fromP.y, toP.y) + 2.2; fly = 0; flyDur = .9 + fromP.distanceTo(toP) * .12; flyWait = anim.CROUCH + .02; anim.crouch(); launchT = -1; audio.playTravel(); }
     if (reduce.matches) { focus.copy(focusTo); dist = distTo; yaw = yawTo; draw(); }
   }
@@ -2079,8 +2084,8 @@ export async function init(root) {
       avoid.push(...ex.list.filter(e=>e.group.userData.i===from).map(e=>[...e.at,1.05]));
       if(a==='ai')avoid.push([...YARD_CENTER,2.0]);
       if(a==='about'&&d._slice?.headland){avoid.push(...HOME_RESERVE.map(([x,z,r])=>[x,z,r+.65]),...HOME_EDGE_POCKETS.map(p=>[...p,.95]));}
-      const desired=d._slice?.scenicDocks?.[b]??d._narrativeTerrain?.scenicDocks?.[b],fixedTerrace=(d._slice?.heightAware||d._narrativeTerrain?.heightAware)&&desired;
-      const side=fixedTerrace?(trail.clear(...desired)&&vertical(...desired)&&trail.route([pp.x,pp.z],desired)&&!avoid.some(([x,z,r])=>Math.hypot(x-desired[0],z-desired[1])<r)?desired.slice():null):chooseScenicGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical,avoid,desired);
+      const explicit=d._slice?.fixedScenicDocks?.[b],desired=explicit??d._slice?.scenicDocks?.[b]??d._narrativeTerrain?.scenicDocks?.[b],fixedTerrace=explicit||((d._slice?.heightAware||d._narrativeTerrain?.heightAware)&&!d._slice?.preserveDynamicScenicDock&&desired);
+      const side=fixedTerrace?(trail.clear(...desired)&&vertical(...desired)&&trail.route([pp.x,pp.z],desired)&&!avoid.some(([x,z,r])=>Math.hypot(x-desired[0],z-desired[1])<r)?desired.slice():null):chooseScenicGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],d._slice?.legacyScenicShape||shape,vertical,avoid,desired);
       if(!side){console.warn('No reachable exterior scenic flank',a,b);continue;}
       scenicGates.push({from,to,local:side,scenic:true,extraDock:true});
       const sr=new THREE.Mesh(scenicDockGeo,scenicDockMat);sr.name='FlightDockScenic';sr.rotation.x=Math.PI/2;sr.position.set(side[0],isles[from].userData.terracedTerrain?(isles[from].userData.turfSupport.surface(...side)??.02)+.032:.052,side[1]);sr.userData.flightGateTo=to;sr.userData.flightScenic=true;sr.userData.noCollide=true;isles[from].add(sr);
@@ -2092,7 +2097,7 @@ export async function init(root) {
   // Safari runabout: separate moving passenger deck; no static terrain/path mutation.
   const safariIndex=ISLANDS.findIndex(d=>d.id==='about'), safariV=new THREE.Vector3(), safariCarry=new THREE.Vector3(), safariBefore=new THREE.Vector3();
   const safari=ARCHIPELAGO?createSafariTruck({island:isles[safariIndex],index:safariIndex,radius:ISLANDS[safariIndex].r,
-    shape:a=>outlineAt(ISLANDS[safariIndex],a),colliders:colliders[safariIndex],obstaclePadding:ISLANDS[safariIndex]._slice?.headland ? .20 : 0,
+    shape:ISLANDS[safariIndex]._slice?.safariShape|| (a=>outlineAt(ISLANDS[safariIndex],a)),colliders:colliders[safariIndex],obstaclePadding:ISLANDS[safariIndex]._slice?.headland ? .20 : 0,
     exhibits:ex.list.filter(e=>e.isle==='about').map(e=>e.at),
     // Keep the old authored east terrace/spur as a pedestrian overlook even
     // after its scenic dock shifts to the true flank; the established Safari
@@ -2801,7 +2806,7 @@ export async function init(root) {
       const catNear=d<.45&&catAt.i===cur&&Math.hypot(pendingEx.world.x-catAt.x,pendingEx.world.z-catAt.z)<.32;
       if(d<.12||catNear||(!ARCHIPELAGO&&!target&&!route.length)){
         const e=pendingEx;route=[];pendingEx=null;target=null;
-        if(OAK_SLICE&&e.isle==='oak'&&d<.12&&!keys.size&&!dragNow)camSwing=({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??null);
+        if(OAK_SLICE&&e.isle==='oak'&&d<.12&&!keys.size&&!dragNow){const q=ISLANDS[cur]._narrativeTerrain;camSwing=q?.views?.[e.id]??({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??null);if(Number.isFinite(q?.viewPitches?.[e.id]))camPitch=q.viewPitches[e.id];}
         else if(ARCHIPELAGO&&ISLANDS[cur]._slice&&!dragNow){
           const i=cur;let nearest=null,dd=Infinity;for(const c of colliders[i]){const rr=Math.hypot(e.at[0]-c[0],e.at[1]-c[1])-c[2];if(rr<dd){dd=rr;nearest=c;}}
           const station=ISLANDS[cur]._slice.stations?.find(s=>s.id===e.id),view=ISLANDS[cur]._slice.views?.[e.id];if(Number.isFinite(view))camSwing=view;else if(station?.pos)camSwing=Math.atan2(e.at[0]-station.pos[0],e.at[1]-station.pos[1]);else if(nearest&&dd<1.6)camSwing=Math.atan2(e.at[0]-nearest[0],e.at[1]-nearest[1]);
@@ -2905,7 +2910,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { safari,get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;

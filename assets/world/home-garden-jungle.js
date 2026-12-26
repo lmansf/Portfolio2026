@@ -182,12 +182,12 @@ function flower(B,F,fl,p,i,far){
 // is soft as existing garden beds. The vegetation remains removable when
 // any centrally authored exhibit area is repurposed.
 export function jungleLayout(){return {palms:PALMS,breadth:BREADTH,ferns:FERNS,swaths:SWATHS,understory:UNDERSTORY,flowers:FLOWERS,colliders:PALMS.map(([x,z])=>[x,z,.13])};}
-export function buildGardenJungle(B,F,flora,far=false,dress=null){
- UNDERSTORY.forEach((p,i)=>understory(B,F,flora,p,i,far));
- SWATHS.forEach((p,i)=>floorCover(B,F,flora,p,i,far));
+export function buildGardenJungle(B,F,flora,far=false,dress=null,clear=null){
+ UNDERSTORY.forEach((p,i)=>{if(!clear||!clear(p[0],p[1],.18))understory(B,F,flora,p,i,far);});
+ SWATHS.forEach((p,i)=>{if(!clear||!clear(p[0],p[1],.30))floorCover(B,F,flora,p,i,far);});
  PALMS.forEach((p,i)=>palm(B,F,p,i,far));
- BREADTH.forEach((p,i)=>breadth(B,F,flora,p,i,far));
- FERNS.forEach((p,i)=>fern(B,F,flora,p,i,far));
- FLOWERS.forEach((p,i)=>flower(B,F,flora,p,i,far));
+ BREADTH.forEach((p,i)=>{if(!clear||!clear(p[0],p[1],.30))breadth(B,F,flora,p,i,far);});
+ FERNS.forEach((p,i)=>{if(!clear||!clear(p[0],p[1],.25))fern(B,F,flora,p,i,far);});
+ FLOWERS.forEach((p,i)=>{if(!clear||!clear(p[0],p[1],.18))flower(B,F,flora,p,i,far);});
  if(!far&&dress){const g=new THREE.Group();g.name='JungleTrunkColliders';g.userData.colliders=jungleLayout().colliders;dress.add(g);}
 }

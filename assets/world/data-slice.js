@@ -7,24 +7,25 @@ import { gltfLoader } from './gltf.js';
 import { paintLit, coolShadow } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { DATA_RADIUS, DATA_PARK, DATA_PARK_RADIUS, DATA_CITY_KEEP, DATA_CITY_ROOTS } from './data-layout.js';
+import { chapterPaths, watershedTerrain } from './data-watershed.js';
 
 const R=DATA_RADIUS, BAKE=12.2, TAU=Math.PI*2;
 const shape=a=>1+.075*Math.cos(2*(a+.31))+.04*Math.cos(3*(a-.65))+.028*Math.sin(5*a-.3)-.10*Math.exp(-((Math.atan2(Math.sin(a+1.62),Math.cos(a+1.62))/.24)**2));
 const perch=[.20,7.25];
 const spots={
-  fraud:[.35,-.25], attendance:[6.05,1.80], rfm:[-5.0,4.54],
-  usl:[3.68,5.03], nowcast:[-6.45,-.65], 'roll-call':[4.40,-5.00],
-  'owl-park-pipeline':[-5.20,-4.35]
+  fraud:[.35,-.25], attendance:[6.05,1.80], rfm:[-5.15,1.80],
+  usl:[4.50,-4.20], nowcast:[-6.45,-.65], 'roll-call':[2.80,5.60],
+  'owl-park-pipeline':[-2.30,6.20]
 };
 // A crescent of legible districts, no two stations share a silhouette. Local
 // +Z of every precinct looks down its short approach toward the visitor.
 const precincts=[
  {id:'attendance',c:[7.62,2.02],radius:1.05,title:'FORECAST',subtitle:'ATTENDANCE',kind:'observatory'},
- {id:'rfm',c:[-6.52,5.63],radius:1.03,title:'MEMBER MOSAIC',subtitle:'SEGMENTATION',kind:'mosaic'},
- {id:'usl',c:[4.73,6.45],radius:.96,title:'MATCH DAY',subtitle:'USL · DEMAND',kind:'arena'},
+ {id:'rfm',c:[-6.75,2.10],radius:1.03,title:'MEMBER MOSAIC',subtitle:'SEGMENTATION',kind:'mosaic'},
+ {id:'usl',c:[5.70,-5.20],radius:.96,title:'MATCH DAY',subtitle:'USL · DEMAND',kind:'arena'},
  {id:'nowcast',c:[-7.96,-.93],radius:1.00,title:'NOWCAST',subtitle:'SIGNAL OBSERVATORY',kind:'gauge'},
- {id:'roll-call',c:[5.60,-6.43],radius:1.00,title:'BLUE SPRING',subtitle:'ROLL CALL',kind:'spring'},
- {id:'owl-park-pipeline',c:[-6.72,-5.45],radius:.97,title:'DATA ARCHITECTURE',subtitle:'OWL PARK · MEDALLION',kind:'medallion'}
+ {id:'roll-call',c:[4.20,5.45],radius:1.00,title:'BLUE SPRING',subtitle:'ROLL CALL',kind:'spring'},
+ {id:'owl-park-pipeline',c:[-3.70,5.65],radius:.97,title:'DATA ARCHITECTURE',subtitle:'OWL PARK · MEDALLION',kind:'medallion'}
 ];
 // A civic network rather than a perimeter promenade: the principal north
 // boulevard terminates at HQ. A generous cross-court branches west through
@@ -84,7 +85,7 @@ function linkEntrance(a){
  return best||[ent,neck,[...civicNodes].sort((b,c)=>norm(neck[0]-b[0],neck[1]-b[1])-norm(neck[0]-c[0],neck[1]-c[1]))[0]];
 }
 function streetSpecs(angles=[]){return [...streets,...angles.map(a=>({kind:'bridge',line:linkEntrance(a)}))]}
-function paths(angles=[]){return streetSpecs(angles).map(s=>s.line)}
+function paths(angles=[]){return chapterPaths()}
 function clearings(angles=[]){
  const out=[[...perch,1.35],...solidSites.map(c=>[c[0],c[1],c[2]+.28]),...dockSites.map(p=>[...p,1.05])];
  for(const line of paths(angles))for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(norm(b[0]-a[0],b[1]-a[1])/.28);for(let k=0;k<=n;k++){const t=k/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.72])}}
@@ -204,7 +205,7 @@ class Batch{
  geo(g,col,xyz=[0,0,0],rot=[0,0,0],scale=[1,1,1],world=null){
    if(g.index){const indexed=g;g=indexed.toNonIndexed();indexed.dispose();}
    g.scale(...scale);g.rotateX(rot[0]);g.rotateY(rot[1]);g.rotateZ(rot[2]);g.translate(...xyz);
-   if(world){g.rotateY(world.yaw);g.translate(world.c[0],0,world.c[1]);}
+   if(world){g.rotateY(world.yaw);g.translate(world.c[0],world.y||0,world.c[1]);}
    for(const k of Object.keys(g.attributes))if(!['position','normal'].includes(k))g.deleteAttribute(k);
    if(!g.attributes.normal)g.computeVertexNormals();
    const p=g.attributes.position,n=g.attributes.normal,cols=new Float32Array(p.count*3),uv=this.uv?new Float32Array(p.count*2):null,b=new THREE.Color(C(col)),tmp=new THREE.Color();
@@ -222,7 +223,8 @@ class Batch{
  beam(a,b,w,c,round=false,pose=null){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),D=B.clone().sub(A),m=A.clone().lerp(B,.5),g=round?new THREE.CylinderGeometry(w*.45,w*.56,D.length(),7):new THREE.BoxGeometry(w,D.length(),w);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),D.normalize()));return this.geo(g,c,m.toArray(),[0,0,0],[1,1,1],pose)}
  finish(parent){if(!this.arr.length)return null;const g=mergeGeometries(this.arr);this.arr.forEach(x=>x.dispose());if(!g)throw Error('Data geometry merge failed '+this.name);g.computeBoundingSphere();const m=new THREE.Mesh(g,this.mat);m.name=this.name;m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;parent.add(m);return m;}
 }
-function pose(p){const s=spots[p.id];return {c:p.c,yaw:Math.atan2(s[0]-p.c[0],s[1]-p.c[1])}}
+let activeHeightAt=null;
+function pose(p){const s=spots[p.id];return {c:p.c,y:(activeHeightAt?.(...p.c)??.02)-.02,yaw:Math.atan2(s[0]-p.c[0],s[1]-p.c[1])}}
 function local(B,p){
  const S=p;
  return {box:(w,h,d,c,x,y,z,ry=0,rz=0,rx=0)=>B.box(w,h,d,c,x,y,z,ry,rz,rx,S),
@@ -412,7 +414,7 @@ function paving(B,ang){
 // Shared custom-sign atlas (one draw for six labels plus main gateway).
 const signDefs=[];
 function plaque(title,sub,x,y,z,w,h,yaw){signDefs.push({title,sub,x,y,z,w,h,yaw})}
-function plaqueLocal(title,sub,p,x,y,z,w,h){const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw);plaque(title,sub,p.c[0]+x*cos+z*sin,y,p.c[1]-x*sin+z*cos,w,h,p.yaw)}
+function plaqueLocal(title,sub,p,x,y,z,w,h){const cos=Math.cos(p.yaw),sin=Math.sin(p.yaw);plaque(title,sub,p.c[0]+x*cos+z*sin,y+(p.y||0),p.c[1]-x*sin+z*cos,w,h,p.yaw)}
 function signage(parent){
  if(!signDefs.length)return;
  const cols=2,rows=Math.ceil(signDefs.length/cols),CW=384,CH=102,c=document.createElement('canvas');c.width=CW*cols;c.height=CH*rows;const q=c.getContext('2d'),geos=[];
@@ -463,7 +465,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 }
 function forecastModel(pose){
  if(!forecastArt)return null;
- const m=forecastArt.clone();m.rotation.y=pose.yaw;m.position.set(pose.c[0],0,pose.c[1]);return m;
+ const m=forecastArt.clone();m.rotation.y=pose.yaw;m.position.set(pose.c[0],pose.y||0,pose.c[1]);return m;
 }
 function observatory(A,D,G){
  platform(A,.92,.12);
@@ -839,15 +841,16 @@ function civicSkyline(city){
  });
 }
 
-function build(legacyDress,ang=[],{phone=false}={}){
- signDefs.length=0;architecturalTexture();
+function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
+ activeHeightAt=heightAt;signDefs.length=0;architecturalTexture();
  // Keep every live city screen, HQ crow and drone. Remove redundant old
  // central vegetation after the enlargement; near/far city objects retain
  // their existing references, animation and collision metadata.
- const u=legacyDress.userData,city=u.city;civicSkyline(city);
+ const u=legacyDress.userData,city=u.city;civicSkyline(city);const hqHeight=(heightAt?.(.50,-1.35)??.02)-.02;u.dataHQHeight=hqHeight;if(city)city.position.y+=hqHeight;else for(const o of legacyDress.children)if(/^(CityHQFallback|DataFallbackBuilding)$/.test(o.name))o.position.y+=hqHeight;if(u.hqCrow)u.hqCrow.position.y+=hqHeight;if(u.drone?.userData.flight)u.drone.userData.flight={...u.drone.userData.flight,y:u.drone.userData.flight.y+hqHeight};
  for(const c of [...legacyDress.children])if(c.name==='LegacyDataLanes'||city&&c!==city&&c!==u.hqCrow&&c!==u.drone&&!c.userData.noCollide||!city&&!/^(CityHQFallback|DataFallbackBuilding)$/.test(c.name))legacyDress.remove(c);
- const mass=new Batch('DataSliceDetailMass'),pav=new Batch('DataSlicePaving',pavement(),true),details=[],G=new Batch('DataSliceDetailGlow',glow),park=new Batch('DataSliceDetailPark');
- paving(pav,ang);
+ const mass=new Batch('DataSliceDetailMass'),details=[],G=new Batch('DataSliceDetailGlow',glow),park=new Batch('DataSliceDetailPark');
+ // Greybox: all route colour is baked into the actual terrain, no planar
+ // paving meshes to float, z-fight or overdraw the sloping surface.
  const cs=[];
  for(const p of precincts){
    const T=pose(p),D=new Batch('DataSliceDetail'+p.kind),A=local(mass,T),d=local(D,T),g=local(G,T);
@@ -862,15 +865,15 @@ function build(legacyDress,ang=[],{phone=false}={}){
    details.push(D);
  }
  gateway(mass,park,G);cs.push([-1.17,5.18,.25],[1.53,5.18,.25]);
- const trees=parkDressing(legacyDress,mass,park,G,ang,cs);cs.push([DATA_PARK[0]-.027,DATA_PARK[1]-.22,.72],[...DATA_PARK,.72],[DATA_PARK[0]+.027,DATA_PARK[1]+.22,.72]);authoredCivicGarden(park,cs);landingGarden(park,cs);
- // Path stones, buildings, glow and signs are deliberately few merged draw
- // calls. Real colliders sit in a single explicit local group, independent of
- // whichever decorative layers are hidden for map/off-island rendering.
- mass.finish(legacyDress);pav.finish(legacyDress);for(const D of details)D.finish(legacyDress);park.finish(legacyDress);G.finish(legacyDress);signage(legacyDress);pavementJoints(legacyDress,ang);farArchitecture(legacyDress,trees);
+ const trees=[];cs.push([DATA_PARK[0]-.027,DATA_PARK[1]-.22,.72],[...DATA_PARK,.72],[DATA_PARK[0]+.027,DATA_PARK[1]+.22,.72]);
+ // Retain six authored precincts, the original gateway, HQ screens/crow,
+ // and Tomorrow Park. Deferred landscape furniture and fine materials
+ // deliberately leave the novel terrain/roads readable during greybox review.
+ mass.finish(legacyDress);for(const D of details)D.finish(legacyDress);park.finish(legacyDress);G.finish(legacyDress);signage(legacyDress);farArchitecture(legacyDress,trees);
  // Keep authored atlas colours and actual bevels at phone size.
  // Atlas albedo is the same across profiles: no normal/bump perturbation.
- if(phone)for(const m of [solid,pavementMat]){m.bumpMap=null;m.needsUpdate=true;} // albedo only on both profiles; preserves phone shader budget
+ if(phone)for(const m of [solid]){m.bumpMap=null;m.needsUpdate=true;} // albedo only on both profiles; preserves phone shader budget
  const collider=new THREE.Group();collider.name='DataSliceColliders';collider.userData.colliders=cs;legacyDress.add(collider);
 }
 const views=Object.fromEntries([['fraud',.22],...precincts.map(p=>[p.id,pose(p).yaw])]);
-export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial,docks,scenicDocks};
+export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial:base=>watershedTerrain(base,{radius:R,shape,city:DATA_CITY_ROOTS}),docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.15,cameraSolidNames:['CityStatic','DataSliceDetailForecastObservatoryArt','DataSliceDetailMass']};

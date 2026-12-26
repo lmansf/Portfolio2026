@@ -1258,6 +1258,7 @@ export function buildFocalPlinths(isles, ISLANDS) {
     paintLit(mat, .45);
     const m = new THREE.Mesh(merged, mat);
     m.name = 'FocalPlinth'; m.castShadow = false; m.receiveShadow = true; m.userData.noCollide = true;
+    if (ISLANDS[isleIdx]?.id==='data') m.position.y=g.userData.dress?.userData.dataHQHeight??0;
     g.add(m);
     ramps.push({ isleIdx, x, z, rTop, rOuter, h });
   };

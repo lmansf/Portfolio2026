@@ -13,8 +13,8 @@ export const DATA_CITY_ROOTS={
  CityBlock4:{from:[1.90,-2.50],to:[-.54,-3.43],r:.282,sy:1,half:[.38,.38]},
  CityBlock5:{from:[-1.60,-2.60],to:[-4.60,-3.14],r:.314,sy:1,half:[.39,.40]},
  CityBlock6:{from:[2.75,-1.45],to:[-0.93,-5.02],r:.306,sy:1,half:[.39,.39]},
- CityKiosk:{from:[2.05,1.90],to:[-2.90,5.13],r:.186,sy:1,half:[.36,.36]},
- CityBillboard:{from:[-1.55,2.05],to:[-2.95,1.52],r:.54,sy:1,half:[.58,.27]},
+ CityKiosk:{from:[2.05,1.90],to:[-3.15,.64],r:.186,sy:1,half:[.36,.36]},
+ CityBillboard:{from:[-1.55,2.05],to:[-3.75,-5.75],r:.54,sy:1,half:[.58,.27]},
 };
 // Conservative visible body radii (not exact oriented shapes) used by path
 // authoring and placement; HQ's original exact collision radius remains.

@@ -163,7 +163,7 @@ function bed(F,B,fl,A,b,index,far){
 export function gardenLayout(){
  return rooms.map((room,i)=>{const A=frame(i);return {center:[A.x,A.z],radius:A.r,core:A.r*(i>=3?.43:.48),open:A.at(0,-.50),walk:GARDEN_WALK[ROOM_WALK[i]],centerpiece:gardenCenterLayout(A,i),beds:room.beds.map(b=>smoothClosed(b.p,3).map(q=>A.at(...q))),anchors:room.anchors.map(([u,v,s])=>[...A.at(u,v),s*(i<2?1.15:1)])};});
 }
-export function buildReserveGardens(B,F,flora,far=false,dress=null){
+export function buildReserveGardens(B,F,flora,far=false,dress=null,clear=null){
  // Narrow footpath separate from main road. A wider earth shoulder under a
  // quieter limestone centre reads like worn garden gravel at safari distance.
  const west=frame(4),east=frame(3),W=ROAD_POINTS[4],E=ROAD_POINTS[3];
@@ -176,6 +176,6 @@ export function buildReserveGardens(B,F,flora,far=false,dress=null){
   gardenThreshold(B,F,A,i,far);
   buildGardenCenter(B,F,flora,A,i,far);
  });
- buildGardenJungle(B,F,flora,far,dress);
+ buildGardenJungle(B,F,flora,far,dress,clear);
  if(!far&&dress){const groups=new THREE.Group();groups.name='RemovableGardenCenterColliders';groups.userData.colliders=rooms.flatMap((_,i)=>gardenCenterLayout(frame(i),i)?.colliders||[]);dress.add(groups);}
 }
