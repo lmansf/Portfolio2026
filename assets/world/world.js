@@ -2157,7 +2157,7 @@ export async function init(root) {
   function updateGuidance(dt){
     if(!guidance||guidance.phase!=='approach'||airborne||mode!=='walk')return;
     const g=guidance,p=gateWorld(g.gate),d=Math.hypot(p.x-owl.position.x,p.z-owl.position.z);
-    if(d<.15){const b=gateWorld(g.dest);g.path=transferPath(owl.position.clone(),b,g.scenic?'scenic':'direct',ISLANDS[g.from].id,ISLANDS[g.to].id);g.startBob=isles[g.from].position.y;g.endBob=isles[g.to].position.y;g.phase='flight';g.t=0;g.ringKickT=0;g.guidePasses=0;g.guideGateTimes=routeFractions(g.scenic?'scenic':'direct',ISLANDS[g.from].id,ISLANDS[g.to].id,g.path.pts[0],g.path.pts.at(-1)).map(u=>g.path.time[20+Math.round(u*80)]);route=[];target=null;airborne=true;vy=0;resetAirSession();refreshFlightHud();return;}
+    if(d<.15){const b=gateWorld(g.dest);if(EXPANSE_ON)owl.position.copy(p);g.path=transferPath(owl.position.clone(),b,g.scenic?'scenic':'direct',ISLANDS[g.from].id,ISLANDS[g.to].id);g.startBob=isles[g.from].position.y;g.endBob=isles[g.to].position.y;g.phase='flight';g.t=0;g.ringKickT=0;g.guidePasses=0;g.guideGateTimes=routeFractions(g.scenic?'scenic':'direct',ISLANDS[g.from].id,ISLANDS[g.to].id,g.path.pts[0],g.path.pts.at(-1)).map(u=>g.path.time[20+Math.round(u*80)]);route=[];target=null;airborne=true;vy=0;resetAirSession();refreshFlightHud();return;}
     if(target||route.length){if(target){const dd=Math.hypot(target.x-owl.position.x,target.z-owl.position.z);if(g.point!==target||dd<g.last-.025){g.point=target;g.last=dd;g.stall=0;}else g.stall+=dt;}if(g.stall<3)return;}
     clearGuidance(false);toastSay('The walk to this flight dock is blocked. Try a clearer path.');
   }
