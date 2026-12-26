@@ -656,7 +656,7 @@ export async function init(root) {
       const base=withTwilightSeed(19091+i*827,()=>islandBase(def.r,i,'grass',{footprint:slice.shape,clear,lawn:true,meadow:false,nativeDetail:.40,nativeFarSpacing:slice.headland?.72:.44,nativeNearSpacing:slice.headland?.40:undefined}));
       // Each author may replace the shared grass texture/vertex palette with a
       // local material. Preserve baked-light tag and world-aligned UVs.
-      if(slice.terrainMaterial)slice.terrainMaterial(base);else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
+      if(slice.terrainMaterial)slice.terrainMaterial(base,{phone});else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
       if(slice.heightAware||slice.headland||slice.turfSupport||slice.id==='data')attachTerrainSupport(grp,base,slice);
       // Larger land should not balloon the old rim-decoration instance count.
       // The authored architecture/landscaping reads at map distance instead.
@@ -732,6 +732,25 @@ export async function init(root) {
   for (const [x, y, z, r] of ISLETS) {
     const gi = islandBase(r, x, 'grass', r >= 1 ? { spring: { at: [-.1, .05], r: .3, toward: 2.56 } } : {}); gi.position.set(x, y, z); const gf = grassField(r * .85, 140, gi.userData.grassAvoid); gf.name = 'IsletGrass'; gf.userData.grass = true; gi.add(gf);
     const t = twTree(.45 + r * .25); t.position.set((rnd() - .5) * r * .5, 0, (rnd() - .5) * r * .5); gi.add(t);
+    // The north scenery islet is visible at the end of the newly enlarged
+    // AI headland. Retain the full tree and rock for close views, but at
+    // distance use a matched low-poly silhouette rather than 5k subpixel tris.
+    if(CRESCENT&&phone&&r<=.5&&z<isles[1].position.z-10){
+      const oldRock=gi.children.find(o=>o.isMesh&&/^IslandBase.*Lod$/.test(o.name));
+      if(oldRock){
+        const old=oldRock.geometry,p=old.attributes.position;old.computeBoundingBox();const bb=old.boundingBox,N=9,P=[];
+        for(let i=0;i<=N;i++){const yy=bb.min.y+(bb.max.y-bb.min.y)*i/N,sl=(bb.max.y-bb.min.y)/N;let rr=0;for(let j=0;j<p.count;j++)if(Math.abs(p.getY(j)-yy)<sl*.85)rr=Math.max(rr,Math.hypot(p.getX(j),p.getZ(j)));P.push(new THREE.Vector2(Math.max(.001,rr),yy));}
+        const geo=new THREE.LatheGeometry(P,14),pp=geo.attributes.position,c=new Float32Array(pp.count*3),low=new THREE.Color('#393553'),hi=new THREE.Color('#817b97'),cc=new THREE.Color();
+        for(let i=0;i<pp.count;i++){const t=(pp.getY(i)-bb.min.y)/(bb.max.y-bb.min.y||1);cc.copy(low).lerp(hi,Math.max(0,Math.min(1,t)));cc.toArray(c,i*3);}geo.setAttribute('color',new THREE.BufferAttribute(c,3));geo.computeBoundingSphere();
+        const mat=new THREE.MeshBasicMaterial({vertexColors:true}),proxy=new THREE.Mesh(geo,mat);proxy.name='AiNorthernIsletRockProxy';
+        const lod=new THREE.LOD();lod.name='AiNorthernIsletRockLOD';lod.position.copy(oldRock.position);lod.quaternion.copy(oldRock.quaternion);lod.scale.copy(oldRock.scale);gi.remove(oldRock);oldRock.position.set(0,0,0);oldRock.quaternion.identity();oldRock.scale.setScalar(1);lod.addLevel(oldRock,0);lod.addLevel(proxy,8);gi.add(lod);
+      }
+      const treeHigh=new THREE.Group(),bits=[];for(const o of [...t.children])treeHigh.add(o);
+      const piece=(geo,col,x,y,z,sx=1,sy=1,sz=1)=>{geo.scale(sx,sy,sz);geo.translate(x,y,z);const a=geo.index?geo.toNonIndexed():geo;if(a!==geo)geo.dispose();const cc=new THREE.Color(col),p=a.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++)cc.toArray(c,i*3);a.setAttribute('color',new THREE.BufferAttribute(c,3));for(const k of Object.keys(a.attributes))if(!/^(position|normal|color)$/.test(k))a.deleteAttribute(k);bits.push(a);};
+      piece(new THREE.CylinderGeometry(.055,.15,1.25,6),'#594436',.015,.60,0);
+      for(const [x,y,z,R,col] of [[0,1.42,0,.54,'#518672'],[-.33,1.33,.06,.37,'#447b67'],[.32,1.34,-.12,.40,'#679882'],[.1,1.78,.01,.38,'#75a28a']])piece(new THREE.IcosahedronGeometry(R,0),col,x,y,z,1.1,.84,1.0);
+      const geo=mergeGeometries(bits);bits.forEach(g=>g.dispose());const treeLow=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true}));treeLow.name='AiNorthernIsletTreeProxy';const lod=new THREE.LOD();lod.name='AiNorthernIsletTreeLOD';lod.addLevel(treeHigh,0);lod.addLevel(treeLow,8);t.add(lod);
+    }
     if (r > .8) { const k = twRock(1); k.position.set(r * .4, 0, -r * .3); gi.add(k); }
     gi.userData.base = y; gi.userData.phase = x; islets.push(gi); scene.add(gi);
     if (coveredBoot) await breathe();
@@ -1549,10 +1568,11 @@ export async function init(root) {
     const stage=presentStage===3?3:presentAge>=.44?3:presentAge>=.19?2:1;
     const changedStage=stage!==presentStage;presentStage=stage;
     const renderIsle=CRESCENT?presentation:cur;
+    if(CRESCENT&&phone&&aiIdx>=0)undersideDetail(isles[aiIdx].children[0],aiIdx===(mode==='map'?cur:renderIsle)&&!(mode==='walk'&&!airborne));
     if(renderIsle===interiorFor&&cur===interiorLand&&mode===interiorMode&&!changedStage)return;
     interiorFor=renderIsle;interiorLand=cur;interiorMode=mode;
     wrap.dataset.presentationIsland=String(renderIsle);wrap.dataset.presentationStage=String(stage);
-    if(CRESCENT)isles.forEach((g,j)=>undersideDetail(g.children[0],j===(mode==='map'?cur:renderIsle)));
+    if(CRESCENT)isles.forEach((g,j)=>undersideDetail(g.children[0],j===(mode==='map'?cur:renderIsle)&&!(phone&&j===aiIdx&&mode==='walk'&&!airborne)));
     const o = oakInfo();
     if (o) { // The full archipelago map needs the oak's complete silhouette, not a floating canopy.
       const onOak = mode === 'map' || renderIsle===oakIdx;

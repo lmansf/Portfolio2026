@@ -34,7 +34,7 @@ export function villageSurfaceTexture(){
  }
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;return tex;
 }
-export function villageMasonry(terrain){
+export function villageMasonry(terrain,{phone=false}={}){
  const support=makeHomeTurfSupport(terrain),P=[],C=[];const col=new T.Color();
  function tri(a,b,c,v){col.set(v);for(const p of [a,b,c]){P.push(...p);C.push(col.r,col.g,col.b);}}
  function quad(a,b,c,d,v){tri(a,b,c,v);tri(a,c,d,v);}
@@ -85,6 +85,6 @@ export function villageMasonry(terrain){
    quad(left,right,topR,topL,v);quad(topL,topR,q(1,b+.022,.004),q(0,a+.022,.004),'#a29d80');rampBlocks++;
   }
  }
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.computeVertexNormals();const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:T.DoubleSide,emissive:'#505a49',emissiveIntensity:.20});mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * .31;\n#endif');};mat.customProgramCacheKey=()=>'keeper_masonry';
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.computeVertexNormals();const mat=phone?new T.MeshBasicMaterial({vertexColors:true,color:'#c2c2c2',side:T.DoubleSide}):new T.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0,side:T.DoubleSide,emissive:'#505a49',emissiveIntensity:.20});if(!phone){mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor.rgb * .31;\n#endif');};mat.customProgramCacheKey=()=> 'keeper_masonry';}
  const m=new T.Mesh(geo,mat);m.name='AiSliceDetailVillageStonework';m.userData.noCollide=true;m.userData.masonry={blocks,caps,rampBlocks,triangles:P.length/9};m.castShadow=false;m.receiveShadow=true;return m;
 }

@@ -5,6 +5,7 @@
 import { THREE } from './kit.js';
 import { radius,shape,perch,stations,spots,paths,clearings,docks,scenicDocks,gardenTrees,gardenBeds,benches,dockLamps,arrivalLamp } from './ai-terrace-layout.js';
 import { paintLit } from './models.js';
+import {keeperAssetLod} from './keeper-asset-lod.js';
 import { AI_SOLID_COLS,AI_V3_SHADOW_PROXIES } from './ai-solid-footprints.js';
 import { paths as signalPaths,greyTerrain } from './signal-ascent.js';
 import { gltfLoader } from './gltf.js';
@@ -361,8 +362,8 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // THE ARCHIVE: asymmetric ridged hall, layered shingle edge, carved pilasters,
 // book stacks visible behind the open front. Two roof sections give a strong
 // silhouette and unmistakable "library", not another science instrument.
-function library(){
- if(archiveArt){const g=new THREE.Group();g.name='AiLearningArchive';g.userData.colliders=AI_SOLID_COLS.library;g.add(archiveArt.clone());return g;}
+function library(phone=false){
+ if(archiveArt){const g=new THREE.Group();g.name='AiLearningArchive';g.userData.colliders=AI_SOLID_COLS.library;g.add(phone?keeperAssetLod(archiveArt,{name:'AiVillageFarArchive',cell:.105,omit:.11,distance:13.0}):archiveArt.clone());return g;}
  const b=new Batch('AiLearningArchive');pedestal(b,2.10,1.65);
  for(const x of [-.79,.79]){
   b.b(.26,.95,.24,'stone',x,.70,.52).b(.30,.10,.28,'bronze',x,1.22,.52)
@@ -468,8 +469,8 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // LIGHTHOUSE: tapered segmented stone tower with luminous prismatic gallery,
 // elegant copper collar and fins. Unlike the data-city spires, an unmistakable
 // cream lighthouse with open lantern and reading desk at a broad overlook.
-function light(){
- if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;g.add(beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
+function light(phone=false){
+ if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;g.add(phone?keeperAssetLod(beaconArt.solid,{name:'AiVillageFarBeacon',cell:.105,omit:.11,distance:14.0}):beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
  const b=new Batch('AiKnowledgeBeacon');pedestal(b,1.96,1.67);
  b.cy(.60,.66,.22,'stone',0,.335,-.25,12).cy(.49,.55,.10,'bronze',0,.49,-.25,12);
  b.cy(.29,.47,1.92,'ivory',0,1.50,-.25,12);
@@ -700,8 +701,22 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(legacyTreeB)legacyTreeB.position.set(-9.2,0,-3.2);
  if(oldLamp)oldLamp.position.set(2.0,0,6.3);
  if(heightAt)for(const obj of legacy.children)obj.position.y+=anchorY(obj.position.x,obj.position.z);
+ if(phone&&heightAt){
+  // Both static Loom/gateway groups use precisely the same brushed-brass
+  // and stone material definitions. Merge only their immobile meshes.
+  // Animated lens/orbit/wake, relay packets, screens and root colliders stay.
+  const hub=legacy.children.find(o=>o.name==='AiResearchHub'),gateway=legacy.children.find(o=>o.name==='AiCoreArch');
+  if(hub&&gateway)for(const kind of ['solid','metal']){
+   const a=hub.children.find(o=>o.name==='SignalLoom'+kind),b=gateway.children.find(o=>o.name==='RelayGateway'+kind);
+   if(!a?.isMesh||!b?.isMesh||a.material.map!==b.material.map||a.material.roughness!==b.material.roughness||a.material.metalness!==b.material.metalness)continue;
+   const gs=[a,b].map(m=>{m.parent.updateMatrix();m.updateMatrix();return m.geometry.clone().applyMatrix4(m.matrix).applyMatrix4(m.parent.matrix);});
+   const geo=mergeGeometries(gs);gs.forEach(g=>g.dispose());const old=a.material,mat=old.clone();mat.normalMap=null;mat.roughnessMap=null;
+   if(Object.hasOwn(old,'onBeforeCompile'))mat.onBeforeCompile=old.onBeforeCompile;if(Object.hasOwn(old,'customProgramCacheKey'))mat.customProgramCacheKey=old.customProgramCacheKey;
+   a.parent.remove(a);b.parent.remove(b);const m=new THREE.Mesh(geo,mat);m.name='AiVillageStaticRelay'+kind;m.userData.noCollide=true;m.userData.toy='swarm';m.castShadow=false;m.receiveShadow=true;legacy.add(m);
+  }
+ }
  const fns=[factory,library,null,light];
- for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i](phone);g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
  // The Signal Loom remains live in props.js. No decorative overhead frame
  // in the open terraced plaza: keep the Learning Archive skyline clear.
  if(!heightAt){const ob=observatory();ob.position.y=anchorY(0,0);legacy.add(ob);}

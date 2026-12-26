@@ -9,8 +9,17 @@ export const paths=villagePaths;
 export function makeSignalAscentGeometry(){
  const geometry=makeVillageGreybox({includeSkirt:false});return {geometry,samples:geometry.attributes.position.count,triangles:geometry.index.count/3};
 }
-export function greyTerrain(base){
+export function greyTerrain(base,{phone=false}={}){
  const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeSignalAscentGeometry();if(!top)throw Error('Village requires actual rendered terrain');
- top.geometry.dispose();top.geometry=m.geometry;top.material=new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',map:villageSurfaceTexture(),side:T.DoubleSide});top.name='SignalAscentTerrain';base.add(villageMasonry(m.geometry));
- base.traverse(o=>{if(/^(OuterGrass|RimTufts|CliffRoots)$/.test(o.name)&&o.isInstancedMesh)o.count=0;});
+ top.geometry.dispose();top.geometry=m.geometry;top.material=new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',map:villageSurfaceTexture(),side:T.DoubleSide});top.name='SignalAscentTerrain';base.add(villageMasonry(m.geometry,{phone}));
+ const retire=[];base.traverse(o=>{if(/^(OuterGrass|RimTufts)$/.test(o.name)&&o.isInstancedMesh)o.count=0;
+ // The old merged cliff-root skirt is redundant with this village's solid
+ // retaining foundation and native rock; preserve the actual rock silhouette.
+ if(phone&&o.name==='CliffRoots'&&o.isMesh)retire.push(o);
+ });retire.forEach(o=>o.parent?.remove(o));
+ if(phone&&base.userData.underLod)for(const {object:o}of base.userData.underLod.levels){
+  if(!o.isMesh||!o.material?.bumpMap)continue;const old=o.material,mat=old.clone();mat.bumpMap=null;
+  if(Object.hasOwn(old,'onBeforeCompile'))mat.onBeforeCompile=old.onBeforeCompile;if(Object.hasOwn(old,'customProgramCacheKey'))mat.customProgramCacheKey=old.customProgramCacheKey;
+  o.material=mat;
+ }
 }
