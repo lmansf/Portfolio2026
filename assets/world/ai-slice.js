@@ -848,6 +848,58 @@ function keeperArrivalCraft(b,heightAt,cols,theme){
   cols.push([x,z-.22,.31],[x,z+.22,.31]);
  }
 }
+// A real inhabited receiving gallery rather than an ornamental gate. The
+// roof's broken profile, open galleries and physical signal cabinets read
+// from the actual climb. All supports touch the surveyed garden terrace.
+function keeperWorkingGallery(b,heightAt,cols,theme){
+ const X=7.35,Z=.96,Y=heightAt(X,Z)??.20;
+ const stone='#8f8067',base='#69675a',trim='#b8a68b',oak='#775c42',copper='#aa8050',patina='#557969',glass='#668e8b';
+ const block=(w,h,d,c,x,y,z,bev=.018)=>b.geom(keeperCraftBlock(w,h,d,bev),c,X+x,Y+y,Z+z);
+ // Integral foundation sunk into actual terrace. A low visible stone sill
+ // and fitted floor, with open front; protected footprint, not new path.
+ block(2.94,.16,1.78,base,0,.04,0,.035);block(2.80,.12,1.63,stone,0,.17,0,.028);block(2.74,.06,1.55,trim,0,.255,0,.015);
+ for(const x of [-1.36,1.36])for(const z of [-.64,.64]){
+  block(.25,.13,.25,stone,x,.34,z);block(.175,.86,.175,oak,x,.81,z);
+  block(.22,.09,.22,copper,x,1.28,z);
+ }
+ // Thick west-facing roof cornice, asymmetric two-level copper standing
+ // seam roof. Open sides retain depth and show working furniture.
+ for(const z of [-.67,.67])block(2.99,.14,.15,oak,0,1.31,z);
+ block(.12,.14,1.55,oak,-1.37,1.31,0);block(.12,.14,1.55,oak,1.37,1.31,0);
+ const pitch=.35,d=Math.hypot(.82,pitch),ang=Math.atan2(pitch,.82);
+ for(const side of [-1,1]){
+  b.b(3.18,.075,d,patina,X,Y+1.52,Z+side*.41,'solid',[side*ang,0,0]);
+  b.beam([X-1.59,Y+1.40,Z+side*.82],[X+1.59,Y+1.40,Z+side*.82],.065,copper);
+  for(let i=0;i<5;i++){const x=X-1.32+i*.66;b.beam([x,Y+1.43,Z+side*.80],[x,Y+1.76,Z],.033,'#8a997d','solid');}
+ }
+ b.beam([X-1.61,Y+1.77,Z],[X+1.61,Y+1.77,Z],.08,copper);
+ // Southern/eastern masonry infill, the open north and west create a
+ // genuinely framed view. Baked dark recesses and painted joinery only.
+ block(2.7,.47,.15,stone,0,.51,.63);block(2.76,.09,.21,trim,0,.80,.63);
+ block(.16,.47,1.15,stone,1.33,.51,.03);block(.21,.09,1.25,trim,1.33,.80,.03);
+ for(const x of [-1.05,1.05])for(const z of [-.64,.64])b.beam([X+x,Y+1.30,Z+z],[X+Math.sign(x)*1.36,Y+1.04,Z+z],.085,oak);
+ // A real signal-processing bench with two large recognizably different
+ // stages: dish receiving, then glass chamber reading the signal. Their
+ // copper conduit visibly joins physical sockets, not the pavement.
+ block(2.39,.12,.66,oak,0,.66,.27,.024);for(const x of [-1.05,1.07])block(.13,.37,.53,stone,x,.42,.27);
+ const dishX=X-.81,dishY=Y+.92,dishZ=Z+.19;
+ b.cy(.12,.19,.24,copper,dishX,dishY-.10,dishZ,10);
+ const profile=[new THREE.Vector2(0,0),new THREE.Vector2(.08,.02),new THREE.Vector2(.18,.07),new THREE.Vector2(.30,.16),new THREE.Vector2(.39,.23),new THREE.Vector2(.40,.26),new THREE.Vector2(.37,.27),new THREE.Vector2(.34,.24),new THREE.Vector2(.15,.09),new THREE.Vector2(0,.04)];
+ b.geom(new THREE.LatheGeometry(profile,12),copper,dishX,dishY,dishZ,[.12,0,-.52]);
+ b.beam([dishX,dishY+.06,dishZ],[dishX-.18,dishY+.36,dishZ-.015],.036,'brass','solid',true);b.ico(.052,'ivory',dishX-.18,dishY+.36,dishZ-.015,[1,1,1],'solid',0);
+ block(.51,.35,.49,'#394c4a',.14,.92,.25,.028);block(.39,.22,.035,glass,.14,.98,-.006,.01);
+ for(let j=0;j<3;j++)block(.055,.035,.038,j===1?'warm':'bronze',-.01+j*.14,.82,-.025,.003);
+ block(.60,.09,.49,copper,.82,.77,.22);for(let j=0;j<3;j++){const x=X+.64+j*.18;b.cy(.065,.08,.39-j*.05,glass,x,Y+.99-j*.025,Z+.20,8);b.cy(.079,.079,.045,copper,x,Y+1.185-j*.05,Z+.20,8);}
+ b.beam([dishX,Y+.77,dishZ+.26],[X+.14,Y+.77,Z+.49],.05,copper,'solid',true);b.beam([X+.14,Y+.77,Z+.49],[X+.82,Y+.77,Z+.49],.05,copper,'solid',true);
+ // Three connected collector mast sections on the roof, aligned toward
+ // the academy but subordinate to high beacon. Exact geometry, no light.
+ b.cy(.09,.16,.19,base,X+1.08,Y+1.65,Z+.31,8);b.cy(.055,.068,.59,copper,X+1.08,Y+1.99,Z+.31,8);
+ b.beam([X+1.08,Y+2.25,Z+.31],[X+.65,Y+2.42,Z+.31],.042,copper,'solid',true);
+ b.tor(.17,.025,copper,X+.62,Y+2.42,Z+.31,[0,.25,0],'solid',12);
+ // Small physically occupied rest of bench and storage, blocked only
+ // within the real raised platform. No route overlap.
+ for(const z of [-.36,.37]){cols.push([X-1.0,Z+z,.43],[X,Z+z,.44],[X+1.0,Z+z,.43]);}
+}
 function storyPlantings(heightAt,theme){
  const b=new Batch('AiResearchGardens'),cols=[],kind=theme.id,colors=theme.leaf;let seed=1937;const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const yAt=(x,z)=>(heightAt(x,z)??.02)-.02,trees=[[-9.05,1.20,1.18],[-9.0,2.35,.90],[-9.37,-1.68,1.23],[-8.7,-2.65,.77],[-8.5,-5.9,1.18],[-1.8,-12.3,1.25],[1.05,-13.8,1.35],[2.8,-13.4,.85],[7.10,-14.85,.92],[7.2,-6.75,.80],[8.7,-6.65,1.0],[7.0,.75,1.2],[9.8,1.3,1.15],[10.2,3.05,.83],[-1.95,6.15,.75],[4.25,7.0,.78]];
@@ -855,7 +907,7 @@ function storyPlantings(heightAt,theme){
  const inside=(poly,x,z)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],c=poly[j];if((a[1]>z)!==(c[1]>z)&&x<(c[0]-a[0])*(z-a[1])/(c[1]-a[1])+a[0])hit=!hit;}return hit;};
  // Rooted trunks & sculpted wind-shaped foliage. No pots; the same earth
  // under the real garden polygons reaches the stone edge.
- for(const [i,[x,z,S]]of trees.entries()){const y=yAt(x,z),lean=(i%2?.10:-.13)*S;
+ for(const [i,[x,z,S]]of trees.entries()){if(x>5.85&&x<8.85&&z>-.05&&z<2.05)continue;const y=yAt(x,z),lean=(i%2?.10:-.13)*S;
   b.cy(.04*S,.105*S,.55*S,theme.trunk,x+lean*.30,y+.28*S,z,6,'solid',[0,0,-lean*.30]);
   b.beam([x,y+.33*S,z],[x+lean+.19*S,y+.61*S,z-.09*S],.055*S,theme.trunk,'solid');
   const tall=kind==='storm',orchard=kind==='archive';const H=tall?1.27:orchard?.96:.88;
@@ -876,7 +928,7 @@ function storyPlantings(heightAt,theme){
  for(const c of villageCourts.filter(q=>q.garden)){
   const p=c.garden,x0=Math.min(...p.map(a=>a[0])),x1=Math.max(...p.map(a=>a[0])),z0=Math.min(...p.map(a=>a[1])),z1=Math.max(...p.map(a=>a[1]));let count=0;
   const max=c.id==='arrival-garden'?11:c.id==='academy'?11:c.id==='beacon'?7:5;
-  for(let z=z0+.28;z<z1-.18&&count<max;z+=.63)for(let x=x0+.24;x<x1-.18&&count<max;x+=.62){const xx=x+(r()-.5)*.30,zz=z+(r()-.5)*.28;if(!inside(p,xx,zz)||pathDistance(xx,zz)<1.13||trees.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.42*t[2])||planted.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.43))continue;const y=yAt(xx,zz),R=.25+r()*.10,rot=r()*6.28;
+  for(let z=z0+.28;z<z1-.18&&count<max;z+=.63)for(let x=x0+.24;x<x1-.18&&count<max;x+=.62){const xx=x+(r()-.5)*.30,zz=z+(r()-.5)*.28;if(xx>5.72&&xx<8.98&&zz>-.15&&zz<2.18||!inside(p,xx,zz)||pathDistance(xx,zz)<1.13||trees.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.42*t[2])||planted.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.43))continue;const y=yAt(xx,zz),R=.25+r()*.10,rot=r()*6.28;
    const low=c.id==='beacon'||kind==='storm';
    // Connected low foliage clusters: darker center and worn stone/soil
    // contact imply a cultivated bed at phone scale.
@@ -900,7 +952,7 @@ function storyPlantings(heightAt,theme){
  }}
  // No road-tape conductor in the worked vignette: physical copper is
  // contained in the threshold, collecting instruments and actual workshops.
- if(kind==='copper')keeperArrivalCraft(b,heightAt,cols,theme);
+ if(kind==='copper'){keeperArrivalCraft(b,heightAt,cols,theme);keeperWorkingGallery(b,heightAt,cols,theme);}
  // The occupied working courtyard: rack, bench, trays and shelter read as
  // fabrication/maintenance without a caption. Each direction has distinct
  // architecture around the unchanged factory and robot yard.
