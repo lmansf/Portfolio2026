@@ -6,6 +6,7 @@ import { THREE } from './kit.js';
 import { radius,shape,perch,stations,spots,paths,clearings,docks,scenicDocks,gardenTrees,gardenBeds,benches,dockLamps,arrivalLamp } from './ai-terrace-layout.js';
 import { paintLit } from './models.js';
 import { AI_SOLID_COLS,AI_V3_SHADOW_PROXIES } from './ai-solid-footprints.js';
+import { paths as signalPaths,greyTerrain } from './signal-ascent.js';
 import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
@@ -593,7 +594,7 @@ function bridgeGate(_angles){
  }
  return b.finish(cols);
 }
-function signs(legacy){
+function signs(legacy,anchorY=()=>0){
  // One shared plaque atlas + geometry, no separate material draw per precinct.
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const q=canvas.getContext('2d');
  q.fillStyle='#26343e';q.fillRect(0,0,512,512);
@@ -615,12 +616,13 @@ function signs(legacy){
   if(recessed)geo.rotateX(-.43);
   // Archive plaque is a sloped inset mount; lift/front-offset plane to its visible face.
   const reach=archiveRecess?.887:.86, height=archiveRecess?.218:recessed?.195:.37;
-  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*reach*s.scale,height*s.scale,s.pos[1]+dz*reach*s.scale);geos.push(geo);
+  geo.rotateY(yaw);geo.translate(s.pos[0]+dx*reach*s.scale,height*s.scale+anchorY(...s.pos),s.pos[1]+dz*reach*s.scale);geos.push(geo);
  }
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,side:THREE.DoubleSide}));m.name='AiSliceDetailWayfinding';m.userData.noCollide=true;legacy.add(m);
 }
-function build(legacy,entranceAngles,{phone=false}={}){
+function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
+ const anchorY=(x,z)=>heightAt?((heightAt(x,z)??.02)-.02):0;
  // The historical relay reaches four original docks near the loom; the new
  // stations form the full-size exploration around it, not fake live executions.
  // Preserve the existing central objects together (mergeAcross statics and AI_ANIM refs).
@@ -634,9 +636,14 @@ function build(legacy,entranceAngles,{phone=false}={}){
  if(legacyTreeA)legacyTreeA.position.set(-.82,0,-5.74);
  if(legacyTreeB)legacyTreeB.position.set(-6.28,0,-2.75);
  if(oldLamp)oldLamp.position.set(2.55,0,5.0);
+ if(heightAt)for(const obj of legacy.children)obj.position.y+=anchorY(obj.position.x,obj.position.z);
  const fns=[factory,library,null,light];
- for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],0,s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
- legacy.add(observatory(),gardens(),bridgeGate(entranceAngles));signs(legacy);
+ for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i]();g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ const ob=observatory();ob.position.y=anchorY(0,0);legacy.add(ob);
+ // Greybox intentionally omits cosmetic garden furniture/lantern batches;
+ // their original positions are preserved in the untouched source layout,
+ // and no invisible collider survives their omission. Restore after grade proof.
+ if(!heightAt)legacy.add(gardens(),bridgeGate(entranceAngles));signs(legacy,anchorY);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.
  const exterior=[],glow=[];
@@ -654,4 +661,4 @@ function build(legacy,entranceAngles,{phone=false}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths,clearings,build,stations,views,terrainMaterial,docks,scenicDocks,turfSupport:true,arrivalYaw:.15,bakeColliders:()=>AI_V3_SHADOW_PROXIES};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:.15,bakeColliders:()=>AI_V3_SHADOW_PROXIES};

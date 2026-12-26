@@ -123,7 +123,7 @@ export function createExhibits(opts) {
   const { scene, isles, wrap, camera, reduce } = opts;
   const list = EXHIBITS.map(e => ({ ...e, group: isles.find(g => g.userData.def.id === e.isle) })).filter(e => e.group);
   const N = list.length;
-  list.forEach((e, i) => { e.i = i; e.local = new THREE.Vector3(e.at[0], 0, e.at[1]); e.world = new THREE.Vector3(); e.near = 0; e.seen = false; });
+  list.forEach((e, i) => { e.i = i; e.local = new THREE.Vector3(e.at[0], e.group.userData.terracedTerrain?((e.group.userData.turfSupport.surface(...e.at)??.02)-.02):0, e.at[1]); e.world = new THREE.Vector3(); e.near = 0; e.seen = false; });
 
   // ── Markers ──
   const discMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(255,255,255,.48)', 'rgba(255,255,255,.14)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });

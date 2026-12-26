@@ -655,7 +655,7 @@ export async function init(root) {
       // Each author may replace the shared grass texture/vertex palette with a
       // local material. Preserve baked-light tag and world-aligned UVs.
       if(slice.terrainMaterial)slice.terrainMaterial(base);else if(slice.terrain)slice.terrain(base);else paintArchipelagoTerrain(base,def.id);
-      if(slice.headland||slice.turfSupport||slice.id==='data'){const turf=base.children.find(o=>o.isMesh&&o.userData.ground);grp.userData.turfSupport=turf?makeHomeTurfSupport(turf.geometry):null;}
+      if(slice.headland||slice.turfSupport||slice.id==='data'){const turf=base.children.find(o=>o.isMesh&&o.userData.ground);grp.userData.turfSupport=turf?makeHomeTurfSupport(turf.geometry,slice.heightAware?{maxSlope:.65}:{}):null;grp.userData.terracedTerrain=!!slice.heightAware;}
       // Larger land should not balloon the old rim-decoration instance count.
       // The authored architecture/landscaping reads at map distance instead.
       base.traverse(m=>{if(/^(CareerStrata|RimTufts|CliffRoots|OuterGrass)$/.test(m.name)){
@@ -671,7 +671,7 @@ export async function init(root) {
       // Do not allocate the legacy crossed alpha-card interior lawn: at phone
       // size the cloned cards appeared as black X-shaped debris.
 
-      slice.build(g,angles,{phone});
+      slice.build(g,angles,{phone,heightAt:slice.heightAware?grp.userData.turfSupport.surface:null});
       if(def.id==='data')attendancePark=createAttendancePark(g,wrap,{reduced:()=>reduce.matches,draw:()=>draw()});
       if(def.id==='ai'){quackSluice=createQuackSluice(g,wrap,{reduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onEvent:(...args)=>emit(...args),onDetails:()=>{const e=ex.list.find(e=>e.id==='quack-query');if(e){target=null;route=[];pendingEx=null;quackFocus=false;ex.open(e);if(reduce.matches)draw();}},onApproach:()=>approachQuackCanal()});}
       if(def.id==='about')ticketStory=createTicketStory(g,wrap,{isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onDetails:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)ex.open(e);},onApproach:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)walkToExhibit(e);},onEvent:(name,detail)=>{emit(name,detail);if(name==='it-ticket-story-start'){ticketFocus=true;}else if(name==='it-safari-phase'&&detail?.phase==='walk-to-safari'){ticketFocus=false;camSwing=null;}}});
@@ -680,8 +680,9 @@ export async function init(root) {
         isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},
         onEvent:(name,detail)=>{emit(name,detail);if(name==='robot-yard-start'){yardFocus=true;const center=robotYard.group.getWorldPosition(new THREE.Vector3());camSwing=Math.atan2(owl.position.x-center.x,owl.position.z-center.z);target=null;pendingEx=null;route=[];}}
       });
+      if(slice.heightAware){const support=grp.userData.turfSupport;for(const object of [quackSluice?.group,robotYard?.group])if(object)object.position.y+=(support.surface(object.position.x,object.position.z)??.02)-.02;}
       g.traverse(o=>{if(prefixed(o,SLICE_FAR,g))o.userData.noCollide=true;});
-      grp.add(base,g);grp.userData.perch.set(slice.perch[0],0,slice.perch[1]);grp.userData.slice=slice;
+      grp.add(base,g);grp.userData.perch.set(slice.perch[0],slice.heightAware?(grp.userData.turfSupport.height(...slice.perch)??.02)+.005:0,slice.perch[1]);grp.userData.slice=slice;
       if(coveredBoot)await breathe();
     }
   }
@@ -722,7 +723,7 @@ export async function init(root) {
     const col = new THREE.Color(g.userData.def.id === 'data' || g.userData.def.id === 'ai' ? '#3a7a9a' : '#c79a5e'), pp = g.userData.perch;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .014, 8, 48), new THREE.MeshBasicMaterial({ color: col }));
     ring.material.userData.unlit = true;
-    ring.name = 'LandingRing'; ring.rotation.x = Math.PI / 2; ring.position.set(pp.x, .04, pp.z); ring.userData.live = true; g.add(ring);
+    ring.name = 'LandingRing'; ring.rotation.x = Math.PI / 2; ring.position.set(pp.x,g.userData.terracedTerrain?(g.userData.turfSupport.surface(pp.x,pp.z)??.02)+.02:.04,pp.z); ring.userData.live = true; g.add(ring);
   });
   // Islets: scenery only, no label, no ring, no beacon. The owl can still land on them.
   for (const [x, y, z, r] of ISLETS) {
@@ -1862,14 +1863,14 @@ export async function init(root) {
     if (!o.isMesh || !o.visible) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
     // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
-    occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5) return; out.push(o); }); return out; });
+    occBox.setFromObject(o); const localBase=g.userData.terracedTerrain?(g.userData.turfSupport.surface((occBox.min.x+occBox.max.x)/2-g.position.x,(occBox.min.z+occBox.max.z)/2-g.position.z)??0):0;if(occBox.min.y - g.position.y-localBase > .5) return; out.push(o); }); return out; });
   // Everything solid the camera must stay out of: the ground-standing occluders
   // plus upper floors and shells that aren't tree crowns (the city's towers,
   // the hollow oak's shell and walls).
-  camSolids = isles.map((g, i) => { const out = [...occluders[i]]; g.userData.dress.traverse(o => {
+  camSolids = isles.map((g, i) => { const out = [...occluders[i]]; if(g.userData.terracedTerrain){g.traverse(o=>{if(o.isMesh&&/^(SignalAscentTerrain|AiSliceExterior|AiSliceLearningArchiveArt|AiSliceKnowledgeBeaconArt|RobotYardStaticDeck)$/.test(o.name)&&!out.includes(o))out.push(o);});} g.userData.dress.traverse(o => {
     if (!o.isMesh || out.includes(o) || !/^(City|HollowOak|HQ)/.test(o.name) || /Screen|Stream|Glow|Canopy/.test(o.name)) return; out.push(o); }); return out; });
   canopies = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
-    if (!o.isMesh || !o.visible) return; if(o.name === 'OakCanopy'){if(OAK_SLICE&&o.userData.elderCrown){o.material=Array.isArray(o.material)?o.material.map(m=>cloneMatKeep(m)):cloneMatKeep(o.material);out.push(o);}return;} for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
+    if (!o.isMesh || !o.visible) return; if(g.userData.terracedTerrain&&!/Tree|Crown/i.test(o.name))return;if(o.name === 'OakCanopy'){if(OAK_SLICE&&o.userData.elderCrown){o.material=Array.isArray(o.material)?o.material.map(m=>cloneMatKeep(m)):cloneMatKeep(o.material);out.push(o);}return;} for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     occBox.setFromObject(o); if (occBox.min.y - g.position.y > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   // Dynamic live-prop collision: transforms userData.proxy circles (props.js CAT_PROXY) into island space each frame.
@@ -1897,7 +1898,7 @@ export async function init(root) {
         if ((ox !== x || oz !== z) && blocksSweep(colliders[i],odx,odz,dx,dz)) return {blocked:true};
         // a raised perch (the career stump, top at y .25): stand on its top, not sunk into it (C&P 14:06)
         const pp = g.userData.perch; if (pp && pp.y > .05 && Math.hypot(dx - pp.x, dz - pp.z) < .17) return { y: g.position.y + pp.y + .005, isle: i };
-        return { y: g.position.y + (terrain&&!interior?supportY+.005:.02) + plinthHeight(i, dx, dz), isle: i };
+        return { y: g.position.y + (terrain&&(g.userData.terracedTerrain||!interior)?supportY+.005:.02) + plinthHeight(i, dx, dz), isle: i };
       }
     }
     for (let i = 0; i < islets.length; i++) {
@@ -2049,13 +2050,13 @@ export async function init(root) {
     const dockChecks=new Map();
     const info=(a,b)=>{const from=ISLANDS.findIndex(d=>d.id===a),to=ISLANDS.findIndex(d=>d.id===b),d=ISLANDS[from],shape=a==='oak'?oakShape:d._slice.shape,pp=isles[from].userData.perch,trail=planner(from);let vertical=dockChecks.get(from);
       if(!vertical){const g=isles[from],meshes=[];g.updateMatrixWorld(true);g.traverse(o=>{if(o.isMesh&&!o.userData.ground&&!/^(LandingRing|FlightDock)/.test(o.name)&&o.visible)meshes.push(o);});
-        vertical=(x,z)=>{const ray=new THREE.Raycaster(new THREE.Vector3(g.position.x+x,g.position.y+.19,g.position.z+z),new THREE.Vector3(0,1,0),0,12);return !ray.intersectObjects(meshes,false).length;};dockChecks.set(from,vertical);}
+        vertical=(x,z)=>{const ray=new THREE.Raycaster(new THREE.Vector3(g.position.x+x,g.position.y+(g.userData.terracedTerrain?(g.userData.turfSupport.height(x,z)??.02):0)+.19,g.position.z+z),new THREE.Vector3(0,1,0),0,12);return !ray.intersectObjects(meshes,false).length;};dockChecks.set(from,vertical);}
       return{from,to,d,shape,pp,trail,vertical};};
     for(const pair of CRESCENT_LINKS)for(const [a,b] of [pair,[pair[1],pair[0]]]){
       const {from,to,d,shape,pp,trail,vertical}=info(a,b);
       const fixed=d._slice?.docks?.[b];const local=fixed?(trail.clear(...fixed)&&vertical(...fixed)&&trail.route([pp.x,pp.z],fixed)?fixed.slice():null):chooseGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical);if(!local){console.warn('No flight gate',a,b);continue;}
       flightGates.push({from,to,local});
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.43,.030,5,28),guideMat);ring.name='FlightDock';ring.rotation.x=Math.PI/2;ring.position.set(local[0],isles[from].userData.terracedTerrain?(isles[from].userData.turfSupport.surface(...local)??.02)+.032:.052,local[1]);ring.userData.flightGateTo=to;ring.userData.noCollide=true;isles[from].add(ring);
     }
     const scenicDockGeo=new THREE.TorusGeometry(.43,.030,5,28),scenicDockMat=new THREE.MeshBasicMaterial({color:'#a0d8c8',toneMapped:false});
     for(const pair of CRESCENT_LINKS)for(const [a,b] of [pair,[pair[1],pair[0]]]){
@@ -2065,10 +2066,11 @@ export async function init(root) {
       avoid.push(...ex.list.filter(e=>e.group.userData.i===from).map(e=>[...e.at,1.05]));
       if(a==='ai')avoid.push([...YARD_CENTER,2.0]);
       if(a==='about'&&d._slice?.headland){avoid.push(...HOME_RESERVE.map(([x,z,r])=>[x,z,r+.65]),...HOME_EDGE_POCKETS.map(p=>[...p,.95]));}
-      const side=chooseScenicGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical,avoid,d._slice?.scenicDocks?.[b]);
+      const desired=d._slice?.scenicDocks?.[b],fixedTerrace=d._slice?.heightAware&&desired;
+      const side=fixedTerrace?(trail.clear(...desired)&&vertical(...desired)&&trail.route([pp.x,pp.z],desired)&&!avoid.some(([x,z,r])=>Math.hypot(x-desired[0],z-desired[1])<r)?desired.slice():null):chooseScenicGate(d,ISLANDS[to],trail,colliders[from],[pp.x,pp.z],shape,vertical,avoid,desired);
       if(!side){console.warn('No reachable exterior scenic flank',a,b);continue;}
       scenicGates.push({from,to,local:side,scenic:true,extraDock:true});
-      const sr=new THREE.Mesh(scenicDockGeo,scenicDockMat);sr.name='FlightDockScenic';sr.rotation.x=Math.PI/2;sr.position.set(side[0],.052,side[1]);sr.userData.flightGateTo=to;sr.userData.flightScenic=true;sr.userData.noCollide=true;isles[from].add(sr);
+      const sr=new THREE.Mesh(scenicDockGeo,scenicDockMat);sr.name='FlightDockScenic';sr.rotation.x=Math.PI/2;sr.position.set(side[0],isles[from].userData.terracedTerrain?(isles[from].userData.turfSupport.surface(...side)??.02)+.032:.052,side[1]);sr.userData.flightGateTo=to;sr.userData.flightScenic=true;sr.userData.noCollide=true;isles[from].add(sr);
     }
     const hints=menu.querySelector('.tw-menu__settings');if(hints){hints.querySelector('p').textContent='Tap the ground to walk. Golden flight docks offer guided or free flight. Gold rings mark direct routes; mint rings mark longer scenic routes. Both recharge Dash in free flight. Use Map to travel instantly.';hints.querySelector('.tw-menu__keys').textContent='WASD · Space: hold alone to climb, hold while steering to stay level · Shift to roll or dash · Q/E look · F interact · M for map. Scenic Flyover is separate and being recharted.';}
     wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&guidance)clearGuidance(true);});
@@ -2882,7 +2884,7 @@ export async function init(root) {
   }
   // Test hook for the studio's QA scripts (?debug only).
   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
-  if (DEBUG_MODE) window.__world = { safari,get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+  if (DEBUG_MODE) window.__world = { safari,get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
   size();
   go(0); focus.copy(focusTo); dist = distTo; yaw = yawTo; placeCamera(100);
   let visible = true, raf = 0;
