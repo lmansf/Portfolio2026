@@ -36,7 +36,7 @@ import { DATA_CITY_ROOTS } from './data-layout.js';
 import { createAttendancePark } from './attendance-park.js';
 import { AI_SLICE } from './ai-slice.js';
 import {finishCoastCampus} from './coast-campus.js';
-import {coastArt} from './coast-greybox.js';
+import {coastArt,coastHarbor} from './coast-greybox.js';
 import { createQuackSluice } from './quack-sluice.js';
 import { createRobotYard, YARD_CENTER } from './robot-yard.js';
 import { HOME_RESERVE, HOME_EDGE_POCKETS } from './home-headland.js';
@@ -965,6 +965,7 @@ export async function init(root) {
     onClose:()=>{if(reduce.matches)requestAnimationFrame(()=>draw());},
     onOpen: e => { clearViewKeys();shiftHeld = false; clearRoll(); stopAirActions(); emit('panel-open', { id: e.id }); audio.playOpen(e.isle); anim.cheer(); coachTo(2); try { localStorage.setItem('lm-world-tips', 'done'); } catch (err) {} } });
   function walkToExhibit(e) {
+    authoredStationFraming=null;
     if(CRESCENT)clearGuidance(true);
     coachTo(1); if (mode !== 'walk') setMode('walk');
     keys.clear();
@@ -976,7 +977,7 @@ export async function init(root) {
       if (best) camYaw = Math.atan2(e.at[0] - best[0], e.at[1] - best[1]);
       if(OAK_SLICE&&e.isle==='oak'){const q=ISLANDS[i]._narrativeTerrain;camYaw=q?.views?.[e.id]??({'owl-park':.26,'crow-game':.12,'patch-board':-1.06}[e.id]??camYaw);if(Number.isFinite(q?.viewPitches?.[e.id]))camPitch=q.viewPitches[e.id];}
       if(ARCHIPELAGO&&ISLANDS[i]._slice&&Number.isFinite(ISLANDS[i]._slice.views?.[e.id]))camYaw=ISLANDS[i]._slice.views[e.id];
-      draw(); ex.open(e); draw(); return;
+      authoredStationFraming=ISLANDS[i]._slice?.stationFraming?.[e.id]??null;draw(); ex.open(e); draw(); return;
     }
     pendingEx = e; routeRetries=0;
     if (e.group.userData.i !== cur) go(e.group.userData.i); else assignProjectRoute(e);
@@ -1173,7 +1174,7 @@ export async function init(root) {
   let mode = 'walk'; wrap.dataset.mode = 'walk';
   function setMode(m) {
     if (m !== 'walk' && CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();}
-    if (m !== 'walk') { authoredArrivalFraming=null;clearViewKeys();spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); shiftHeld = false; clearRoll(); stopAirActions(); }
+    if (m !== 'walk') { authoredArrivalFraming=null;authoredStationFraming=null;clearViewKeys();spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); shiftHeld = false; clearRoll(); stopAirActions(); }
     mode = m; if(m !== 'walk')course.hide(); wrap.dataset.mode = m; mapBtn.querySelector('span').textContent = m === 'walk' ? 'Map' : 'Walk'; mapBtn.setAttribute('aria-pressed', String(m === 'map'));
     // The atlas should frame the whole world, not the currently occupied island.
     // Quiet the info panel and preserve its explicit disclosure when switching.
@@ -1389,7 +1390,8 @@ export async function init(root) {
       // island owns its initial composition. First player movement, orbit,
       // drag, project, flight or map gives control back permanently for visit.
       if(authoredArrivalFraming&&(!atPerch||dragNow||keys.size||viewKeys.size||orbitActive()||target||airborne||pendingEx||ex.openEx))authoredArrivalFraming=null;
-      const authoredReveal=fly>=1?authoredArrivalFraming:null;
+      if(authoredStationFraming&&(dragNow||keys.size||viewKeys.size||orbitActive()||target||airborne||pendingEx||mode!=='walk'))authoredStationFraming=null;
+      const authoredReveal=fly>=1?(authoredArrivalFraming||authoredStationFraming):null;
       const inOuterData=expandedView&&dataView&&Math.hypot(owl.position.x-isles[cur].position.x,owl.position.z-isles[cur].position.z)>3.7;
       const nearStation=expandedView&&ex.list.some(e=>e.group.userData.i===cur&&Math.hypot(owl.position.x-e.world.x,owl.position.z-e.world.z)<.72);
       const baseD = oakShot?.distance??(authoredReveal?(innerWidth<760?authoredReveal.distancePhone:authoredReveal.distanceDesktop):aiReveal?7.2:inShed ? 2.55 : inOak ? 3.0 : (atPerch?(innerWidth<760?(dataView?6.6:aiView?6.1:6.4):(dataView?8.0:7.0)):nearStation?5.4:inOuterData?5.9:innerWidth < 760 ? (dataView ? 8.1 : aiView ? 6.6 : oakView ? (oakArrive?8.9:7.5) : 7) : (dataView ? 8.15 : oakView ? (oakArrive?10.2:7.4) : 6.2)));
@@ -1474,7 +1476,7 @@ export async function init(root) {
   // If a building or tree sits between the owl and the camera, pull the camera
   // in front of it (quickly), and ease back out once it's clear.
   const camRay = new THREE.Raycaster(), camFrom = new THREE.Vector3(), camDir = new THREE.Vector3();
-  let oakArrivalFraming=false,aiTrailheadFraming=false,authoredArrivalFraming=null;
+  let oakArrivalFraming=false,aiTrailheadFraming=false,authoredArrivalFraming=null,authoredStationFraming=null;
   let occluders = null, camSolids = null, canopies = null, camLen = 99, camFrame = 0, camLift = 0, camBlocked = false, camSwing = null; const v2 = new THREE.Vector3();
   // The hollow oak and tinkering workshop shed: when the owl steps inside, fade
   // exterior shells smoothly to reveal a cozy dollhouse interior.
@@ -1691,6 +1693,7 @@ export async function init(root) {
       for (const m of canopies[cur]) canopyFade.set(m, hit.has(m) ? (m.userData.elderCrown?.035:.28) : 1);
     }
     for (const [m, want] of canopyFade) {
+      if(m.userData.coastCanopy)m.userData.cutFading=want<.99;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const mt of mats) { if (mt.userData.op0 === undefined) mt.userData.op0 = mt.opacity; const o = mt.opacity + (want - mt.opacity) * Math.min(1, reduce.matches ? 1 : dt * 5);
         mt.opacity = Math.abs(o - want) < .01 ? want : o; const tr = mt.opacity < .99; if (tr !== mt.transparent) { mt.transparent = tr; mt.depthWrite = !tr; mt.needsUpdate = true; } }
@@ -1753,7 +1756,7 @@ export async function init(root) {
     if(CRESCENT)clearGuidance(i===cur);
     if (i === cur) return;
     spaceHeld=false;levelFlight.reset();safari?.release();homeTortoise?.cancel(); course.hide(); shiftHeld = false; clearRoll(); resetAirSession();
-    oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;aiTrailheadFraming=!!ISLANDS[i]._slice?.trailheadReveal&&!pendingEx;authoredArrivalFraming=pendingEx?null:(ISLANDS[i]._slice?.arrivalFraming??null);
+    authoredStationFraming=null;oakArrivalFraming=OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx;aiTrailheadFraming=!!ISLANDS[i]._slice?.trailheadReveal&&!pendingEx;authoredArrivalFraming=pendingEx?null:(ISLANDS[i]._slice?.arrivalFraming??null);
     const prev = cur; toast.classList.remove('on');cur = i; detail(i); renderCard(i); aimFor(i); audio.setIsland(ISLANDS[i].id); yawOff = 0; target = null; airborne = false; vy = 0; if (mode === 'map' && prev >= 0) setMode('walk');
     toP.copy(perchWorld(i));
     if (prev < 0 || reduce.matches || CRESCENT) { owl.position.copy(toP); fly = 1; if(ARCHIPELAGO&&ISLANDS[i]._slice&&!pendingEx){camYaw=ISLANDS[i]._slice.arrivalYaw??sliceYaw[ISLANDS[i].id]??0;camSwing=null;}else if(ISLANDS[i].id==='ai'&&!pendingEx){camYaw=-Math.PI*.52;camSwing=null;} if(OAK_SLICE&&ISLANDS[i].id==='oak'&&!pendingEx){camYaw=ISLANDS[i]._narrativeTerrain?.arrivalYaw??-.53;if(Number.isFinite(ISLANDS[i]._narrativeTerrain?.arrivalPitch))camPitch=ISLANDS[i]._narrativeTerrain.arrivalPitch;camSwing=null;} }
@@ -1896,7 +1899,7 @@ export async function init(root) {
     for (const c of cs) { const d = Math.hypot(e.at[0] - c[0], e.at[1] - c[1]); if (c[2] + .1 > d - .04) c[2] = Math.max(.05, d - .18); } } });
   const occS = new THREE.Vector3(), occBox = new THREE.Box3();
   occluders = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
-    if (!o.isMesh || !o.visible) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
+    if (!o.isMesh || !o.visible || o.userData.coastCanopy) return; for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(occS).x < .15) return;
     // Only things that stand on the ground (trunks, walls); a canopy overhead shouldn't push the camera up into it.
     occBox.setFromObject(o); const localBase=g.userData.terracedTerrain?(g.userData.turfSupport.surface((occBox.min.x+occBox.max.x)/2-g.position.x,(occBox.min.z+occBox.max.z)/2-g.position.z)??0):0;if(occBox.min.y - g.position.y-localBase > .5) return; out.push(o); }); return out; });
@@ -1906,7 +1909,7 @@ export async function init(root) {
   camSolids = isles.map((g, i) => { const out = [...occluders[i]]; if(g.userData.terracedTerrain){g.traverse(o=>{if(terrainCameraSolid(o,g)&&!out.includes(o))out.push(o);});} g.userData.dress.traverse(o => {
     if (!o.isMesh || out.includes(o) || !/^(City|HollowOak|HQ)/.test(o.name) || /Screen|Stream|Glow|Canopy/.test(o.name)) return; out.push(o); }); return out; });
   canopies = isles.map(g => { const out = []; g.userData.dress.traverse(o => {
-    if (!o.isMesh || !o.visible) return; if(g.userData.terracedTerrain&&g.userData.def.id==='ai'&&!/Tree|Crown/i.test(o.name))return;if(o.name === 'OakCanopy'){if(OAK_SLICE&&o.userData.elderCrown){o.material=Array.isArray(o.material)?o.material.map(m=>cloneMatKeep(m)):cloneMatKeep(o.material);out.push(o);}return;} for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
+    if (!o.isMesh || !o.visible) return; if(o.userData.coastCanopy){o.material=o.material.clone();out.push(o);return;}if(g.userData.terracedTerrain&&g.userData.def.id==='ai'&&!/Tree|Crown/i.test(o.name))return;if(o.name === 'OakCanopy'){if(OAK_SLICE&&o.userData.elderCrown){o.material=Array.isArray(o.material)?o.material.map(m=>cloneMatKeep(m)):cloneMatKeep(o.material);out.push(o);}return;} for (let q = o; q && q !== g; q = q.parent) if (q.userData.noCollide || q.userData.live) return;
     occBox.setFromObject(o);const localBase=g.userData.terracedTerrain&&g.userData.def.id!=='ai'?(g.userData.turfSupport.surface((occBox.min.x+occBox.max.x)*.5-g.position.x,(occBox.min.z+occBox.max.z)*.5-g.position.z)??0):0; if (occBox.min.y - g.position.y-localBase > .5 && occBox.max.x - occBox.min.x > .5) { o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone(); out.push(o); } }); return out; });
   const bridgePts = bridges.map(b => b.userData.curve.getPoints(60));
   // Dynamic live-prop collision: transforms userData.proxy circles (props.js CAT_PROXY) into island space each frame.
@@ -2837,7 +2840,7 @@ export async function init(root) {
           const i=cur;let nearest=null,dd=Infinity;for(const c of colliders[i]){const rr=Math.hypot(e.at[0]-c[0],e.at[1]-c[1])-c[2];if(rr<dd){dd=rr;nearest=c;}}
           const station=ISLANDS[cur]._slice.stations?.find(s=>s.id===e.id),view=ISLANDS[cur]._slice.views?.[e.id];if(Number.isFinite(view))camSwing=view;else if(station?.pos)camSwing=Math.atan2(e.at[0]-station.pos[0],e.at[1]-station.pos[1]);else if(nearest&&dd<1.6)camSwing=Math.atan2(e.at[0]-nearest[0],e.at[1]-nearest[1]);
         }
-        const ok=d<.12||catNear;emit('walk-end',{id:e.id,how:ok?'arrived':'stuck',d:+d.toFixed(2)});ex.open(e,ok?{}:{stuck:true,from:owl.position});
+        const ok=d<.12||catNear;if(ok&&coastHarbor())authoredStationFraming=ISLANDS[cur]._slice?.stationFraming?.[e.id]??null;emit('walk-end',{id:e.id,how:ok?'arrived':'stuck',d:+d.toFixed(2)});ex.open(e,ok?{}:{stuck:true,from:owl.position});
       }else{
         if(!target&&route.length){target=route.shift();routePoint=null;}
         if(ARCHIPELAGO){

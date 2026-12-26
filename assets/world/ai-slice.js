@@ -13,7 +13,8 @@ import { paths as signalPaths,greyTerrain } from './signal-ascent.js';
 import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
-import {coastStudy,coastArt} from './coast-greybox.js';
+import {coastStudy,coastArt,coastHarbor} from './coast-greybox.js';
+import {harborPerch,harborPaths} from './coast-harbor-layout.js';
 import {addCoastCampus} from './coast-campus.js';
 
 const P={ink:'#202c38', slate:'#485862', stone:'#74858a', limestone:'#c5c5aa', ivory:'#d8d3b5', bronze:'#a17d53', brass:'#d6b477', cyan:'#75b6b9', aqua:'#a4e3dd', glass:'#487986', teal:'#294f56', maroon:'#925c56', lavender:'#9c8ba8', terracotta:'#946955', ash:'#52656b', gold:'#d2a35d', warm:'#f4d3a0', reed:'#7d937c'};
@@ -1041,4 +1042,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,arrivalFraming:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stepTerrain:true,lightMap:(def,paths,colliders)=>coastStudy()||new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
+export const AI_SLICE={id:'ai',radius,shape,perch:coastHarbor()?harborPerch.slice(0,2):perch,spots,paths:coastHarbor()?harborPaths:signalPaths,clearings:angles=>coastHarbor()?[...clearings(angles),[...harborPerch.slice(0,2),1.1]]:clearings(angles),build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,arrivalFraming:coastHarbor()?{distancePhone:7.0,distanceDesktop:8.0,pitch:.36,eyeY:1.27,aimX:.38,aimZ:-1.70}:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stationFraming:coastHarbor()?{'lighthouse':{distancePhone:6.85,distanceDesktop:7.1,pitch:.40,eyeY:1.55,aimX:-.90,aimZ:-.42}}:null,stepTerrain:true,lightMap:(def,paths,colliders)=>coastStudy()||new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};

@@ -1077,6 +1077,7 @@ export function dressProps(id, g) {
       const {at:[lx,lz],yaw,scale}=RELAY_MINIS.lighthouse;
       lh.position.set(lx, 0, lz); lh.rotation.y = yaw; lh.scale.setScalar(scale);
       lh.name = 'AiLighthouseStation';
+      const composed=typeof location!=='undefined'&&new URLSearchParams(location.search).get('coastHarbor')==='on';if(composed)lh.scale.y*=.58;
       lh.userData.colliders = AI_SOLID_COLS.lighthouseRelay;
       AI_ANIM.beacon = find(lh, 'AiLighthouseBeacon');
       if (AI_ANIM.beacon) {
@@ -1084,6 +1085,7 @@ export function dressProps(id, g) {
         bh.scale.setScalar(.48); bh.name = 'AiLighthouseHalo'; AI_ANIM.beacon.add(bh);
       }
       const lScr = find(lh, 'AiLighthouseScreen') || lh.userData.screen;
+      if(composed&&lScr)lScr.scale.y/=.58;
       if (lScr) {
         const tex = careerCanvas('aiLighthouse', 224, 140, (x, w2, h2) => {
           x.fillStyle = BG; x.fillRect(0, 0, w2, h2);
