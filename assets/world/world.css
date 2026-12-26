@@ -454,5 +454,7 @@ body.world{margin:0;overflow:hidden}
 .tw .tw-handheld__return{position:absolute;left:50%;bottom:calc(var(--handheld-bottom) + var(--handheld-size) + 18px);transform:translateX(-50%);pointer-events:auto;touch-action:none;background:#25343ce8;border:1px solid #a4ac97;border-radius:12px;color:#e5e9d9;font:700 12px system-ui;padding:8px 12px;min-height:44px;white-space:nowrap}
 .tw .tw-handheld__return[hidden]{display:none!important}
 .tw.tw-handheld-normal-on .tw-prompt,.tw.tw-handheld-normal-on .tw-dock-prompt,.tw.tw-handheld-normal-on .tw-coach,.tw.tw-handheld-normal-on .storm-prompt{bottom:calc(clamp(102px,29vw,122px) + 32px + env(safe-area-inset-bottom,0px))}
+/* Contextual forecast stays above both handheld controls; preserve desktop anchor. */
+.tw.tw-handheld-normal-on section[aria-label="Illustrative attendance forecast"]{bottom:calc(clamp(102px,29vw,122px) + 29px + env(safe-area-inset-bottom,0px))!important}
 .tw.tw-handheld-normal-on .tw-ringhud{bottom:calc(clamp(102px,29vw,122px) + 85px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.tw-handheld__arrow{transition:none}}
