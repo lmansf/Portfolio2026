@@ -8,6 +8,7 @@ export {morphologyEnabled};
 export function morphologyGreybox(base){
  const panorama=morphologyId==='nautilus'&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('panorama')==='on';
  const ridgewatch=panorama&&new URLSearchParams(location.search).get('ridgewatch')==='on';
+ const rimcraft=ridgewatch&&new URLSearchParams(location.search).get('rimcraft')==='on';
  const D=SIGNAL_MORPHOLOGY_DATA[ridgewatch?'nautilus-ridgewatch':panorama?'nautilus-panorama':morphologyId],dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
  const P=dec(D.positions,Float32Array),I=dec(D.faces,Uint16Array),R=dec(D.role,Uint8Array);
  const art=nautilusArt(),quay=signalQuayArt(),terrace=signalTerraceArt(),atlasH=terrace?1536:1024,uv=new Float32Array(I.length*2),p=new Float32Array(I.length*3),colors=new Float32Array(p.length),light=new T.Vector3(-.54,.75,.49).normalize();
@@ -16,7 +17,7 @@ export function morphologyGreybox(base){
   a.fromArray(P,I[i]*3);b.fromArray(P,I[i+1]*3);c.fromArray(P,I[i+2]*3);
   n.crossVectors(u.subVectors(b,a),v.subVectors(c,a)).normalize();
   const role=R[i/3],shade=.66+.34*Math.max(0,n.dot(light));paint.set(palette[role]||palette[0]).multiplyScalar(shade);
-  const top=role<=3,sidePalette=['#61736a','#53685e','#485b58'],sideIndex=role===6?1:role===7?2:0;
+  const top=role<=3||(rimcraft&&role===8),sidePalette=['#61736a','#53685e','#485b58'],sideIndex=role===6?1:role===7?2:0;
   if(art){if(top)paint.set('#ffffff');else paint.set(role===8?'#58635A':sidePalette[sideIndex]).multiplyScalar(.70+.30*Math.max(0,n.dot(light)));}
   const pts=[a,b,c],localRidgewatch=ridgewatch&&terrace&&top&&pts.every(q=>q.x>=-.8&&q.x<=8.8&&q.z>=-19.5&&q.z<=-10.4),localTerrace=terrace&&top&&pts.every(q=>q.x>=-7.8&&q.x<=7.6&&q.z>=-12.6&&q.z<=-4.12),localQuay=quay&&top&&pts.every(q=>q.x>=-7.8&&q.x<=7.5&&q.z>=-4.55&&q.z<=8.4),U=pts.map(q=>q.x*.73+q.z*.43),V=pts.map(q=>q.y*.52),fu=Math.floor((U[0]+U[1]+U[2])/3),fv=Math.floor((V[0]+V[1]+V[2])/3);
   for(let j=0;j<3;j++){
@@ -27,7 +28,7 @@ export function morphologyGreybox(base){
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(p,3));geo.setAttribute('color',new T.BufferAttribute(colors,3));if(art)geo.setAttribute('uv',new T.BufferAttribute(uv,2));geo.computeVertexNormals();geo.computeBoundingSphere();
  const top=base.children.find(o=>o.isMesh&&o.userData.ground);if(!top)throw Error('Morphology physical ground missing');
- top.geometry.dispose();top.geometry=geo;top.name='SignalAscentTerrain';const tex=art?new T.TextureLoader().load(terrace?(ridgewatch?'/assets/world/signal-ridgewatch-atlas.webp':panorama?'/assets/world/signal-panorama-atlas.webp':'/assets/world/signal-terrace-atlas.webp'):quay?'/assets/world/signal-quay-atlas.webp':'/assets/world/nautilus-surface-atlas.webp'):null;if(tex){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;}top.material=new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',map:tex});top.userData.coastOwnBake=true;top.castShadow=false;top.receiveShadow=false;
+ top.geometry.dispose();top.geometry=geo;top.name='SignalAscentTerrain';const tex=art?new T.TextureLoader().load(terrace?(ridgewatch?(rimcraft?'/assets/world/signal-ridgewatch-rim-atlas.webp':'/assets/world/signal-ridgewatch-atlas.webp'):panorama?'/assets/world/signal-panorama-atlas.webp':'/assets/world/signal-terrace-atlas.webp'):quay?'/assets/world/signal-quay-atlas.webp':'/assets/world/nautilus-surface-atlas.webp'):null;if(tex){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;}top.material=new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',map:tex});top.userData.coastOwnBake=true;top.castShadow=false;top.receiveShadow=false;
  for(const ch of [...base.children])if(ch!==top)base.remove(ch);
  base.userData.underLod=null;return top;
 }

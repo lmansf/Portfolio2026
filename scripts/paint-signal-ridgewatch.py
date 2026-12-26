@@ -58,4 +58,11 @@ inside=1-smooth(-.012,.010,D);border=(1-smooth(.065,.085,D))*(1-inside);out=out*
 # Old upper chart preserved where new ridge domain overlaps Academy; only
 # route portion in the new eastern reach graduates into native high shelf.
 blend=smooth(-12.65,-11.65,Z);nearOld=(1-smooth(.70,1.00,near))*smooth(3.8,5.1,X);blend*=1-nearOld;out=old*blend[:,:,None]+out*(1-blend[:,:,None])
+# Hand-cut bearing line at the actual final ascent/crest seam, physically
+# aligned with the real Lighthouse and the existing fitted viewing optic.
+# Restrained oxidized brass inlaid into stone, not a glowing UI route.
+a=np.array([2.28,-14.35]);b=np.array([1.82,-13.45]);dv=b-a;Ln=float(np.linalg.norm(dv));u=dv/Ln;n=np.array([-u[1],u[0]]);along=(X-a[0])*u[0]+(Z-a[1])*u[1];side=np.abs((X-a[0])*n[0]+(Z-a[1])*n[1]);
+mark=(1-smooth(.016,.026,side))*smooth(0,.06,along)*(1-smooth(Ln-.06,Ln,along));
+for t in [.22,.48,.72]:mark=np.maximum(mark,(1-smooth(.010,.019,np.abs(along-Ln*t)))*(1-smooth(.08,.10,side)))
+out=out*(1-mark[:,:,None])+np.array([152,128,82])*mark[:,:,None]
 out=np.clip(out,0,255).astype(np.uint8);A=atlas.copy();A[1032:1528,1032:2040]=out;A[1024:1032,1032:2040]=out[:1];A[1528:,1032:2040]=out[-1:];A[1024:,1024:1032]=A[1024:,1032:1033];A[1024:,2040:]=A[1024:,2039:2040];Image.fromarray(A).save(W/'signal-ridgewatch-atlas.webp',quality=92,method=6);Image.fromarray(out).save('/tmp/wren-ridgewatch-chart.png');print('ridge packed atlas', (W/'signal-ridgewatch-atlas.webp').stat().st_size,'bytes; same 2048×1536 allocation, one sample')

@@ -68,7 +68,7 @@ def layout(kind):
           if RIDGEWATCH_PASS:
             # Watcher's Ridge: a high, naturally joined north coastal fold.
             # Long outward route earns actual altitude, no compulsory detour.
-            d['villageRoutes'].append(route('watchers-ridge',[[4.40,-8.80,1.27],[5.20,-9.90,1.51],[6.50,-11.30,1.88],[6.55,-13.45,2.27],[6.50,-15.55,2.64],[5.10,-17.00,3.02],[2.60,-17.10,3.43],[1.65,-15.20,3.80],[1.90,-13.50,3.99]]))
+            d['villageRoutes'].append(route('watchers-ridge',[[4.40,-8.80,1.27],[5.20,-9.90,1.51],[6.50,-11.30,1.88],[6.55,-13.45,2.27],[6.50,-15.55,2.64],[5.10,-17.00,3.02],[2.60,-17.10,3.43],[2.75,-15.10,3.80],[1.90,-13.50,3.99]]))
             pods.extend([ell('ridge-lower',6.28,-11.20,1.60,2.02,1.94,'carved',.30),ell('ridge-high',6.25,-14.20,1.50,2.10,2.40,'tower',.12),ell('ridge-bend',4.15,-16.88,2.35,1.53,3.27,'carved',-.12),ell('ridge-turn',2.28,-16.65,1.35,1.53,3.50,'grove',.16),ell('ridge-watch',1.95,-13.70,1.65,1.42,3.99,'tower',.13)])
 
         # Beacon and archive gardens can be distinct rooms in the spiral.

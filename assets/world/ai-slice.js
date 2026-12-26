@@ -19,7 +19,7 @@ import {addSpatialRooms} from './spatial-room-massing.js';
 import {ridgeFinish} from './ridge-finish.js';
 import {buildSignalShipwright} from './signal-shipwright.js';
 import {morphologyEnabled} from './signal-morphology-layout.js';
-import {nautilusArt,keeperBeaconArt} from './nautilus-art-mode.js';
+import {nautilusArt,keeperBeaconArt,signalRidgewatchArt} from './nautilus-art-mode.js';
 import {buildKeeperBeacon} from './signal-keeper-beacon.js';
 import {addNautilusEnvironment} from './nautilus-environment.js';
 const spatialStudy=()=>new URLSearchParams(location.search).has('spatial');
@@ -560,7 +560,13 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // cream lighthouse with open lantern and reading desk at a broad overlook.
 function light(phone=false){
  if(keeperBeaconArt())return buildKeeperBeacon();
- if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;g.add(phone?keeperAssetLod(beaconArt.solid,{name:'AiVillageFarBeacon',cell:.105,omit:.11,distance:14.0}):beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
+ if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;
+  // At the intentional high-ridge sightline retain authored textured Beacon
+  // while its projected mobile silhouette is about one fifth of the screen.
+  // Capped screen-space estimate; distant off-island use retains far proxy.
+  const inspect=phone&&signalRidgewatchArt()&&new URLSearchParams(location.search).get('beaconDetail')==='on',a=Math.max(.2,innerWidth/Math.max(1,innerHeight)),fov=Math.min(60,Math.max(40,2*Math.atan(Math.tan(Math.PI/12)/a)*180/Math.PI));
+  const projected=3.802*1.23/(2*Math.tan(fov*Math.PI/360)*.21),distance=inspect?THREE.MathUtils.clamp(projected,14,21):14;
+  g.add(phone?keeperAssetLod(beaconArt.solid,{name:'AiVillageFarBeacon',cell:.105,omit:.11,distance}):beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
  const b=new Batch('AiKnowledgeBeacon');pedestal(b,1.96,1.67);
  b.cy(.60,.66,.22,'stone',0,.335,-.25,12).cy(.49,.55,.10,'bronze',0,.49,-.25,12);
  b.cy(.29,.47,1.92,'ivory',0,1.50,-.25,12);

@@ -64,6 +64,8 @@ import {buildWingStation} from './home-wing-station.js';
 import {createWingSupport} from './home-wing-support.js';
 import {createWingSafariTruck} from './home-wing-truck.js';
 import { attachTerrainSupport,anchorTerrainRoot,terrainCameraSolid,terracedAirFloor } from './terrain-integration.js';
+import {signalRidgewatchArt} from './nautilus-art-mode.js';
+import {ridgeFloorOccludesMarker} from './ridge-sight-tap.js';
 import * as OakNarrative from './oak-slice.js';
 import { buildArchipelagoLight, paintArchipelagoTerrain } from './archipelago-light.js';
 import { CRESCENT_POS, CRESCENT_LINKS, expandCrescentPosition, transferPath, chooseGate, chooseScenicGate, routePoint as flightRoutePoint, routeFractions } from './crescent-travel.js';
@@ -2574,6 +2576,8 @@ export async function init(root) {
     if(arcade?.modal)return;
     if(CRESCENT&&(guidance||airborne||launchT>=0))return;
     const h = pick(e), xh = pickExhibit();
+    const ridgeGroup=cur>=0?isles[cur]:null;
+    const groundOccludesRidgeMarker=(markerDepth)=>!!(h&&ridgeGroup&&isleOf(h.object)===ridgeGroup&&ridgeFloorOccludesMarker({enabled:signalRidgewatchArt(),mode,island:ISLANDS[cur]?.id,hitName:h.object.name,localY:h.point.y-ridgeGroup.position.y,localZ:h.point.z-ridgeGroup.position.z,floorDistance:h.distance,markerDepth}));
     if(listening?.active){
       if(listening.owns(h?.object)&&listening.open())return;
       const gr=h&&listeningGround(h.point.x,h.point.z);
@@ -2614,15 +2618,15 @@ export async function init(root) {
       // Measure to the whole marker column, ground disc to orb, not just its two ends: a tap on the
       // light beam between them fell outside both end points, so the raycast fallback could open a
       // neighbour whose hit column stood in front (Cell B, Dec 22: Crow Game tap opened Owl Park).
-      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; let d = 1e9;
+      for (const x of ex.list) { if (x.group.userData.i !== cur) continue; let d = 1e9,markerY=.04;
         v.copy(x.world); v.y += .04; v.project(camera); const ax = (v.x + 1) / 2 * rr.width, ay = (1 - v.y) / 2 * rr.height, az = v.z;
         v.copy(x.world); v.y += .62; v.project(camera); const bx = (v.x + 1) / 2 * rr.width, by = (1 - v.y) / 2 * rr.height, bz = v.z;
-        if (az < 1 && bz < 1) { const sx = bx - ax, sy = by - ay, L2 = sx * sx + sy * sy, k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((tx - ax) * sx + (ty - ay) * sy) / L2)) : 0; d = Math.hypot(ax + sx * k - tx, ay + sy * k - ty); }
+        if (az < 1 && bz < 1) { const sx = bx - ax, sy = by - ay, L2 = sx * sx + sy * sy, k = L2 > 1e-6 ? Math.max(0, Math.min(1, ((tx - ax) * sx + (ty - ay) * sy) / L2)) : 0; d = Math.hypot(ax + sx * k - tx, ay + sy * k - ty); markerY=.04+.58*k; }
         else if (az < 1) d = Math.hypot(ax - tx, ay - ty);
-        if (d < nd) { nd = d; near = x; } }
+        if (d < nd) { axisPt.copy(x.world).y+=markerY;const depth=axisPt.sub(ray.ray.origin).dot(ray.ray.direction);if(!groundOccludesRidgeMarker(depth)){nd=d;near=x;} } }
       if (near && mode === 'walk') { walkToExhibit(near); return; } }
     // A ring wins over the ground behind it, and over a wall it stands just inside of (the oak).
-    if (xh && (!h || xh.distance < h.distance + 2.5)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
+    if (xh && (!h || xh.distance < h.distance + 2.5) && !groundOccludesRidgeMarker(xh.distance)) { walkToExhibit(ex.byInstance(xh.instanceId)); return; }
     if (!h) return;
     if(mode==='walk'&&cur===safariIndex&&safari?.owns(h.object)&&!airborne&&!safari.riding){
       if(safari.requestBoard(owl.position,h.point)){target=null;route=[];pendingEx=null;keys.clear();flap();doneCoach();
