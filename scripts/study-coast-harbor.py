@@ -106,7 +106,46 @@ for k in range(280):
  for f,I in zip(cf,inv):
   h0=h[f];g=I@np.array([h0[1]-h0[0],h0[2]-h0[0]]);mag=np.linalg.norm(g)
   if mag>.235:h[f]=h0.mean()+(h0-h0.mean())*.235/mag
-verts=np.column_stack([points[:,0],h,points[:,1]]);faces=F.tolist();faceRole=surface(points[F].mean(1))[2].tolist();triP=np.column_stack([points[:,0],h,points[:,1]])[F];fn=np.cross(triP[:,1]-triP[:,0],triP[:,2]-triP[:,0]);ss=np.linalg.norm(fn[:,[0,2]],axis=1)/np.maximum(1e-8,np.abs(fn[:,1]));faceRole=[(5 if rr==5 and ss[j]>.65 else 6 if rr==6 and ss[j]<.55 else 0 if rr in [5,6] else rr) for j,rr in enumerate(faceRole)]
+# Exact material-chart regions are clipped into the physical top triangles.
+# Every crossed original edge gets one shared interpolated vertex seen by both
+# adjacent faces. This removes centroid-painted triangular patches without
+# changing a single underlying physical plane, grade or height.
+Fbase=F.copy();Vbase=np.column_stack([points[:,0],h,points[:,1]]);verts=Vbase.tolist();dist,_=near(points);masks=[]
+for B in BANKS:
+ bd,arc=bankproj(B,points);od=signed(points,B['poly']);masks.append(np.minimum.reduce([od-.026,B['width']+.035-od,.12-(bd-np.abs(od)),arc-.12,B['arc'][-1]-.12-arc,dist-1.12]))
+mask=np.stack(masks);mask[np.abs(mask)<3e-5]=0;assert (mask>1e-7).sum(0).max()<=1,'overlapping physical bank charts';crossing={};outF=[];faceRole=[];wallBank=[]
+def splitVertex(a,b,k,va,vb):
+ t=float(va/(va-vb));
+ length=np.linalg.norm(Vbase[b]-Vbase[a]);
+ if t*length<3e-5:return a
+ if (1-t)*length<3e-5:return b
+ key=(min(a,b),max(a,b),k)
+ if key not in crossing:crossing[key]=len(verts);verts.append((Vbase[a]*(1-t)+Vbase[b]*t).tolist())
+ return crossing[key]
+def clip(f,k,positive):
+ out=[]
+ for a,b in zip(f,np.roll(f,-1)):
+  va,vb=mask[k,a],mask[k,b];aa=va>=0 if positive else va<=0;bb=vb>=0 if positive else vb<=0
+  if aa:out.append(int(a))
+  if aa!=bb and abs(va-vb)>1e-10:out.append(splitVertex(int(a),int(b),k,va,vb))
+ ans=[]
+ for a in out:
+  if not ans or ans[-1]!=a:ans.append(a)
+ if len(ans)>1 and ans[0]==ans[-1]:ans.pop()
+ return ans
+def append(poly,role,k):
+ for i in range(1,len(poly)-1):
+  f=[poly[0],poly[i],poly[i+1]];a,b,c=np.array([verts[j] for j in f]);area=np.linalg.norm(np.cross(b-a,c-a));
+  if area<1e-11:continue
+  outF.append(f);faceRole.append(role);wallBank.append(k)
+roles=surface(points[Fbase].mean(1))[2]
+for f,rr in zip(Fbase,roles):
+ candidates=np.where((mask[:,f]>1e-8).any(1))[0];assert len(candidates)<=1,'triangle crosses independent bank charts';baseRole=0 if rr==5 else int(rr)
+ if not len(candidates):append(f,baseRole,-1);continue
+ k=int(candidates[0]);vals=mask[k,f]
+ if np.all(vals>=0):append(f,5,k);continue
+ append(clip(f,k,True),5,k);append(clip(f,k,False),baseRole,-1)
+F=np.asarray(outF);faces=F.tolist();
 # Every boundary edge of the real triangulated top is connected to a shared
 # outer cliff ring and single bottom fan. Never emit a side of an internal top.
 count=Counter(tuple(sorted(e)) for f in F for e in zip(f,np.roll(f,-1)));boundary=[]
@@ -116,8 +155,9 @@ for f in F:
 # one directed loop, no holes/junction defects.
 links={a:b for a,b in boundary};assert len(links)==len(boundary);first=next(iter(links));loop=[first];k=links[first]
 while k!=first and len(loop)<=len(links):loop.append(k);k=links[k]
+
 assert k==first and len(loop)==len(links),(len(loop),len(links))
-verts=verts.tolist();n=len(loop);R=[]
+n=len(loop);R=[]
 for scale,y in [(1.005,-.55),(.84,-1.95),(.57,-3.18)]:
  rr=[]
  for i in loop:
@@ -131,7 +171,7 @@ for j in range(n):faces.append([R[-1][(j+1)%n],R[-1][j],center]);faceRole.append
 verts=np.array(verts);faces=np.array(faces); incidence=Counter(tuple(sorted(e)) for f in faces for e in zip(f,np.roll(f,-1)));assert all(x==2 for x in incidence.values())
 # Projected check and route grade are measured from physical rendered triangles.
 # Barycentric height query via Delaunay simplex (outside clipped faces -> nan).
-valid={tuple(sorted(f)) for f in F};
+valid={tuple(sorted(f)) for f in Fbase};
 def query(p):
  p=np.array(p);k=tri.find_simplex(p);q=np.full(len(p),np.nan)
  for i,j in enumerate(k):
@@ -149,11 +189,11 @@ for r in routes:
 triPts=verts[faces];normal=np.cross(triPts[:,1]-triPts[:,0],triPts[:,2]-triPts[:,0]);topArea=abs(normal[:len(F),1].sum()/2);outlineArea=abs(np.cross(O,np.roll(O,-1,axis=0)).sum()/2);volume=float(np.sum(triPts[:,0]*np.cross(triPts[:,1],triPts[:,2]))/6);assert abs(topArea-outlineArea)<.001 and (normal[:len(F),1]>0).all() and np.linalg.norm(normal,axis=1).min()>1e-10 and volume>0
 report={'topProjectedArea':float(topArea),'outlineArea':float(outlineArea),'signedVolume':volume,'zeroAreaFaces':int(sum(np.linalg.norm(normal,axis=1)<1e-10)),'vertices':len(verts),'terrainTriangles':len(faces),'topTriangles':len(F),'uniqueBoundaryVertices':len(loop),'edgeIncidence':dict(Counter(incidence.values())),'routeProbes':len(probes),'missingSamples':miss,'maxObservedGrade':worst,'worstAt':worst_at,'stations':[{**s,'heightAtPosition':query([s['pos'][:2]])[0], 'heightAtRing':query([s['ring'][:2]])[0]} for s in D['villageStations']]}
 wallUV=[];
-for f,rr in zip(faces,faceRole):
+for j,(f,rr) in enumerate(zip(faces,faceRole)):
  if rr==5:
-  v=verts[f];B=min(BANKS,key=lambda q:bankproj(q,v[:,[0,2]].mean(0)[None,:])[0][0]);_,arc=bankproj(B,v[:,[0,2]]);wallUV.extend(np.column_stack([np.clip(arc/7.306,0,1),np.clip((v[:,1]-B['toe'])/2.1,0,1)]).reshape(-1).tolist())
+  v=verts[f];B=BANKS[wallBank[j]];_,arc=bankproj(B,v[:,[0,2]]);wallUV.extend(np.column_stack([np.clip(arc/7.306,0,1),np.clip((v[:,1]-B['toe'])/2.1,0,1)]).reshape(-1).tolist())
 
-report['structuralBank']={'length':float(sum(b['arc'][-1] for b in BANKS)),'wallTriangles':faceRole.count(5),'capTriangles':faceRole.count(6),'geometry':'integral selective course-level batter cap+toe, no overlay'}
+report['structuralBank']={'sharedBoundarySplitVertices':len(crossing),'length':float(sum(b['arc'][-1] for b in BANKS)),'wallTriangles':faceRole.count(5),'capTriangles':faceRole.count(6),'geometry':'integral selective course-level batter cap+toe, no overlay'}
 (dst/'terrain-geometry.json').write_text(json.dumps({'positions':verts.tolist(),'faces':faces.tolist(),'role':faceRole,'wallUV':wallUV}));(dst/'report.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
 
 # Generated runtime mesh retains exact XYZ positions; no quantization.
