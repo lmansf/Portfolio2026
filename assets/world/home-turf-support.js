@@ -2,7 +2,7 @@
 // Index the actual top triangles once in island-local XZ. No invisible floor,
 // rendered geometry change, extra draw call, or raycast per movement step.
 const CELL=1.4, MIN_WALK_Y=-.045, MAX_SLOPE=.95, FOOT_MARGIN=.045;
-export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE}={}){
+export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE,minWalkY=MIN_WALK_Y}={}){
   const p=geometry?.attributes?.position;if(!p?.count)return null;
   const index=geometry.index, n=index?index.count:p.count;
   let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity,maxExtent=0;
@@ -25,7 +25,7 @@ export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE}={}){
     if(best===-Infinity)return null;
     // Painted shoulder stays walkable. The steep, dark rolled lip below
     // the shallow turf is a real cliff, not an invisible grass extension.
-    if(walk&&(best<MIN_WALK_Y||bestSlope>maxSlope))return null;
+    if(walk&&(best<minWalkY||bestSlope>maxSlope))return null;
     return best;
   }
   function height(x,z){const y=raw(x,z,true);if(y===null)return null;
