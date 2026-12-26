@@ -73,4 +73,16 @@ for row in range(rows):
 wall=wall.resize((W,H),Image.Resampling.LANCZOS);w=np.asarray(wall,dtype=float);Y,X=np.meshgrid(np.arange(H),np.arange(W),indexing='ij');m=(np.exp(-((Y-10)/25)**2)*.19+np.exp(-((Y-(H-15))/35)**2)*.11)*(0.65+.35*np.sin(X*.067+np.sin(X*.02)));w=w*(1-m[:,:,None])+np.array([106,124,87])[None,None,:]*m[:,:,None];wall=Image.fromarray(np.clip(w,0,255).astype(np.uint8));rock=old.crop((8,776,1016,1016)).resize((W,H),Image.Resampling.LANCZOS);r0=np.asarray(rock,dtype=float);g0=np.linspace(.86,.58,H)[:,None,None];r0*=g0*np.array([.98,.91,.80])[None,None,:];rock=Image.fromarray(np.uint8(np.clip(r0,0,255)))
 for x,im0 in [(12,wall),(780,rock)]:
  y=1164;atlas.paste(im0,(x,y));atlas.paste(im0.crop((0,0,1,H)).resize((12,H)),(x-12,y));atlas.paste(im0.crop((W-1,0,W,H)).resize((12,H)),(x+W,y));atlas.paste(im0.crop((0,0,W,1)).resize((W,12)),(x,y-12));atlas.paste(im0.crop((0,H-1,W,H)).resize((W,12)),(x,y+H))
+# Small authored almost-neutral modulation chart in white cell 10.
+# Center 28px remains pure white for legacy merged materials; subtle roof
+# patina on the left, aligned quiet timber grain on the right. No dark bricks,
+# new map, shader or large texture allocation. Hero UVs are physical charts.
+YY,XX=np.mgrid[0:168,0:168];x=XX/167;y=YY/167
+roofmask=sm((.45-x)/.10)*sm(x/.06);woodmask=sm((x-.55)/.10)*sm((1-x)/.06)
+patina=(.043+.028*np.sin(11*x+2*np.sin(7*y))+.020*np.sin(17*y+3*x)+.010*np.cos(41*y+11*x))
+grain=(.038+.029*np.sin(104*x+1.2*np.sin(7*y))+.012*np.sin(231*x+6*y))
+shade=np.clip(1-roofmask*np.maximum(0,patina)-woodmask*np.maximum(0,grain),.885,1)
+tex=Image.fromarray(np.uint8(np.round(np.repeat((255*shade)[:,:,None],3,axis=2))),'RGB')
+atlas.paste(tex,(1164,972))
+# White 12-pixel gutters and central white stripe protect the legacy UV/mips.
 out=ROOT/'assets/world/coast-harbor-atlas.webp';atlas.save(out,'WEBP',quality=94,method=6);print(out.stat().st_size)

@@ -11,7 +11,7 @@ const RGB={limestone:'#eee3ca',plaster:'#e5e2d7',roof:'#86a6a3',timber:'#b8a08b'
 const C=(hex)=>new T.Color(RGB[hex]||hex);
 class NativeBatch {
  constructor(){this.p=[];this.n=[];this.uv=[];this.col=[];this.owners=[];}
- authored(data){const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),p=dec(data.positions,Int16Array),n=dec(data.normals,Int8Array),c=dec(data.colors,Uint8Array),index=dec(data.index,Uint16Array),uv=coastUV(10,.5,.5);for(const k of index){const i=k*3;for(let j=0;j<3;j++){this.p.push(p[i+j]*.001);this.n.push(n[i+j]/127);this.col.push(c[i+j]/255);}this.uv.push(...uv);}}
+ authored(data){const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),p=dec(data.positions,Int16Array),n=dec(data.normals,Int8Array),c=dec(data.colors,Uint8Array),index=dec(data.index,Uint16Array),uv=dec(data.uv,Uint16Array);for(const k of index){const i=k*3;for(let j=0;j<3;j++){this.p.push(p[i+j]*.001);this.n.push(n[i+j]/127);this.col.push(c[i+j]/255);}this.uv.push(uv[k*2]/65535,uv[k*2+1]/65535);}}
  add(g,matrix=new T.Matrix4(),tile=10,tint='#ffffff',owner=null,sourceMaterial=null){
   let geo=g.index?g.toNonIndexed():g.clone();geo.applyMatrix4(matrix);if(!geo.getAttribute('normal'))geo.computeVertexNormals();const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.color,uv=geo.attributes.uv,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity),v=new T.Vector3(),normal=new T.Vector3(),color=C(tint),start=this.p.length/9;
   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);lo.min(v);hi.max(v);}const L=hi.clone().sub(lo),normalMat=sourceMaterial?.isMeshStandardMaterial;

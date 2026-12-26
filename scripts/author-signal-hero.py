@@ -117,7 +117,9 @@ class Mesh:
   # Front and rear structural dark timber trusses, genuine beams and
   # sloped braces under the high roof, keeping telescope face open.
   for zz in (z1-.14,z0+.15):
-   for (a,b) in [((cx-1.15,Y+1.40,zz),(cx-.43,Y+2.39,zz)),((cx-.43,Y+2.39,zz),(cx+1.15,Y+1.40,zz)),((cx-1.15,Y+1.40,zz),(cx+1.15,Y+1.40,zz))]:
+   truss=[((cx-1.15,Y+1.40,zz),(cx-.43,Y+2.39,zz)),((cx-.43,Y+2.39,zz),(cx+1.15,Y+1.40,zz))];
+   if zz<(z0+z1)/2:truss.append(((cx-1.15,Y+1.40,zz),(cx+1.15,Y+1.40,zz)))
+   for (a,b) in truss:
     self.cylinder(a,b,.063,.063,'wood',6,'roof-truss')
   for x in (cx-1.09,cx+1.09):self.chamfer_box([x,Y+1.49,(z0+z1)/2],[.19,.19,z1-z0+.06],'wood',.025,'roof-truss','wood2')
  def fitted_foundation(self,cx,cz,y,w,d,tag):
@@ -237,11 +239,16 @@ class Mesh:
   out=base*result[:,None];out*=np.array([1.045,1.,.955])[None,:]
   enc=lambda a:base64.b64encode(a.tobytes()).decode()
   qv=np.rint(v*1000).astype(np.int16);qn=np.rint(np.clip(n,-1,1)*127).astype(np.int8);qc=np.rint(np.clip(out,0,1)*255).astype(np.uint8)
-  merged=np.column_stack([qv,qn.astype(np.int16),qc.astype(np.int16)]);unique,idx=np.unique(merged,axis=0,return_inverse=True);assert len(unique)<65535
-  return {'positions':enc(unique[:,:3].astype(np.int16)),'normals':enc(unique[:,3:6].astype(np.int8)),'colors':enc(unique[:,6:9].astype(np.uint8)),'index':enc(idx.astype(np.uint16)),'quantized':True,'shadeResolution':255,'positionScale':.001,'uniqueVertices':len(unique),'colliders':self.cols,'triangles':len(tri),'vertices':N,'bounds':[v.min(0).tolist(),v.max(0).tolist()],'aoMean':float(AO.mean()),'keyOccluded':int(KEY.sum()),'tags':{t:self.tags.count(t) for t in set(self.tags)}}
+  tags=np.repeat(np.array(self.tags),3);area=np.repeat(np.linalg.norm(np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]),axis=1)/2,3);roof=(tags=='vault')&(n[:,1]>.35)&(area>.12);woods=np.array([rgb('wood'),rgb('wood2')]);wood=(np.linalg.norm(base[:,None,:]-woods[None,:,:],axis=2).min(1)<.001)&np.isin(tags,['roof-truss','workbench','bench'])
+  u=np.full(N,.5);w=np.full(N,.5)
+  u[roof]=.065+.33*np.clip((v[roof,0]+1.45)/3.0,0,1);w[roof]=.08+.84*np.clip((v[roof,2]+5.97)/2.95,0,1)
+  u[wood]=.60+.33*np.clip((v[wood,0]+2.9)/4.4,0,1);w[wood]=.08+.84*np.clip((v[wood,1]+.03)/3.25,0,1)
+  uv=np.rint(65535*np.column_stack([(768+8+112*u)/1024,1-(640+8+112*(1-w))/1024])).astype(np.uint16)
+  merged=np.column_stack([qv.astype(np.int32),qn.astype(np.int32),qc.astype(np.int32),uv.astype(np.int32)]);unique,idx=np.unique(merged,axis=0,return_inverse=True);assert len(unique)<65535
+  return {'positions':enc(unique[:,:3].astype(np.int16)),'normals':enc(unique[:,3:6].astype(np.int8)),'colors':enc(unique[:,6:9].astype(np.uint8)),'index':enc(idx.astype(np.uint16)),'uv':enc(unique[:,9:11].astype(np.uint16)),'quantized':True,'shadeResolution':255,'positionScale':.001,'uniqueVertices':len(unique),'colliders':self.cols,'triangles':len(tri),'vertices':N,'bounds':[v.min(0).tolist(),v.max(0).tolist()],'aoMean':float(AO.mean()),'keyOccluded':int(KEY.sum()),'tags':{t:self.tags.count(t) for t in set(self.tags)}}
 out={}
 for far in [False,True]:
- m=Mesh(far);m.scene();name='far' if far else 'near';out[name]=m.bake();print(name,{k:v for k,v in out[name].items() if k not in ['positions','normals','colors','index','colliders']})
+ m=Mesh(far);m.scene();name='far' if far else 'near';out[name]=m.bake();print(name,{k:v for k,v in out[name].items() if k not in ['positions','normals','colors','index','uv','colliders']})
 (ROOT/'assets/world/signal-hero-mesh-data.js').write_text('// Original authored hero geometry, offline baked: scripts/author-signal-hero.py\nexport const SIGNAL_HERO_MESH='+json.dumps(out,separators=(',',':'))+';\n')
-report={n:{k:v for k,v in m.items() if k not in ['positions','normals','colors','index']} for n,m in out.items()}
+report={n:{k:v for k,v in m.items() if k not in ['positions','normals','colors','index','uv']} for n,m in out.items()}
 Path('/tmp/wren-keeper-hero-mesh-model-report.json').write_text(json.dumps(report,indent=2))
