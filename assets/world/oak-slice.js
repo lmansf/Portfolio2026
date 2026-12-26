@@ -6,6 +6,10 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { makeHomeTurfSupport } from './home-turf-support.js';
 import { OAK_NARRATIVE_PATHS,OAK_NARRATIVE_PADS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakNarrativeOffset,OAK_STORY,OAK_RADICAL,oakStorySurface } from './oak-narrative-layout.js';
 
+// Isolated art study; exact Rootwake geometry and gameplay are unchanged.
+const STORMCUT=OAK_STORY?.layout.key==='rootwake'&&(
+ typeof location!=='undefined'?new URLSearchParams(location.search).get('oakArt')==='stormcut':
+ typeof process!=='undefined'&&process.env.OAK_ART==='stormcut');
 export const OAK_RADIUS = 8.3;
 export const OAK_PERCH = OAK_RADICAL?OAK_STORY.layout.perch:[-4.18, 4.05];
 export const OAK_SPOTS=Object.fromEntries(OAK_NARRATIVE_PADS.map(p=>[p.id,p.ring.slice()]));
@@ -183,7 +187,7 @@ function crowSculpt(b,low=false){
  M(new THREE.ConeGeometry(.086,.36,low?5:8),'#29393e',.09,y+.07,-.285,[1,.8,.85],-Math.PI/2-.28);
  if(!low){M(new THREE.ConeGeometry(.055,.28,6),'#31454c',.16,y+.09,-.26,[.75,.9,1],-Math.PI/2-.18);}
 }
-function crowGame(){const b=new Batch('OakUnderpass');
+function crowGame(){if(STORMCUT)return stormwaterOutfall();const b=new Batch('OakUnderpass');
  // THE FORGOTTEN CULVERT: weathered basalt voussoirs around a recessed,
  // moonlit drainage vault, with a sentinel crow above its cracked lintel.
  stoneCyl(b,.90,.93,.102,'#536d67',0,.052,0,18);stoneBox(b,1.40,.10,1.03,'#75887b',0,.14,-.08);
@@ -210,6 +214,48 @@ function crowGame(){const b=new Batch('OakUnderpass');
  stoneBox(b,.52,.105,.30,'#849587',.08,1.52,-.08);crowSculpt(b);
  lantern(b,.72,1.03,.22,.90);
  const g=b.finish([[0,0,.80],[-.77,-.16,.13],[0,.55,.38]]);plaque(g,'CROW GAME','THE CULVERT',0,.93,-.012,.82,.20);return g;
+}
+// A storm-damaged Florida drainage headwall rather than another woodland
+// ruin. Every solid mass stays inside the original, collision-tested Crow
+// exhibit footprint; the recessed dark pipe is visibly barred, not a fake route.
+function stormwaterOutfall(){
+ const b=new Batch('OakStormwaterOutfall');
+ const concrete=['#9ea69c','#a9aaa0','#8d9890'],iron='#424d4b',rust='#85674d';
+ stoneCyl(b,.90,.93,.102,'#647b72',0,.052,0,18);
+ stoneBox(b,1.40,.10,1.03,'#7e8580',0,.14,-.08);
+ // Chamfered poured-concrete headwall split into piers, with damp tide line.
+ for(const side of [-1,1]){
+   const x=side*.68;
+   stoneBox(b,.30,.68,.72,concrete[side===1?0:1],x,.54,-.13);
+   b.box(.31,.105,.73,'#687e71',x,.264,-.13);
+   b.box(.33,.055,.74,'#75877e',x,.31,-.13);
+   stoneBox(b,.39,.082,.80,'#a5aca0',x,.91,-.13);
+   for(let k=0;k<3;k++)b.box(.014,.53,.015,'#68746c',x+side*(.08-k*.06),.57,.242);
+ }
+ roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.20,z:-.12,d:.20,segments:7,colors:concrete});
+ roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.15,z:-.37,d:.17,segments:5,colors:['#65746d','#69776f'],low:true});
+ const interior=new THREE.Shape();interior.moveTo(-.51,.20);interior.lineTo(-.51,.75);for(let j=0;j<=20;j++){let a=Math.PI-j*Math.PI/20;interior.lineTo(Math.cos(a)*.51,.75+Math.sin(a)*.55);}interior.lineTo(.51,.20);interior.closePath();
+ b.geom(new THREE.ShapeGeometry(interior),'#1e3b3d',0,0,-.48);
+ // Barred opening and actual inset bars, warm inspection light. No passable
+ // black visual hole, no water transparency, no changed walking surface.
+ for(let j=0;j<7;j++){const x=-.39+j*.13,H=.28+Math.sqrt(Math.max(0,.46*.46-x*x));b.box(.032,H,.031,iron,x,.23+H*.5,-.04);if(j%2)b.box(.007,H*.48,.038,rust,x-.013,.23+H*.25,-.039);}
+ b.box(.87,.038,.042,iron,0,.49,-.034);b.box(.95,.042,.05,iron,0,.27,-.03);
+ stoneBox(b,.83,.075,.51,'#899489',0,.20,.57);b.box(.69,.022,.35,'#364e4c',0,.251,.57);
+ for(let j=0;j<7;j++)b.box(.037,.024,.33,iron,-.29+j*.097,.268,.57);
+ b.box(.68,.014,.13,'#5e9288',0,.267,.73,0,0,0);
+ // Raised external pipes follow the existing silhouette, not the trail.
+ const pts=[[-.75,.29,-.25],[-.75,.69,-.27],[-.69,1,-.29],[-.45,1.17,-.31]];
+ b.tube(pts,.067,'#937d65',10);b.torus(.075,.018,'#544e46',-.75,.53,-.27,Math.PI/2);
+ for(const side of [-1,1]){b.box(.12,.27,.028,'#d9bf7e',side*.71,.67,.25);
+  for(let j=0;j<3;j++)b.box(.095,.029,.031,'#6f7665',side*.71,.59+j*.074,.27,.40);
+ }
+ // Crow hero, on a real concrete ledge. Irregular wetland plant recolonizes
+ // the corners; flood discoloration meets the same atlas material below.
+ stoneBox(b,.52,.105,.30,'#969d90',.08,1.52,-.08);crowSculpt(b);
+ for(let i=0;i<5;i++){const a=.30+i*.42,x=Math.cos(a)*.70,Y=.75+Math.sin(a)*.70;b.sphere(.09+i*.006,'#78915e',x,Y+.035,-.20,[1.05,.29,.79],1);}
+ b.box(.20,.105,.10,'#434c44',.64,1.04,.18);b.box(.13,.035,.105,'#e8cc8b',.64,1,.19,0,0,0,true);
+ const g=b.finish([[0,0,.80],[-.77,-.16,.13],[0,.55,.38]]);
+ plaque(g,'CROW GAME','STORMWATER OUTFALL',0,.93,-.012,.82,.20);return g;
 }
 function bevelPanel(w,h,depth,r=.10,low=false){let s=new THREE.Shape(),a=w/2,b=h/2;s.moveTo(-a+r,-b);s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r);s.lineTo(a,b-r);s.quadraticCurveTo(a,b,a-r,b);s.lineTo(-a+r,b);s.quadraticCurveTo(-a,b,-a,b-r);s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);const g=new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:!low,bevelSize:.018,bevelThickness:.015,bevelSegments:1,curveSegments:low?2:3});g.translate(0,0,-depth*.5);return g}
 export function patchBoard(){const b=new Batch('OakWatchpost');
@@ -446,7 +492,7 @@ export function oakRadicalBase(){
  if(hybrid&&typeof document.createElementNS==='function'){
    // Original layout-specific offline baked terrain atlas; use measured
    // vertex normals only for restrained low-cost native terrain shading.
-   new THREE.TextureLoader().load('/assets/world/oak-rootwake-surface.webp',map=>{map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;mat.map=map;const attr=g.attributes.color,n=g.attributes.normal,v=g.attributes.position;for(let i=0;i<n.count;i++){const shade=THREE.MathUtils.clamp(.93+.10*n.getY(i)+.10*n.getX(i)-.045*n.getZ(i),.72,1.08);const root=Math.hypot(v.getX(i),v.getZ(i)+.2),a=1-.14*Math.exp(-root*root/2.2);attr.setXYZ(i,shade*a,shade*a,shade*a);}attr.needsUpdate=true;mat.needsUpdate=true;});
+   new THREE.TextureLoader().load(STORMCUT?'/assets/world/oak-stormcut-surface.webp':'/assets/world/oak-rootwake-surface.webp',map=>{map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;mat.map=map;const attr=g.attributes.color,n=g.attributes.normal,v=g.attributes.position;for(let i=0;i<n.count;i++){const shade=THREE.MathUtils.clamp(.93+.10*n.getY(i)+.10*n.getX(i)-.045*n.getZ(i),.72,1.08);const root=Math.hypot(v.getX(i),v.getZ(i)+.2),a=1-.14*Math.exp(-root*root/2.2);attr.setXYZ(i,shade*a,shade*a,shade*a);}attr.needsUpdate=true;mat.needsUpdate=true;});
  }
  const top=new THREE.Mesh(g,mat);top.name='OakNarrativeTurf';top.userData.ground=true;top.userData.terrainCameraSolid=true;top.userData.coastOwnBake=true;root.add(top);
  const RV=data.rockV,RI=data.rockI,colors=[];
@@ -604,6 +650,38 @@ function buildOakStorySlice(angle){
  // street silhouettes are not floating props or an unrelated project.
  function streetBlock(x,z,w,h,d,yaw,seed){
   const r=Math.hypot(w,d)*.5;return put(x,z,r,()=>{const b=new Batch('OakStoryStreet'+seed);
+   if(STORMCUT){
+    // Three local street masses ascend in height; original same plan and
+    // collision radius. Rounded Deco-inspired corner bands tell Miami
+    // through material and silhouette, not copied real private buildings.
+    const i=seed%3,colors=['#8faea5','#b9a88d','#c3b6a4'],c=colors[i],trim='#e0d2ad',glass='#294b50',shadow='#506c67';
+    b.box(w*.995,.20,d*.995,'#536a60',0,-.04,0);
+    b.box(w*.91,h,d*.88,c,0,h*.5,0);
+    b.box(w*.96,.069,d*.92,shadow,0,.09,0);
+    const levels=Math.max(2,Math.floor(h/.32));
+    for(let k=0;k<levels;k++){
+      const y=.19+(h-.30)*k/Math.max(1,levels-1);
+      // windows and lintels on both street-visible walls; slatted setback.
+      for(const sign of [-1,1]){
+        for(const side of [-1,1]){
+          b.box(w*.19,.116,.014,glass,side*w*.22,y,sign*(d*.442+.007));
+          b.box(w*.22,.022,.020,trim,side*w*.22,y+.074,sign*(d*.442+.01));
+        }
+        b.box(.015,.12,d*.29,glass,sign*(w*.456+.008),y,0);
+      }
+      if(k===0||k===levels-1)b.box(w*.96,.035,d*.93,trim,0,y-.092,0);
+    }
+    b.box(w*.96,.058,d*.93,trim,0,h-.025,0);
+    b.box(w*.84,.055,d*.83,'#657f76',0,h+.008,0);
+    b.box(w*.56,.098,d*.48,c,0,h+.077,-d*.12);
+    b.box(w*.6,.032,d*.52,trim,0,h+.142,-d*.12);
+    // Bright vertical Deco fins and dark ground-floor door: no implied
+    // climbable roof or open tunnel; grounded block footprint remains exact.
+    for(let j=-1;j<=1;j++)b.box(.026,h*.62,.026,trim,j*w*.085,h*.60,d*.447);
+    b.box(w*.27,.30,.026,glass,0,.19,d*.455);
+    for(let j=-1;j<=1;j++)b.box(.012,.25,.029,'#718578',j*.044,.18,d*.46);
+    const g=b.finish([[0,0,r]]);g.rotation.y=yaw;return g;
+   }
    b.box(w+.04,.18,d+.04,'#526960',0,-.04,0);
    b.box(w,h,d,seed%2?'#9c8064':'#8d998e',0,h*.5,0);
    b.box(w+.11,.075,d+.10,'slate',0,h+.035,0);

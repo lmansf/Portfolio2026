@@ -1,0 +1,101 @@
+{
+  "calf": true,
+  "texels": 74920,
+  "overlappingInteriorTexels": 0,
+  "overlapRate": 0.0,
+  "degenerateTriangles": 0,
+  "zeroCoveredTriangles": 4,
+  "triangles": 1660,
+  "charts": {
+    "0": {
+      "triangles": 234,
+      "interiorOverlap": 0,
+      "texels": 8685
+    },
+    "2": {
+      "triangles": 228,
+      "interiorOverlap": 0,
+      "texels": 8459
+    },
+    "1": {
+      "triangles": 172,
+      "interiorOverlap": 0,
+      "texels": 9681
+    },
+    "3": {
+      "triangles": 148,
+      "interiorOverlap": 0,
+      "texels": 8348
+    },
+    "4": {
+      "triangles": 93,
+      "interiorOverlap": 0,
+      "texels": 3645
+    },
+    "5": {
+      "triangles": 97,
+      "interiorOverlap": 0,
+      "texels": 3472
+    },
+    "6": {
+      "triangles": 97,
+      "interiorOverlap": 0,
+      "texels": 3468
+    },
+    "7": {
+      "triangles": 93,
+      "interiorOverlap": 0,
+      "texels": 3639
+    },
+    "8": {
+      "triangles": 96,
+      "interiorOverlap": 0,
+      "texels": 3680
+    },
+    "9": {
+      "triangles": 95,
+      "interiorOverlap": 0,
+      "texels": 3680
+    },
+    "10": {
+      "triangles": 96,
+      "interiorOverlap": 0,
+      "texels": 3419
+    },
+    "11": {
+      "triangles": 95,
+      "interiorOverlap": 0,
+      "texels": 3334
+    },
+    "12": {
+      "triangles": 22,
+      "interiorOverlap": 0,
+      "texels": 1895
+    },
+    "13": {
+      "triangles": 22,
+      "interiorOverlap": 0,
+      "texels": 2207
+    },
+    "14": {
+      "triangles": 18,
+      "interiorOverlap": 0,
+      "texels": 1780
+    },
+    "15": {
+      "triangles": 18,
+      "interiorOverlap": 0,
+      "texels": 1824
+    },
+    "16": {
+      "triangles": 18,
+      "interiorOverlap": 0,
+      "texels": 1848
+    },
+    "17": {
+      "triangles": 18,
+      "interiorOverlap": 0,
+      "texels": 1856
+    }
+  }
+}

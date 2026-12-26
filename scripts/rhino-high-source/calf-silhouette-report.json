@@ -1,0 +1,41 @@
+[
+  {
+    "axis": "side",
+    "old": {
+      "iou": 0.9131210240049201,
+      "p95OutsideDistance": 0.053673889616766154,
+      "maxOutsideDistance": 0.09140334040459963
+    },
+    "projected": {
+      "iou": 0.9685621619907062,
+      "p95OutsideDistance": 0.021675010823130527,
+      "maxOutsideDistance": 0.03597475261186329
+    }
+  },
+  {
+    "axis": "front",
+    "old": {
+      "iou": 0.9625267488346632,
+      "p95OutsideDistance": 0.01603320653866086,
+      "maxOutsideDistance": 0.028634674755232514
+    },
+    "projected": {
+      "iou": 0.9762026504832396,
+      "p95OutsideDistance": 0.01190916684103659,
+      "maxOutsideDistance": 0.017863750261554883
+    }
+  },
+  {
+    "axis": "top",
+    "old": {
+      "iou": 0.9591201629955438,
+      "p95OutsideDistance": 0.02400369315998185,
+      "maxOutsideDistance": 0.03795317132067357
+    },
+    "projected": {
+      "iou": 0.9736275607563595,
+      "p95OutsideDistance": 0.01940956727851134,
+      "maxOutsideDistance": 0.03795317132067357
+    }
+  }
+]

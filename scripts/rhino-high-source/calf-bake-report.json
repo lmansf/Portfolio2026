@@ -1,0 +1,16 @@
+{
+  "calf": true,
+  "occupiedTexels": 74920,
+  "protectedSoleTexels": 14907,
+  "highProjectionP95Before": 0.021918024573897448,
+  "highProjectionP95After": 2.220446049250313e-16,
+  "highSurfaceCoverageWithin005": 0.9968173562394814,
+  "highSurfaceCoverageWithin01": 0.9981170746338294,
+  "maxMove": 0.05000000000000004,
+  "tangentNormalClampRate": 0.0023625200213561134,
+  "uvOverlap": 0,
+  "zeroUVTriangles": 0,
+  "coverageFaces": 0.9975903614457832,
+  "paddedPixels": 99186,
+  "texelCharts": 18
+}

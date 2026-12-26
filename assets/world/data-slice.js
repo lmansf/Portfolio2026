@@ -12,7 +12,11 @@ import {dataEstuary} from './data-estuary-plan.js';
 import {dataEstuaryTerrain} from './data-estuary-terrain.js';
 import {patchBoard} from './oak-slice.js';
 import {headwaterBank,headwaterSurface} from './data-headwater.js';
-import {dataHeadwaterArt,dataPrecinctArt} from './data-art-mode.js';
+import {waterworksWater,waterworksDetails} from './data-waterworks.js';
+import {reservoirWater,reservoirRails,reservoirWetMask,reservoirBedAt,reservoirSpring,reservoirHeadwall} from './data-reservoir.js';
+import {catchmentPlants,estuaryBroadleaves,estuaryRimSites} from './data-catchment.js';
+import {wetBankLedges} from './data-bluffs.js';
+import {dataHeadwaterArt,dataPrecinctArt,dataWaterworksArt,dataReservoirArt,dataCatchmentArt,dataEstuaryArt,dataBluffsArt} from './data-art-mode.js';
 import {civicTrees,civicSedges,civicStone,sourceStones,civicArtColliders,precinctPlantSites,precinctStoneFeet,precinctSource,precinctArtColliders,nativeFirmCurbs} from './data-civic-landscape.js';
 
 const R=DATA_RADIUS, BAKE=12.2, TAU=Math.PI*2;
@@ -849,12 +853,38 @@ function civicSkyline(city){
  });
 }
 
+// Art H: riparian tree silhouettes, layered broad leaves and rooted
+// reed colonies. All foliage batches share the existing material/draw.
+function catchmentTree(B,x,y,z,s,i){const bark=['#938570','#7d7869','#a2957d'][i%3],dark='#655d50',leaf=['#577d52','#74905e','#436d4f','#819964'],lean=(i%2?.13:-.11)*s;
+ B.beam([x,y-.025,z],[x+lean*.30,y+.82*s,z+.02*s],.095*s,bark,true);B.beam([x+lean*.30,y+.71*s,z],[x+lean,y+1.32*s,z-.04*s],.064*s,bark,true);for(let j=0;j<5;j++){const a=j*TAU/5+i*.46;B.beam([x,y+.12*s,z],[x+Math.cos(a)*.18*s,y-.012,z+Math.sin(a)*.18*s],.047*s,dark,true);}
+ for(let j=0;j<5;j++){const a=j*2.4+i*.45,h=(.59+j*.13)*s,r=(.30-.018*j)*s,xx=x+lean*h/s+Math.cos(a)*r,zz=z+Math.sin(a)*r*.87;B.beam([x+lean*.35,y+h,z],[xx,y+h+.25*s,zz],.037*s,bark,true);B.sphere(.23*s,leaf[(i+j)%4],xx,y+h+.28*s,zz,[1.25,.64,1.02],j===1||j===3?1:0);B.sphere(.18*s,leaf[(i+j+1)%4],xx+.09*s*Math.cos(a),y+h+.41*s,zz+.06*s*Math.sin(a),[1.11,.67,.94],0);}
+ B.sphere(.21*s,leaf[(i+2)%4],x+lean,y+1.43*s,z-.04*s,[.94,.84,1.09],1);
+}
+function catchmentReeds(B,sites){const palette=['#617d4f','#87935e','#526f4e','#9a9e67'],pos=[[],[],[],[]];for(const [i,q]of sites.entries()){const h0=(q.reed?.42:.25)*q.scale;for(let j=0;j<(q.reed?6:5);j++){const a=i*1.91+j*1.32,dx=Math.cos(a),dz=Math.sin(a),x=q.x+dx*.025,z=q.z+dz*.025,h=h0*(.61+.31*Math.sin(j*1.7+i*.7)+.25),w=(q.reed?.015:.027)*q.scale;const A=[x-dz*w,q.y,z+dx*w],C=[x+dz*w,q.y,z-dx*w],M=[x+dx*h*.25-dz*w*.72,q.y+h*.5,z+dz*h*.25+dx*w*.72],N=[x+dx*h*.25+dz*w*.72,q.y+h*.5,z+dz*h*.25-dx*w*.72],D=[x+dx*h*.55,q.y+h,z+dz*h*.55];pos[(i+j)%4].push(...A,...C,...M,...C,...N,...M,...M,...N,...D,...M,...C,...A,...M,...N,...C,...D,...N,...M);}
+ if(q.cattail){const h=.49*q.scale;B.cyl(.009,.012,h,'#738052',q.x,q.y+h*.5,q.z,5);B.cyl(.018,.017,.084*q.scale,'#87623f',q.x,q.y+h-.01,q.z,6);}}
+ for(let i=0;i<4;i++)if(pos[i].length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos[i],3));g.computeVertexNormals();B.geo(g,palette[i]);}
+}
+// I: distinctive broadleaf freshwater-marsh forms. Leaves face upward
+// and spread above the actual water line; stems are planted in measured silt.
+function estuaryLeaves(B,sites){const cols=['#638359','#7b9664','#4f7655','#8ca06b'],p=[[],[],[],[]];for(const [i,q]of sites.entries()){const s=q.scale;for(let j=0;j<3;j++){const a=i*1.7+j*2.12,dx=Math.cos(a),dz=Math.sin(a),l=(q.arrow?.17:.15)*s,w=(q.arrow?.08:.064)*s,xx=q.x+dx*.075*s,zz=q.z+dz*.075*s,yy=q.water+(.13+.055*j)*s;B.beam([q.x,q.y,q.z],[xx,yy,zz],.012*s,'#6c8558',true);const A=[xx,yy,zz],M=[xx+dx*l*.45-dz*w,yy+.025*s,zz+dz*l*.45+dx*w],N=[xx+dx*l,yy+.065*s,zz+dz*l],R=[xx+dx*l*.45+dz*w,yy+.025*s,zz+dz*l*.45-dx*w],L=q.arrow?[xx-dx*l*.18-dz*w*.72,yy-.012,zz-dz*l*.18+dx*w*.72]:A,K=q.arrow?[xx-dx*l*.18+dz*w*.72,yy-.012,zz-dz*l*.18-dx*w*.72]:A;const c=p[(i+j)%4];c.push(...A,...L,...M,...A,...M,...N,...A,...N,...R,...A,...R,...K,...M,...L,...A,...N,...M,...A,...R,...N,...A,...K,...R,...A);}
+ if(q.flower&&!q.arrow){const h=q.water+.31*s;B.beam([q.x,q.y,q.z],[q.x,h,q.z],.013*s,'#617d54',true);for(let j=0;j<3;j++)B.sphere(.028*s,['#938eaf','#79769f','#a396b3'][j],q.x+.012*s*Math.sin(j*2),h-.032*j*s,q.z,[.72,1.2,.78],0);}}
+ for(let i=0;i<4;i++)if(p[i].length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p[i],3));g.computeVertexNormals();B.geo(g,cols[i]);}}
+// J wet bank: integrated, narrow sediment relief shelves. Actual root and
+// front toe are native measurements, not a slab placed over walkable turf.
+function authoredWetBank(B,strips){for(const [i,s]of strips.entries()){const face=[],shelf=[],base=[];const quad=(a,b,c,d,p)=>p.push(...a,...b,...c,...a,...c,...d,...c,...b,...a,...d,...c,...a);for(let j=1;j<s.length;j++){const a=s[j-1],b=s[j];quad(a.back,b.back,b.lip,a.lip,shelf);quad(a.lip,b.lip,b.toe,a.toe,face);quad(a.toe,b.toe,b.base,a.base,base);}for(const [p,col]of [[shelf,'#a2987b'],[face,i%2?'#837e65':'#91866a'],[base,'#6d7665']])if(p.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.computeVertexNormals();B.geo(g,col);}for(let j=1;j<s.length-1;j+=3){const q=s[j],p=q.back;B.sphere(.055,'#6c8155',p[0],p[1]+.025,p[2],[1.8,.42,1.2],0);}}}
+function catchmentMasonry(B,S){const stone=['#8a8b78','#a19a80','#94917e','#b1a58c'];for(const [k,s]of S.sites.entries()){const h=S.spring-s.y-.015,n=Math.max(2,Math.ceil(h/.11));for(let i=0;i<n;i++){const hh=(h+.055)/n;B.geo(beveledBox(.17+(i===0?.035:0),hh-.006,.23+(i===0?.04:0),.009),stone[(i+k)%4],[s.x,s.y-.045+hh*(i+.5),s.z],[0,(i%2?.03:-.02),0]);}B.geo(beveledBox(.205,.038,.25,.008),'#b4a891',[s.x,S.spring-.028,s.z]);}
+ // Actual open semicircular stone sluice, thin individual voussoirs.
+ const inR=.17,outR=.245,centerY=S.spring-.012,depth=.22;for(let i=0;i<9;i++){const a=i*Math.PI/9+.014,b=(i+1)*Math.PI/9-.014,v=[];for(const side of [-1,1])for(const [r,t]of [[inR,a],[outR,a],[outR,b],[inR,b]])v.push(S.x+Math.cos(t)*r,centerY+Math.sin(t)*r,S.z-.035+side*depth*.5);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex([0,2,1,0,3,2,4,5,6,4,6,7,0,5,4,0,1,5,1,6,5,1,2,6,2,7,6,2,3,7,3,4,7,3,0,4]);g.computeVertexNormals();B.geo(g,stone[i%4]);}
+ // One functional brass gauge and a side feed pipe toward the dome.
+ B.cyl(.028,.036,.14,'bronze',S.x+.22,S.spring+.045,S.z-.035,8);B.torus(.058,.010,'bronze',S.x+.22,S.spring+.13,S.z-.035,Math.PI/2,0,0,TAU,12);B.beam([S.x+.22,S.spring+.013,S.z-.12],[S.x+.22,S.spring+.013,S.z-.29],.033,'patina',true);
+}
 // Signature watershed planting: windswept bald-cypress silhouettes, flared
 // trunks and shallow wetland sedges. All rooted at the actual heightfield.
 function civicLandscape(B,heightAt){
  const rng0=rng(62177);
  for(let i=0;i<civicTrees.length;i++){
   const [x,z,s]=civicTrees[i],y=heightAt(x,z);if(y==null)continue;
+  if(dataCatchmentArt){catchmentTree(B,x,y,z,s,i);continue;}
   const lean=(i%2?-.13:.11)*s,wood=['#766451','#665e50','#776958'][i%3],leaf=['#57795a','#688661','#789366','#3e6756'];
   B.cyl(.047*s,.13*s,.71*s,wood,x,y+.34*s,z,7,0,0,-lean*.35);
   for(let j=0;j<4;j++){const a=j*TAU/4+.3*i;B.beam([x,y+.15*s,z],[x+Math.cos(a)*.19*s,y-.023,z+Math.sin(a)*.19*s],.065*s,wood,false);}
@@ -880,13 +910,13 @@ function civicLandscape(B,heightAt){
  // A small shut sluice gauge at the upstream stone lip is a functional
  // architectural cue, not an additional clickable project.
  const [gx,gz]=[4.24,-4.60],gy=heightAt(gx,gz);
- if(gy!=null){B.cyl(.037,.05,.24,'bronze',gx,gy+.23,gz,8);B.torus(.086,.018,'bronze',gx,gy+.375,gz,Math.PI/2,0,0,TAU,9);B.cyl(.025,.034,.045,'patina',gx,gy+.09,gz,7);}
+ if(gy!=null&&!dataReservoirArt){B.cyl(.037,.05,.24,'bronze',gx,gy+.23,gz,8);B.torus(.086,.018,'bronze',gx,gy+.375,gz,Math.PI/2,0,0,TAU,9);B.cyl(.025,.034,.045,'patina',gx,gy+.09,gz,7);}
 }
 // Cohesive designed wet/dry planting groups, actual treads and stone
 // springhouse. One merged ground mass; no new light, extra repeated textures,
 // billboard or extra render layer.
 function civicPrecinct(B,heightAt,plan,bank){
- const sites=precinctPlantSites(plan,heightAt),rnd0=rng(61603),palette=['#789268','#9eaa79','#587d61','#6b855d'];
+ const sites=dataWaterworksArt?precinctPlantSites(plan,heightAt).filter(p=>p.bed===3||p.bed===4):precinctPlantSites(plan,heightAt),rnd0=rng(61603),palette=['#789268','#9eaa79','#587d61','#6b855d'];
  for(let i=0;i<sites.length;i++){
   const p=sites[i],s=p.scale;
   if(p.hard){B.sphere(.11*s,'#667c63',p.x,p.y+.062*s,p.z,[1.35,.81,1.15],0);B.sphere(.09*s,palette[i%4],p.x-.07*s,p.y+.12*s,p.z+.025*s,[1.22,.82,1.09],0);B.sphere(.075*s,palette[(i+1)%4],p.x+.06*s,p.y+.13*s,p.z,[1.19,1.0,1.03],0);}
@@ -903,7 +933,7 @@ function civicPrecinct(B,heightAt,plan,bank){
  for(const [i,b] of precinctStoneFeet(plan,heightAt,bank).entries()){
   const h=Math.max(.09,b.top-b.y+.10);B.geo(beveledBox(b.len+.012,h,.22,.018),i%2?'#777e71':'#868978',[b.x,b.y+h*.5-.08,b.z],[0,b.yaw,0]);
  }
- const s=precinctSource(plan,heightAt);
+ const s=dataReservoirArt?null:precinctSource(plan,heightAt);
  if(s){
   // A true open arch: jambs founded at different actual bank elevations,
   // clearly visible springline and individual voussoir wedges; water flows
@@ -917,6 +947,14 @@ function civicPrecinct(B,heightAt,plan,bank){
   // gauges share the visual language of the forecasting instruments.
   for(const side of [1]){const x0=x+side*.19,z0=z-.08,y=heightAt(x0,z0);if(y!=null)B.cyl(.028,.037,.14,'bronze',x0,y+.065,z0,7);}
  }
+}
+// Visible connected stone retaining beds and grouped rushes; batched into
+// the same existing static mass, one material and no additional shader.
+function watershedWorks(B,W){
+ const stone=['#8e9180','#9e9984','#858a77','#aaa28a'],greens=['#74875e','#9c9f63','#547b5f','#82956a'];
+ for(const [i,b] of W.blocks.entries()){const h=b.top-b.y,cap=Math.min(.045,h*.35);B.box(b.w,h-cap,b.d,stone[(i+b.j)%4],b.x,b.y+(h-cap)/2,b.z,b.yaw);B.box(b.w+.009,cap,b.d+.012,'#b4ad92',b.x,b.top-cap*.5,b.z,b.yaw);}
+ const by=[[],[],[],[]];for(const [i,q]of W.plants.entries()){const s=q.scale;for(let j=0;j<(q.wet?5:4);j++){const a=i*2.4+j*1.61,dx=Math.cos(a),dz=Math.sin(a),h=(q.wet?.24:.15)*s*(.75+.24*Math.sin(j*1.5+i)),w=(q.wet?.013:.028)*s,x=q.x+dx*.035,z=q.z+dz*.035;const A=[x-dz*w,q.y,z+dx*w],C=[x+dz*w,q.y,z-dx*w],D=[x+dx*h*.65,q.y+h,z+dz*h*.65];by[(i+j+q.bed)%4].push(...A,...C,...D,...C,...A,...D);}}
+ for(let j=0;j<4;j++)if(by[j].length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(by[j],3));g.computeVertexNormals();B.geo(g,greens[j]);}
 }
 function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
  activeHeightAt=heightAt;signDefs.length=0;architecturalTexture();
@@ -944,7 +982,7 @@ function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
  }
  gateway(mass,park,G);cs.push([-1.17,5.18,.25],[1.53,5.18,.25]);
  if(dataEstuary?.overlook){
-   const bank=headwaterBank(dataEstuary,heightAt);
+   const bank=dataReservoirArt?[]:headwaterBank(dataEstuary,heightAt);
    for(let i=0;i<bank.length;i++){
     const b=bank[i],h=b.top-b.base;
     // Tapered, anchored stone courses follow actual terrain rather than
@@ -959,7 +997,7 @@ function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
     }
     cs.push([b.x,b.z,b.r]);
    }
-   headwaterSurface(dataEstuary,heightAt,legacyDress);
+   if(dataReservoirArt){reservoirWater(dataEstuary,legacyDress);reservoirSpring(dataEstuary,legacyDress);if(dataCatchmentArt)catchmentReeds(mass,catchmentPlants(dataEstuary,heightAt));if(dataBluffsArt)authoredWetBank(mass,wetBankLedges(dataEstuary,heightAt));if(dataEstuaryArt){estuaryLeaves(mass,estuaryBroadleaves(dataEstuary,heightAt));for(const q of estuaryRimSites(dataEstuary,heightAt)){const s=q.scale,col=['#506f4c','#72845c','#66815b','#83936a'];mass.sphere(.105*s,col[q.color],q.x,q.y+.065*s,q.z,[1.50,.85,1.02],0);mass.sphere(.078*s,col[(q.color+1)%4],q.x+.055*s,q.y+.128*s,q.z-.024*s,[1.15,.91,1.10],0);mass.sphere(.073*s,col[(q.color+2)%4],q.x-.075*s,q.y+.093*s,q.z+.031*s,[1.20,.81,1.05],0);}}const S=reservoirHeadwall(dataEstuary,heightAt);if(S){if(dataCatchmentArt){catchmentMasonry(mass,S);cs.push(...S.sites.map(s=>[s.x,s.z,.13]));}else {for(const s of S.sites){const h=S.spring-s.y;mass.box(.17,h+.075,.23,'#888e7d',s.x,s.y+(h-.075)*.5,s.z);mass.box(.21,.045,.26,'#b5ad93',s.x,S.spring-.022,s.z);cs.push([s.x,s.z,.13]);}mass.box(.61,.09,.23,'#a8a28f',S.x,S.spring+.045,S.z-.035);mass.box(.64,.045,.26,'#c3b89f',S.x,S.spring+.105,S.z-.035);mass.cyl(.035,.047,.17,'bronze',S.x+.22,S.spring+.16,S.z-.035,8);mass.torus(.067,.012,'bronze',S.x+.22,S.spring+.25,S.z-.035,Math.PI/2,0,0,TAU,10);}}headwaterSurface({...dataEstuary,stream:dataEstuary.reservoir.outlet},reservoirBedAt,legacyDress);for(const c of reservoirRails(dataEstuary)){if(dataCatchmentArt){const h=.14,dx=Math.cos(c.yaw),dz=-Math.sin(c.yaw),p=['#8c8f7b','#a19b82','#96957e'];for(let j=0;j<2;j++){const off=(j-.5)*c.len*.48;mass.box(c.len*.48,h,.105,p[(c.i+j)%3],c.x+dx*off,c.y+.067,c.z+dz*off,c.yaw);}mass.geo(beveledBox(c.len-.007,.045,.138,.009),'#b4a88e',[c.x,c.y+.16,c.z],[0,c.yaw,0]);}else{mass.box(c.len,.14,.105,'#9d9c8d',c.x,c.y+.065,c.z,c.yaw);mass.box(c.len+.01,.045,.14,'#c0b59c',c.x,c.y+.16,c.z,c.yaw);}cs.push([c.x,c.z,c.r]);}}else if(dataWaterworksArt){waterworksWater(dataEstuary,heightAt,legacyDress);const W=waterworksDetails(dataEstuary,heightAt);watershedWorks(mass,W);cs.push(...W.blocks.map(q=>[q.x,q.z,q.r]));}else headwaterSurface(dataEstuary,heightAt,legacyDress);
    if(dataHeadwaterArt){civicLandscape(mass,heightAt);cs.push(...civicArtColliders(heightAt,dataPrecinctArt));if(dataPrecinctArt){civicPrecinct(mass,heightAt,dataEstuary,bank);cs.push(...precinctArtColliders(dataEstuary,heightAt,bank));}if(dataEstuary.firmNativeTerrain){for(const [i,c] of nativeFirmCurbs(dataEstuary,heightAt).entries()){mass.geo(beveledBox(c.len,.15,.12,.017),i%2?'#9b9680':'#a9a38b',[c.x,c.y+.047,c.z],[0,c.yaw,0]);mass.geo(beveledBox(c.len+.008,.045,.145,.012),'#b4ad95',[c.x,c.y+.137,c.z],[0,c.yaw,0]);cs.push([c.x,c.z,c.r]);}}}
  }
  const trees=dataHeadwaterArt?civicTrees:[];cs.push([DATA_PARK[0]-.027,DATA_PARK[1]-.22,.72],[...DATA_PARK,.72],[DATA_PARK[0]+.027,DATA_PARK[1]+.22,.72]);
@@ -973,4 +1011,4 @@ function build(legacyDress,ang=[],{phone=false,heightAt=null}={}){
  const collider=new THREE.Group();collider.name='DataSliceColliders';collider.userData.colliders=cs;legacyDress.add(collider);
 }
 const views=Object.fromEntries([['fraud',.22],...precincts.map(p=>[p.id,pose(p).yaw])]);
-export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial:base=>dataEstuary?dataEstuaryTerrain(base):watershedTerrain(base,{radius:R,shape,city:DATA_CITY_ROOTS}),docks,scenicDocks,turfSupport:true,heightAware:true,firmNativeTerrain:!!dataEstuary?.firmNativeTerrain,arrivalYaw:-.15,cameraSolidNames:['CityStatic','DataSliceDetailForecastObservatoryArt','DataSliceDetailMass']};
+export const DATA_SLICE={id:'data',radius:R,shape,perch,spots,paths,clearings,build,bakeR:BAKE,views,terrainMaterial:base=>dataEstuary?dataEstuaryTerrain(base):watershedTerrain(base,{radius:R,shape,city:DATA_CITY_ROOTS}),docks,scenicDocks,turfSupport:true,heightAware:true,firmNativeTerrain:!!dataEstuary?.firmNativeTerrain,nonWalkableTerrain:dataEstuary?.reservoir?reservoirWetMask(dataEstuary.reservoir):null,arrivalYaw:-.15,cameraSolidNames:['CityStatic','DataSliceDetailForecastObservatoryArt','DataSliceDetailMass']};

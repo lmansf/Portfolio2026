@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from '../assets/world/vendor/three.module.min.js';
-globalThis.location={search:'?oakStory='+process.env.OAK_STORY};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+globalThis.location={search:'?oakStory='+process.env.OAK_STORY+(process.env.OAK_ART?'&oakArt='+process.env.OAK_ART:'')};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
 const fn=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:fn}),createRadialGradient:()=>({addColorStop:fn})},{get:(t,k)=>t[k]??fn});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
 const {oakShape,OAK_RADIUS,oakRadicalBase,oakNarrativeTerrain,oakNarrativeHeight,buildOakSlice,oakPaths,OAK_PERCH,OAK_SPOTS}=await import('../assets/world/oak-slice.js');
 const {OAK_NARRATIVE_PATHS,OAK_NARRATIVE_PADS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,OAK_STORY,oakStorySurface}=await import('../assets/world/oak-narrative-layout.js');

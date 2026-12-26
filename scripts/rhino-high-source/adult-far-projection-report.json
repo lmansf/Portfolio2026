@@ -1,0 +1,14 @@
+{
+  "calf": false,
+  "verts": 332,
+  "tris": 652,
+  "nonpositiveOriginalNormal": 0,
+  "minNormalDot": 0.13736368190674206,
+  "p95SurfaceOld": 0.06459079451869351,
+  "p95SurfaceNew": 0.007305378261177227,
+  "medianSurfaceOld": 0.01511895324078083,
+  "medianSurfaceNew": 1.6371452804531117e-17,
+  "displacementMax": 0.11500000000000005,
+  "displacementMean": 0.019044376332514563,
+  "protectedSoleMax": 0.0
+}

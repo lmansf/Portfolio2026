@@ -1,3 +1,4 @@
+import {dataWaterworksArt,dataReservoirArt} from './data-art-mode.js';
 // Small, deliberate landscape placements on the actual E heightfield.
 // Hard wood/stone proxies are static in the walking planner, soft sedges
 // are scenery. No random props are allowed on a route or an existing exhibit.
@@ -44,14 +45,14 @@ export function precinctStoneFeet(plan,heightAt,bank){
  return out;
 }
 export function precinctSource(plan,heightAt){
- const x=4.21,z=-4.28,water=heightAt(x,z);if(water==null)return null;
+ const x=dataWaterworksArt?4.03:4.21,z=dataWaterworksArt?-4.34:-4.28,water=heightAt(x,z);if(water==null)return null;
  const a=heightAt(x-.18,z),b=heightAt(x+.18,z);if(a==null||b==null)return null;
  return {x,z,water,base:[a,b],spring:Math.max(a,b,water)+.04,inner:.115,outer:.175,depth:.13,r:.24};
 }
 export function precinctArtColliders(plan,heightAt,bank){
- const out=precinctPlantSites(plan,heightAt).filter(q=>q.hard).map(q=>[q.x,q.z,.105*q.scale]);
+ const out=precinctPlantSites(plan,heightAt).filter(q=>q.hard&&(!dataWaterworksArt||q.bed===3||q.bed===4)).map(q=>[q.x,q.z,.105*q.scale]);
  out.push(...precinctStoneFeet(plan,heightAt,bank).map(q=>[q.x,q.z,q.r]));
- const s=precinctSource(plan,heightAt);if(s)out.push([s.x,s.z,s.r]);
+ const s=dataReservoirArt?null:precinctSource(plan,heightAt);if(s)out.push([s.x,s.z,s.r]);
  return out;
 }
 // Firm Data F: visible steep Park/Observatory shoulder becomes a real

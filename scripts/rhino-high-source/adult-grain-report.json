@@ -1,0 +1,11 @@
+{
+  "old": {
+    "highFrequencyNormalRMS": 0.10054099182472132,
+    "interiorBarrelPixelCount": 2533
+  },
+  "new": {
+    "highFrequencyNormalRMS": 0.03537113777290958,
+    "interiorBarrelPixelCount": 2533
+  },
+  "reduction": 0.6481918754633529
+}

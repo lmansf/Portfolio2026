@@ -3,11 +3,12 @@ Three packed charts, one opaque 1024² texture, actual route/project geometry.
 Macro chart at 2x sampling; local charts fade to its exact sample at edges.
 No external image asset or geometry tessellation change."""
 from pathlib import Path
-import json, math, numpy as np
+import json, math, sys, numpy as np
 from PIL import Image
 from scipy import ndimage
-ROOT=Path(__file__).resolve().parents[1];W=ROOT/'assets/world';D=json.loads((ROOT/'scripts/data-morphology-plan.json').read_text())['E']
+ROOT=Path(__file__).resolve().parents[1];W=ROOT/'assets/world';variant='J' if 'J' in sys.argv[1:] else 'I' if 'I' in sys.argv[1:] else 'H' if 'H' in sys.argv[1:] else 'G' if 'G' in sys.argv[1:] else 'E';D=json.loads((ROOT/'scripts/data-morphology-plan.json').read_text())['G' if variant in ['H','I','J'] else variant]
 CHARTS={'macro':{'box':[-12.2,12.2,-12.2,12.2],'rect':[0,0,512,512],'rotate':False},'city':{'box':[-5.55,1.65,-5.55,2.25],'rect':[512,0,512,512],'rotate':False},'headwater':{'box':[1.0,5.80,-6.40,.55],'rect':[0,512,1024,512],'rotate':True}}
+if variant in ['H','I','J']:CHARTS['headwater']['rect']=[0,512,768,512]
 G=8
 def smooth(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def hash2(i,j,seed):return np.mod(np.sin(i*127.1+j*311.7+seed*73.2)*43758.5453,1)
@@ -90,6 +91,18 @@ def paint(X,Z):
  # stone catchment shade the actual bed, never paint water over dry path.
  sr=near(D['stream']);wet=(1-smooth(.41,.54,sr))*smooth(.14,.23,sr);out=blend(out,C([77,113,98]),wet);rip=(1-smooth(.24,.32,sr))*smooth(.12,.17,sr);out=blend(out,edge,rip*.64)
  sc=np.hypot(X-4.21,Z+4.35);out=blend(out,edge,(1-smooth(.36,.40,sc))*smooth(.23,.29,sc)*.92)
+ if variant in ['G','H','I','J']:
+  R=D['reservoir'];cx,cz=R['center'];rx,rz=R['radius'];ellipse=np.sqrt(((X-cx)/rx)**2+((Z-cz)/rz)**2)
+  # Native bank material, muted riparian growth, exposed silt at the pool rim.
+  bank=(1-smooth(1.06,1.22,ellipse))*smooth(.7,.84,ellipse);out=blend(out,C([93,115,91])*(1+(fine+broad*.5)[:,:,None]),bank*.85)
+  rim=1-smooth(.92,1.04,ellipse);out=blend(out,C([100,106,88]),rim*.45)
+  q=R['bridge'];bd=seg(q['a'],q['b']);bridge=courses(.33,.23,-.04,[166,159,139],64,.015)
+  if variant in ['H','I','J']:
+   # Chesapeake-derived muted riparian palette and denser reedbank silt.
+   bank=(1-smooth(1.12,1.38,ellipse))*smooth(.76,.87,ellipse);out=blend(out,C([91,117,87])*(1+(broad+fine)[:,:,None]),bank*.98)
+   shoal=(1-smooth(.96,1.09,ellipse))*smooth(.74,.90,ellipse);out=blend(out,C([118,107,78]),shoal*.55)
+   bridge=courses(.32,.19,.035,[157,151,130],64,.012)
+  out=blend(out,edge,1-smooth(q['width']*.49,q['width']*.52,bd));out=blend(out,bridge,1-smooth(q['width']*.43,q['width']*.46,bd))
  # Soft contact on the real footprints, not old generic projected shadow.
  shade=np.zeros(shape)
  for x,z,r in [*[(*a['pos'][:2],a['r']) for a in D['stations']],*[(*v['to'],math.hypot(*v['half'])) for v in D['city'].values()],(*D['park'][:2],1.06)]:
@@ -119,8 +132,39 @@ for key,ch in CHARTS.items():
  atlas[y+G:y+h-G,x+G:x+w-G]=a
  atlas[y:y+G,x+G:x+w-G]=a[:1];atlas[y+h-G:y+h,x+G:x+w-G]=a[-1:]
  atlas[y:y+h,x:x+G]=atlas[y:y+h,x+G:x+G+1];atlas[y:y+h,x+w-G:x+w]=atlas[y:y+h,x+w-G-1:x+w-G]
+if variant in ['H','I','J']:
+ # Dedicated hand-painted sediment and quiet water charts, no new texture or
+ # shader. Cliff UVs use world local planes with restrained strata variation.
+ n=240;Y,X=np.mgrid[0:n,0:n]/n;g=np.random.default_rng(429);grain=(g.random((n,n))-.5)*.045
+ # Uneven sediment bands, small lateral fractures, and muted moisture
+ # variation. No uniform sine stripes or photo-derived texture.
+ field=ndimage.gaussian_filter(g.normal(size=(n,n)),5);field/=max(np.std(field),1e-6)
+ broadrock=ndimage.gaussian_filter(g.normal(size=(n,n)),15);broadrock/=max(np.std(broadrock),1e-6)
+ yy=Y+.013*np.sin(X*math.tau*1.4)+.006*np.sin(X*math.tau*4.3)+field*.004
+ if variant in ['I','J']:
+  # Coastal-plain layered sand, silt and clay; fixed datum is top-to-bottom
+  # of the whole island, not a tile reset on individual triangles.
+  cuts=np.array([-.05,.085,.19,.28,.405,.52,.66,.78,.90,1.05]);tones=np.array([[125,134,105],[160,151,123],[144,138,118],[111,120,114],[151,141,114],[126,129,112],[110,117,104],[98,109,96],[88,104,97]])
+  yy=Y+.010*np.sin(X*math.tau*1.4)+.004*np.sin(X*math.tau*4.3)+field*.003
+  if variant=='J':
+   # The physical rock ledges now carry the stratification. Keep the
+   # albedo more earthen and low contrast, with granular sediment texture.
+   tones=np.array([[118,128,107],[143,134,111],[135,128,110],[122,125,110],[141,129,106],[126,123,107],[117,120,104],[106,115,100],[96,107,94]])
+ else:
+  cuts=np.array([-.05,.07,.17,.225,.36,.43,.57,.64,.79,.91,1.05]);tones=np.array([[111,117,102],[125,121,100],[92,107,96],[138,129,107],[103,112,98],[122,117,94],[98,109,96],[131,123,103],[106,111,95],[120,119,103]])
+ idx=np.clip(np.searchsorted(cuts,yy)-1,0,len(tones)-1);rock=tones[idx].astype(float);distance=np.min(abs(yy[...,None]-cuts[None,None,:]),axis=2);seam=np.exp(-(distance/.006)**2);rock*=1+(.035*field+.025*broadrock+grain-.18*seam)[...,None]
+ # Discontinuous small faults break the sediment across lateral rock plates.
+ for _ in range(11):
+  xc=g.uniform(.05,.95);y0=g.uniform(.0,.85);length=g.uniform(.05,.20);tilt=g.uniform(-.14,.14);crack=abs(X-xc-(Y-y0)*tilt-.008*np.sin(Y*65+xc*21));mask=np.exp(-(crack/.005)**2)*smooth(y0-.01,y0+.02,Y)*(1-smooth(y0+length-.018,y0+length,Y));rock*=1-.12*mask[...,None]
+ moss=np.clip((broadrock+.4)/2.1,0,1)*np.clip((field+.6)/2.0,0,1);rock=rock*(1-moss[...,None]*.25)+np.array([82,115,77])*moss[...,None]*.25
+ def tile(a,x,y):
+  a=np.clip(a,0,255).astype(np.uint8);atlas[y+8:y+248,x+8:x+248]=a;atlas[y:y+8,x+8:x+248]=a[:1];atlas[y+248:y+256,x+8:x+248]=a[-1:];atlas[y:y+256,x:x+8]=atlas[y:y+256,x+8:x+9];atlas[y:y+256,x+248:x+256]=atlas[y:y+256,x+247:x+248]
+ tile(rock,768,512)
+ # Slow water: green-blue rather than saturated cyan, broad reflections with
+ # fine stretched ripples, low contrast, still readable on a phone.
+ rip=np.sin(Y*math.tau*23+.9*np.sin(X*math.tau*2.3)+.28*np.sin(X*math.tau*6));broadw=.5+.5*np.sin(X*math.tau*2.1+Y*math.tau*.6);val=.036*rip*(.5+.5*np.sin(X*15+Y*8))**2+.055*broadw+.012*field+grain*.25;water=np.zeros((n,n,3));water[:]=np.array([119,155,145])*(1+val[...,None]);tile(water,768,768)
 atlas[1020:,1020:]=255
-Image.fromarray(atlas).save(W/'data-civic-precinct-atlas.webp',quality=94,method=6)
-(W/'data-civic-precinct-chart.js').write_text('// Original chart packing: scripts/paint-data-precinct.py\nexport const DATA_CIVIC_CHARTS='+json.dumps(CHARTS,separators=(',',':'))+';\n')
-Image.fromarray(atlas).save('/tmp/wren-data-morphology-offline/E/civic-precinct-chart.png')
-print('packed atlas', (W/'data-civic-precinct-atlas.webp').stat().st_size, 'bytes, 4MiB RGBA decoded, 3 physical charts')
+target=W/('data-bluffs-atlas.webp' if variant=='J' else 'data-estuary-atlas.webp' if variant=='I' else 'data-catchment-atlas.webp' if variant=='H' else 'data-reservoir-atlas.webp' if variant=='G' else 'data-civic-precinct-atlas.webp');Image.fromarray(atlas).save(target,quality=94,method=6)
+if variant=='E':(W/'data-civic-precinct-chart.js').write_text('// Original chart packing: scripts/paint-data-precinct.py\nexport const DATA_CIVIC_CHARTS='+json.dumps(CHARTS,separators=(',',':'))+';\n')
+Image.fromarray(atlas).save('/tmp/wren-data-bluffs-chart.png' if variant=='J' else '/tmp/wren-data-estuary-chart.png' if variant=='I' else '/tmp/wren-data-catchment-chart.png' if variant=='H' else '/tmp/wren-data-reservoir-chart.png' if variant=='G' else '/tmp/wren-data-morphology-offline/E/civic-precinct-chart.png')
+print('packed atlas', target.stat().st_size, 'bytes, 4MiB RGBA decoded, '+('5' if variant in ['H','I','J'] else '3')+' physical charts')

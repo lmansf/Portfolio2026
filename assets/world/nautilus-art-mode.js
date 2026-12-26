@@ -12,3 +12,11 @@ export const keeperBeaconArt=()=>signalTerraceArt()&&new URLSearchParams(locatio
 export const signalPanoramaArt=()=>signalTerraceArt()&&new URLSearchParams(location.search).get('panorama')==='on';
 
 export const signalRidgewatchArt=()=>signalPanoramaArt()&&new URLSearchParams(location.search).get('ridgewatch')==='on';
+
+export const signalFieldworkArt=()=>signalRidgewatchArt()&&new URLSearchParams(location.search).get('fieldwork')==='on';
+
+export const signalWindwardArt=()=>signalFieldworkArt()&&new URLSearchParams(location.search).get('windward')==='on';
+
+export const signalEmberstoneArt=()=>signalWindwardArt()&&new URLSearchParams(location.search).get('emberstone')==='on';
+
+export const signalCoastlineArt=()=>signalEmberstoneArt()&&new URLSearchParams(location.search).get('coastline')==='on';

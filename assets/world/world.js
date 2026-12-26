@@ -48,6 +48,7 @@ import { createQuackSluice } from './quack-sluice.js';
 import { createRobotYard, YARD_CENTER } from './robot-yard.js';
 import { HOME_RESERVE, HOME_EDGE_POCKETS } from './home-headland.js';
 import { WORKSHOP_SLICE } from './workshop-slice.js';
+import { WS_FORM, WS_OUTLOOK } from './workshop-switchback.js';
 import { createAtlasBench, ATLAS_CENTER } from './atlas-experience.js';
 import { createTicketStory } from './it-ticket-story.js';
 import { ABOUT_SLICE } from './about-slice.js';
@@ -2034,7 +2035,7 @@ export async function init(root) {
       if(f&&dest)routes.push({f,dest,from,to,fromId:pair[0],toId:pair[1],kind});
     }
     return routes;
-  },invitationDock);
+  },invitationDock,{foregroundOcclusion:['L','M'].includes(WS_FORM)});
   const inviteRings=routeInvites.rings,inviteFrom=new THREE.Vector3();
   function passRouteGate(t){
     if(arcade?.engaged)return;
@@ -2104,8 +2105,10 @@ export async function init(root) {
   function gateWorld(f){const p=isles[f.from].localToWorld(new THREE.Vector3(f.local[0],0,f.local[1]));p.y=ground(p.x,p.z)?.y??p.y+.02;return p;}
   function updateRouteInvitations(t,force=false){
     if(!CRESCENT)return;
+    const groundView=['L','M'].includes(WS_FORM)&&ISLANDS[cur]?.id==='workshop'&&!airborne&&launchT<0&&!guidance&&!dockIntent&&!dockShown&&
+      Math.hypot(owl.position.x-isles[cur].position.x-WS_OUTLOOK[0],owl.position.z-isles[cur].position.z-WS_OUTLOOK[1])<1.8;
     routeInvites.update({visible:!arcade?.engaged&&mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx,
-      airborne,cur,player:owl.position,cameraPos:camera.position,heading:moveDir.lengthSq()>.001?Math.atan2(moveDir.x,moveDir.z):owl.rotation.y,time:t,force,reduced:reduce.matches});
+      airborne,cur,player:owl.position,cameraPos:camera.position,groundView,heading:moveDir.lengthSq()>.001?Math.atan2(moveDir.x,moveDir.z):owl.rotation.y,time:t,force,reduced:reduce.matches});
   }
   function refreshFlightHud(){flightHud.style.display=guidance?'flex':'none';flightHud.hidden=!guidance;if(!guidance)return;flightHud.querySelector('span').textContent=(guidance.phase==='approach'?'Walking to • ':guidance.scenic?'Scenic flight • ':'Flying to • ')+ISLANDS[guidance.to].label;flightHud.querySelector('[data-flight-dash]').hidden=guidance.phase!=='flight'||guidance.dashed;}
   function clearGuidance(returnHome){if(!guidance)return;dockIntent=null;const old=guidance;guidance=null;guideRings.visible=false;route=[];target=null;refreshFlightHud();if(returnHome&&old.phase==='flight'){airborne=false;vy=0;cur=-1;go(old.from);}}

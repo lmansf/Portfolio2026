@@ -2,7 +2,7 @@
 // Index the actual top triangles once in island-local XZ. No invisible floor,
 // rendered geometry change, extra draw call, or raycast per movement step.
 const CELL=1.4, MIN_WALK_Y=-.045, MAX_SLOPE=.95, FOOT_MARGIN=.045;
-export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE,minWalkY=MIN_WALK_Y,worldEdgeTolerance=0,footMargin=FOOT_MARGIN,firmNativeTop=false,authoritativeTopCount=null}={}){
+export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE,minWalkY=MIN_WALK_Y,worldEdgeTolerance=0,footMargin=FOOT_MARGIN,firmNativeTop=false,authoritativeTopCount=null,nonWalkable=null}={}){
   const p=geometry?.attributes?.position;if(!p?.count)return null;
   const index=geometry.index, n=index?index.count:p.count;
   let minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity,maxExtent=0;
@@ -28,7 +28,7 @@ export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE,minWalkY=MIN_WA
     if(walk&&(best<minWalkY||bestSlope>maxSlope))return null;
     return best;
   }
-  function height(x,z){const y=raw(x,z,true,firmNativeTop);if(y===null)return null;if(firmNativeTop)return y;
+  function height(x,z){const y=raw(x,z,true,firmNativeTop);if(y===null||nonWalkable?.(x,z,y))return null;if(firmNativeTop)return y;
     const r=Math.hypot(x,z);if(footMargin>0&&r>.001&&raw(x+x/r*footMargin,z+z/r*footMargin,true)===null)return null;return y;}
   // A firm native face is supported by its exact authored triangle, not
   // by an outward radial sample on a different slope. No tolerance or

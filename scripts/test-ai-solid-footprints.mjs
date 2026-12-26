@@ -24,7 +24,7 @@ function decode(file){
  }
  return name=>{const i=j.nodes.findIndex(n=>n.name===name);assert(i>=0,name+' missing mesh');const points=[];walk(i,new T.Matrix4(),points,false);return points;};
 }
-const props=decode('props'),archive=decode('learning-archive'),beacon=decode('knowledge-beacon');
+const props=decode('props'),archive=decode('learning-archive'),beacon=decode('knowledge-beacon'),emberstone=decode('emberstone-beacon');
 let count=0;
 function check(name,points,scaleY,cols){
  const low=points.filter(p=>p[1]*scaleY<=.55),bounds=[Math.min(...low.map(p=>p[0])),Math.min(...low.map(p=>p[2])),Math.max(...low.map(p=>p[0])),Math.max(...low.map(p=>p[2]))];
@@ -33,5 +33,6 @@ function check(name,points,scaleY,cols){
 }
 check('Learning Archive',archive('LearningArchiveOpaque'),stations.find(s=>s.id==='learning-labs').scale,AI_SOLID_COLS.library);
 check('Knowledge Beacon',beacon('BeaconOpaque'),stations.find(s=>s.id==='lighthouse').scale*.73,AI_SOLID_COLS.lighthouse);
+check('Emberstone Beacon',emberstone('BeaconOpaque'),stations.find(s=>s.id==='lighthouse').scale*.73,AI_SOLID_COLS.lighthouse);
 for(const [key,name]of Object.entries({factory:'AiFactoryStation',learning:'AiLearningStation',quack:'AiQuackStation',lighthouse:'AiLighthouseStation'}))check(name,props(name),RELAY_MINIS[key].scale,AI_SOLID_COLS[key+'Relay']);
 console.log('PASS all',count,'actual solid low-band vertices across six shipped GLB models');

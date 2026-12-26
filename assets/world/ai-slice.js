@@ -19,7 +19,7 @@ import {addSpatialRooms} from './spatial-room-massing.js';
 import {ridgeFinish} from './ridge-finish.js';
 import {buildSignalShipwright} from './signal-shipwright.js';
 import {morphologyEnabled} from './signal-morphology-layout.js';
-import {nautilusArt,keeperBeaconArt,signalRidgewatchArt} from './nautilus-art-mode.js';
+import {nautilusArt,keeperBeaconArt,signalRidgewatchArt,signalEmberstoneArt} from './nautilus-art-mode.js';
 import {buildKeeperBeacon} from './signal-keeper-beacon.js';
 import {addNautilusEnvironment} from './nautilus-environment.js';
 const spatialStudy=()=>new URLSearchParams(location.search).has('spatial');
@@ -541,10 +541,13 @@ function library(phone=false){
 let beaconArt=null;
 if (!/[?&]nomodels\b/.test(location.search)) {
  try {
-  const glb=await gltfLoader().loadAsync(new URL('./models/knowledge-beacon.glb',import.meta.url).href);
+  const ember=signalEmberstoneArt();
+  let glb;
+  if(ember){try{glb=await gltfLoader().loadAsync(new URL('./models/emberstone-beacon.glb',import.meta.url).href);}catch(e){console.warn('Emberstone unavailable; using original Knowledge Beacon',e);}}
+  if(!glb)glb=await gltfLoader().loadAsync(new URL('./models/knowledge-beacon.glb',import.meta.url).href);
   const solid=glb.scene.getObjectByName('BeaconOpaque'),lens=glb.scene.getObjectByName('BeaconGlow');
   if(!solid?.isMesh||!lens?.isMesh||!lens.geometry.attributes.color)throw new Error('Missing beacon meshes');
-  solid.material.side=THREE.FrontSide;solid.material.metalness=0;solid.material.roughness=.87;
+  solid.material.side=THREE.FrontSide;solid.material.metalness=0;solid.material.roughness=.87;if(ember&&solid.material.map)solid.material.map.anisotropy=2;
   solid.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .38;');};
   solid.material.customProgramCacheKey=()=> 'knowledgeBeaconPaintedFill';
   solid.castShadow=false;solid.receiveShadow=true;solid.userData.noCollide=true;
@@ -560,7 +563,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // cream lighthouse with open lantern and reading desk at a broad overlook.
 function light(phone=false){
  if(keeperBeaconArt())return buildKeeperBeacon();
- if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;
+ if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;if(signalEmberstoneArt())g.userData.beaconOpticLocal=[0,2.98,-.25];
   // At the intentional high-ridge sightline retain authored textured Beacon
   // while its projected mobile silhouette is about one fifth of the screen.
   // Capped screen-space estimate; distant off-island use retains far proxy.

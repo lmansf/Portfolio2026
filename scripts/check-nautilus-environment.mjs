@@ -1,4 +1,4 @@
-globalThis.location={search:'?spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on'};
+globalThis.location={search:'?spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&fieldwork=on&windward=on&emberstone=on&coastline=on'};
 const T=await import('../assets/world/vendor/three.module.min.js');
 const {SIGNAL_MORPHOLOGY_DATA:D}=await import('../assets/world/signal-morphology-data.js');
 const {spatialLayout:l}=await import('../assets/world/spatial-village-layout.js');

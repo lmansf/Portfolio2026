@@ -8,17 +8,50 @@ export const INVITE_RADIUS=.84, INVITE_APERTURE=.68, INVITE_LIMIT=28;
 export const AIR_ROUTE_LIMIT=3, GROUND_ROUTE_LIMIT=4;
 const NEAR=8.5, FAR=26, HINT=34, CADENCE=.12, CRITICAL=2.75;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u);};
+// A small, foreground-only composition safeguard. A gate must lie in the
+// camera-to-owl plane crossing, close enough to fill the player sight cone.
+// Never reduce a critical aperture, a distant/background ring or airborne
+// invitation. The caller opts in only inside a particular grounded vista.
+export function foregroundInvitationOpacity({cameraPos,player,center,normal,distance,groundView=false,airborne=false}){
+ if(!groundView||airborne||!cameraPos||distance<=CRITICAL)return 1;
+ const vx=player.x-cameraPos.x,vy=player.y+.30-cameraPos.y,vz=player.z-cameraPos.z;
+ const dx=center.x-cameraPos.x,dy=center.y-cameraPos.y,dz=center.z-cameraPos.z;
+ const depth=Math.hypot(vx,vy,vz),lens=Math.hypot(dx,dy,dz);
+ if(depth<2||lens<.20||lens>6.5)return 1;
+ const den=vx*normal.x+vy*normal.y+vz*normal.z;
+ if(Math.abs(den)<1e-5)return 1;
+ const t=(dx*normal.x+dy*normal.y+dz*normal.z)/den;
+ if(t<=.055||t>=.94)return 1;
+ const radial=Math.hypot(vx*t-dx,vy*t-dy,vz*t-dz);
+ if(radial>=INVITE_RADIUS+.66)return 1;
+ const strength=(1-smooth(INVITE_RADIUS+.25,INVITE_RADIUS+.66,radial))*smooth(CRITICAL,CRITICAL+.42,distance)*
+    smooth(.055,.14,t)*(1-smooth(.84,.94,t))*(1-smooth(5.3,6.5,lens));
+ return 1-.84*strength;
+}
 
-export function createRouteInvitations(scene,enabled,getRoutes,getEnd){
+export function createRouteInvitations(scene,enabled,getRoutes,getEnd,{foregroundOcclusion=false}={}){
  const rings=new THREE.InstancedMesh(
   new THREE.TorusGeometry(INVITE_RADIUS,.044,4,32),
   new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),INVITE_LIMIT);
  rings.name='CrescentRouteInvitations';rings.visible=false;rings.count=0;rings.frustumCulled=false;rings.raycast=()=>{};
+ let fadeMode=false,opacityAttribute=null;
+ if(foregroundOcclusion){
+  opacityAttribute=new THREE.InstancedBufferAttribute(new Float32Array(INVITE_LIMIT).fill(1),1);
+  rings.geometry.setAttribute('instanceRouteOpacity',opacityAttribute);
+  const mat=rings.material;
+  mat.onBeforeCompile=shader=>{
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float instanceRouteOpacity;\nvarying float vRouteOpacity;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRouteOpacity=instanceRouteOpacity;');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vRouteOpacity;').replace('#include <alphatest_fragment>','diffuseColor.a *= vRouteOpacity;\n#include <alphatest_fragment>');
+  };
+  mat.customProgramCacheKey=()=> 'route-invites-vista-alpha';
+ }
+ function setFadeMode(active){if(!foregroundOcclusion||fadeMode===active)return;fadeMode=active;rings.material.transparent=active;rings.material.depthWrite=!active;rings.material.needsUpdate=true;}
  if(enabled)scene.add(rings);
  const point=new THREE.Vector3(),ahead=new THREE.Vector3(),axis=new THREE.Vector3(0,0,1),scale=new THREE.Vector3(1,1,1),
   q=new THREE.Quaternion(),m=new THREE.Matrix4(),color=new THREE.Color(),gold=new THREE.Color('#d9b37a'),
   mint=new THREE.Color('#a0d8c8'),flashColor=new THREE.Color('#fff2c3');
- let routes=null,catalog=[],active=[],selected=[],last=-Infinity,wasAir=null,wasCur=-1,passes=0;
+ let routes=null,catalog=[],active=[],selected=[],last=-Infinity,wasAir=null,wasCur=-1,wasGroundView=false,passes=0;
  // A physical link is authored only once, even though the dock graph carries
  // both directions. The reverse visitor sees the same centers, aperture and
  // cooldown IDs, not overlapping direction-specific copies.
@@ -41,12 +74,13 @@ export function createRouteInvitations(scene,enabled,getRoutes,getEnd){
     g.normal.copy(ahead).sub(point).normalize();
   }}
  }
- function clearDisplay(){active=[];selected=[];rings.visible=false;rings.count=0;last=-Infinity;wasAir=null;wasCur=-1;}
- function update({visible,airborne,cur,player,heading,cameraPos=null,time,force=false,reduced=false}){
+ function clearDisplay(){active=[];selected=[];rings.visible=false;rings.count=0;last=-Infinity;wasAir=null;wasCur=-1;wasGroundView=false;setFadeMode(false);}
+ function update({visible,airborne,cur,player,heading,cameraPos=null,time,force=false,reduced=false,groundView=false}){
   if(!enabled)return;
   if(!visible){if(rings.visible||active.length)clearDisplay();return;}
-  if(!force&&wasAir===airborne&&(airborne||wasCur===cur)&&time-last<CADENCE&&!active.some(g=>g.flash>time))return;
-  last=time;wasAir=airborne;wasCur=cur;refresh();
+  groundView=foregroundOcclusion&&groundView&&!airborne;
+  if(!force&&wasAir===airborne&&wasGroundView===groundView&&(airborne||wasCur===cur)&&time-last<CADENCE&&!active.some(g=>g.flash>time))return;
+  last=time;wasAir=airborne;wasCur=cur;wasGroundView=groundView;refresh();
   const old=new Set(selected.map(r=>r.key)),hx=Math.sin(heading),hz=Math.cos(heading),candidates=[];
   // Rank entire physical routes, not individual scattered invitations. On an
   // island all incident gold/mint routes are available from either endpoint.
@@ -78,7 +112,7 @@ export function createRouteInvitations(scene,enabled,getRoutes,getEnd){
     r.near=near;candidates.push(r);
   }
   candidates.sort((a,b)=>a.tier-b.tier||a.score-b.score||a.key.localeCompare(b.key));
-  const complete=[],next=[];let count=0;
+  const complete=[],next=[];let count=0,fadeSlot=-1,fadeAlpha=1;
   for(const r of candidates){
     const limit=airborne?AIR_ROUTE_LIMIT:GROUND_ROUTE_LIMIT;
     // A truly close extra route is preferable to an invisible usable
@@ -94,6 +128,10 @@ export function createRouteInvitations(scene,enabled,getRoutes,getEnd){
       g.strength=d<=CRITICAL?.98:.94-.40*clamp((d-CRITICAL)/33,0,1);
       if(cameraPos&&d>CRITICAL){const lens=cameraPos.distanceTo(g.center),soft=clamp((lens-1.48)/(3-1.48),0,1);g.strength*=.40+.60*soft;}
       const slot=next.length;next.push(g);
+      // The physical ring stays packed in exactly this slot. Only the
+      // fragment alpha changes; matrix, route membership and pass are intact.
+      g.opacity=1;
+      if(opacityAttribute){const a=foregroundInvitationOpacity({cameraPos,player,center:g.center,normal:g.normal,distance:d,groundView,airborne});opacityAttribute.setX(slot,1);if(a<fadeAlpha){fadeAlpha=a;fadeSlot=slot;}}
       q.setFromUnitVectors(axis,g.normal);m.compose(g.center,q,scale);rings.setMatrixAt(slot,m);
       color.copy(g.kind==='scenic'?mint:gold).multiplyScalar(g.strength);
       const flare=clamp((g.flash-time)/.30,0,1);
@@ -104,6 +142,8 @@ export function createRouteInvitations(scene,enabled,getRoutes,getEnd){
   selected=complete;
   active=next;rings.visible=next.length>0;rings.count=next.length;rings.instanceMatrix.needsUpdate=true;
   if(rings.instanceColor)rings.instanceColor.needsUpdate=true;
+  const anyFade=fadeSlot>=0&&fadeAlpha<.9999;
+  if(opacityAttribute){if(anyFade){next[fadeSlot].opacity=fadeAlpha;opacityAttribute.setX(fadeSlot,fadeAlpha);}opacityAttribute.needsUpdate=true;}setFadeMode(anyFade);
  }
  function pass(from,to,time,recharge){
   // Only the exact apertures packed in the last visible render can credit.
@@ -123,6 +163,6 @@ export function createRouteInvitations(scene,enabled,getRoutes,getEnd){
   return null;
  }
  const describe=g=>({key:g.key,kind:g.kind,route:[g.fromId,g.toId],from:g.from,to:g.to,
-    center:g.center.toArray(),normal:g.normal.toArray(),fraction:g.fraction,flash:g.flash,cool:g.cool,distance:g.distance,strength:g.strength});
+    center:g.center.toArray(),normal:g.normal.toArray(),fraction:g.fraction,flash:g.flash,cool:g.cool,distance:g.distance,strength:g.strength,opacity:g.opacity??1});
  return {rings,update,pass,reset:clearDisplay,get passes(){return passes;},get active(){return active.map(describe);},get selectedRoutes(){return selected.map(r=>({key:r.key,kind:r.kind,route:[r.fromId,r.toId],count:r.gates.length,near:r.near,tier:r.tier}));},get catalog(){setup();return catalog.map(describe);}};
 }
