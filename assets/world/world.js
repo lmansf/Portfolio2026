@@ -1,7 +1,8 @@
+import {EXPANSE_ON,EXPANSE_ISLETS,EXPANSE_BOUNDS,EXPANSE_SKY_RADIUS,expanseMapFov,expanseMapPitch,normalPlayFov} from './spacious-world.js';
 import {createHandheldControls} from './handheld-controls.js';
 import {workshopRockHit} from './workshop-geode.js';
 import {createAfterStormScene} from './after-storm-scene.js';
-import {createListeningIsle,listeningGround} from './listening-isle.js';
+import {createListeningIsle,listeningGround,LISTENING_ISLE} from './listening-isle.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
 // Sky islands: the site as a small archipelago floating in the sky, a chain
 // that runs off one way as a volcano would leave it, joined in order by rope
@@ -561,7 +562,7 @@ export async function init(root) {
   const oakSky={value:0}, archTint={value:new THREE.Color('#4e779b')}, tintTarget=new THREE.Color(), fogTarget=new THREE.Color();
   const SKY_TINTS={data:'#6398b0',ai:'#797ab7',workshop:'#bd9a77',about:'#b18b87'};
   const ATMO_FOG={data:'#718fa4',ai:'#777999',workshop:'#a1908c',about:'#b3a2a2'};
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(ARCHIPELAGO?300:90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(EXPANSE_ON&&ARCHIPELAGO?EXPANSE_SKY_RADIUS:ARCHIPELAGO?300:90, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { uT: sway, uOak: oakSky, uTint:archTint },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float uT; uniform float uOak; uniform vec3 uTint; varying vec3 vP;
@@ -665,7 +666,7 @@ export async function init(root) {
     if(OAK_SLICE&&!CRESCENT){const oak=ISLANDS.find(d=>d.id==='oak'),ws=ISLANDS.find(d=>d.id==='workshop'); const a=-.596, gap=18.8;
       oak.pos=[ws.pos[0]+Math.cos(a)*gap,oak.pos[1],ws.pos[2]+Math.sin(a)*gap];}
     // Scenery islands remain discrete; no collision with the enlarged content land.
-    const scenery=CRESCENT?[[-31,-2,-21,.75],[25,-2,-15,.7],[31,-3,19,.8],[-25,-3,14,.65],[5,4,-36,.5]].map(expandCrescentPosition):[[-10.5,2.2,-11.8,.75],[10.5,-2.4,-15.5,.7],[44,-2.0,-21.5,1.0],[-25,-2.4,11.5,.85],[25,2.3,11.5,.5]];
+    const scenery=EXPANSE_ON&&CRESCENT?EXPANSE_ISLETS:CRESCENT?[[-31,-2,-21,.75],[25,-2,-15,.7],[31,-3,19,.8],[-25,-3,14,.65],[5,4,-36,.5]].map(expandCrescentPosition):[[-10.5,2.2,-11.8,.75],[10.5,-2.4,-15.5,.7],[44,-2.0,-21.5,1.0],[-25,-2.4,11.5,.85],[25,2.3,11.5,.5]];
     ISLETS.forEach((o,i)=>o.splice(0,4,...scenery[i]));
     for(const def of ISLANDS){
       const slice=def._slice;if(!slice)continue;
@@ -1274,14 +1275,23 @@ export async function init(root) {
   // near .25, find the shortest distance at which every point lands inside the safe part of the screen (clear of
   // the top bar, the island card and the stops bar), and take the yaw that gives the biggest chain.
   const mapCam = new THREE.PerspectiveCamera(), mv = new THREE.Vector3();
-  function mapAnchor(d){return d.id==='oak'?(OAK_SLICE?7.15:4.6):d._slice?(d._slice.labelHeight||({data:5.4,ai:3.6,workshop:3.0,about:3.6}[d.id]||3.4)):d.id==='data'?3:2.4;}
+  function mapAnchor(d){return d.id==='oak'?(EXPANSE_ON?33.5:OAK_SLICE?7.15:4.6):d._slice?(d._slice.labelHeight||({data:5.4,ai:3.6,workshop:3.0,about:3.6}[d.id]||3.4)):d.id==='data'?3:2.4;}
   function aimChain() {
     // Sample points: each island's rim at 16 angles of its real outline, at turf height and 1.2 below (the cliff), and
     // its name tag's anchor. (A bounding box per island group pulls in streams and clouds and frames the chain too small.)
     const pts = [], tags = [], c = new THREE.Vector3(); let n = 0;
     isles.forEach((g, i) => { const d = ISLANDS[i]; c.add(g.position); n++;
-      for (let a = 0; a < 6.283; a += d._slice?.headland ? .19635 : .3927) { const r = d.r * outlineAt(d, a); for (const y of [.2, -1.2]) pts.push(new THREE.Vector3(g.position.x + Math.cos(a) * r, g.position.y + y, g.position.z + Math.sin(a) * r)); }
+      if(EXPANSE_ON){
+        // Authored physical support bounds, not distant decoration or streams.
+        // Cache local bounds of exact top mesh: map recalc remains bounded.
+        const top=g.userData.terrainTop||g.children[0]?.children.find(o=>o.isMesh&&o.userData.ground),geom=top?.geometry;
+        const fallback=EXPANSE_BOUNDS[d.id];let minX=fallback[0],maxX=fallback[1],minZ=fallback[2],maxZ=fallback[3],minY=-5,maxY=5;
+        if(geom){if(!geom.boundingBox)geom.computeBoundingBox();const bb=geom.boundingBox;minX=Math.min(minX,bb.min.x);maxX=Math.max(maxX,bb.max.x);minZ=Math.min(minZ,bb.min.z);maxZ=Math.max(maxZ,bb.max.z);minY=bb.min.y;maxY=Math.max(bb.max.y,5);}
+        for(const x of [minX,maxX])for(const z of [minZ,maxZ])for(const y of [minY,maxY])pts.push(new THREE.Vector3(g.position.x+x,g.position.y+y,g.position.z+z));
+        if(d.id==='oak')for(const x of [-11.4,10.5])for(const z of [-10.7,10.1])for(const y of [21,33.1])pts.push(new THREE.Vector3(g.position.x+x,g.position.y+y,g.position.z+z));
+      }else{for (let a = 0; a < 6.283; a += d._slice?.headland ? .19635 : .3927) { const r = d.r * outlineAt(d, a); for (const y of [.2, -1.2]) pts.push(new THREE.Vector3(g.position.x + Math.cos(a) * r, g.position.y + y, g.position.z + Math.sin(a) * r)); }}
       tags.push(new THREE.Vector3(g.position.x, g.position.y + mapAnchor(d), g.position.z)); });
+    if(EXPANSE_ON)for(const x of [-LISTENING_ISLE.r,LISTENING_ISLE.r])for(const z of [-LISTENING_ISLE.r,LISTENING_ISLE.r])for(const y of [-1.5,2.3])pts.push(new THREE.Vector3(LISTENING_ISLE.x+x,LISTENING_ISLE.y+y,LISTENING_ISLE.z+z));
     c.divideScalar(n);
     if(ARCHIPELAGO){let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
       for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
@@ -1303,8 +1313,8 @@ export async function init(root) {
       y + pady >= card.top-wr.top-8 && y-pady <= card.bottom-wr.top+8);
     const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot);
     const tagDims=labels.map(el=>[el.offsetWidth || 130, el.offsetHeight || 28]);
-    mapCam.fov = camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = 400; mapCam.updateProjectionMatrix();
-    const mapPitch = tall ? .56 : pitch;
+    mapCam.fov = EXPANSE_ON?expanseMapFov(camera.aspect):camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = EXPANSE_ON?780:400; mapCam.updateProjectionMatrix();
+    const mapPitch = EXPANSE_ON?expanseMapPitch(camera.aspect):tall ? .56 : pitch;
     let lastShift=[0,0],lastArea=0;
     const fits = (yw, dd) => {
       mapCam.position.set(focusTo.x+Math.sin(yw)*Math.cos(mapPitch)*dd,focusTo.y+Math.sin(mapPitch)*dd,focusTo.z+Math.cos(yw)*Math.cos(mapPitch)*dd);
@@ -1332,7 +1342,7 @@ export async function init(root) {
     // End-on views fit closest but stack the islands; side-on views spread them but shrink them.
     const cand = [], ctr = isles.map(g => g.position.clone().setY(g.position.y + .2));
     const yLo = tall ? -3.1 : -1.5, yHi = tall ? 3.11 : 1.51, yStep = tall ? .15 : .1;
-    for (let yo = yLo; yo <= yHi; yo += yStep) { const yw = .25 + yo; let lo = 2, hi = ARCHIPELAGO?270:200; if (!fits(yw, hi)) continue;
+    for (let yo = yLo; yo <= yHi; yo += yStep) { const yw = .25 + yo; let lo = 2, hi = EXPANSE_ON?420:ARCHIPELAGO?270:200; if (!fits(yw, hi)) continue;
       for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (fits(yw, m)) hi = m; else lo = m; }
       fits(yw, hi); const P = ctr.map(q => mv.copy(q).project(mapCam).clone()); let sep = 1e9;
       for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) sep = Math.min(sep, Math.hypot((P[i].x - P[j].x) * W / 2, (P[i].y - P[j].y) * H / 2));
@@ -1344,7 +1354,7 @@ export async function init(root) {
       cand.push({ d: hi, yo, yw, sep, clash, out, area:lastArea }); }
     // Rule: stay inside the sky dome and clear of the fog (distance under 80), with no two name tags overlapping; among those, islands at least 44 px apart
     // (centre to centre), take the closest view. With none that far apart, the widest spread.
-    const ok0 = cand.filter(c => c.d < (ARCHIPELAGO?220:80)), ok2 = ok0.filter(c => !c.clash && !c.out), ok1 = ok2.length ? ok2 : ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
+    const ok0 = cand.filter(c => c.d < (EXPANSE_ON?380:ARCHIPELAGO?220:80)), ok2 = ok0.filter(c => !c.clash && !c.out), ok1 = ok2.length ? ok2 : ok0.filter(c => !c.clash), ok = ok1.length ? ok1 : ok0, pool = ok.length ? ok : cand, far = pool.filter(c => c.sep >= 44); let best = null;
     if (far.length) {
       if(ARCHIPELAGO){const D=Math.min(...far.map(c=>c.d));for(const c of far.filter(c=>c.d<=D*1.14)){if(!best||c.area>best.area+8||(Math.abs(c.area-best.area)<=8&&c.d<best.d))best=c;}}
       else for(const c of far)if(!best||c.d<best.d-.05||(Math.abs(c.d-best.d)<=.05&&Math.abs(c.yo)<Math.abs(best.yo)))best=c;
@@ -1354,6 +1364,7 @@ export async function init(root) {
     if (/[?&]debug\b/.test(location.search)) wrap.dataset.mapfit = best ? `yaw ${best.yw.toFixed(2)} dist ${best.d.toFixed(1)} closest pair ${best.sep.toFixed(0)} px${best.out ? ' tags-off-screen' : ''}` : 'none';
     { const m = /[?&]debug\b/.test(location.search) && location.search.match(/[?&]mapyaw=(-?[\d.]+)/); if (m) { const c = cand.reduce((a, c) => !a || Math.abs(c.yw - +m[1]) < Math.abs(a.yw - +m[1]) ? c : a, null); if (c) best = c; } } // debug: test one yaw
     if(best){distTo=best.d*1.04;yawTo=best.yw;yawOff=0;pitch=mapPitch;
+      if(EXPANSE_ON){camera.fov=mapCam.fov;camera.far=mapCam.far;camera.updateProjectionMatrix();}
       if(ARCHIPELAGO){fits(best.yw,distTo);camera.setViewOffset(W,H,-lastShift[0],-lastShift[1],W,H);}
     }
   }
@@ -1580,7 +1591,7 @@ export async function init(root) {
     for(let i=0;i<isles.length;i++){
       const g=isles[i],dx=owl.position.x-g.position.x,dz=owl.position.z-g.position.z;
       const rim=Math.hypot(dx,dz)-edgeR(g.userData.def,dx,dz,.94);
-      const lift=Math.abs(owl.position.y-g.position.y);
+      const groundY=EXPANSE_ON?g.userData.turfSupport?.surface(dx,dz):null;const anchorY=EXPANSE_ON&&g.userData.def.id==='oak'&&Math.hypot(dx,dz)<12?g.position.y+Math.max(0,Math.min(33,owl.position.y-g.position.y)):g.position.y+(groundY??0);const lift=Math.abs(owl.position.y-anchorY);
       // Prefer the island at flight elevation; a distant tier beneath a
       // high-altitude pilot need not submit its small close-range geometry.
       const score=rim+Math.max(0,lift-3)*.35;
@@ -1775,7 +1786,8 @@ export async function init(root) {
     // rings of an island are in view from where the owl lands (Evaluator r2:
     // Roll Call and Owl Park Data Architecture were off the sides). Wider
     // screens keep the 40 degree lens.
-    camera.fov = Math.min(60, Math.max(40, 2 * Math.atan(Math.tan(15 * Math.PI / 180) / camera.aspect) * 180 / Math.PI));
+    camera.fov = EXPANSE_ON&&mode==='map'?expanseMapFov(camera.aspect):normalPlayFov(camera.aspect);
+    camera.far=EXPANSE_ON&&mode==='map'?780:ARCHIPELAGO?520:200;
     if (mode === 'map') camera.clearViewOffset();
     else if (w >= 760) camera.setViewOffset(w, h, -w * .09, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
     camera.updateProjectionMatrix(); if (mode === 'map') aimChain(); if (reduce.matches) draw();

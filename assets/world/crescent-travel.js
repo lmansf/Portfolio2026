@@ -1,3 +1,4 @@
+import {EXPANSE_ON,EXPANSE_POS,expanseRoutePoint,expanseFractions} from './spacious-world.js';
 // Rising Crescent review: three-dimensional island arrangement, ordinary
 // flight pace and a sparse, selected-route guide. No geometry/assets replaced.
 // The original Rising Crescent is retained exactly in angle and elevation.
@@ -10,7 +11,7 @@ export const CRESCENT_BASE_POS = {data:[-6.5,-.8,8.4],oak:[-18.6,5.8,-9.4],ai:[3
 export const CRESCENT_SPACING=1.4;
 const CENTRE=[2.18,-1.5];
 export const expandCrescentPosition=([x,y,z,...rest])=>[CENTRE[0]+(x-CENTRE[0])*CRESCENT_SPACING,y,CENTRE[1]+(z-CENTRE[1])*CRESCENT_SPACING,...rest];
-export const CRESCENT_POS=Object.fromEntries(Object.entries(CRESCENT_BASE_POS).map(([id,p])=>[id,expandCrescentPosition(p)]));
+export const CRESCENT_POS=EXPANSE_ON?EXPANSE_POS:Object.fromEntries(Object.entries(CRESCENT_BASE_POS).map(([id,p])=>[id,expandCrescentPosition(p)]));
 export const CRESCENT_LINKS = [['data','oak'],['oak','ai'],['ai','workshop'],['workshop','about'],['about','data']];
 const smooth = t => { t=Math.max(0,Math.min(1,t));return t*t*(3-2*t); };
 // Direct travel remains the default. Scenic travel uses the long chord
@@ -18,6 +19,7 @@ const smooth = t => { t=Math.max(0,Math.min(1,t));return t*t*(3-2*t); };
 // continuously curved sweep instead of the old deep out-and-back hairpin.
 export const SCENIC_COUNT=6;
 export function routePoint(a,b,u,kind='direct',from='',to=''){
+  if(EXPANSE_ON)return expanseRoutePoint(a,b,u,kind,from,to);
   const isArch=kind==='direct'&&[from,to].includes('about')&&[from,to].includes('data');
   const dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1, mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
   let nx=-dz/L,nz=dx/L;if(nx*mx+nz*mz<0){nx=-nx;nz=-nz;}
@@ -61,6 +63,7 @@ export function chooseScenicGate(d,other,planner,colliders,perch,shape,vertical=
   return null;
 }
 export function routeFractions(kind,from,to,a=null,b=null){
+  if(EXPANSE_ON)return expanseFractions(kind,from,to,a,b);
   if(kind!=='scenic'){
     // The wider Home/Data arch earns one new apex hoop; keep it reversible.
     // Other short routes retain their familiar five markers at the same
@@ -83,7 +86,7 @@ export function transferPath(a,b,kind='direct',from='',to='') {
   // Vertical lift above the empty launch clearing, then a high-air arc and
   // vertical touchdown. Parametric time is arc-length limited in every axis.
   const pts=[],time=[0],add=(x,y,z)=>{const p={x,y,z};const q=pts.at(-1);if(q)time.push(time.at(-1)+Math.max(Math.hypot(x-q.x,y-q.y,z-q.z)/3.4,(y-q.y)/2.6,(q.y-y)/1.7));pts.push(p);};
-  const custom=kind==='scenic'||([from,to].includes('about')&&[from,to].includes('data'))||([from,to].includes('ai')&&[from,to].includes('workshop'));
+  const custom=EXPANSE_ON||kind==='scenic'||([from,to].includes('about')&&[from,to].includes('data'))||([from,to].includes('ai')&&[from,to].includes('workshop'));
   if(custom){const p0=routePoint(a,b,0,kind,from,to),p1=routePoint(a,b,1,kind,from,to);
     for(let i=0;i<=20;i++)add(a.x,a.y+(p0.y-a.y)*smooth(i/20),a.z);
     for(let i=1;i<=80;i++){const p=routePoint(a,b,i/80,kind,from,to);add(p.x,p.y,p.z);}

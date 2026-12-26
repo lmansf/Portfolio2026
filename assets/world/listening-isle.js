@@ -1,9 +1,10 @@
+import {EXPANSE_ON,EXPANSE_LISTENING} from './spacious-world.js';
 import * as THREE from './vendor/three.module.min.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 // A little unmarked oasis within the Crescent's open interior, deliberately
 // outside the authored island catalog and flight routes.
-export const LISTENING_ISLE = Object.freeze({x:.5,y:1.2,z:-5.5,r:1.85});
+export const LISTENING_ISLE = EXPANSE_ON?EXPANSE_LISTENING:Object.freeze({x:.5,y:1.2,z:-5.5,r:1.85});
 export const SPOTIFY_PROFILE = 'https://open.spotify.com/user/1299351342?si=af313becf887464d';
 export const LISTENING_RECORD = Object.freeze({x:.52,z:-.35});
 const obstacles=[[-.77,-.65,.27], [.52,-.35,.35],[-.30,.81,.37]];

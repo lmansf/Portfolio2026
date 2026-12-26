@@ -1,10 +1,11 @@
+import {EXPANSE_ON} from './spacious-world.js';
 // The crescent's invitation gates are physical, bidirectional landmarks.
 // Selection is spatial (not the player's last landed island). A single
 // instanced batch shows whole direct/scenic routes, not scattered fragments.
 import * as THREE from './vendor/three.module.min.js';
 import { routePoint, routeFractions } from './crescent-travel.js';
 import { crossedGate } from './aerial-course.js';
-export const INVITE_RADIUS=.84, INVITE_APERTURE=.68, INVITE_LIMIT=28;
+export const INVITE_RADIUS=.84, INVITE_APERTURE=.68, INVITE_LIMIT=EXPANSE_ON?32:28;
 export const AIR_ROUTE_LIMIT=3, GROUND_ROUTE_LIMIT=4;
 const NEAR=8.5, FAR=26, HINT=34, CADENCE=.12, CRITICAL=2.75;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
