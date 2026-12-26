@@ -82,7 +82,7 @@ export function makeVillageGreybox({includeSkirt=true,story=false}={}){
   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=c[0]-a[0],ey=c[1]-a[1],ez=c[2]-a[2],nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
   if(nx*nx+ny*ny+nz*nz<1e-11)return;if(up&&ny<0)[b,c]=[c,b];
   let material=up?(role==='road'||typeof role==='string'&&role.startsWith('court:')?1:0):2;
-  if(story){if(material===1)col=role==='road'?(col==='#ded0b4'?'#f0ece2':'#c1b5a6'):'#eadfcd';else if(material===0)col=col==='#6c825e'?'#ced9bb':'#d2d6bc';else col=col==='coping'?'#ede2ca':(col==='#65746c'?'#979c91':'#d1c8b7');}
+  if(story){if(material===1)col='#ede5d6';else if(material===0)col=col==='#6c825e'?'#ced9bb':'#d2d6bc';else col=col==='coping'?'#ede2ca':(col==='#65746c'?'#979c91':'#d1c8b7');}
   let paint=cols.get(col);if(!paint){paint=color(col);cols.set(col,paint);}
   let road=null;if(!story&&role==='road')road=villageCharts.roadSegment((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3);
   let wall=typeof role==='object'&&role?role:null;if(story&&material===2&&!wall){const L=Math.hypot(b[0]-a[0],b[2]-a[2])||1;wall={a:[a[0],a[2]],dir:[(b[0]-a[0])/L,(b[2]-a[2])/L],arc:0};}

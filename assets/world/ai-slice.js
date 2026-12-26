@@ -175,6 +175,7 @@ const emission=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
 class Batch{
  constructor(name){this.group=new THREE.Group();this.group.name=name;this.solid=[];this.detail=[];this.light=[];}
  geom(src,c,x=0,y=0,z=0,rot=[0,0,0],scale=[1,1,1],kind='solid'){
+   if(![x,y,z,...rot,...scale].every(Number.isFinite))throw Error('Invalid authored mesh transform: '+this.group.name);
    src.scale(...scale);if(!src.attributes.normal)src.computeVertexNormals();atlasUV(src,family(c,this.group.name));const geo=src.index?src.toNonIndexed():src;if(geo!==src)src.dispose();geo.rotateX(rot[0]);geo.rotateY(rot[1]);geo.rotateZ(rot[2]);geo.translate(x,y,z);
    for(const k of Object.keys(geo.attributes))if(!['position','normal','uv'].includes(k))geo.deleteAttribute(k);if(!geo.attributes.normal)geo.computeVertexNormals();
    const p=geo.attributes.position,n=geo.attributes.normal,col=new Float32Array(p.count*3),base=new THREE.Color(hex(c)),v=new THREE.Color();
@@ -210,6 +211,20 @@ function plinthShape(w,d,h,chamfer){
  const x=w/2,z=d/2,s=new THREE.Shape(),c=Math.min(chamfer,x*.3,z*.3);
  s.moveTo(-x+c,-z);s.lineTo(x-c,-z);s.lineTo(x,-z+c);s.lineTo(x,z-c);s.lineTo(x-c,z);s.lineTo(-x+c,z);s.lineTo(-x,z-c);s.lineTo(-x,-z+c);s.closePath();
  const geo=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);geo.translate(0,-h/2,0);return geo;
+}
+function keeperCraftBlock(w,h,d,bevel=.035){
+ const P=[],I=[],ring=(x,z,y,c)=>[[-x+c,-z],[x-c,-z],[x,-z+c],[x,z-c],[x-c,z],[-x+c,z],[-x,z-c],[-x,-z+c]].map(([u,v])=>[u,y,v]);
+ const e=Math.min(bevel,w*.13,d*.13,h*.19),h0=h*.5,x=w*.5,z=d*.5;
+ for(const a of [ring(x-e,z-e,-h0,e*.65),ring(x,z,-h0+e,e),ring(x,z,h0-e,e),ring(x-e,z-e,h0,e*.65)])P.push(...a.flat());
+ for(let j=0;j<3;j++)for(let i=0;i<8;i++){const n=(i+1)%8,a=j*8+i,b=j*8+n,c=(j+1)*8+n,d=(j+1)*8+i;I.push(a,d,c,a,c,b);}
+ for(let i=1;i<7;i++){I.push(0,i,i+1);I.push(24,24+i+1,24+i);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;
+}
+function keeperArchSector(inner,outer,a,b,depth,bevel=.012){
+ const sh=new THREE.Shape(),N=Math.max(3,Math.ceil((b-a)*9));
+ for(let i=0;i<=N;i++){const t=a+(b-a)*i/N,x=Math.cos(t)*outer,y=Math.sin(t)*outer;if(!i)sh.moveTo(x,y);else sh.lineTo(x,y);}
+ for(let i=N;i>=0;i--){const t=a+(b-a)*i/N;sh.lineTo(Math.cos(t)*inner,Math.sin(t)*inner);}sh.closePath();
+ const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1,steps:1,curveSegments:1});g.translate(0,0,-depth*.5);return g;
 }
 function pedestal(b,w,d){
  b.geom(plinthShape(w,d,.09,.13),'ink',0,.045,0).geom(plinthShape(w-.08,d-.08,.09,.12),'stone',0,.135,0)
@@ -342,6 +357,40 @@ function factory(){
  }
  for(const x of [-.62,0,.62])for(const j of [-1,1])
    b.b(.084,.018,.033,edge,x+j*.030,.802,.281,'detail',[0,0,j*.60]);
+ // Keeper's foundry: the retained mechanical gantry is now an occupied
+ // masonry workshop, not a freestanding steel toy. All additions fit inside
+ // the exact original solid foundation footprint (ring stays clear).
+ if(new URLSearchParams(location.search).get('keeperDirection')!=='legacy'){
+  const stone=['#a8997e','#c1ad90','#b6a189','#948674'];
+  for(const side of [-1,1]){
+   // Load-bearing masonry shoes and end buttresses with real chamfers.
+   for(const zz of [-.49,.49]){
+    b.geom(keeperCraftBlock(.36,.14,.34,.025),stone[1],side*.86,.305,zz);
+    b.geom(keeperCraftBlock(.29,.23,.29,.024),stone[2],side*.86,.442,zz);
+    b.geom(keeperCraftBlock(.36,.07,.34,.020),stone[0],side*.86,.588,zz);
+   }
+   for(let j=0;j<3;j++)b.geom(keeperCraftBlock(.18,.225,.48,.020),stone[j%3],side*1.0,.33+j*.226,-.34);
+   b.geom(keeperCraftBlock(.225,.085,.52,.025),stone[1],side*1.0,.99,-.34);
+   // Brushed copper pipe and return rail physically socketed into the stone.
+   b.beam([side*1.02,.44,-.55],[side*1.02,.92,-.55],.043,'bronze','detail',true);
+   b.beam([side*1.02,.92,-.55],[side*.86,1.13,-.49],.043,'brass','detail',true);
+  }
+  // Rear workshop casing: a low masonry base and two recessed copper-
+  // ribbed panels. The overhead gantry remains visibly exposed and useful.
+  for(let i=0;i<3;i++)b.geom(keeperCraftBlock(.63,.23,.16,.018),stone[i],-.64+i*.64,.36,-.65);
+  b.geom(keeperCraftBlock(1.98,.085,.20,.022),stone[1],0,.515,-.65);
+  for(const x of [-.69,.68]){
+   b.geom(keeperCraftBlock(.26,.60,.19,.018),stone[0],x,.81,-.65);
+   b.geom(keeperCraftBlock(.31,.075,.23,.015),stone[1],x,1.15,-.65);
+   for(let j=0;j<3;j++)b.b(.022,.34,.035,'bronze',x-.07+j*.07,.87,-.53,'detail');
+  }
+  b.geom(keeperCraftBlock(1.65,.10,.26,.018),'#789081',0,1.22,-.63);
+  // Authored tool tray: distinct metal spool, clamped pale stock and
+  // assembled dark ceramic cover, each seated in its own recess.
+  b.geom(keeperCraftBlock(.48,.09,.24,.018),'#7d6d56',-.66,.31,.62);
+  b.b(.12,.065,.15,'bronze',-.80,.39,.62);b.cy(.061,.061,.10,'brass',-.80,.49,.62,8,'detail',[Math.PI/2,0,0]);
+  b.b(.14,.055,.12,'ivory',-.66,.39,.62);b.b(.11,.065,.14,'teal',-.51,.40,.62);
+ }
  return b.finish(AI_SOLID_COLS.factory);
 }
 // ARC-06 Lantern Scriptorium: authored sculpt with high-to-low pigment and
@@ -711,9 +760,76 @@ function ascentPlantings(heightAt){
 // rooms replace isolated crystal pots, and a physical copper conduct joins
 // working/learning courts to the summit. Prototype direction variants
 // deliberately share exact structures and interaction anchors.
+// Original Signal Gathering Gate. Positioned from the ordinary phone camera,
+// not an art-only camera: pier centers lie beyond the actual trail shoulders,
+// the open arch frames the middle distance and the visible receiving gardens
+// create foreground depth. No text or navigation UI inlay is part of it.
+function keeperArrivalCraft(b,heightAt,cols,theme){
+ const yAt=(x,z)=>heightAt(x,z)??.02,CX=2.81,CZ=2.60,yaw=Math.atan2(.212,-.977),ca=Math.cos(yaw),sa=Math.sin(yaw);
+ const local=(x,z)=>[CX+ca*x+sa*z,CZ-sa*x+ca*z],palette=['#c5b393','#ae9b80','#b9a487','#d2bfa0','#998b76'];
+ const piece=(g,c,x,y,z,kind='solid')=>{g.translate(x,y,z);b.geom(g,c,CX,0,CZ,[0,yaw,0],[1,1,1],kind);};
+ // Independent real footings meet the surveyed lower garden level. The
+ // arch opens ~2u across the raised walking ribbon and has ample clearance.
+ for(const x of [-1.18,1.18]){
+  const [px,pz]=local(x,0),y=yAt(px,pz);
+  const g=(w,h,d,c,yy)=>piece(keeperCraftBlock(w,h,d,.035),c,x,yy,0);
+  g(.54,.13,.58,palette[4],y+.065);g(.46,.15,.50,palette[3],y+.205);
+  for(let i=0;i<3;i++)g(.36+.018*(i%2),.30,.40,palette[i],y+.43+i*.30);
+  g(.49,.12,.51,palette[3],y+1.10);g(.43,.10,.46,palette[1],y+1.21);
+  // Chamfered front inlay and the lowest copper return socket: the arch
+  // is an actual piece of signal infrastructure set into a civic threshold.
+  const front=keeperCraftBlock(.13,.35,.035,.008);piece(front,'#8f7b60',x,y+.68,.216,'detail');
+  piece(new THREE.CylinderGeometry(.078,.096,.075,10),'bronze',x,y+.327,.22,'detail');
+  cols.push([px,pz,.29]);
+ }
+ const spring=1.27,inner=.99,outer=1.24,N=11;
+ // Continuous structural dark backing closes every visible mortar joint.
+ piece(keeperArchSector(inner,outer,0,Math.PI,.23,0),'#817461',0,spring,0);
+ for(let i=0;i<N;i++){
+  const a=i*Math.PI/N+.012,q=(i+1)*Math.PI/N-.012;
+  piece(keeperArchSector(inner+.014,outer-.006,a,q,.28,.012),palette[i%palette.length],0,spring,0);
+ }
+ // Recessed unlit copper channel follows the actual inner curve, rather
+ // than crossing the road as colored tape. Both ends meet metal sockets.
+ piece(keeperArchSector(inner-.017,inner+.025,0,Math.PI,.055,.005),'bronze',0,spring,.157);
+ piece(keeperArchSector(inner+.030,inner+.049,0,Math.PI,.027,.003),'brass',0,spring,.164,'detail');
+ const crest=keeperCraftBlock(.26,.20,.15,.025);piece(crest,palette[3],0,spring+outer-.015,.10);
+ const med=new THREE.CylinderGeometry(.13,.13,.055,14);med.rotateX(Math.PI/2);piece(med,'bronze',0,spring+outer-.018,.205);
+ const lens=new THREE.CylinderGeometry(.078,.078,.022,12);lens.rotateX(Math.PI/2);piece(lens,'#9bb6aa',0,spring+outer-.018,.246);
+ // Two inhabited receiving gardens frame the actual camera foreground.
+ // They are stone troughs integrated into the entry land, not scattered
+ // decorative pots. Grounded bronze instruments explain collecting signals.
+ function bed(x,z,w,dep,left){
+  const y=yAt(x,z);b.geom(keeperCraftBlock(w,.105,dep,.04),'#988a70',x,y+.052,z);
+  b.geom(keeperCraftBlock(w-.13,.035,dep-.13,.025),'#546a48',x,y+.103,z);
+  for(const s of [-1,1]){b.geom(keeperCraftBlock(w,.16,.125,.022),'#bcab8f',x,y+.182,z+s*(dep/2-.063));b.geom(keeperCraftBlock(.13,.16,dep-.13,.022),'#af9a7d',x+s*(w/2-.065),y+.182,z);}
+  for(let i=0;i<5;i++){
+   const a=(i/5)*Math.PI*2,xx=x+Math.cos(a)*(w*.26),zz=z+Math.sin(a)*(dep*.20);
+   if(left&&i===0||!left&&i===2)continue;
+   b.ico(.20+i%2*.04,theme.leaf[i%theme.leaf.length],xx,y+.23,zz,[1.27,.74,.92],'solid',0,[0,a,0]);
+   b.ico(.135,theme.leaf[(i+2)%theme.leaf.length],xx+.06,y+.31,zz-.035,[1.20,.68,.85],'solid',0);
+  }
+  if(left){const xx=x+.12,zz=z-.035;b.geom(keeperCraftBlock(.30,.14,.30,.022),'#c5b396',xx,y+.18,zz);
+   b.cy(.078,.113,.20,'bronze',xx,y+.34,zz,10);
+   const profile=[new THREE.Vector2(.0,.0),new THREE.Vector2(.08,.0),new THREE.Vector2(.12,.035),new THREE.Vector2(.24,.13),new THREE.Vector2(.25,.17),new THREE.Vector2(.225,.17),new THREE.Vector2(.21,.13),new THREE.Vector2(.07,.04),new THREE.Vector2(.0,.04)];
+   b.geom(new THREE.LatheGeometry(profile,14),'bronze',xx,y+.44,zz);b.cy(.12,.085,.035,'teal',xx,y+.497,zz,10);
+   b.beam([xx,y+.48,zz],[xx+.07,y+.69,zz-.07],.035,'brass','solid',true);b.ico(.045,'ivory',xx+.07,y+.69,zz-.07,[1,.85,1],'solid',0);
+  }else{
+   // Small collection spools on a fitted brass tray: purposeful, distinct
+   // instrument forms are readable from the doorway as physical work.
+   b.geom(keeperCraftBlock(.57,.075,.31,.026),'#9b8767',x-.06,y+.22,z-.02);
+   for(let j=0;j<3;j++){const X=x-.25+j*.18;b.cy(.069,.083,.12+j*.036,j===1?'teal':'bronze',X,y+.32+j*.018,z-.015,9);b.cy(.079,.079,.030,'brass',X,y+.38+j*.036,z-.015,9);}
+  }
+  cols.push([x-w*.24,z,.32],[x+w*.24,z,.32]);
+ }
+ bed(.40,6.74,1.02,.72,true);bed(2.52,6.85,.98,.70,false);
+ // A fitted small geological/pavement threshold below the gate; selected
+ // stone relief projects only a few centimetres, outside the playable lane.
+ for(const x of [-1.55,1.52]){const [px,pz]=local(x,.12),y=yAt(px,pz);b.ico(.25,'#a5a087',px,y+.08,pz,[1.35,.42,1.02],'solid',0);b.ico(.18,theme.leaf[1],px+.08,y+.14,pz+.09,[1.3,.66,1.05],'solid',0);}
+}
 function storyPlantings(heightAt,theme){
  const b=new Batch('AiResearchGardens'),cols=[],kind=theme.id,colors=theme.leaf;let seed=1937;const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- const yAt=(x,z)=>(heightAt(x,z)??.02)-.02,trees=[[-9.05,1.20,1.18],[-9.0,2.35,.90],[-9.37,-1.68,1.23],[-8.7,-2.65,.77],[-8.5,-5.9,1.18],[-1.8,-12.3,1.25],[1.05,-13.8,1.35],[2.8,-13.4,.85],[7.10,-14.85,.92],[7.2,-6.75,.80],[8.7,-6.65,1.0],[7.0,.75,1.2],[9.8,1.3,1.15],[10.2,3.05,.83],[-1.55,6.4,.75],[3.5,7.0,.78]];
+ const yAt=(x,z)=>(heightAt(x,z)??.02)-.02,trees=[[-9.05,1.20,1.18],[-9.0,2.35,.90],[-9.37,-1.68,1.23],[-8.7,-2.65,.77],[-8.5,-5.9,1.18],[-1.8,-12.3,1.25],[1.05,-13.8,1.35],[2.8,-13.4,.85],[7.10,-14.85,.92],[7.2,-6.75,.80],[8.7,-6.65,1.0],[7.0,.75,1.2],[9.8,1.3,1.15],[10.2,3.05,.83],[-1.95,6.15,.75],[4.25,7.0,.78]];
  const pathDistance=(x,z)=>{let d=99;for(const route of villageRoutes)for(let i=1;i<route.p.length;i++){const a=route.p[i-1],c=route.p[i],dx=c[0]-a[0],dz=c[1]-a[1],u=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-a[0]-u*dx,z-a[1]-u*dz));}return d;};
  const inside=(poly,x,z)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],c=poly[j];if((a[1]>z)!==(c[1]>z)&&x<(c[0]-a[0])*(z-a[1])/(c[1]-a[1])+a[0])hit=!hit;}return hit;};
  // Rooted trunks & sculpted wind-shaped foliage. No pots; the same earth
@@ -761,8 +877,9 @@ function storyPlantings(heightAt,theme){
   }
   if(P.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();b.geom(g,hue,0,0,0);}
  }}
- conductor(['arrival','lower-west-lane','factory-approach'],.055,kind==='storm'?'#8fbac0':'#ae7946',.48);
- conductor(['north-ascension','academy-court','summit-ascension'],.085,theme.copper,.46);
+ // No road-tape conductor in the worked vignette: physical copper is
+ // contained in the threshold, collecting instruments and actual workshops.
+ if(kind==='copper')keeperArrivalCraft(b,heightAt,cols,theme);
  // The occupied working courtyard: rack, bench, trays and shelter read as
  // fabrication/maintenance without a caption. Each direction has distinct
  // architecture around the unchanged factory and robot yard.
@@ -777,6 +894,19 @@ function storyPlantings(heightAt,theme){
   else if(kind==='archive'){for(let j=0;j<6;j++)b.b(.065,.055,.76,'#8a6247',x-.43+j*.172,y+1.01,z);}
   else{b.b(1.2,.075,.70,'#75917e',x,y+1.03,z,'solid',[.08,0,0]);b.b(1.22,.055,.05,'bronze',x,y+1.02,z+.34);}
   cols.push([x,z,.50]);
+ }
+ // Query mill shares the same collection-garden masonry. A low inset
+ // trough seats bronze feeding components against the actual rear court;
+ // the existing water/duck interaction and front ring are untouched.
+ {
+  const x=-8.24,z=1.70,y=yAt(x,z);
+  b.geom(keeperCraftBlock(.66,.12,.80,.035),'#a49376',x,y+.06,z);
+  for(const dz of [-.30,.30])b.geom(keeperCraftBlock(.62,.22,.13,.023),'#c4b394',x,y+.23,z+dz);
+  b.geom(keeperCraftBlock(.14,.23,.56,.020),'#b39e83',x-.25,y+.23,z);
+  b.geom(keeperCraftBlock(.42,.055,.45,.018),'#54756b',x+.05,y+.18,z);
+  b.cy(.09,.13,.17,'bronze',x+.10,y+.32,z-.10,10);
+  b.beam([x+.10,y+.40,z-.10],[x+.28,y+.49,z-.10],.045,'brass','detail',true);
+  cols.push([x,z-.15,.27],[x,z+.15,.27]);
  }
  // Academy convergence: three separate bronze/glass channels meet at a
  // single crafted stone index table. The continuation toward the tower is
@@ -853,4 +983,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,stepTerrain:true,lightMap:(def,paths,colliders)=>new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:()=>[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,stepTerrain:true,lightMap:(def,paths,colliders)=>new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
