@@ -1,3 +1,4 @@
+import {OAK_EXPANSE,OAK_ANCIENT,oakExpansePoint,oakExpanseInverse} from './oak-expanse.js';
 // Hollow Oak vertical slice: branching natural woodland trails. All additions
 // are local to this island; the same route data drives paths, clearings and navigation.
 import { THREE } from './kit.js';
@@ -10,7 +11,7 @@ import { OAK_NARRATIVE_PATHS,OAK_NARRATIVE_PADS,OAK_NARRATIVE_DOCKS,OAK_NARRATIV
 const OAK_ART=typeof location!=='undefined'?new URLSearchParams(location.search).get('oakArt'):typeof process!=='undefined'?process.env.OAK_ART:null;
 const LASTBLOCK=OAK_STORY?.layout.key==='rootwake'&&OAK_ART==='lastblock';
 const STORMCUT=OAK_STORY?.layout.key==='rootwake'&&(OAK_ART==='stormcut'||LASTBLOCK);
-export const OAK_RADIUS = 8.3;
+export const OAK_RADIUS = OAK_EXPANSE?22.0:8.3;
 export const OAK_PERCH = OAK_RADICAL?OAK_STORY.layout.perch:[-4.18, 4.05];
 export const OAK_SPOTS=Object.fromEntries(OAK_NARRATIVE_PADS.map(p=>[p.id,p.ring.slice()]));
 // A rooted trail tree rather than a perimeter race track. Every spur is a
@@ -29,7 +30,7 @@ const PALETTE={cream:'#f3dca5', gold:'#b49457', wood:'#9b744d', darkwood:'#54443
 const C = n=>PALETTE[n] || n;
 function rng(seed=83172){ return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}; }
 export function oakShape(a){if(OAK_RADICAL){const X=Math.cos(a),Z=Math.sin(a),p=OAK_STORY.layout.outline;let r=0;for(let k=0;k<p.length;k++){const q=p[k],n=p[(k+1)%p.length],u=n[0]-q[0],v=n[1]-q[1],den=X*v-Z*u;if(Math.abs(den)<1e-8)continue;const t=(q[0]*v-q[1]*u)/den,k0=(q[0]*Z-q[1]*X)/den;if(t>=0&&k0>=-1e-7&&k0<=1+1e-7)r=Math.max(r,t);}return Math.max(.1,r/OAK_RADIUS);}return 1+.10*Math.cos(2*(a+.58))+.072*Math.cos(3*(a-.2))-.12*Math.exp(-((Math.atan2(Math.sin(a+.9),Math.cos(a+.9))/.40)**2))-.08*Math.exp(-((Math.atan2(Math.sin(a-1.52),Math.cos(a-1.52))/.31)**2))+.155*Math.exp(-((Math.atan2(Math.sin(a+.01),Math.cos(a+.01))/.55)**2));}
-export const OAK_BAKE_R = 11.55;
+export const OAK_BAKE_R = OAK_EXPANSE?35:11.55;
 export function oakEntrance(angle){const R=OAK_RADIUS*oakShape(angle); return [Math.cos(angle)*R*.93,Math.sin(angle)*R*.93];}
 export function oakPaths(angle){
  if(Array.isArray(angle)){
@@ -336,11 +337,62 @@ function elderTrunk(b,detail=1){
  b.geom(g,'#75543f',0,0,0,0,0,0,[1,1,1],false,detail?'bark':false);
  if(detail)for(let k=0;k<11;k++){const a=k*6.28/11,pts=[[.92,1.72],[1.00,2.10],[1.06,2.46],[.94,2.85],[.75,3.46]].map(([r,y],i)=>[Math.cos(a+i*.026)*r,y,Math.sin(a+i*.026)*r]);tapered(b,pts,.056,.008,k%2?'#8c6547':'#674a39',11,5);}
 }
+// Ancient Grove's colossal native oak is authored at its own dimensions.
+// Near/far use identical major branch skeleton and distinct tessellation.
+// Original hollow, door, interior surfaces and hit contract stay untouched.
+function ancientCrownLOD(hero){
+ const rings=[[1.64,1.55,.02,.0],[2.45,2.48,-.06,.02],[3.50,2.44,-.10,.03],[5.35,2.23,.03,-.10],[7.5,2.05,.12,-.21],[9.7,1.78,.16,-.22],[12.2,1.52,-.02,-.09],[15.1,1.20,-.31,.08],[18.3,.94,-.41,.04],[21.3,.75,-.14,-.12],[24.3,.48,.18,-.04],[27.2,.26,.28,.14],[30.3,.08,.31,.15]];
+ // Branch forks are intentionally staggered rather than symmetrical tubes.
+ const forks=[[[.25,6.1,.12],[1.6,10.1,.3],[4.9,13.4,.9],[7.1,16.8,1.8],1.12], [[-.35,8.8,.0],[-2.4,12.2,.45],[-5.6,15.7,1.6],[-8.1,18.4,2.0],1.04], [[.15,11.2,-.55],[.7,14.8,-2.6],[2.0,18.7,-5.2],[2.7,21.2,-7.1],.98], [[-.15,13.1,.35],[-1.1,17.4,2.7],[-2.6,20.2,5.2],[-3.9,23.6,6.9],.88], [[.3,16.2,-.2],[2.4,20.1,-1.5],[5.1,23.2,-2.3],[6.1,26.1,-3.0],.75], [[-.2,18.6,-.3],[-1.6,22.3,-2.2],[-4.1,25.0,-3.0],[-5.4,27.0,-4.1],.66]];
+ function trunk(b,near){const n=near?60:18,P=[],I=[],U=[];for(let j=0;j<rings.length;j++){const[y,r,dx,dz]=rings[j];for(let k=0;k<=n;k++){const a=k/n*Math.PI*2,furrow=.10*Math.sin(a*11+.20*j)+.06*Math.cos(a*5-.19*j)+.032*Math.sin(a*19+.6*j),rad=r*(1+furrow);P.push(dx+Math.cos(a)*rad,y,dz+Math.sin(a)*rad);U.push(y*.14,k/n*2.0);}}
+ const m=n+1;for(let j=0;j<rings.length-1;j++)for(let k=0;k<n;k++){let i=j*m+k;I.push(i,i+m,i+1,i+1,i+m,i+m+1);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();if(g.attributes.normal.getX(0)<0){for(let i=0;i<I.length;i+=3)[I[i+1],I[i+2]]=[I[i+2],I[i+1]];g.setIndex(I);g.computeVertexNormals();}b.geom(g,'#715b45',0,0,0,0,0,0,[1,1,1],false,near?'bark':false);
+ if(near)for(let k=0;k<10;k++){const a=k*Math.PI*2/10+.15,pts=rings.slice(0,8).map(([y,r,x,z],j)=>[x+Math.cos(a+.1*Math.sin(j*.8))*r*.98,y,z+Math.sin(a+.1*Math.sin(j*.8))*r*.98]);tapered(b,pts,.095,.015,k%3?'#8d7355':'#584936',28,7);}}
+ function make(near){const wood=new Batch(near?'ElderwoodBark':'GroveOakDistantBark'),leaf=new Batch(near?'AncientOakCrown':'GroveOakDistantLeaves');trunk(wood,near);const R=rng(5813);
+ for(let i=0;i<forks.length;i++){const [a,b,c,e,r]=forks[i];tapered(wood,[a,b,c,e],r,.055,'#766048',near?30:11,near?12:7);const dir=Math.atan2(e[2]-c[2],e[0]-c[0]);
+  for(let k=0;k<3;k++){const ang=dir+(k-1)*1.05,len=1.7+R()*.7,x=e[0]+Math.cos(ang)*len,z=e[2]+Math.sin(ang)*len,y=e[1]+1.25+R()*.9;const limit=10.4;const dist=Math.hypot(x,z),X=dist>limit?x*limit/dist:x,Z=dist>limit?z*limit/dist:z;
+   tapered(wood,[c,[(c[0]+e[0])*.5,e[1]-.5,(c[2]+e[2])*.5],[e[0]+Math.cos(ang)*.4,e[1]+.45,e[2]+Math.sin(ang)*.4],[X,y,Z]],r*.48,.026,'#7f684a',near?18:6,near?8:4);
+   // Flattened, overlapping canopy masses sit on branch ends and articulate
+   // broad oak boughs; gaps remain to expose branching, never one green sphere.
+   const D=Math.hypot(X,Z)||1,S=Math.min(.94,8.2/D);crownLobe(leaf,near?2.60:2.72,X*S,y+.38,Z*S,505+i*131+k*27,near?1:0,.60);crownLobe(leaf,near?2.34:2.48,e[0]*.91,y+.76,e[2]*.91,761+i*91+k*17,near?1:0,.69);
+   if(near){for(let t=0;t<3;t++){const d=ang+t*2.094,rr=.65+R()*.35;crownLobe(leaf,.64+R()*.28,X*S+Math.cos(d)*rr,y+.6+R()*.42,Z*S+Math.sin(d)*rr,870+i*193+k*43+t*13,1,.73);}}
+  }
+ }
+ // Dense secondary bough volumes connect the branch-end crowns into an
+ // old oak canopy, while the lower skeletal limbs remain plainly visible.
+ for(const [x,y,z,r,i] of [[-4.2,20.2,1.3,2.45,1],[3.4,19.6,1.0,2.35,2],[-2.6,23.3,3.0,2.8,3],[2.3,23.4,-3.1,2.75,4],[0,25.3,-.2,3.1,5],[-3.8,26.5,-1.5,2.75,6],[3.8,26.7,.4,2.70,7],[1.1,27.8,2.6,2.55,8],[-.5,28.7,-2.4,2.50,9]])crownLobe(leaf,r,x,y,z,2472+i*79,near?1:0,.68);
+ // Upper crown contains a broad irregular summit, with its highest foliage
+ // just above 32u, matching the route designer's vertical clearance envelope.
+ for(const [x,y,z,r,i] of [[.2,30.05,-.05,2.8,1],[-2,29.5,.9,2.35,2],[1.9,29.2,-1.25,2.2,3],[.4,28.8,2.1,2.1,4],[-.8,31.15,-.2,1.9,5]])crownLobe(leaf,r,x,y,z,820+i*79,near?2:1,.70);
+ const g=new THREE.Group();for(const m of [wood.finish(),leaf.finish()])for(const o of [...m.children]){
+   const tag=o=>{o.name='OakCanopy';o.userData.noCollide=true;o.userData.elderCrown=true;g.add(o);};
+   if(!near){tag(o);continue;}
+   // Frustum bounds per physical height band: a grounded player does not
+   // submit distant upper crown/limb triangles merely because the lower
+   // trunk's entire giant mesh shares one bounding sphere. Same geometry.
+   const geo=o.geometry,p=geo.attributes.position,bins=[[],[],[],[]];for(let k=0;k<p.count;k+=3){let y=(p.getY(k)+p.getY(k+1)+p.getY(k+2))/3;bins[y<6?0:y<14?1:y<23?2:3].push(k);}
+   for(const ids of bins){if(!ids.length)continue;const q=new THREE.BufferGeometry();for(const [name,a] of Object.entries(geo.attributes)){const arr=new Float32Array(ids.length*3*a.itemSize);let at=0;for(const i of ids)for(let j=0;j<3;j++)for(let k=0;k<a.itemSize;k++)arr[at++]=a.array[(i+j)*a.itemSize+k];q.setAttribute(name,new THREE.BufferAttribute(arr,a.itemSize));}q.computeBoundingSphere();const piece=new THREE.Mesh(q,o.material);piece.castShadow=false;piece.receiveShadow=false;tag(piece);}geo.dispose();
+ }return g;}
+ const lod=new THREE.LOD();lod.name='ElderwoodCrownLOD';lod.addLevel(make(true),0);lod.addLevel(make(false),34,.10);hero.add(lod);
+ // Root collar has a true, wide front opening to the original hollow. The
+ // side segments are individually cut away by the existing indoor camera.
+ const collar=new THREE.Group();collar.name='AncientOakHollowCollar';const cols=[];hero.userData.cutaway??=[];
+ const gap=.52,begin=Math.PI*.5+gap,end=Math.PI*.5+Math.PI*2-gap,N=12;
+ for(let j=0;j<N;j++){const A=begin+(end-begin)*j/N,B=begin+(end-begin)*(j+1)/N,n=6,P=[],I=[],U=[];
+  for(let h=0;h<4;h++){const[y,r]=[[-.16,2.85],[.5,2.72],[1.32,2.51],[2.45,2.48]][h];for(let k=0;k<=n;k++){const a=A+(B-A)*k/n,rr=r*(h===3?1+.10*Math.sin(a*11+.20)+.06*Math.cos(a*5-.19)+.032*Math.sin(a*19+.6):1+.07*Math.sin(a*8+h*.24)+.035*Math.cos(a*15));P.push(Math.cos(a)*rr+(h===3?-.06:0),y,Math.sin(a)*rr+(h===3?.02:0));U.push(y*.35,a/Math.PI);}}
+  const m=n+1;for(let h=0;h<3;h++)for(let k=0;k<n;k++){const i=h*m+k;I.push(i,i+m,i+1,i+1,i+m,i+m+1);}
+  // Real wedge thickness around the existing hollow: no visually empty
+  // inaccessible pockets between the old shell and the new bark apron.
+  const O=P.length/3;for(let h=0;h<4;h++){const y=[-.16,.5,1.32,2.45][h];for(let k=0;k<=n;k++){const a=A+(B-A)*k/n;P.push(Math.cos(a)*1.32,y,Math.sin(a)*1.32);U.push(y*.35,a/Math.PI);}}for(let h=0;h<3;h++)for(let k=0;k<n;k++){const i=O+h*m+k;I.push(i,i+1,i+m,i+1,i+m+1,i+m);}for(let k=0;k<n;k++){const i=3*m+k,j=O+3*m+k;I.push(i,i+1,j,i+1,j+1,j);}for(const k of [0,n])for(let h=0;h<3;h++){const i=h*m+k,q=O+i;I.push(i,q,i+m,q,q+m,i+m);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();const near=new Batch('AncientOakCollar'+j);near.geom(g,'#71583f',0,0,0,0,0,0,[1,1,1],false,'bark');const block=near.finish();for(const o of [...block.children]){o.name='AncientOakHollowCollar'+j;o.userData.terrainCameraSolid=true;collar.add(o);hero.userData.cutaway.push(o);}
+  // Circles match the lower exterior surface, preserve the real opening.
+  for(let k=0;k<3;k++){const a=A+(B-A)*(k+.5)/3,rr=2.70*(1+.07*Math.sin(a*8)+.035*Math.cos(a*15));for(const r of [1.55,2.12,rr])cols.push([Math.cos(a)*r,Math.sin(a)*r,.37]);}}
+ collar.userData.colliders=cols;hero.add(collar);
+}
 export function buildElderCrown(hero){
  if(!hero)return; // preserve shipped hollow, door, actual interior and egg
  for(const c of [...hero.children])if(c.name==='OakCanopy')hero.remove(c);
  const bark=new Batch('ElderwoodBark'),canopy=new Batch('ElderwoodCrown'),seed=7346,R=rng(seed);
- elderTrunk(bark);
+ if(!OAK_ANCIENT)elderTrunk(bark);
  // Keep the actual hollow wall mesh and baked vertex occlusion; overlay directional
  // grain without changing its shape, door gap, raycast or cutaway material contract.
  hero.updateWorldMatrix(true,true);
@@ -367,7 +419,7 @@ export function buildElderCrown(hero){
  const foot=new Batch('ElderwoodDistantBase');
  foot.cyl(.98,1.36,1.84,'#6b5144',0,.92,0,18);
  for(let j=0;j<9;j++){const a=j*6.283/9;const x=Math.cos(a),z=Math.sin(a);tapered(foot,[[x*.91,1.75,z*.91],[x*1.10,.62,z*1.10],[x*1.50,.055,z*1.50]],.13,.034,'#5b463d',6,5);}
- const distant=foot.finish();distant.userData.noCollide=true;distant.visible=false;hero.add(distant);
+ const distant=foot.finish();distant.userData.noCollide=true;distant.visible=false;hero.add(distant);if(OAK_ANCIENT){ancientCrownLOD(hero);return;}
  const limbs=[[-.2,2.54,.1,-2.85,4.12,1.38,.40],[-.08,2.70,-.1,2.82,4.15,-.63,.39],[.12,3.12,-.25,.62,4.70,-2.58,.31],[-.05,3.26,.18,-.64,4.73,2.75,.30],[-.13,4.02,-.05,-1.97,5.48,-1.70,.28],[.0,4.13,.2,1.95,5.45,1.62,.25]];
  for(let j=0;j<limbs.length;j++){
    const [sx,sy,sz,ex,ey,ez,r0]=limbs[j],vx=ex-sx,vz=ez-sz;
@@ -384,7 +436,7 @@ export function buildElderCrown(hero){
  const hi=new THREE.Group(),lo=new THREE.Group();for(const g of [bark.finish(),canopy.finish()])for(const m of [...g.children]){m.name='OakCanopy';m.userData.noCollide=true;m.userData.elderCrown=true;hi.add(m);}
  const L=new Batch('ElderwoodFar');elderTrunk(L,0);
  for(let j=0;j<limbs.length;j++){const [sx,sy,sz,ex,ey,ez,r0]=limbs[j];tapered(L,[[sx,sy,sz],[(sx+ex)*.53,(sy+ey)*.53,(sz+ez)*.53],[ex,ey,ez]],r0,.04,'wood',8,7);crownLobe(L,1.6,ex,ey+.65,ez,63+j*82,0,.60);crownLobe(L,.94,ex*1.15,ey+.85,ez*1.17,331+j*61,0,.63);}
- crownLobe(L,1.55,.1,6.18,-.11,37,0,.65);for(const m of [...L.finish().children]){m.name='OakCanopy';m.userData.noCollide=true;m.userData.elderCrown=true;lo.add(m);}const lod=new THREE.LOD();lod.name='ElderwoodCrownLOD';lod.addLevel(hi,0);lod.addLevel(lo,18,.08);hero.add(lod);
+ crownLobe(L,1.55,.1,6.18,-.11,37,0,.65);for(const m of [...L.finish().children]){m.name='OakCanopy';m.userData.noCollide=true;m.userData.elderCrown=true;lo.add(m);}if(OAK_EXPANSE){for(const part of [hi,lo])part.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i),t=THREE.MathUtils.smoothstep(y,1.64,3.5),sx=1+t*1.28;p.setXYZ(i,p.getX(i)*sx,1.64+(y-1.64)*5.55,p.getZ(i)*sx);}p.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();});}const lod=new THREE.LOD();lod.name='ElderwoodCrownLOD';lod.addLevel(hi,0);lod.addLevel(lo,OAK_EXPANSE?27:18,.08);hero.add(lod);
 }
 // Each district has a large, medium and small story silhouette, not a row of
 // copied huts. New structures remain behind the project rings.
@@ -486,13 +538,13 @@ function nativeRadicalColor(x,y,z){
 export function oakRadicalBase(){
  if(!OAK_RADICAL)return null;const root=new THREE.Group();root.name='OakSkyformBase';
  const data=OAK_RADICAL,p=data.topV,I=data.topI,c=[],uv=[],hybrid=OAK_STORY.layout.key==='rootwake';
- for(const [x,y,z] of p){const C=nativeRadicalColor(x,y,z);c.push(C.r,C.g,C.b);uv.push(...(hybrid?[(x+12.5)/25,(z+12.5)/25]:[x*.42,z*.42]));}
+ for(const [x,y,z] of p){const C=nativeRadicalColor(x,y,z);c.push(C.r,C.g,C.b);const [u,v]=oakExpanseInverse(x,z);uv.push(...(OAK_ANCIENT?[(x+27)/54,(z+27)/54]:hybrid?[(u+12.5)/25,(v+12.5)/25]:[x*.42,z*.42]));}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p.flat(),3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();
  const mat=hybrid?new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}):new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,emissive:'#182c23',emissiveIntensity:.06});
- if(hybrid&&typeof document.createElementNS==='function'){
+ if(hybrid&&(!OAK_EXPANSE||OAK_ANCIENT)&&typeof document.createElementNS==='function'){
    // Original layout-specific offline baked terrain atlas; use measured
    // vertex normals only for restrained low-cost native terrain shading.
-   new THREE.TextureLoader().load(LASTBLOCK?'/assets/world/oak-lastblock-surface.webp':STORMCUT?'/assets/world/oak-stormcut-surface.webp':'/assets/world/oak-rootwake-surface.webp',map=>{map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;mat.map=map;const attr=g.attributes.color,n=g.attributes.normal,v=g.attributes.position;for(let i=0;i<n.count;i++){const shade=THREE.MathUtils.clamp(.93+.10*n.getY(i)+.10*n.getX(i)-.045*n.getZ(i),.72,1.08);const root=Math.hypot(v.getX(i),v.getZ(i)+.2),a=1-.14*Math.exp(-root*root/2.2);attr.setXYZ(i,shade*a,shade*a,shade*a);}attr.needsUpdate=true;mat.needsUpdate=true;});
+   new THREE.TextureLoader().load(OAK_ANCIENT?'/assets/world/oak-ancient-grove-surface.webp':LASTBLOCK?'/assets/world/oak-lastblock-surface.webp':STORMCUT?'/assets/world/oak-stormcut-surface.webp':'/assets/world/oak-rootwake-surface.webp',map=>{map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=2;mat.map=map;const attr=g.attributes.color,n=g.attributes.normal,v=g.attributes.position;for(let i=0;i<n.count;i++){const shade=THREE.MathUtils.clamp(.93+.10*n.getY(i)+.10*n.getX(i)-.045*n.getZ(i),.72,1.08);const root=Math.hypot(v.getX(i),v.getZ(i)+.2),a=1-.14*Math.exp(-root*root/2.2);attr.setXYZ(i,shade*a,shade*a,shade*a);}attr.needsUpdate=true;mat.needsUpdate=true;});
  }
  const top=new THREE.Mesh(g,mat);top.name='OakNarrativeTurf';top.userData.ground=true;top.userData.terrainCameraSolid=true;top.userData.coastOwnBake=true;root.add(top);
  const RV=data.rockV,RI=data.rockI,colors=[];
@@ -618,7 +670,9 @@ function buildOakStorySlice(angle){
  const models=[];
  for(const s of STATIONS){const i=s.id==='owl-park'?0:1,g=lodGroup(i===0?owlPark():crowGame(),lowStation(i),14);g.position.set(s.pos[0],0,s.pos[1]);g.rotation.y=s.face;g.scale.setScalar(s.scale);group.add(g);models.push([s.pos[0],s.pos[1],1.55]);}
  const placed=[];let rejected=0;
- const extraStreetSites=[[5.75,-5.5],[5.2,-7],[7.2,-6.3]];
+ const ancientBlocks=[[8.25,-13.4,1.02,2.46,.80,.05],[9.6,-14.8,.98,2.92,.78,.05],[8.745,-16.32,1.04,3.24,.82,.05],[3.975,-20.22,.84,2.12,.64,.12],[6.5,-21.45,1.26,2.55,.82,.05],[8.7,-21.45,1.36,3.35,.88,.05],[10.95,-21.45,1.40,3.70,.90,.05],[13.0,-21.25,1.18,2.83,.84,.05],[19.2,-12.8,1.20,2.12,.85,1.40],[21.0,-14.8,1.08,3.25,.84,1.40],[19.08,-16.06,1.08,2.6,.82,1.40],[20.8,-16.6,1.02,3.02,.82,1.40]];
+ const ancientGarden=[[-19.4,3.0],[-19.4,5.2],[-19.4,7.6],[-14.6,-1.5],[-12.2,-1.5]],ancientWetland=[[-6.2,15.9],[-3.8,16.8],[-.8,16.8],[3.3,15.0]];
+ const extraStreetSites=[...[[5.75,-5.5],[5.2,-7],[7.2,-6.3]].map(p=>oakExpansePoint(...p)),...(OAK_ANCIENT?[...ancientBlocks.map(q=>q.slice(0,2)),...ancientGarden,...ancientWetland]:[])];
  const pathClear=(x,z,r)=>{
    // Ground continuity repair must not silently populate or rearrange the
    // published prop layout merely because the authored shelf became gentler.
@@ -632,7 +686,8 @@ function buildOakStorySlice(angle){
    for(let k=0;k<8;k++){const a=k*Math.PI/4,h=narrativeSupport.surface(x+r*Math.cos(a),z+r*Math.sin(a));if(h==null||Math.abs(h-y)>.26)return false;}
    return true;
  };
- function put(x,z,r,build){if(!pathClear(x,z,r)){rejected++;return false;}const b=build();b.position.set(x,0,z);group.add(b);placed.push([x,z,r]);return true;}
+ function put(x,z,r,build){[x,z]=oakExpansePoint(x,z);if(!pathClear(x,z,r)){rejected++;return false;}const b=build();b.position.set(x,0,z);group.add(b);placed.push([x,z,r]);return true;}
+ const putNative=(x,z,r,fn)=>put(...oakExpanseInverse(x,z),r,fn);
  const hybrid=OAK_STORY.layout.key==='rootwake',isA=OAK_STORY.layout.name[0]==='A',storm=OAK_STORY.layout.key==='storm'||hybrid,updraft=OAK_STORY.layout.key==='updraft';
  const marsh=new Batch('OakStoryMarsh');
  // A restrained cluster of actual cypress silhouettes and reeds; trunk and
@@ -721,11 +776,36 @@ function buildOakStorySlice(angle){
    const g=b.finish([[0,0,r]]);g.rotation.y=yaw;return g;});
  }
  const urb=storm?[[3.8,-4.45,.70,1.15,.62,1.2],[4.25,-5.65,.68,1.50,.65,1.2],[3.15,-6.75,.65,1.70,.63,.4],[2.20,-7.55,.56,1.25,.62,.4],[6.35,-4.55,.64,.84,.54,2.6]]:updraft?[[3.8,-4.75,.55,1.25,.58,1.3],[3.4,-6.2,.56,1.55,.55,1.3],[2.6,-7.55,.55,1.40,.54,.2],[1.7,-9.20,.55,.95,.56,.2],[5.60,-4.4,.56,.82,.54,-.7]]:isA?[[2.4,-6.35,.49,1.42,.50,1.56],[3.0,-5.45,.49,1.02,.48,1.56],[3.9,-4.85,.50,.82,.49,2.6],[-.3,-3.05,.50,.75,.49,.4],[-1.2,-3.65,.49,.98,.50,.4]]:[[3.5,-.90,.5,.85,.48,1.8],[4.4,-1.50,.5,1.12,.49,1.2],[5.3,-.3,.52,1.40,.48,-.7],[5.9,-1.2,.49,.95,.50,-.8],[7.7,-.60,.43,1.18,.43,.5]];
- urb.forEach((q,i)=>streetBlock(...q,80+i));
+ if(!OAK_ANCIENT)urb.forEach((q,i)=>streetBlock(...q,80+i));
  // Surveyed replacement masses: city foundations stand on native shelves,
  // not on a billboard or sky prop. Contrasting height persists in silhouette.
- if(OAK_RADICAL)(storm?[[.9,-4,.64,.95,.58,.3],[.9,-2.8,.60,1.2,.57,.2],[3.3,-6.4,.61,1.48,.58,1.2],[1.5,-7.9,.60,1.8,.56,.45]]:[[4.2,-4.9,.61,.90,.59,.5],[3.9,-5.5,.61,1.36,.55,.5],[1.2,-2.5,.60,.85,.56,.4],[1.2,-3.4,.57,1.15,.56,.4],[.3,-5.2,.55,1.7,.56,.15]]).forEach((q,i)=>streetBlock(...q,120+i));
- if(LASTBLOCK) [[5.75,-5.5,.88,1.13,.64,-.84],[5.2,-7,.84,1.35,.72,-.84],[7.2,-6.3,.86,.95,.65,-.84]].forEach((q,i)=>streetBlock(...q,180+i));
+ if(OAK_RADICAL&&!OAK_ANCIENT)(storm?[[.9,-4,.64,.95,.58,.3],[.9,-2.8,.60,1.2,.57,.2],[3.3,-6.4,.61,1.48,.58,1.2],[1.5,-7.9,.60,1.8,.56,.45]]:[[4.2,-4.9,.61,.90,.59,.5],[3.9,-5.5,.61,1.36,.55,.5],[1.2,-2.5,.60,.85,.56,.4],[1.2,-3.4,.57,1.15,.56,.4],[.3,-5.2,.55,1.7,.56,.15]]).forEach((q,i)=>streetBlock(...q,120+i));
+ if(LASTBLOCK&&!OAK_ANCIENT) [[5.75,-5.5,.88,1.13,.64,-.84],[5.2,-7,.84,1.35,.72,-.84],[7.2,-6.3,.86,.95,.65,-.84]].forEach((q,i)=>streetBlock(...q,180+i));
+ if(OAK_ANCIENT){
+  // Last Block's actual street wall is grouped into three deliberate rows,
+  // not little towers sprinkled across the expanded island. Each module is
+  // a different Art Deco-inspired facade, with one merged opaque batch.
+  for(const [i,[x,z,w,h,d,yaw]] of ancientBlocks.entries()){
+   const r=Math.hypot(w,d)*.5;putNative(x,z,r,()=>{const b=new Batch('OakStoryStreetAncient'+i),pal=['#c9bda1','#b8c2b8','#c5a999','#adbfb7','#d0c2a6'],C=pal[i%5],trim='#e6d5b2',sill='#6c7975',glass='#284c55',H=h*.94;
+    b.box(w*.985,.62,d*.985,'#70786f',0,-.26,0);b.box(w*.91,H,d*.92,C,0,H*.5,0);b.box(w*.98,.10,d*.98,trim,0,.44,0);
+    // Ground floor storefront/entrance shadow, solid wall under the glazing.
+    b.box(w*.84,.39,.035,glass,0,.23,d*.468);for(let j=-1;j<=1;j++){b.box(.055,.45,.043,trim,j*w*.30,.23,d*.482);b.box(.028,.32,.045,sill,j*w*.2,.24,d*.48);}b.box(w*.95,.07,.06,'#7d8b82',0,.45,d*.47);
+    const n=Math.max(3,Math.round((H-.65)/.33));for(let j=0;j<n;j++){const Y=.65+(H-.85)*j/Math.max(1,n-1);for(const side of [-1,1])for(const k of [-1,0,1]){b.box(w*.19,.15,.022,glass,k*w*.27,Y,side*(d*.463+.006));b.box(w*.22,.025,.026,trim,k*w*.27,Y+.10,side*(d*.468+.008));}for(const side of [-1,1]){b.box(.018,.15,d*.46,glass,side*(w*.458+.006),Y,0);b.box(.022,.025,d*.53,trim,side*(w*.461+.008),Y+.10,0);}if(j%3===1)b.box(w*.96,.045,d*.96,trim,0,Y-.10,0);}
+    for(const side of [-1,1])for(const k of [-1,1])b.box(.045,H*.82,.035,trim,side*w*.425,H*.57,k*d*.467);
+    b.box(w*.98,.09,d*.98,trim,0,H-.025,0);b.box(w*.80,.14,d*.81,sill,0,H+.08,0);b.box(w*.62,.21,d*.65,C,0,H+.24,0);b.box(w*.67,.055,d*.70,trim,0,H+.37,0);
+    if(i%3===0){b.box(w*.36,.28,d*.46,C,0,H+.50,-d*.03);b.box(w*.42,.07,d*.52,sill,0,H+.67,-d*.03);}else if(i%3===1){b.box(w*.25,.18,d*.27,'#627d77',w*.13,H+.23,-d*.18);b.box(w*.08,.22,d*.08,trim,-w*.17,H+.25,-d*.1);}
+    const G=b.finish([[0,0,r]]);G.rotation.y=yaw;return G;});
+  }
+  // Owl Park's garden is a calm, coherent outer promenade: substantial
+  // cypress shade rooms and stone planting beds outside the clear walk lane.
+  for(const [i,[x,z]] of ancientGarden.entries())putNative(x,z,.93,()=>{const b=new Batch('AncientGardenRoom'+i),cs=[];
+   if(i<3){b.box(1.40,.26,1.00,'#a2a598',0,.10,0);b.box(1.26,.08,.91,'#516e4e',0,.27,0);for(const k of [-1,1]){const t=k*.34;elderGrove(b,t,.03,.76,810+i*11+k);cs.push([t,.03,.25]);}for(let j=0;j<6;j++){const a=j*6.28/6;fern(b,Math.cos(a)*.58,Math.sin(a)*.41,.40,823+i*31+j);}cs.push([0,0,.89]);}
+   else {const w=1.49;b.box(w,.17,.61,'#a2a598',0,.07,0);b.box(w*.90,.07,.50,'#697f59',0,.18,0);for(const k of [-1,0,1])fern(b,k*.41,0,.48,910+i*11+k);cs.push([-.47,0,.36],[0,0,.36],[.47,0,.36]);}
+   return b.finish(cs);});
+  // Marsh threshold: native clumps of emergent reeds and bald-cypress
+  // roots follow the south edge, never a fence across the broad public lane.
+  for(const [i,[x,z]] of ancientWetland.entries())putNative(x,z,.8,()=>{const b=new Batch('AncientMarshPocket'+i);const a=i*1.2;for(let j=0;j<9;j++){const t=j*2.399+a,rr=.18+.48*(j/9),xx=Math.cos(t)*rr,zz=Math.sin(t)*rr;fern(b,xx,zz,.37+(j%3)*.08,621+i*21+j);if(j%3===0)tapered(b,[[xx,.01,zz],[xx+.02,.22,zz],[xx+.04,.46,zz]],.047,.014,'#888459',6,5);}return b.finish([]);});
+ }
  // A low, camera-safe overlook boundary follows the skyline edge, rather
  // than adding a third project station. Its top is physically grounded.
  function wallAt(x,z,yaw,len){
@@ -738,14 +818,16 @@ function buildOakStorySlice(angle){
  // deliberate return pause with a clear project face, not a third attraction.
  const home=OAK_NARRATIVE_PADS.find(s=>s.id==='owl-park');
  for(const [dx,dz,sc] of ((storm||updraft)?[[-1.75,1.0,.8],[-1.6,-.1,.68],[-.5,-1.8,.75],[-.8,1.7,.7]]:isA?[[-1.95,1.4,.8],[-1.95,-.7,.72],[-.9,-1.6,.8],[-.55,2,.7]]:[[-1.6,1.8,.8],[-1.75,.3,.72],[-.95,1.8,.8],[1.15,2.7,.7]])){
-  const x=home.model[0]+dx,z=home.model[1]+dz;put(x,z,.28,()=>{const b=new Batch('OakStorySanctuaryRock');b.sphere(.24*sc,'stone',0,.10,0,[1.15,.64,.8],1);fern(b,.1,.11,.68,91+dx*10);return b.finish([[0,0,.23]]);});
+  const q=oakExpanseInverse(...home.model),x=q[0]+dx,z=q[1]+dz;put(x,z,.28,()=>{const b=new Batch('OakStorySanctuaryRock');b.sphere(.24*sc,'stone',0,.10,0,[1.15,.64,.8],1);fern(b,.1,.11,.68,91+dx*10);return b.finish([[0,0,.23]]);});
  }
- const poolSite=storm?[-.9,6.1]:updraft?[.15,5.35]:isA?[1.1,5.3]:[1.4,5.6];if(pathClear(...poolSite,.74)){const g=pond();g.position.set(poolSite[0],0,poolSite[1]);g.scale.setScalar(.75);group.add(g);placed.push([...poolSite,.74]);}
+ let poolSite=storm?[-.9,6.1]:updraft?[.15,5.35]:isA?[1.1,5.3]:[1.4,5.6];poolSite=oakExpansePoint(...poolSite);if(pathClear(...poolSite,.74)){const g=pond();g.position.set(poolSite[0],0,poolSite[1]);g.scale.setScalar(.75);group.add(g);placed.push([...poolSite,.74]);}
  // Explicit label at each story threshold, independent of actual project
  // links. Plaques are double-sided and authored from surveyed safe margins.
  function marker(x,z,yaw,title,sub){put(x,z,.14,()=>{const b=new Batch('OakStoryWayfinding');timbPost(b,0,0,.63);b.box(.75,.25,.035,'wood',0,.76,0,0,yaw);const G=b.finish([[0,0,.09]]);plaque(G,title,sub,.04*Math.sin(yaw),.76,.04*Math.cos(yaw),.72,.23,yaw,true);return G;});}
  (storm?[[-2.8,4.15,0,'EVERGLADES','STORM THRESHOLD'],[2.1,1.65,-.7,'MIAMI','THE UNDERPASS'],[1.25,-3.4,1.5,'CITY STREETS','FIND THE SKY'],[-1.25,-8.2,0,'SKYLINE','FLIGHT HOME'],[-3.1,2.75,0,'OWL PARK','THE SANCTUARY']]:updraft?[[-3.1,3.85,0,'EVERGLADES','STORM THRESHOLD'],[1.85,.6,-.7,'MIAMI','THE UNDERPASS'],[1.30,-4.55,1.5,'CITY STREETS','FIND THE SKY'],[-.6,-9.7,0,'SKYLINE','FLIGHT HOME'],[-2.8,3.25,0,'OWL PARK','THE SANCTUARY']]:isA?[[-2.9,2.8,.1,'EVERGLADES','STORM THRESHOLD'],[1.7,1.1,-.7,'MIAMI','THE UNDERPASS'],[1.0,-3.3,1.5,'CITY STREETS','FIND THE SKY'],[-.8,-6.5,0,'SKYLINE','FLIGHT HOME'],[-3.1,1.45,0,'OWL PARK','THE SANCTUARY']]:[[-3.45,4.8,.1,'EVERGLADES','STORM THRESHOLD'],[1.7,-2.2,0,'MIAMI','THE UNDERPASS'],[5.2,.9,0,'SKYLINE','FLIGHT HOME'],[-3.5,.5,0,'OWL PARK','THE SANCTUARY']]).forEach(q=>marker(...q));
  group.add(treeArchive());
+ if(OAK_EXPANSE){const b=new Batch('AncientOakGroundRoots'),cs=[];for(const [a,L] of [[.10,5.6],[.74,4.7],[2.50,4.4],[3.08,5.2],[3.85,5.7],[4.55,4.8],[5.20,5.6],[5.85,4.9]]){const ux=Math.cos(a),uz=Math.sin(a),pts=[[ux*.7,2.3,-.2+uz*.7],[ux*1.4,1.35,-.2+uz*1.4],[ux*2.4,.62,-.2+uz*2.4],[ux*3.6,.28,-.2+uz*3.6],[ux*L,-.09,-.2+uz*L]];const clear=pts.slice(1).every(([x,y,z])=>{const q=oakStorySurface(x,z);return !q||q.d>q.r.width*.5+.65;});if(!clear)continue;tapered(b,pts,.66,.075,'#73563f',18,11);for(const [r,rr] of [[1.4,.54],[2,.48],[2.65,.38],[3.3,.27],[3.9,.17]]){if(r>L-.4)continue;cs.push([ux*r,-.2+uz*r,rr]);}}const g=b.finish(cs);g.traverse(o=>{if(o.isMesh)o.userData.terrainCameraSolid=true;});group.add(g);}
+
  if(OAK_RADICAL){const b=new Batch('OakArchiveDetailRootRibs'),cols=[];
   for(const [i,a] of [-2.71,-1.57,-.45].entries()){
    const vx=Math.cos(a),vz=Math.sin(a);const tip=[vx*2.25,-.2+vz*2.25],q=oakStorySurface(...tip);
@@ -767,7 +849,7 @@ function buildOakStorySlice(angle){
    tapered(feet,[[x+.58,.18,-4.65],[x+.90,.13,-4.85],[x+1.16,.08,-5.10],[x+1.35,.02,-5.20]],.15,.015,'#79513b',11,8);
    for(const [a,c] of [[x-.17,-1.74],[x+.64,-4.72]]){feet.sphere(.22,'#685642',a,.07,c,[1.2,.65,1.45],1);fern(feet,a+.17,c+.09,.60,581+Math.round(c*10));}
    const roots=feet.finish([[x-.17,-1.74,.24],[x+.64,-4.72,.22]]);roots.traverse(o=>{if(o.isMesh)o.userData.terrainCameraSolid=true;});group.add(roots);
-   const arch=b.finish();arch.traverse(o=>{if(o.isMesh){o.userData.terrainCameraSolid=true;o.userData.rootWakePassage=true;o.userData.coastCanopy=true;}});group.add(arch);
+   const arch=b.finish();if(OAK_EXPANSE){for(const part of [roots,arch]){part.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){const [x,z]=oakExpansePoint(p.getX(i),p.getZ(i));p.setX(i,x);p.setZ(i,z);}p.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere();});part.userData.colliders=(part.userData.colliders||[]).map(([x,z,r])=>[...oakExpansePoint(x,z),r*2.15]);}}arch.traverse(o=>{if(o.isMesh){o.userData.terrainCameraSolid=true;o.userData.rootWakePassage=true;o.userData.coastCanopy=true;}});group.add(arch);
  }
  if(OAK_RADICAL){
   const near=storm?[[.3,3.2,0,'EVERGLADES','STORM THRESHOLD'],[4.2,-1.3,-.6,'MIAMI','THE UNDERPASS'],[-.6,-6.1,0,'SKYLINE','FLIGHT HOME']]:[[1.5,1.4,0,'EVERGLADES','STORM THRESHOLD'],[1.5,-3.7,-.5,'MIAMI','THE UNDERPASS'],[-.6,-7.6,0,'SKYLINE','FLIGHT HOME']];near.forEach(q=>marker(...q));

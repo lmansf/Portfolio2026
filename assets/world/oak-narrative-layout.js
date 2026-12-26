@@ -1,12 +1,13 @@
+import {OAK_ANCIENT,expandOakStory,oakExpansePoint} from './oak-expanse.js';
 import {oakStories} from './oak-story-data.js';
 import {oakSkyforms} from './oak-skyform-data.js';
 export const OAK_STORY_ID=typeof location!=='undefined'?new URLSearchParams(location.search).get('oakStory'):(typeof process!=='undefined'?process.env.OAK_STORY:null);
-export const OAK_STORY=oakSkyforms[OAK_STORY_ID]??oakStories[OAK_STORY_ID]??null;
+export const OAK_STORY=expandOakStory(oakSkyforms[OAK_STORY_ID]??oakStories[OAK_STORY_ID]??null);
 export const OAK_RADICAL=OAK_STORY?.radical??null;
 // Root to Roost: an intentionally single-valued woodland terrain sketch.
 // Existing project/flight XZ anchors stay unchanged. Heights are local to Oak.
-export const OAK_NARRATIVE_DOCKS={data:[5.068634793048172,4.130538830965295],ai:[6.340535672146163,-3.411947446894796]};
-export const OAK_NARRATIVE_SCENIC={data:[-6.566678705175494,4.46386586138334],ai:[-3.8712268534528693,-4.293941047250337]};
+export const OAK_NARRATIVE_DOCKS={data:oakExpansePoint(5.068634793048172,4.130538830965295),ai:oakExpansePoint(6.340535672146163,-3.411947446894796)};
+export const OAK_NARRATIVE_SCENIC={data:oakExpansePoint(-6.566678705175494,4.46386586138334),ai:OAK_ANCIENT?[-10.3,-13]:oakExpansePoint(-3.8712268534528693,-4.293941047250337)};
 const LEGACY_OAK_PADS=[
  {id:'owl-park',ring:[-3.83,-1.11],model:[-4.65,-2.20],level:-.48,inner:1.22,outer:4.6},
  {id:'crow-game',ring:[3.22,-3.25],model:[1.80,-4.50],level:-.87,inner:1.18,outer:4.9},
