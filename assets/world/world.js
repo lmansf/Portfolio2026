@@ -1994,7 +1994,7 @@ export async function init(root) {
     }
     return null;
   }
-  function wingWalkAt(x,z,ox=x,oz=z,maxStep=.12){if(!wingRuntime||cur!==aboutIdx)return null;const g=isles[aboutIdx],dx=x-g.position.x,dz=z-g.position.z,px=ox-g.position.x,pz=oz-g.position.z,y=wingRuntime.support.walk(dx,dz,owl.position.y-g.position.y,maxStep);if(y===null)return null;if((x!==ox||z!==oz)&&(blocksSweep(colliders[aboutIdx],px,pz,dx,dz)||homeTortoise?.blocks(x,z,ox,oz)))return{blocked:true};return{y:y+g.position.y,isle:aboutIdx};}
+  function wingWalkAt(x,z,ox=x,oz=z,maxStep=.12){if(listening?.onLand(owl.position))return listeningGround(x,z,ox,oz);if(!wingRuntime||cur!==aboutIdx)return null;const g=isles[aboutIdx],dx=x-g.position.x,dz=z-g.position.z,px=ox-g.position.x,pz=oz-g.position.z,y=wingRuntime.support.walk(dx,dz,owl.position.y-g.position.y,maxStep);if(y===null)return null;if((x!==ox||z!==oz)&&(blocksSweep(colliders[aboutIdx],px,pz,dx,dz)||homeTortoise?.blocks(x,z,ox,oz)))return{blocked:true};return{y:y+g.position.y,isle:aboutIdx};}
   function wingVolumeAt(x,z,y){if(!wingRuntime)return false;const g=isles[aboutIdx];return wingRuntime.support.volumeBlocked(x-g.position.x,z-g.position.z,y-g.position.y);}
   function wingAirLanding(ax,ay,az,bx,by,bz){if(!wingRuntime)return null;const g=isles[aboutIdx],q=wingRuntime.support.landSweep(ax-g.position.x,ay-g.position.y,az-g.position.z,bx-g.position.x,by-g.position.y,bz-g.position.z);return q?{x:q.x+g.position.x,y:q.y+g.position.y,z:q.z+g.position.z,isle:aboutIdx}:null;}
   const course = createAerialCourse(scene, ARCHIPELAGO && OAK_SLICE && !CRESCENT, isles.map(i=>i.position), reduce);
