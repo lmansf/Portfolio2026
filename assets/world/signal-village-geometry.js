@@ -4,74 +4,9 @@
 // relocating Academy and Beacon to the enlarged exterior headland.
 import * as T from './vendor/three.module.min.js';
 import {makeVillageCharts} from './village-surface-charts.js';
-export const villageOutline=[
- [-8.9,5.9],[-10.55,3.2],[-11.1,.5],[-11.1,-2.9],[-10.0,-6.2],[-8.5,-9.9],[-7.25,-11.75],[-5.5,-13.1],[-2.2,-15.8],[1.9,-17.4],[5.6,-17.8],[9.0,-16.5],[11.9,-14.4],[14.2,-11.6],[14.2,-7.8],[14.6,-3.5],[14.2,.5],[13.3,4.6],[11.6,7.1],[7.6,8.65],[3.3,8.8],[-.9,8.35],[-4.8,7.65],[-7.5,6.95]
-];
-export const villageRadius=10.2;
-export function villageShape(angle){
- const dx=Math.cos(angle),dz=Math.sin(angle);let r=Infinity;
- for(let i=0;i<villageOutline.length;i++){const a=villageOutline[i],b=villageOutline[(i+1)%villageOutline.length],sx=b[0]-a[0],sz=b[1]-a[1],den=dx*sz-dz*sx;if(Math.abs(den)<1e-8)continue;const t=(a[0]*sz-a[1]*sx)/den,u=(a[0]*dz-a[1]*dx)/den;if(t>0&&u>=0&&u<=1)r=Math.min(r,t);}
- return Number.isFinite(r)?r/villageRadius:1;
-}
-export const villagePerch=[1.25,4.05,0];
-export const villageStations=[
- {id:'quack-query',pos:[-6.68,1.59,.32],ring:[-4.98,2.24,.32],scale:1},
- {id:'software-factory',pos:[-6.18,-4.7,.80],ring:[-5.06,-4.10,.80],scale:1.12},
- {id:'learning-labs',pos:[.35,-10.60,1.35],ring:[2.15,-8.9,1.35],scale:1.15},
- {id:'lighthouse',pos:[8.35,-14.05,3.45],ring:[10.10,-13.30,3.45],scale:1.15}
-];
-export const villageRobot=[-6.48,-1.45,.55],villageQuackApproach=[-5.0,1.59,.32],villageRobotApproach=[-4.88,-1.45,.55];
-export const villageDocks={oak:[-6.42,3.45,.04],workshop:[5.82,4.94,.72]};
-export const villageScenicDocks={oak:[-5.95,-11.45,.90],workshop:[13.1,-11.5,3.0]};
-export const villageCourts=[
- {id:'quack',name:'Query Mill Court',h:.32,color:'#b5a68a',wall:'#85836e',poly:[[-8.85,.36],[-7.55,-.28],[-4.15,-.30],[-3.72,.68],[-3.72,2.82],[-5.12,3.05],[-8.30,2.80],[-9.0,1.75]],garden:[[-8.55,.58],[-7.27,.39],[-7.21,2.38],[-8.22,2.44],[-8.63,1.63]]},
- {id:'robot',name:'Construction Yard Terrace',h:.55,color:'#b4ad95',wall:'#8b8874',poly:[[-8.95,-2.85],[-7.75,-3.28],[-4.10,-3.28],[-3.70,-2.30],[-3.73,-.52],[-7.84,-.53],[-8.94,-1.34]],garden:[[-8.54,-2.51],[-7.52,-2.77],[-7.30,-.92],[-8.36,-.93]]},
- {id:'factory',name:'Foundry Court',h:.80,color:'#c0ae8c',wall:'#938672',poly:[[-8.55,-6.62],[-7.38,-7.12],[-4.08,-7.05],[-3.69,-5.70],[-3.79,-3.20],[-6.69,-3.10],[-8.36,-4.13]],garden:[[-8.19,-6.31],[-7.25,-6.72],[-6.80,-6.20],[-7.18,-4.45],[-8.03,-4.60]]},
- {id:'academy',name:'Academy Garden Court',h:1.35,color:'#c2baa0',wall:'#a09882',poly:[[-2.95,-8.55],[-2.45,-13.8],[-.85,-15.05],[3.4,-14.85],[4.65,-12.40],[4.67,-9.05],[3.35,-7.62],[-1.45,-7.55]],garden:[[-2.40,-8.92],[-1.95,-13.36],[-.60,-14.51],[2.75,-14.16],[3.45,-12.45],[.30,-12.30],[-.90,-8.35]]},
- {id:'orchard',name:'Mid-Ascent Garden Shelf',h:2.15,color:'#bdb098',wall:'#968b76',poly:[[6.40,-6.20],[8.05,-5.80],[10.03,-6.20],[10.56,-7.75],[9.80,-8.74],[8.07,-8.95],[6.42,-8.15]],garden:[[6.68,-6.62],[8.00,-6.22],[9.65,-6.63],[9.74,-7.69],[8.76,-8.45],[7.02,-8.03]]},
- {id:'beacon',name:'Keeper Summit',h:3.45,color:'#d2c1a0',wall:'#a99b82',poly:[[6.22,-12.0],[5.5,-14.4],[6.52,-16.45],[9.04,-16.31],[11.12,-14.9],[11.82,-13.05],[10.50,-11.74],[8.28,-11.56]],garden:[[6.60,-12.84],[6.02,-14.41],[6.83,-15.95],[8.46,-15.81],[8.77,-15.19],[7.15,-12.74]]},
- // Open intermediate dock plazas, visibly smaller than the actual exhibit courts.
- {id:'oak-flank',name:'Oak scenic flank',h:.90,color:'#c1b6a0',wall:'#8d8879',poly:[[-7.72,-10.38],[-6.85,-11.98],[-5.38,-12.02],[-5.00,-10.90],[-5.35,-10.28],[-6.03,-9.50],[-7.28,-9.58]]},
- {id:'east-overlook',name:'East herb garden',h:1.10,color:'#c1b6a0',wall:'#8d8879',poly:[[11.02,-4.34],[11.34,-5.74],[12.66,-5.87],[13.16,-4.57],[12.40,-3.83]]},
- {id:'workshop-flank',name:'Workshop scenic flank',h:3.0,color:'#c1b6a0',wall:'#8d8879',poly:[[12.88,-12.04],[13.34,-12.25],[14.01,-11.65],[13.80,-10.95],[13.10,-10.79],[12.88,-11.15]]}
-];
-// Shift the three western halls together to open a full-width lower lane
-// around the original central Loom, not just a visually wide path.
-for(const c of villageCourts.filter(q=>['quack','robot','factory'].includes(q.id))){for(const p of [...c.poly,...(c.garden||[])])p[0]-=.88;}
-villageCourts.push(
- {id:'receiver-east',name:'Signal Exchange east receiver',h:1.02,color:'#baaa8c',wall:'#91846b',poly:[[4.52,-5.22],[5.68,-5.19],[6.18,-5.62],[6.20,-6.91],[5.76,-7.10],[4.65,-7.00],[4.4,-6.49]]},
- {id:'receiving',name:'Receiving Hall Court',h:.74,color:'#bdac90',wall:'#8e846e',poly:[[-.72,-2.25],[1.32,-2.18],[1.95,-2.80],[1.95,-5.55],[1.28,-6.18],[-.80,-6.12],[-1.12,-5.48],[-1.10,-3.05]],garden:[[-.92,-3.00],[-.50,-2.69],[-.50,-5.72],[-.86,-5.50]]},
- {id:'signal-commons',name:'Signal Commons',h:.004,color:'#b7af96',wall:'#8d8879',poly:[[-2.13,-1.86],[.3,-2.14],[2.15,-1.34],[2.12,.90],[1.31,2.16],[-1.73,2.18],[-2.15,.83]]},
- {id:'arrival-garden',name:'Arrival Grove',h:.18,color:'#b4aa8f',wall:'#94917b',poly:[[5.15,.25],[7.50,-.76],[10.8,-.24],[12.55,1.45],[11.85,3.37],[9.24,4.45],[7.01,3.81],[5.00,2.43]],garden:[[5.82,.62],[7.56,-.17],[10.47,.25],[11.88,1.52],[11.10,3.00],[9.25,3.86],[7.31,3.19],[5.68,2.25]]},
- {id:'oak-direct',name:'Oak direct dock',h:.04,color:'#c1b6a0',wall:'#8d8879',poly:[[-7.20,3.44],[-6.72,3.22],[-5.78,3.58],[-5.62,4.08],[-6.18,4.58],[-7.12,4.28]]},
- {id:'workshop-direct',name:'Workshop direct dock',h:.72,color:'#c1b6a0',wall:'#8d8879',poly:[[5.0,4.42],[5.7,4.25],[6.52,4.58],[6.60,5.27],[5.94,5.66],[5.20,5.40]]}
-);
-// Massing-only land shelves are broad geological foundations, not props.
-// The higher courts are solid terraces keyed into these lower land masses.
-export const villageLandShelves=[
- {id:'west-foot',h:.18,color:'#7d8a69',wall:'#74796b',poly:[[-10.75,-2.75],[-9.65,-3.65],[-5.15,-3.65],[-4.62,-2.60],[-4.70,2.68],[-6.1,3.05],[-8.9,3.35],[-10.28,2.57]]},
- {id:'west-upper',h:.43,color:'#798b6e',wall:'#7a8271',poly:[[-9.85,-6.4],[-8.9,-8.45],[-6.45,-9.3],[-4.74,-8.12],[-4.63,-6.20],[-4.64,-3.63],[-8.65,-3.28],[-10.12,-4.9]]},
- {id:'north-mid',h:.83,color:'#7c8a6b',wall:'#818373',poly:[[-5.55,-12.03],[-3.8,-14.9],[1.9,-16.7],[4.58,-15.8],[5.25,-13.30],[5.08,-10.30],[4.85,-8.0],[2.25,-7.7],[-2.9,-7.7],[-4.35,-9.3]]},
- {id:'east-low',h:.54,color:'#778768',wall:'#787f6d',poly:[[4.65,-1.35],[6.35,-1.62],[8.75,-2.1],[11.9,-2.7],[13.72,-4.6],[13.75,-8.6],[12.2,-10.50],[10.6,-11.95],[6.1,-11.3],[4.68,-8.6],[4.66,-5.0]]},
- {id:'orchard-land',h:1.55,color:'#84916e',wall:'#898a74',poly:[[6.26,-6.15],[7.45,-5.97],[9.76,-6.05],[12.32,-7.25],[13.0,-9.4],[12.40,-11.37],[10.89,-11.73],[7.0,-11.55],[5.92,-9.7]]},
- {id:'summit-land',h:2.45,color:'#889475',wall:'#969481',poly:[[6.37,-11.90],[5.25,-13.10],[5.05,-15.8],[7.0,-17.12],[9.4,-16.4],[11.8,-14.7],[12.4,-12.5],[11.9,-11.4],[9.2,-11.45]]}
-];
-export const villageRoutes=[
- {id:'arrival',p:[villagePerch,[.8,3.7,0],[-.1,2.4,0],[-.1,1.15,0]]},
- {id:'lower-west-lane',p:[[.8,3.7,0],[-3.10,3.40,0],[-3.17,1.45,.045],[-3.16,-.20,.14],[-3.15,-2.20,.26],[-3.18,-4.20,.45],[-3.08,-6.40,.70],[-3.77,-8.0,.78],[-4.85,-9.0,.85],villageScenicDocks.oak]},
- {id:'quack-approach',p:[[-3.10,3.40,0],[-3.85,2.95,.14],[-4.70,2.30,.32],villageStations[0].ring,villageQuackApproach],drawCount:4},
- {id:'robot-approach',p:[[-3.16,-.20,.14],[-3.70,-1.02,.31],villageRobotApproach]},
- {id:'factory-approach',p:[[-3.15,-2.20,.26],[-3.52,-3.45,.49],[-4.20,-4.03,.66],villageStations[1].ring]},
- {id:'oak-direct',p:[[-3.10,3.40,0],[-3.85,4.15,.015],[-5.28,4.49,.025],[-6.42,4.55,.035],villageDocks.oak]},
- {id:'workshop-direct',p:[villagePerch,[2.95,5.48,.24],[4.45,5.44,.49],villageDocks.workshop]},
- {id:'north-ascension',p:[[.8,3.7,0],[2.62,3.47,.11],[3.04,1.54,.34],[3.08,-.50,.58],[3.18,-2.77,.82],[3.26,-5.12,1.15],[2.95,-6.42,1.25],[2.18,-7.45,1.35],villageStations[2].ring]},
- {id:'receiving-court',p:[[3.18,-2.77,.82],[2.24,-2.32,.74],[1.28,-2.33,.74]]},
- {id:'academy-court',p:[villageStations[2].ring,[3.5,-9.25,1.35],[4.58,-10.30,1.35]]},
- {id:'summit-ascension',p:[[4.58,-10.30,1.35],[6.48,-9.98,1.70],[8.78,-8.72,2.15],[11.30,-8.60,2.60],[12.46,-10.75,3.0],[11.55,-13.10,3.45],villageStations[3].ring]},
- {id:'orchard-lookout',p:[[8.78,-8.72,2.15],[8.35,-7.61,2.15]]},
- {id:'east-herb-overlook',p:[[3.18,-2.77,.82],[5.4,-3.78,.87],[7.5,-4.75,.91],[9.7,-4.55,1.0],[12.0,-4.8,1.1]]},
- {id:'workshop-scenic',p:[[12.46,-10.75,3.0],villageScenicDocks.workshop]}
-];
+import {spatialLayout} from './spatial-village-layout.js';
+export const {villageOutline,villageRadius,villagePerch,villageStations,villageRobot,villageQuackApproach,villageRobotApproach,villageDocks,villageScenicDocks,villageCourts,villageLandShelves,villageRoutes}=spatialLayout;
+export function villageShape(angle){const dx=Math.cos(angle),dz=Math.sin(angle);let r=Infinity;for(let i=0;i<villageOutline.length;i++){const a=villageOutline[i],b=villageOutline[(i+1)%villageOutline.length],sx=b[0]-a[0],sz=b[1]-a[1],den=dx*sz-dz*sx;if(Math.abs(den)<1e-8)continue;const t=(a[0]*sz-a[1]*sx)/den,u=(a[0]*dz-a[1]*dx)/den;if(t>0&&u>=0&&u<=1)r=Math.min(r,t);}return Number.isFinite(r)?r/villageRadius:1;}
 export const villagePaths=()=>villageRoutes.map(r=>r.p.map(([x,z])=>[x,z]));
 export const villageCharts=makeVillageCharts(villageCourts,villageRoutes);
 const pathHalf=.75,shoulder=.35,baseY=.020;

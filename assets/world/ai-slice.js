@@ -14,6 +14,8 @@ import { gltfLoader } from './gltf.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
 import {coastStudy,coastArt,coastHarbor} from './coast-greybox.js';
+import {spatialLayout} from './spatial-village-layout.js';
+const spatialStudy=()=>new URLSearchParams(location.search).has('spatial');
 import {harborPerch,harborPaths} from './coast-harbor-layout.js';
 import {addCoastCampus} from './coast-campus.js';
 
@@ -995,9 +997,9 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  const legacyTreeA=legacy.children.find(o=>Math.abs(o.position.x-.28*aiScale)<.015&&Math.abs(o.position.z+1.78*aiScale)<.015);
  const legacyTreeB=legacy.children.find(o=>Math.abs(o.position.x+1.70*aiScale)<.015&&Math.abs(o.position.z-1.25*aiScale)<.015);
  const oldLamp=legacy.children.find(o=>Math.abs(o.position.x-1.48*aiScale)<.015&&Math.abs(o.position.z-1.18*aiScale)<.015);
- if(legacyTreeA)legacyTreeA.position.set(-1.8,0,-6.0);
- if(legacyTreeB)legacyTreeB.position.set(-9.2,0,-3.2);
- if(oldLamp)oldLamp.position.set(2.0,0,6.3);
+ if(legacyTreeA)legacyTreeA.position.set(spatialStudy()?spatialLayout.treePos[0][0]:-1.8,0,spatialStudy()?spatialLayout.treePos[0][1]:-6.0);
+ if(legacyTreeB)legacyTreeB.position.set(spatialStudy()?spatialLayout.treePos[1][0]:-9.2,0,spatialStudy()?spatialLayout.treePos[1][1]:-3.2);
+ if(oldLamp)oldLamp.position.set(spatialStudy()?spatialLayout.lamp[0]:2.0,0,spatialStudy()?spatialLayout.lamp[1]:6.3);
  if(heightAt)for(const obj of legacy.children)obj.position.y+=anchorY(obj.position.x,obj.position.z);
  if(phone&&heightAt){
   // Both static Loom/gateway groups use precisely the same brushed-brass
@@ -1014,7 +1016,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
   }
  }
  const fns=[factory,library,null,light];
- for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i](phone);g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
+ for(let i=0;i<stations.length;i++){const s=stations[i];if(!fns[i])continue;const g=fns[i](phone);g.position.set(s.pos[0],anchorY(...s.pos),s.pos[1]);g.scale.setScalar(s.scale);if(s.id==='lighthouse')g.scale.y*=spatialStudy()?.90:.73;g.rotation.y=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]);legacy.add(g);}
  // The Signal Loom remains live in props.js. No decorative overhead frame
  // in the open terraced plaza: keep the Learning Archive skyline clear.
  if(!heightAt){const ob=observatory();ob.position.y=anchorY(0,0);legacy.add(ob);}
@@ -1042,4 +1044,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch:coastHarbor()?harborPerch.slice(0,2):perch,spots,paths:coastHarbor()?harborPaths:signalPaths,clearings:angles=>coastHarbor()?[...clearings(angles),[...harborPerch.slice(0,2),1.1]]:clearings(angles),build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,arrivalFraming:coastHarbor()?{distancePhone:5.90,distanceDesktop:7.40,pitch:.40,eyeY:1.30,aimX:.30,aimZ:-1.48}:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stationFraming:coastHarbor()?{'lighthouse':{distancePhone:6.85,distanceDesktop:7.1,pitch:.40,eyeY:1.55,aimX:-.90,aimZ:-.42}}:null,stepTerrain:true,lightMap:(def,paths,colliders)=>coastStudy()||new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
+export const AI_SLICE={id:'ai',radius,shape,perch:coastHarbor()?harborPerch.slice(0,2):perch,spots,paths:coastHarbor()?harborPaths:signalPaths,clearings:angles=>coastHarbor()?[...clearings(angles),[...harborPerch.slice(0,2),1.1]]:clearings(angles),build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:spatialStudy()?spatialLayout.view.yaw:-.12,trailheadReveal:true,arrivalFraming:spatialStudy()?spatialLayout.view:coastHarbor()?{distancePhone:5.90,distanceDesktop:7.40,pitch:.40,eyeY:1.30,aimX:.30,aimZ:-1.48}:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stationFraming:spatialStudy()?{'lighthouse':{distancePhone:7.75,distanceDesktop:8.0,pitch:.28,eyeY:1.65,aimX:-.30,aimZ:-.60}}:coastHarbor()?{'lighthouse':{distancePhone:6.85,distanceDesktop:7.1,pitch:.40,eyeY:1.55,aimX:-.90,aimZ:-.42}}:null,stepTerrain:true,lightMap:(def,paths,colliders)=>coastStudy()||new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
