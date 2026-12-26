@@ -35,5 +35,5 @@ export function makeHomeTurfSupport(geometry,{maxSlope=MAX_SLOPE,minWalkY=MIN_WA
   // invented floor is introduced. True off-island XZ still returns null.
   const topSurface=(x,z)=>raw(x,z,false,true);
   const blocksNativeCliff=(x,z,oldX,oldZ)=>firmNativeTop&&height(oldX,oldZ)!==null&&height(x,z)===null&&topSurface(x,z)!==null;
-  return {height,surface:(x,z)=>raw(x,z),topSurface,blocksNativeCliff,maxExtent};
+  const support={height,surface:(x,z)=>raw(x,z),topSurface,blocksNativeCliff,maxExtent};Object.defineProperty(support,'sourceGeometry',{value:geometry});return support;
 }

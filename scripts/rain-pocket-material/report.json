@@ -26,7 +26,7 @@
         108
       ],
       "paddingPx": 4,
-      "normalRMS": 0.30918868633252417
+      "normalRMS": 0.16022938040264695
     },
     "leaf": {
       "sourceSamples": [
@@ -62,9 +62,9 @@
         112
       ],
       "paddingPx": 4,
-      "normalRMS": 0.0264431561832694
+      "normalRMS": 0.012753916543709092
     }
   },
   "uncompressedMipPairBytes": 699051,
-  "compressedBytes": 136852
+  "compressedBytes": 135679
 }

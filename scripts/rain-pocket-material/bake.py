@@ -19,10 +19,10 @@ for name,(x0,y0,w,h) in RECT.items():
  elif name=='rock':
   # Uneven sediment seam heights, chipped corners and iron-stained granular
   # faces derived from a continuous high relief, not circular boulder noise.
-  rid=0.;ridge=0.
-  for j,(p,a) in enumerate([(0.21,.072),(.38,.043),(.62,.065),(.79,.035)]):
-   cut=V-p-a*(noise(U*4.9+j,V*.2+j,17)-.5);rid+=np.exp(-(cut/.017)**2);ridge+=np.exp(-((cut-.025)/.023)**2)*.5
-  mottled=noise(U*16,V*23,9)-.5;height=.16*mottled-.19*rid+.085*ridge+.05*small;color=np.stack([.97-.14*np.clip(rid,0,1)+.08*wide,.94-.16*np.clip(rid,0,1)+.075*wide,.90-.15*np.clip(rid,0,1)+.06*wide],-1);strength=.49
+  # Irregular iron-stained stone grains and sparse, broken fracture marks;
+  # no repeated horizontal bands across the whole berm profile.
+  coarse=noise(U*8.7+warp*.9,V*10.3,27);mottled=noise(U*19,V*23,9)-.5;seam=np.exp(-((coarse-.45)/.035)**2)*np.clip((noise(U*4,V*5,8)-.38)*2.4,0,1)
+  height=.15*coarse-.07*seam+.10*mottled+.035*small;color=np.stack([.95-.085*seam+.12*wide,.93-.09*seam+.09*wide,.88-.10*seam+.075*wide],-1);strength=.39
  elif name=='leaf':
   # Variegated broad compound-leaf masses. Fine irregular dimples on the
   # opaque shell silhouette; no transparent foliage cards or extra layers.
@@ -30,7 +30,7 @@ for name,(x0,y0,w,h) in RECT.items():
  elif name=='grass':
   vein=np.exp(-((U-.50)/(.060+.02*wide))**2);height=.018*vein+.015*small;color=np.stack([.86+.15*V,.91+.10*V,.81+.17*V],-1)+.025*wide[...,None];strength=.45
  else:
-  ripple=.5+.5*np.sin(V*12+2.8*noise(U*3,V*4,51));height=.024*ripple+.006*small;color=np.stack([.93+.055*ripple,.96+.028*ripple,.95+.04*ripple],-1);strength=.65
+  ripple=.5+.5*np.sin(V*34+1.8*noise(U*5,V*6,51));glint=np.maximum(0,ripple-.76)*4*np.maximum(.1,noise(U*3,V*6,22));sky=.5+.5*noise(U*2,V*4,41);height=.008*ripple+.003*small;color=np.stack([.65+.21*sky+.14*glint,.77+.17*sky+.08*glint,.86+.12*sky+.07*glint],-1);strength=.45
  dy,dx=np.gradient(height);NX=-dx*W*4*strength/3;NY=dy*H*4*strength/3;N=np.stack([NX,NY,np.ones_like(NX)],-1);N/=np.maximum(1e-8,np.linalg.norm(N,axis=-1,keepdims=True));C=np.clip(np.round(color*255),0,255).astype(np.uint8);N=np.clip(np.round((N*.5+.5)*255),0,255).astype(np.uint8)
  # Supersampled source -> mip-friendly low map. Normalize downsampled normals.
  C=np.asarray(Image.fromarray(C).resize((W,H),Image.Resampling.LANCZOS));a=np.asarray(Image.fromarray(N).resize((W,H),Image.Resampling.LANCZOS)).astype(float)/127.5-1;a/=np.maximum(1e-8,np.linalg.norm(a,axis=-1,keepdims=True));N=np.clip(np.round((a*.5+.5)*255),0,255).astype(np.uint8);base[y0:y0+h,x0:x0+w]=np.pad(C,((4,4),(4,4),(0,0)),mode='edge');normal[y0:y0+h,x0:x0+w]=np.pad(N,((4,4),(4,4),(0,0)),mode='edge');R[name]={'sourceSamples':[W*4,H*4],'baked':[W,H],'paddingPx':4,'normalRMS':float(np.sqrt(np.mean(a[:,:,:2]**2)))}
