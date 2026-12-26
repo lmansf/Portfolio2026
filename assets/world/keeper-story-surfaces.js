@@ -3,7 +3,7 @@
 // Three directions are non-production concept studies, not score claims.
 import * as T from './vendor/three.module.min.js';
 import {BAKE_SIZE,BAKE_RADIUS,BAKE_RGB565,BAKE_EXTERIOR,BAKE_VERTEX_COUNT} from './keeper-native-bake.js';
-export const nativeKeeperLight=()=>new URLSearchParams(location.search).get('keeperLight')==='native'&&keeperTheme().id==='copper';
+export const nativeKeeperLight=()=>new URLSearchParams(location.search).get('keeperLight')!=='legacy'&&keeperTheme().id==='copper';
 export function applyKeeperNativeExterior(geo){if(!nativeKeeperLight()||geo.attributes.position.count!==BAKE_VERTEX_COUNT)return false;const a=geo.attributes.color,b=atob(BAKE_EXTERIOR);if(b.length!==a.count*3)throw Error('Native exterior bake mismatch');for(let i=0;i<a.array.length;i++)a.array[i]*=b.charCodeAt(i)*(1.20/255);a.needsUpdate=true;return true;}
 function nativeGroundLight(){const c=document.createElement('canvas');c.width=c.height=BAKE_SIZE;const q=c.getContext('2d'),im=q.createImageData(BAKE_SIZE,BAKE_SIZE),b=atob(BAKE_RGB565);for(let i=0;i<BAKE_SIZE*BAKE_SIZE;i++){const k=(b.charCodeAt(i*2+1)<<8)|b.charCodeAt(i*2),j=i*4;im.data[j]=Math.round((k>>11)/31*255);im.data[j+1]=Math.round(((k>>5)&63)/63*255);im.data[j+2]=Math.round((k&31)/31*255);im.data[j+3]=255;}q.putImageData(im,0,0);const texture=new T.CanvasTexture(c);texture.colorSpace=T.LinearSRGBColorSpace;texture.channel=1;return {texture,radius:BAKE_RADIUS};}
 export const KEEPER_THEMES={

@@ -834,7 +834,7 @@ if(!/[?&]nomodels\b/.test(location.search))try{
  m.geometry.translate(-3,0,4.70);m.geometry.computeBoundingSphere();m.name='AiSignalExchangeNear';m.material.side=THREE.FrontSide;m.material.toneMapped=false;m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;exchangeArt=m;
 }catch(e){console.warn('Signal Exchange unavailable, preserving receiving gallery',e);}
 function keeperSignalExchange(phone){
- if(!exchangeArt)return null;const g=new THREE.Group();g.name='AiSignalExchange';g.position.set(3,0,-4.70);g.add(phone?keeperAssetLod(exchangeArt,{name:'AiSignalExchangeFar',cell:.145,omit:.15,distance:13.0}):exchangeArt.clone());
+ if(!exchangeArt)return null;const g=new THREE.Group();g.name='AiSignalExchange';g.position.set(3,0,-4.70);g.add(phone?keeperAssetLod(exchangeArt,{name:'AiSignalExchangeFar',cell:.145,omit:.15,distance:17.0}):exchangeArt.clone());
  const footprints=[[.10,-3.1,.29],[.1,-4.25,.34],[.1,-5.3,.32],[1.65,-2.78,.19],[1.65,-3.65,.19],[1.65,-4.65,.19],[1.65,-5.56,.19],[.48,-3.12,.36],[.43,-4.1,.37],[.43,-5.18,.36],[5.32,-6.12,.47],[5.92,-6.12,.28],[4.81,-5.52,.19],[4.81,-6.73,.20]];g.userData.colliders=footprints.map(([x,z,r])=>[x-3,z+4.70,r]);return g;
 }
 function keeperWorkingGallery(b,heightAt,cols,theme){

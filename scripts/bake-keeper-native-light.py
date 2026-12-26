@@ -43,9 +43,9 @@ x,z=np.meshgrid(np.linspace(-R,R,N),np.linspace(R,-R,N));P=np.stack([x,h+.025,z]
 occ=np.clip(gaussian_filter(presence.astype(float),2.1)*.67+gaussian_filter(presence.astype(float),5.5)*.40,0,.75)
 # Calm, cool sky and pronounced warm directional sunlight; workshop under
 # eaves remains subdued, academy more open, summit highest value.
-sky=np.array([.40,.46,.50]);key=np.array([.38,.30,.20]);rgb=sky[None,None,:]+vis[...,None]*key[None,None,:];rgb*=1-occ[...,None]*.55
+sky=np.array([.47,.51,.55]);key=np.array([.24,.20,.15]);rgb=sky[None,None,:]+vis[...,None]*key[None,None,:];rgb*=1-occ[...,None]*.55
 # Local authored lamps, traced against geometry; no actual new light source.
-for xx,zz,s,a in [(2.81,2.60,1.25,.13),(.6,-4.2,1.6,.19),(-5.8,-4.15,1.7,.12),(-6.4,1.1,1.3,.10),(.35,-10.60,2.3,.22),(8.35,-14.05,2.8,.28)]:
+for xx,zz,s,a in [(2.81,2.60,1.25,.13),(.6,-4.2,1.6,.19),(5.4,-6.1,1.35,.17),(-5.8,-4.15,1.7,.12),(-6.4,1.1,1.3,.10),(.35,-10.60,2.3,.18),(8.35,-14.05,2.8,.28)]:
  w=np.exp(-((x-xx)**2+(z-zz)**2)/(s*s))*a;rgb+=w[...,None]*np.array([1,.67,.38])
 rgb=np.clip(rgb,0,1);rgb[~valid]=sky
 # Vertex bake actual exterior triangles: geometric normal, static shadow

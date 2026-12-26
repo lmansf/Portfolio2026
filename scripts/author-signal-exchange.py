@@ -179,7 +179,7 @@ def depthmap(direction,N=512):
 maps=[depthmap(d)for d in [[-.55,.68,.48],[0,1,0],[.8,1,.3],[-.8,1,-.3],[0,.9,-.7]]]
 def vis(P,m):
  ax,lo,hi,dep=m;q=P@ax.T;n=len(dep);i=np.clip(np.rint((q[...,:2]-lo)/(hi-lo)*(n-1)).astype(int),1,n-2);return sum((dep[i[...,1]+dy,i[...,0]+dx]<=q[...,2]+.035).astype(float)for dx,dy in [(0,0),(-1,0),(1,0),(0,-1),(0,1)])/5
-pal={'foundation':(111,107,89),'stone':(157,145,117),'slab':(174,157,120),'plaster':(182,171,140),'timber':(104,75,48),'wood':(129,97,62),'copper':(90,127,111),'patina':(123,150,125),'bronze':(143,108,60),'brass':(190,146,75),'ink':(47,59,59),'glasteal':(65,126,132),'glassamber':(196,157,84)}
+pal={'foundation':(132,125,104),'stone':(170,155,125),'slab':(174,157,120),'plaster':(182,171,140),'timber':(124,92,65),'wood':(145,109,73),'copper':(90,127,111),'patina':(123,150,125),'bronze':(160,121,69),'brass':(203,159,84),'ink':(65,76,77),'glasteal':(65,126,132),'glassamber':(196,157,84)}
 img=np.zeros((S,S,3),np.uint8);rng=np.random.default_rng(143)
 for c in charts:
  w,h=c['w'],c['h'];qx,qy=np.meshgrid(np.linspace(c['mn'][0],c['mx'][0],w-2*PAD),np.linspace(c['mn'][1],c['mx'][1],h-2*PAD));P=c['p'][0]+qx[...,None]*c['u']+qy[...,None]*c['v'];n=c['n'];A=P+n*.018
@@ -193,9 +193,9 @@ for c in charts:
  elif mat.startswith('glas') or mat.startswith('glass'):
   glow=np.exp(-((qx-qx.mean())**2+(qy-qy.mean())**2)/.035);reflection=np.clip(1-abs(qx/(max(qx.max()-qx.min(),.001))*.67+qy/(max(qy.max()-qy.min(),.001))-.8)*8,0,1);rgb=base+glow[...,None]*np.array([35,28,15])+reflection[...,None]*35
  else:rgb=base*(1+grit[...,None]+.04*np.sin(P[...,1]*18.4)[...,None])
- key=vis(A,maps[0])*max(0,n@maps[0][0][2]);ao=sum(vis(A,m)for m in maps[1:])/4;illum=np.array([.62,.67,.70])[None,None,:]*(.68+.32*ao[...,None])+key[...,None]*np.array([.44,.32,.19]);
+ key=vis(A,maps[0])*max(0,n@maps[0][0][2]);ao=sum(vis(A,m)for m in maps[1:])/4;illum=np.array([.73,.76,.80])[None,None,:]*(.76+.24*ao[...,None])+key[...,None]*np.array([.35,.27,.18]);
  # Baked local service illumination on receiving interior, with contrast.
- for pos,r,strength in [((1.52,base[0]*0+2.38,-3.36),.65,.24),((1.52,2.38,-4.92),.65,.24),((4.91,2.61,-6.12),.55,.24)]:
+ for pos,r,strength in [((1.52,base[0]*0+2.38,-3.36),.65,.32),((1.52,2.38,-4.92),.65,.30),((4.91,2.61,-6.12),.55,.31)]:
   delta=P-V(pos);dd=np.sum(delta**2,axis=-1);illum+=np.exp(-dd/(r*r))[...,None]*strength*np.array([1,.65,.33])
  rgb=np.clip(rgb*illum,0,255).astype(np.uint8);tile=np.pad(rgb,((PAD,PAD),(PAD,PAD),(0,0)),mode='edge');img[c['py']:c['py']+h,c['px']:c['px']+w]=tile
 # Export one mesh / texture original UV. GLB UV origin top-left, image atlas
@@ -210,12 +210,14 @@ P=np.array(pos,dtype='<f4');N=np.array(norm,dtype='<f4');U=np.array(uv,dtype='<f
 with (out/'signal-exchange.obj').open('w') as f:
  f.write('mtllib signal-exchange.mtl\nusemtl atlas\n');f.writelines(f'v {x:.6f} {y:.6f} {z:.6f}\n'for x,y,z in P);f.writelines(f'vt {u:.6f} {1-v:.6f}\n'for u,v in U);f.writelines(f'vn {x:.6f} {y:.6f} {z:.6f}\n'for x,y,z in N);f.writelines('f '+' '.join(f'{j}/{j}/{j}'for j in range(i+1,i+4))+'\n'for i in range(0,len(P),3))
 (out/'signal-exchange.mtl').write_text('newmtl atlas\nKd 1 1 1\nmap_Kd signal-exchange-atlas.png\n')
+# Exact indexed vertex welding within each UV chart. No quantization or positional changes.
+combined=np.concatenate([P,N,U],1);unique,inv=np.unique(combined,axis=0,return_inverse=True);P=unique[:,:3].astype('<f4');N=unique[:,3:6].astype('<f4');U=unique[:,6:].astype('<f4');IND=inv.astype('<u2');
 buf=bytearray();views=[]
-for ar,target in [(P,34962),(N,34962),(U,34962),(image,None)]:
+for ar,target in [(P,34962),(N,34962),(U,34962),(IND,34963),(image,None)]:
  b=ar.tobytes()if hasattr(ar,'tobytes')else ar;off=len(buf);buf+=b;buf+=b'\0'*((-len(buf))%4);v={'buffer':0,'byteOffset':off,'byteLength':len(b)}
  if target:v['target']=target
  views.append(v)
-acc=[{'bufferView':i,'componentType':5126,'count':len(P),'type':ty,**({'min':P.min(0).tolist(),'max':P.max(0).tolist()}if i==0 else {})}for i,ty in enumerate(['VEC3','VEC3','VEC2'])]
-glb={'asset':{'version':'2.0','generator':'Original Wren Signal Exchange native bake'},'extensionsUsed':['KHR_materials_unlit'],'scene':0,'scenes':[{'nodes':[0]}],'nodes':[{'name':'SignalExchangeOpaque','mesh':0}],'meshes':[{'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'TEXCOORD_0':2},'material':0}]}],'materials':[{'name':'Baked architectural atlas','doubleSided':False,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':1},'extensions':{'KHR_materials_unlit':{}}}],'textures':[{'sampler':0,'source':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'images':[{'bufferView':3,'mimeType':'image/png'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+acc=[{'bufferView':i,'componentType':5126,'count':len(P),'type':ty,**({'min':P.min(0).tolist(),'max':P.max(0).tolist()}if i==0 else {})}for i,ty in enumerate(['VEC3','VEC3','VEC2'])]+[{'bufferView':3,'componentType':5123,'count':len(IND),'type':'SCALAR','min':[int(IND.min())],'max':[int(IND.max())]}]
+glb={'asset':{'version':'2.0','generator':'Original Wren Signal Exchange native bake'},'extensionsUsed':['KHR_materials_unlit'],'scene':0,'scenes':[{'nodes':[0]}],'nodes':[{'name':'SignalExchangeOpaque','mesh':0}],'meshes':[{'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'TEXCOORD_0':2},'indices':3,'material':0}]}],'materials':[{'name':'Baked architectural atlas','doubleSided':False,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':1},'extensions':{'KHR_materials_unlit':{}}}],'textures':[{'sampler':0,'source':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'images':[{'bufferView':4,'mimeType':'image/png'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
 j=json.dumps(glb,separators=(',',':')).encode();j+=b' '*((-len(j))%4);raw=struct.pack('<4sII',b'glTF',2,12+8+len(j)+8+len(buf))+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(buf),b'BIN\0')+buf;(out/'signal-exchange.glb').write_bytes(raw)
-print(json.dumps(dict(faces=len(faces),triangles=len(P)//3,atlas=S,density=D,atlasHeight=pack(D),pngBytes=len(image),glbBytes=len(raw),bounds=[P.min(0).tolist(),P.max(0).tolist()])))
+print(json.dumps(dict(faces=len(faces),triangles=len(IND)//3,vertices=len(P),atlas=S,density=D,atlasHeight=pack(D),pngBytes=len(image),glbBytes=len(raw),bounds=[P.min(0).tolist(),P.max(0).tolist()])))
