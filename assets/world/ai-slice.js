@@ -15,6 +15,7 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-draw.js';
 import {coastStudy,coastArt,coastHarbor} from './coast-greybox.js';
 import {spatialLayout} from './spatial-village-layout.js';
+import {addSpatialRooms} from './spatial-room-massing.js';
 const spatialStudy=()=>new URLSearchParams(location.search).has('spatial');
 import {harborPerch,harborPaths} from './coast-harbor-layout.js';
 import {addCoastCampus} from './coast-campus.js';
@@ -1041,6 +1042,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
  if(phone&&heightAt&&keeperTheme().id==='copper'&&!['off','terrain'].includes(new URLSearchParams(location.search).get('keeperBatch')))mobileLegacyBatches(legacy);
  if(coastArt())addCoastCampus(legacy,heightAt);
+ if(spatialStudy()&&new URLSearchParams(location.search).get('spatialRooms')!=='off')addSpatialRooms(legacy,heightAt);
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
