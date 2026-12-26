@@ -1318,7 +1318,7 @@ export async function init(root) {
       y + pady >= card.top-wr.top-8 && y-pady <= card.bottom-wr.top+8);
     const nx = px => px / W * 2 - 1, ny = py => 1 - py / H * 2, X0 = nx(left), X1 = nx(W - 12), Yt = ny(top), Ytt = ny(tagTop), Yb = ny(bot);
     const tagDims=labels.map(el=>[el.offsetWidth || 130, el.offsetHeight || 28]);
-    mapCam.fov = EXPANSE_ON?expanseMapFov(camera.aspect):camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = EXPANSE_ON?780:400; mapCam.updateProjectionMatrix();
+    mapCam.fov = EXPANSE_ON?expanseMapFov(camera.aspect):camera.fov; mapCam.aspect = camera.aspect; mapCam.near = .1; mapCam.far = EXPANSE_ON?950:400; mapCam.updateProjectionMatrix();
     const mapPitch = EXPANSE_ON?expanseMapPitch(camera.aspect):tall ? .56 : pitch;
     let lastShift=[0,0],lastArea=0;
     const fits = (yw, dd) => {
@@ -1808,7 +1808,7 @@ export async function init(root) {
     // Roll Call and Owl Park Data Architecture were off the sides). Wider
     // screens keep the 40 degree lens.
     camera.fov = EXPANSE_ON&&mode==='map'?expanseMapFov(camera.aspect):normalPlayFov(camera.aspect);
-    camera.far=EXPANSE_ON&&mode==='map'?780:ARCHIPELAGO?520:200;
+    camera.far=EXPANSE_ON&&mode==='map'?950:ARCHIPELAGO?520:200;
     if (mode === 'map') camera.clearViewOffset();
     else if (w >= 760) camera.setViewOffset(w, h, -w * .09, h * .04, w, h); else camera.setViewOffset(w, h, 0, h * .07, w, h);
     camera.updateProjectionMatrix(); if (mode === 'map') aimChain(); if (reduce.matches) draw();
