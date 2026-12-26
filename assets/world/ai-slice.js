@@ -819,40 +819,13 @@ function keeperArrivalCraft(b,heightAt,cols,theme){
  // Geological contact at the actual gate foot; small leaf sprays and one
  // weathered stone each, not repeated pots.
  for(const x of [-1.47,1.47]){const [px,pz]=local(x,.13),y=yAt(px,pz);b.ico(.20,palette[4],px,y+.065,pz,[1.35,.43,.95],'solid',0);leaves(px+.09,pz+.06,y+.06,.32,x+5);}
- // Occupied receiving room immediately beyond the threshold: a fitted
- // stone bench, sampling dish and test cabinet under a small copper roof.
- // Actual collected signals visually feed the preserved Query/Factory yards.
- {
-  const x=4.62,z=.96,y=yAt(x,z),p=palette;
-  b.geom(keeperCraftBlock(.78,.12,.96,.035),p[4],x,y+.06,z);
-  b.geom(keeperCraftBlock(.60,.31,.78,.028),p[1],x,y+.275,z);
-  b.geom(keeperCraftBlock(.77,.085,.92,.024),p[3],x,y+.472,z);
-  // Rear wall and two restrained copper-framed pillars form a real working
-  // room; open west/front face toward the walking ribbon.
-  b.geom(keeperCraftBlock(.16,.48,.98,.026),p[0],x+.36,y+.49,z);
-  for(const dz of [-.47,.47]){
-   b.geom(keeperCraftBlock(.27,.14,.28,.018),p[3],x+.32,y+.71,z+dz);
-   b.b(.075,.42,.075,'bronze',x+.32,y+.94,z+dz);
-  }
-  b.geom(keeperCraftBlock(.94,.075,1.13,.018),'#78907b',x-.06,y+1.17,z);
-  for(const dz of [-.40,.40])b.beam([x+.29,y+.82,z+dz],[x-.48,y+1.13,z+dz],.048,'bronze','solid');
-  b.b(.95,.039,.055,'bronze',x-.065,y+1.17,z+.55);b.b(.058,.06,1.12,'brass',x-.53,y+1.17,z);
-  // Actual test dishes, a coiled cable socket and glass vial bank. Copper
-  // pipes terminate in the back cabinet, not a decorative ground stripe.
-  b.cy(.13,.092,.06,'bronze',x-.11,y+.56,z-.22,9);b.cy(.095,.075,.03,'teal',x-.11,y+.60,z-.22,8);
-  b.b(.20,.16,.27,'ink',x+.14,y+.60,z+.18);b.b(.16,.08,.20,'glass',x+.13,y+.71,z+.18);
-  b.beam([x-.04,y+.60,z-.22],[x+.18,y+.61,z-.22],.025,'bronze','detail',true);b.beam([x+.18,y+.61,z-.22],[x+.18,y+.58,z+.08],.025,'brass','detail',true);
-  for(let j=0;j<3;j++){const zz=z-.06+j*.12;b.cy(.043,.05,.10+j*.020,j===1?'teal':'brass',x-.20,y+.54+j*.01,zz,6);}
-  b.b(.075,.10,.04,'warm',x+.28,y+.78,z-.27,'light');
-  leaves(x+.44,z+.37,y+.03,.38,4.4);leaves(x+.43,z-.40,y+.03,.35,5.7);
-  cols.push([x,z-.22,.31],[x,z+.22,.31]);
- }
+
 }
 // A real inhabited receiving gallery rather than an ornamental gate. The
 // roof's broken profile, open galleries and physical signal cabinets read
 // from the actual climb. All supports touch the surveyed garden terrace.
 function keeperWorkingGallery(b,heightAt,cols,theme){
- const X=7.35,Z=.96,Y=heightAt(X,Z)??.20;
+ const X=.42,Z=-4.05,Y=heightAt(X,Z)??.02;
  const stone='#8f8067',base='#69675a',trim='#b8a68b',oak='#775c42',copper='#aa8050',patina='#557969',glass='#668e8b';
  const block=(w,h,d,c,x,y,z,bev=.018)=>b.geom(keeperCraftBlock(w,h,d,bev),c,X+x,Y+y,Z+z);
  // Integral foundation sunk into actual terrace. A low visible stone sill
@@ -907,7 +880,7 @@ function storyPlantings(heightAt,theme){
  const inside=(poly,x,z)=>{let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],c=poly[j];if((a[1]>z)!==(c[1]>z)&&x<(c[0]-a[0])*(z-a[1])/(c[1]-a[1])+a[0])hit=!hit;}return hit;};
  // Rooted trunks & sculpted wind-shaped foliage. No pots; the same earth
  // under the real garden polygons reaches the stone edge.
- for(const [i,[x,z,S]]of trees.entries()){if(x>5.85&&x<8.85&&z>-.05&&z<2.05)continue;const y=yAt(x,z),lean=(i%2?.10:-.13)*S;
+ for(const [i,[x,z,S]]of trees.entries()){if(x>-1.3&&x<2.1&&z>-5.2&&z<-2.9)continue;const y=yAt(x,z),lean=(i%2?.10:-.13)*S;
   b.cy(.04*S,.105*S,.55*S,theme.trunk,x+lean*.30,y+.28*S,z,6,'solid',[0,0,-lean*.30]);
   b.beam([x,y+.33*S,z],[x+lean+.19*S,y+.61*S,z-.09*S],.055*S,theme.trunk,'solid');
   const tall=kind==='storm',orchard=kind==='archive';const H=tall?1.27:orchard?.96:.88;
@@ -928,7 +901,7 @@ function storyPlantings(heightAt,theme){
  for(const c of villageCourts.filter(q=>q.garden)){
   const p=c.garden,x0=Math.min(...p.map(a=>a[0])),x1=Math.max(...p.map(a=>a[0])),z0=Math.min(...p.map(a=>a[1])),z1=Math.max(...p.map(a=>a[1]));let count=0;
   const max=c.id==='arrival-garden'?11:c.id==='academy'?11:c.id==='beacon'?7:5;
-  for(let z=z0+.28;z<z1-.18&&count<max;z+=.63)for(let x=x0+.24;x<x1-.18&&count<max;x+=.62){const xx=x+(r()-.5)*.30,zz=z+(r()-.5)*.28;if(xx>5.72&&xx<8.98&&zz>-.15&&zz<2.18||!inside(p,xx,zz)||pathDistance(xx,zz)<1.13||trees.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.42*t[2])||planted.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.43))continue;const y=yAt(xx,zz),R=.25+r()*.10,rot=r()*6.28;
+  for(let z=z0+.28;z<z1-.18&&count<max;z+=.63)for(let x=x0+.24;x<x1-.18&&count<max;x+=.62){const xx=x+(r()-.5)*.30,zz=z+(r()-.5)*.28;if(xx>-1.4&&xx<2.2&&zz>-5.35&&zz<-2.75||!inside(p,xx,zz)||pathDistance(xx,zz)<1.13||trees.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.42*t[2])||planted.some(t=>Math.hypot(t[0]-xx,t[1]-zz)<.43))continue;const y=yAt(xx,zz),R=.25+r()*.10,rot=r()*6.28;
    const low=c.id==='beacon'||kind==='storm';
    // Connected low foliage clusters: darker center and worn stone/soil
    // contact imply a cultivated bed at phone scale.
@@ -953,21 +926,6 @@ function storyPlantings(heightAt,theme){
  // No road-tape conductor in the worked vignette: physical copper is
  // contained in the threshold, collecting instruments and actual workshops.
  if(kind==='copper'){keeperArrivalCraft(b,heightAt,cols,theme);keeperWorkingGallery(b,heightAt,cols,theme);}
- // The occupied working courtyard: rack, bench, trays and shelter read as
- // fabrication/maintenance without a caption. Each direction has distinct
- // architecture around the unchanged factory and robot yard.
- {
-  const x=-7.85,z=-3.72,y=yAt(x,z);
-  b.b(.92,.15,.56,'stone',x,y+.075,z);b.b(.82,.08,.47,kind==='archive'?'#785542':'#a98a64',x,y+.43,z);
-  for(const dx of [-.30,.30])for(const dz of [-.16,.16])b.b(.055,.30,.055,'ink',x+dx,y+.26,z+dz);
-  for(let j=0;j<3;j++){const X=x-.27+j*.27;b.b(.19,.06,.18,'bronze',X,y+.50,z+.025);b.b(.145,.053,.13,j%2?'teal':'slate',X,y+.54,z+.025);}
-  b.cy(.085,.10,.19,'bronze',x+.22,y+.60,z-.15,8);
-  for(const dx of [-.54,.54]){b.b(.075,.92,.075,kind==='archive'?'#775541':'bronze',x+dx,y+.53,z-.25);b.beam([x+dx,y+.24,z+.21],[x+dx,y+.91,z-.25],.06,'slate');}
-  if(kind==='storm'){for(let j=0;j<4;j++)b.b(.16,.065,.69,'teal',x-.34+j*.23,y+1.01,z,'solid');}
-  else if(kind==='archive'){for(let j=0;j<6;j++)b.b(.065,.055,.76,'#8a6247',x-.43+j*.172,y+1.01,z);}
-  else{b.b(1.2,.075,.70,'#75917e',x,y+1.03,z,'solid',[.08,0,0]);b.b(1.22,.055,.05,'bronze',x,y+1.02,z+.34);}
-  cols.push([x,z,.50]);
- }
  // Academy convergence: three separate bronze/glass channels meet at a
  // single crafted stone index table. The continuation toward the tower is
  // visually legible yet doesn't obstruct the actual project ring.
@@ -1043,4 +1001,4 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,stepTerrain:true,lightMap:(def,paths,colliders)=>new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
+export const AI_SLICE={id:'ai',radius,shape,perch,spots,paths:signalPaths,clearings,build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:-.12,trailheadReveal:true,arrivalFraming:{distancePhone:8.60,distanceDesktop:9.0,pitch:.46,eyeY:1.24,aimX:.35,aimZ:-1.65},stepTerrain:true,lightMap:(def,paths,colliders)=>new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
