@@ -39,6 +39,18 @@ export function keeperStoryMaterials(theme=keeperTheme()){
  const wall=make(512,(q,S)=>stones(q,S,{colors:theme.wall,joint:theme.grout,rows:7,width:.145,wall:true,seed0:89149}));
  return [turf,flag,wall].map(map=>new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide,color:'#ffffff'}));
 }
+// Three actual repeatable material roles in one WebGL2 texture-array draw.
+// Each role retains its own mip chain and metric UVs; no packed-atlas seam
+// or derivative trick. Query-off path preserves exact original 3 materials.
+export function keeperSingleTerrainMaterial(geometry,theme=keeperTheme()){
+ const ms=keeperStoryMaterials(theme),roles=new Float32Array(geometry.attributes.position.count).fill(-1);
+ for(const g of geometry.groups)for(let i=g.start;i<g.start+g.count;i++){const v=geometry.index.getX(i);if(roles[v]>=0&&roles[v]!==g.materialIndex)return null;roles[v]=g.materialIndex;}
+ const N=512,data=new Uint8Array(N*N*4*3);for(let k=0;k<3;k++){const c=document.createElement('canvas');c.width=c.height=N;const q=c.getContext('2d');q.drawImage(ms[k].map.image,0,0,N,N);const bytes=q.getImageData(0,0,N,N).data;for(let y=0;y<N;y++)data.set(bytes.subarray((N-1-y)*N*4,(N-y)*N*4),(k*N+y)*N*4);}
+ const layers=new T.DataArrayTexture(data,N,N,3);layers.format=T.RGBAFormat;layers.type=T.UnsignedByteType;layers.colorSpace=T.SRGBColorSpace;layers.wrapS=layers.wrapT=T.RepeatWrapping;layers.magFilter=T.LinearFilter;layers.minFilter=T.LinearMipmapLinearFilter;layers.generateMipmaps=true;layers.anisotropy=2;layers.needsUpdate=true;
+ geometry.setAttribute('keeperRole',new T.BufferAttribute(roles,1));
+ const mat=new T.MeshBasicMaterial({map:ms[0].map,vertexColors:true,side:T.DoubleSide,color:'#ffffff'});mat.name='AiTerrainRoleArray';mat.userData.keeperSingleTerrain=true;
+ mat.onBeforeCompile=s=>{s.uniforms.keeperLayers={value:layers};s.vertexShader='attribute float keeperRole; varying float vKeeperRole;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvKeeperRole=keeperRole;');s.fragmentShader='varying float vKeeperRole; uniform highp sampler2DArray keeperLayers;\n'+s.fragmentShader.replace('#include <map_pars_fragment>','').replace('#include <map_fragment>','#ifdef USE_MAP\ndiffuseColor *= texture(keeperLayers,vec3(vMapUv,floor(vKeeperRole+.5)));\n#endif');};mat.customProgramCacheKey=()=> 'KeeperTerrainRoleArray1';return mat;
+}
 // Baked directional story light: low village cool, working thresholds warm,
 // summit has the strongest concentrated value. Same one light map, no new
 // real lights or per-frame painting. Actual collider contacts remain.

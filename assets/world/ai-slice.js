@@ -954,6 +954,27 @@ function storyPlantings(heightAt,theme){
  }
  return b.finish(cols);
 }
+// Immutable legacy props can share a baked, vertex-coloured mobile draw.
+// Partition by actual pick semantics: courtyard/static world navigation
+// stays ordinary ground; the loom/gateway compound still dispatches swarm.
+// Never merge animated lens, orbit, screens, glow, lantern or live actors.
+function mobileLegacyBatches(legacy){
+ legacy.updateMatrixWorld(true);const inv=legacy.matrixWorld.clone().invert(),cache=new Map();
+ function textureSample(map){if(!map)return null;if(cache.has(map))return cache.get(map);const im=map.image;if(!im?.width||!im?.height){cache.set(map,null);return null;}let data=im.data;if(!data){try{const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0);data=ctx.getImageData(0,0,im.width,im.height).data;}catch{cache.set(map,null);return null;}}const channels=data.length/(im.width*im.height);if(channels<3){cache.set(map,null);return null;}map.updateMatrix();const v={data,w:im.width,h:im.height,channels,map};cache.set(map,v);return v;}
+ const col=new THREE.Color(),sample=new THREE.Color(),v=new THREE.Vector2(),tmp=new THREE.Color();
+ function merged(re,name,toy){const geos=[],drop=[];legacy.traverse(o=>{if(o.isMesh&&re.test(o.name)&&!o.material.transparent&&!Array.isArray(o.material))drop.push(o);});if(drop.length<2)return;
+  for(const o of drop){const mat=o.material,src=o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)),geo=src.index?src.toNonIndexed():src;if(geo!==src)src.dispose();const p=geo.attributes.position,n=geo.attributes.normal,old=geo.attributes.color,uv=geo.attributes.uv,tex=textureSample(mat.map),out=new Float32Array(p.count*3);
+   for(let i=0;i<p.count;i++){col.copy(mat.color||new THREE.Color('white'));if(mat.vertexColors&&old)col.multiply(tmp.setRGB(old.getX(i),old.getY(i),old.getZ(i)));if(tex&&uv){v.fromBufferAttribute(uv,i).applyMatrix3(tex.map.matrix);const x=Math.floor(((v.x%1+1)%1)*tex.w),y=Math.floor(((v.y%1+1)%1)*tex.h),yy=tex.map.flipY?tex.h-1-y:y,k=(yy*tex.w+x)*tex.channels;sample.setRGB(tex.data[k]/255,tex.data[k+1]/255,tex.data[k+2]/255,tex.map.colorSpace===THREE.SRGBColorSpace?THREE.SRGBColorSpace:THREE.LinearSRGBColorSpace);col.multiply(sample);}
+    // Low cost, hand-painted normal fill for immutable surfaces. The old
+    // animated glow/screen material remains untouched; this is not a light.
+    if(mat.isMeshStandardMaterial){const ny=n?.getY(i)||0,shade=.81+.17*Math.max(0,ny);col.multiplyScalar(shade);if(mat.emissive&&mat.emissiveIntensity)col.add(tmp.copy(mat.emissive).multiplyScalar(.16*mat.emissiveIntensity));}col.toArray(out,i*3);
+   }geo.setAttribute('color',new THREE.BufferAttribute(out,3));for(const k of Object.keys(geo.attributes))if(!['position','normal','color'].includes(k))geo.deleteAttribute(k);if(!geo.attributes.normal)geo.computeVertexNormals();geos.push(geo);
+  }
+  const geo=mergeGeometries(geos);geos.forEach(g=>g.dispose());if(!geo)return;for(const o of drop)o.parent.remove(o);const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,color:'#ffffff'}));m.name=name;m.userData.noCollide=true;if(toy)m.userData.toy=toy;m.receiveShadow=false;m.castShadow=false;legacy.add(m);
+ }
+ merged(/^(AiIslandStatic|RelayCourtyardmetal)$/,'AiLegacyWorldBaked',null);
+ merged(/^(AiVillageStaticRelaysolid|AiVillageStaticRelaymetal|RelayGatewayglass)$/,'AiLegacyRelayBaked','swarm');
+}
 function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  const anchorY=(x,z)=>heightAt?((heightAt(x,z)??.02)-.02):0;
  // The historical relay reaches four original docks near the loom; the new
@@ -1008,6 +1029,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(exterior.length){const geo=mergeGeometries(exterior);exterior.forEach(g=>g.dispose());applyKeeperNativeExterior(geo);const useBaked=phone&&keeperTheme().id==='copper'&&new URLSearchParams(location.search).get('keeperStatic')!=='standard';const m=new THREE.Mesh(geo,useBaked?bakedOpaque:opaque);m.name='AiSliceExterior';m.userData.colliders=[];m.castShadow=false;m.receiveShadow=true;legacy.add(m);}
  if(phone&&keeperTheme().id==='copper'&&new URLSearchParams(location.search).get('keeperStatic')!=='standard')for(const group of legacy.children)if(/^Ai(FactoryFoundry|LearningArchive|KnowledgeBeacon|ResearchGardens)$/.test(group.name))for(const m of group.children)if(m.isMesh&&m.material===opaque)m.material=bakedOpaque;
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
+ if(phone&&heightAt&&keeperTheme().id==='copper'&&!['off','terrain'].includes(new URLSearchParams(location.search).get('keeperBatch')))mobileLegacyBatches(legacy);
 
 }
 const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
