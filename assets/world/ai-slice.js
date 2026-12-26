@@ -668,15 +668,35 @@ function ascentPlantings(heightAt){
    b.cy(.15,.17,.23,'slate',px,py+.115,pz,6);b.cy(.18,.15,.065,'limestone',px,py+.25,pz,6);cols.push([px,pz,.181]);
  }
 
- // Mossy crystal clusters form the entrance's visual foreground, with
- // low leaves varied in silhouette. The open road remains unobstructed.
- for(const [i,[px,pz,R]] of [[-1.25,5.25,.34],[-2.0,5.45,.42],[3.45,6.15,.36],[4.25,6.20,.39],[6.95,4.80,.36],[4.65,.75,.33],[4.55,-1.42,.41],[5.05,-5.65,.38],[10.2,-10.8,.34]].entries()){
-  const py=(heightAt(px,pz)??.02)-.02;
-  for(let j=0;j<3;j++){const a=j*2.39+i*.7;b.ico(R*(.39+j*.1),j===1?'#85a28a':'#4f7462',px+Math.cos(a)*R*.41,py+.10+j*.05,pz+Math.sin(a)*R*.41,[1.06,1.35,.83],'solid',0);}
+ // Arrival vignette: low, rooted foliage islands (not alpha cards or
+ // more individual pots). Folded leaf geometry shares the exterior batch.
+ // The beds sit outside all actual road corridors; their soft margins are
+ // not solid obstacles to the owl.
+ function fern(px,pz,s,rot,tone){
+  const yy=(heightAt(px,pz)??.02)-.02;
+  for(let j=0;j<6;j++){const a=rot+j*Math.PI/3+(j%2)*.18,L=s*(.28+(j%3)*.09),h=s*(.17+(j%2)*.07),w=s*.055;
+   const ux=Math.cos(a),uz=Math.sin(a),nx=-uz,nz=ux,k=[0,0,0],mid=[ux*L*.54,h*.79,uz*L*.54],tip=[ux*L,h*.50,uz*L],left=[mid[0]+nx*w,mid[1]-.02,mid[2]+nz*w],right=[mid[0]-nx*w,mid[1]-.02,mid[2]-nz*w];
+   const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute([...k,...left,...mid,...k,...mid,...right,...left,...tip,...mid,...mid,...tip,...right],3));q.computeVertexNormals();b.geom(q,j%3===1?tone:'#5f8067',px,yy+.025,pz);
+  }
+ }
+ function plantedIsle(px,pz,R,n){
+  const yy=(heightAt(px,pz)??.02)-.02;
+  // Shallow, mottled bed and a small grounding stone. Foliage grows from
+  // several overlapping crowns instead of uniform spaced crystal dots.
+  b.ico(R*.60,'#65725a',px,yy+.026,pz,[1.45,.10,1.05],'solid',0);
+  b.ico(R*.22,'#848d75',px-R*.34,yy+.10,pz+R*.20,[1.24,.52,.81],'solid',0);
+  for(let j=0;j<3;j++){const a=n*1.39+j*2.37,rr=R*(.18+j*.13);fern(px+Math.cos(a)*rr,pz+Math.sin(a)*rr,R*(.65+j*.15),a,j%2?'#a1ae80':'#86a18a');}
+  // One tiny amber-cream seed group is a material accent, not a lamp.
+  if(n%2===0)for(let j=0;j<2;j++){const xx=px+R*.15*j,zz=pz+R*.19,y=(heightAt(xx,zz)??.02)-.02;b.cy(.012,.018,R*.27,'#6d8568',xx,y+R*.135,zz,4);b.ico(R*.055,'#c5b285',xx,y+R*.29,zz,[.9,1.2,.85],'solid',0);}
+ }
+ for(const [i,[x,z,R]]of [[-.95,5.85,.80],[-2.25,5.90,.68],[-.72,6.55,.64],[3.43,7.08,.70],[-2.57,4.92,.43],[5.27,2.43,.58],[4.58,.54,.40]].entries())plantedIsle(x,z,R,i);
+ // Keep the two original remote accent clumps beyond the vignette.
+ for(const [i,[px,pz,R]] of [[5.05,-5.65,.38],[10.2,-10.8,.34]].entries()){
+  const py=(heightAt(px,pz)??.02)-.02;for(let j=0;j<3;j++){const a=j*2.39+i*.7;b.ico(R*(.39+j*.1),j===1?'#85a28a':'#4f7462',px+Math.cos(a)*R*.41,py+.10+j*.05,pz+Math.sin(a)*R*.41,[1.06,1.35,.83],'solid',0);}
  }
  // Grounded low evergreen/lichen hummocks nest below existing garden
  // trees and in the new herb overlook, all outside the actual center tread.
- for(const [i,[px,pz,R]] of [[-9.15,.35,.42],[-8.8,-.85,.34],[-8.0,-6.60,.38],[-1.72,-11.1,.42],[.2,-14.1,.42],[2.6,-13.7,.46],[6.6,-14.2,.38],[7.5,-15.8,.36],[7.65,-6.45,.39],[9.8,3.3,.47],[8.6,.34,.41],[11.9,-4.0,.42]].entries()){
+ for(const [i,[px,pz,R]] of [[-9.15,.35,.42],[-8.8,-.85,.34],[-8.0,-6.60,.38],[-1.72,-11.1,.42],[.2,-14.1,.42],[2.6,-13.7,.46],[6.6,-14.2,.38],[7.5,-15.8,.36],[7.65,-6.45,.39],[9.8,3.3,.47],[11.9,-4.0,.42]].entries()){
   const py=(heightAt(px,pz)??.02)-.02;
   b.ico(R*.72,'#5c795c',px,py+.12,pz,[1.35,.53,1.1],'solid',0);
   b.ico(R*.48,i%3?'#91a27c':'#7c9a85',px-.15,py+.10,pz+.12,[1.2,.58,.83],'solid',0);

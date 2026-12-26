@@ -57,7 +57,28 @@ export function villageMasonry(terrain,{phone=false}={}){
  for(let d=0;d<L-.12;d+=.72){const A=d+.012,B=Math.min(L,d+.706);if(B-A<.1||Math.max(outside(A),outside((A+B)/2),outside(B))>y-.10)continue;
  const v=rand()<.20?'#969b79':'#b6ac90';quad(q(A,y+.024,-.17),q(B,y+.024,-.17),q(B,y+.024,.045),q(A,y+.024,.045),v);quad(q(A,y-.052,.042),q(B,y-.052,.042),q(B,y+.024,.045),q(A,y+.024,.045),'#9f9880');caps++;
  }
- }}
+ }
+ // Integrate corner coping returns into the actual court polygon. The
+ // adjacent stone strips meet behind a genuine chamfer, not open holes.
+ for(let i=0;i<p.length;i++){
+  const A=p[(i+p.length-1)%p.length],B=p[i],D=p[(i+1)%p.length],normal=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);return area>0?[dz/L,-dx/L]:[-dz/L,dx/L];},a=normal(A,B),b=normal(B,D),sx=a[0]+b[0],sz=a[1]+b[1],L=Math.hypot(sx,sz);if(L<.40)continue;
+  const q=(n,d,h)=>[B[0]+n[0]*d,h,B[1]+n[1]*d],m=[sx/L,sz/L],dot=m[0]*a[0]+m[1]*a[1];if(dot<.45)continue;
+  const outside=n=>{const Q=q(n,.15,0);return support.surface(Q[0],Q[2])??.02;};if(Math.max(outside(a),outside(b))>y-.10)continue;
+  const u=q(a,.045,y+.028),v=q(m,.045/dot,y+.028),w=q(b,.045,y+.028),inner=q(m,-.14,y+.028);
+  tri(u,v,inner,'#b4aa90');tri(v,w,inner,'#b9af99');quad(q(a,.045,y-.055),q(m,.045/dot,y-.055),v,u,'#98917c');quad(q(m,.045/dot,y-.055),q(b,.045,y-.055),w,v,'#99927d');
+ } }
+ // Geological footings visible below the arrival-to-east court vignette.
+ // Broad facet planes key into the real lower shelf; the land is not a
+ // fake vertical texture skin. Keep deliberately sparse beyond this pocket.
+ for(const shelf of villageLandShelves.filter(s=>s.id==='east-low'||s.id==='orchard-land')){
+  const p=shelf.poly,y=shelf.h+.02;let area=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];area+=a[0]*b[1]-a[1]*b[0];}
+  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),n=area>0?[dz/L,-dx/L]:[-dz/L,dx/L];
+   if(i>6||L<.7)continue;
+   for(let d=0;d<L;d+=.95+rand()*.46){const B=Math.min(L,d+1.05),A=d+.012;if(B-A<.12)continue;const q=(t,h,k)=>[a[0]+dx*t/L+n[0]*k,h,a[1]+dz*t/L+n[1]*k],o=q((A+B)/2,0,.10),h=support.surface(o[0],o[2])??.02;if(y-h<.25)continue;const mid=h+(y-h)*(.48+rand()*.12),front=.055+rand()*.04;
+    quad(q(A,h,.005),q(B,h,.005),q(B,mid,front),q(A,mid,front),'#797d6b');quad(q(A,mid,front),q(B,mid,front),q(B,y-.035,.01),q(A,y-.035,.01),'#92967c');
+   }
+  }
+ }
  // Build connected retaining courses along the true exposed graded-road
  // boundary. Join neighboring fragments into broad masonry units; no
  // projected texture or mesh over the walkable tread.
@@ -76,7 +97,7 @@ export function villageMasonry(terrain,{phone=false}={}){
  // Highest structural retaining sections receive first priority, with a
  // deterministic budget independent of the user's render quality.
  faces.sort((a,b)=>b.extent-a.extent);let rampBlocks=0;
- for(const {A,B,n,h,Y}of faces){if(P.length/9>4810)break;
+ for(const {A,B,n,h,Y}of faces){if(P.length/9>4702)break;
   const q=(t,y,d)=>[A[0]+(B[0]-A[0])*t+n[0]*d,y,A[2]+(B[2]-A[2])*t+n[1]*d];
   quad(q(0,h-.035,.008),q(1,h-.035,.008),q(1,B[1]-.014,.008),q(0,A[1]-.014,.008),'#777762');
   const dy=B[1]-A[1];for(let row=0;row<Math.ceil((Y-h)/.29);row++){
