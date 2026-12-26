@@ -1,6 +1,6 @@
 // Offline full authored Data build smoke, with a minimal Canvas API stub.
 // It catches initialization/geometry errors, NOT browser performance or art.
-globalThis.location={search:'?nomodels&dataEstuary='+(['F','G'].includes(process.argv[3])?process.argv[3]:'E')+'&dataArt='+(process.argv[2]==='off'?'off':['precinct','waterworks','reservoir','catchment','estuary','bluffs'].includes(process.argv[2])?process.argv[2]:'on'),href:'http://localhost/world'};globalThis.matchMedia=()=>({matches:false});
+globalThis.location={search:'?nomodels&dataEstuary='+(['F','G'].includes(process.argv[3])?process.argv[3]:'E')+'&dataArt='+(process.argv[2]==='off'?'off':['precinct','waterworks','reservoir','catchment','estuary','bluffs','municipal'].includes(process.argv[2])?process.argv[2]:'on'),href:'http://localhost/world'};globalThis.matchMedia=()=>({matches:false});
 const noop=()=>{};const grad={addColorStop:(p,c)=>{if(typeof c!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c)&&!/^rgba?\(/.test(c)&&!['white','black'].includes(c))throw Error('bad gradient color '+c);}};
 const ctx=new Proxy({createRadialGradient:()=>grad,createLinearGradient:()=>grad,measureText:s=>({width:s.length*10}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:noop});
 globalThis.document={createElement:()=>({width:1024,height:1024,getContext:()=>ctx}),createElementNS:()=>({width:1024,height:1024,getContext:()=>ctx})};
