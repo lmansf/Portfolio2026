@@ -2,31 +2,36 @@
 // dry-laid fieldstone facing against the solid polygonal yard foundations.
 // One shared surface texture, one merged masonry draw, no added lights.
 import * as T from './vendor/three.module.min.js';
-import {villageCourts,villageRoutes} from './signal-village-geometry.js';
+import {villageCourts,villageRoutes,villageCharts,villageLandShelves} from './signal-village-geometry.js';
 import {makeHomeTurfSupport} from './home-turf-support.js';
 let seed=71828;function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
 const rgb=v=>'rgb('+v+','+v+','+v+')';
 export function villageSurfaceTexture(){
- const S=1024,pad=.035*S,span=.93*S,unit=span/38,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d');
- const x=v=>pad+(v+19)*unit,z=v=>pad+(19-v)*unit;
- seed=77851;c.fillStyle='#fff';c.fillRect(0,0,S,S);c.fillStyle='#f1f1f1';c.fillRect(pad,pad,span,span);
- c.save();c.beginPath();c.rect(pad,pad,span,span);c.clip();
- // Broad translucent mineral/vegetation variation, not a noisy repeated grain.
- for(let i=0;i<2300;i++){const X=pad+rand()*span,Z=pad+rand()*span,r=2+rand()*13;const g=c.createRadialGradient(X,Z,0,X,Z,r);g.addColorStop(0,rand()<.6?'rgba(95,95,95,.055)':'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(180,180,180,0)');c.fillStyle=g;c.fillRect(X-r,Z-r,r*2,r*2);}
- function poly(p){c.beginPath();p.forEach(([a,b],i)=>i?c.lineTo(x(a),z(b)):c.moveTo(x(a),z(b)));c.closePath();}
- function slabs(X,Y,W,H,step,alpha=.20){
-  c.fillStyle='#e1e1e1';c.fillRect(X,Y,W,H);
-  for(let j=0;j*step<H+step;j++){let xx=X-(j%2)*step*.64;while(xx<X+W){const ww=step*(1.2+rand()*.63),yy=Y+j*step,off=(rand()-.5)*step*.12;const v=222+Math.floor(rand()*31);
-  c.beginPath();c.moveTo(xx+.6,yy+.7+off);c.lineTo(xx+ww-.8,yy+.7);c.lineTo(xx+ww-.5,yy+step-.6);c.lineTo(xx+.7,yy+step-.55);c.closePath();c.fillStyle=rgb(v);c.fill();c.strokeStyle='rgba(100,100,100,'+alpha+')';c.lineWidth=.65;c.stroke();xx+=ww;}}
+ const {size:S,padding:P,charts}=villageCharts,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d');
+ seed=77851;c.fillStyle='#ededeb';c.fillRect(0,0,S,S);
+ // The chart and geometry share one metric coordinate system. Slab joints
+ // are on their own real surfaces, not painted back through a road mask.
+ for(const r of Object.values(charts)){const {x,y,w,h,d}=r,X=x+P,Y=y+P,W=w-P*2,H=h-P*2;c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+  if(r.kind==='wall'){c.fillStyle='#fff';c.fillRect(x,y,w,h);c.restore();continue;}
+  if(r.kind==='turf'){c.fillStyle='#ededeb';c.fillRect(x,y,w,h);for(let i=0;i<680;i++){const px=X+rand()*W,pz=Y+rand()*H,R=1.5+rand()*7,g=c.createRadialGradient(px,pz,0,px,pz,R);g.addColorStop(0,rand()<.62?'rgba(96,96,94,.08)':'rgba(255,255,252,.30)');g.addColorStop(1,'rgba(180,180,180,0)');c.fillStyle=g;c.fillRect(px-R,pz-R,R*2,R*2);}c.restore();continue;}
+  const road=r.kind==='road';c.fillStyle=road?'#c7c6c0':'#c4c3be';c.fillRect(x,y,w,h);
+  // Uneven hand-fitted slate/limestone pieces. Real-world 0.45–0.76u
+  // courses, 0.31–0.43u transverse width, restrained bevel and chipped
+  // corners. The same style continues where independently packed charts meet.
+  let row=0,yy=Y-d*.40;
+  while(yy<Y+H+P){const hh=d*(.32+rand()*.115),offset=(row%2)*d*.29;let xx=X-offset-d*.65;
+   while(xx<X+W+P){const ww=d*(.44+rand()*.30),j=d*.021,corner=d*(.022+rand()*.025),v=213+Math.floor(rand()*30),vv=Math.min(252,v+8);
+    c.beginPath();c.moveTo(xx+j+corner,yy+j);c.lineTo(xx+ww-j-corner,yy+j);c.lineTo(xx+ww-j,yy+j+corner);c.lineTo(xx+ww-j,yy+hh-j-corner);c.lineTo(xx+ww-j-corner,yy+hh-j);c.lineTo(xx+j+corner,yy+hh-j);c.lineTo(xx+j,yy+hh-j-corner);c.lineTo(xx+j,yy+j+corner);c.closePath();c.fillStyle=rgb(v);c.fill();
+    // A single warm-facing highlight and one dark bevel, rather than noisy
+    // crosshatching. The base colors still determine the stone palette.
+    c.strokeStyle='rgba(255,255,252,.42)';c.lineWidth=Math.max(.42,d*.018);c.beginPath();c.moveTo(xx+j+corner,yy+j+.4);c.lineTo(xx+ww-j-corner,yy+j+.4);c.stroke();
+    c.strokeStyle='rgba(92,91,85,.28)';c.lineWidth=Math.max(.42,d*.016);c.beginPath();c.moveTo(xx+j,yy+hh-j-.3);c.lineTo(xx+ww-j-corner,yy+hh-j-.3);c.stroke();
+    if(rand()<.32){c.strokeStyle='rgba(140,139,130,.12)';c.lineWidth=.55;c.beginPath();c.moveTo(xx+ww*.23,yy+hh*.37);c.lineTo(xx+ww*.44,yy+hh*.49);c.lineTo(xx+ww*.68,yy+hh*.43);c.stroke();}
+    xx+=ww;
+   }yy+=hh;row++;
+  }
+  c.restore();
  }
- for(const court of villageCourts){c.save();poly(court.poly);c.clip();const xs=court.poly.map(p=>x(p[0])),zs=court.poly.map(p=>z(p[1]));slabs(Math.min(...xs)-10,Math.min(...zs)-10,Math.max(...xs)-Math.min(...xs)+20,Math.max(...zs)-Math.min(...zs)+20,10+rand()*3,.22);if(court.garden){poly(court.garden);c.fillStyle='#ededed';c.fill();}c.restore();}
- // Road paint follows actual union of the graded road, with restrained
- // staggered granite slabs rather than invented cross-island lines.
- c.save();c.beginPath();c.rect(pad,pad,span,span);c.clip();
- for(const r of villageRoutes){c.save();c.beginPath();r.p.forEach((p,i)=>i?c.lineTo(x(p[0]),z(p[1])):c.moveTo(x(p[0]),z(p[1])));c.lineWidth=1.45*unit;c.lineCap='round';c.lineJoin='round';c.strokeStyle='#efefef';c.stroke();
- // Cross joints aligned to individual centreline segments.
- for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=-dz/L,nz=dx/L;for(let d=.35;d<L-.18;d+=.42){const q=d/L,xx=a[0]+dx*q,zz=a[1]+dz*q;c.beginPath();c.moveTo(x(xx+nx*.66),z(zz+nz*.66));c.lineTo(x(xx-nx*.66),z(zz-nz*.66));c.strokeStyle='rgba(115,115,115,.27)';c.lineWidth=.7;c.stroke();}}
- c.restore();}c.restore();c.restore();
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;return tex;
 }
 export function villageMasonry(terrain){

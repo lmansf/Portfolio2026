@@ -3,6 +3,7 @@
 // This prototype deliberately retains named lower research stations, while
 // relocating Academy and Beacon to the enlarged exterior headland.
 import * as T from './vendor/three.module.min.js';
+import {makeVillageCharts} from './village-surface-charts.js';
 export const villageOutline=[
  [-8.9,5.9],[-10.55,3.2],[-11.1,.5],[-11.1,-2.9],[-10.0,-6.2],[-8.5,-9.9],[-7.25,-11.75],[-5.5,-13.1],[-2.2,-15.8],[1.9,-17.4],[5.6,-17.8],[9.0,-16.5],[11.9,-14.4],[14.2,-11.6],[14.2,-7.8],[14.6,-3.5],[14.2,.5],[13.3,4.6],[11.6,7.1],[7.6,8.65],[3.3,8.8],[-.9,8.35],[-4.8,7.65],[-7.5,6.95]
 ];
@@ -69,6 +70,7 @@ export const villageRoutes=[
  {id:'workshop-scenic',p:[[12.46,-10.75,3.0],villageScenicDocks.workshop]}
 ];
 export const villagePaths=()=>villageRoutes.map(r=>r.p.map(([x,z])=>[x,z]));
+export const villageCharts=makeVillageCharts(villageCourts,villageRoutes);
 const pathHalf=.75,shoulder=.35,baseY=.020;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function polyTriangles(poly){return T.ShapeUtils.triangulateShape(poly.map(p=>new T.Vector2(p[0],p[1])),[]);}
@@ -76,16 +78,22 @@ function xy(p,y){return[p[0],y,p[1]];}
 function color(x){return new T.Color(x).toArray();}
 export function makeVillageGreybox({includeSkirt=true}={}){
  const positions=[],colors=[],uv=[],index=[],groups=[],tags=[];
- function face(a,b,c,col,up=false){const A=new T.Vector3(...a),B=new T.Vector3(...b),C=new T.Vector3(...c),n=B.clone().sub(A).cross(C.clone().sub(A));if(n.lengthSq()<1e-11)return;if(up&&n.y<0)[b,c]=[c,b];for(const q of [a,b,c]){index.push(positions.length/3);positions.push(...q);colors.push(...color(col));if(up)uv.push(.035+.93*(.5+q[0]/38),.035+.93*(.5+q[2]/38));else uv.push(.012,.012);}}
+ const cols=new Map();function face(a,b,c,col,up=false,role=null){
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=c[0]-a[0],ey=c[1]-a[1],ez=c[2]-a[2],nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
+  if(nx*nx+ny*ny+nz*nz<1e-11)return;if(up&&ny<0)[b,c]=[c,b];
+  let paint=cols.get(col);if(!paint){paint=color(col);cols.set(col,paint);}
+  let road=null;if(role==='road')road=villageCharts.roadSegment((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3);
+  for(const q of [a,b,c]){index.push(positions.length/3);positions.push(...q);colors.push(...paint);if(road)uv.push(...villageCharts.road(road,q));else if(role&&role.startsWith('court:'))uv.push(...villageCharts.court(role.slice(6),q));else if(up)uv.push(...villageCharts.turf(q));else uv.push(...villageCharts.wall());}
+ }
  const quad=(a,b,c,d,col,up=false)=>{face(a,b,c,col,up);face(a,c,d,col,up);};
- function top(poly,y,col){for(const [i,j,k] of polyTriangles(poly))face(xy(poly[i],y),xy(poly[j],y),xy(poly[k],y),col,true);}
+ function top(poly,y,col,role=null){for(const [i,j,k] of polyTriangles(poly))face(xy(poly[i],y),xy(poly[j],y),xy(poly[k],y),col,true,role);}
  // Actual closed terrain body, one horizontal low town, broad faceted
  // natural outer cliff. All plateau sides extend to the lower ground.
  top(villageOutline,baseY,'#748369');
  const skirtY=-.13;for(let i=0;i<villageOutline.length;i++){const a=villageOutline[i],b=villageOutline[(i+1)%villageOutline.length],p=[a[0]*.995,a[1]*.995],q=[b[0]*.995,b[1]*.995],A=[a[0]*.86,a[1]*.86],B=[b[0]*.86,b[1]*.86],C=[a[0]*.68,a[1]*.68],D=[b[0]*.68,b[1]*.68];quad(xy(a,baseY),xy(b,baseY),xy(q,skirtY),xy(p,skirtY),'#65746c');if(includeSkirt){quad(xy(p,skirtY),xy(q,skirtY),xy(B,-1.18),xy(A,-1.18),'#56666a');quad(xy(A,-1.18),xy(B,-1.18),xy(D,-2.65),xy(C,-2.65),'#46555c');}}
  for(const court of [...villageLandShelves,...villageCourts]){
    const y=court.h+baseY,poly=court.poly;
-   top(poly,y,court.color);
+   top(poly,y,court.color,villageCourts.includes(court)?'court:'+court.id:null);
    for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];quad(xy(a,baseY-.05),xy(b,baseY-.05),xy(b,y),xy(a,y),court.wall);}
    if(court.garden)top(court.garden,y+.004,'#6c825e');
  }
@@ -116,7 +124,7 @@ export function makeVillageGreybox({includeSkirt=true}={}){
  function emitRoad(a,b,c){const P=[a,b,c].map(V);if(Math.abs((P[1][0]-P[0][0])*(P[2][2]-P[0][2])-(P[1][2]-P[0][2])*(P[2][0]-P[0][0]))<1e-10)return;
    // Clip the colour boundary exactly along shared triangle edges; the
    // smooth shoulder is not a stair-step centroid-painted pixel mask.
-   function shade(poly,inside){let out=[];for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length],x=A.d-pathHalf,y=B.d-pathHalf,ia=inside?x<=0:x>=0,ib=inside?y<=0:y>=0;if(ia)out.push(A);if(ia!==ib){const t=x/(x-y);out.push({x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t,z:A.z+(B.z-A.z)*t,d:pathHalf});}}for(let i=1;i<out.length-1;i++)face(V(out[0]),V(out[i]),V(out[i+1]),inside?'#ded0b4':'#a89e87',true);}
+   function shade(poly,inside){let out=[];for(let i=0;i<poly.length;i++){const A=poly[i],B=poly[(i+1)%poly.length],x=A.d-pathHalf,y=B.d-pathHalf,ia=inside?x<=0:x>=0,ib=inside?y<=0:y>=0;if(ia)out.push(A);if(ia!==ib){const t=x/(x-y);out.push({x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t,z:A.z+(B.z-A.z)*t,d:pathHalf});}}for(let i=1;i<out.length-1;i++)face(V(out[0]),V(out[i]),V(out[i+1]),inside?'#ded0b4':'#a89e87',true,'road');}
    shade([a,b,c],true);shade([a,b,c],false);
    for(let i=0;i<3;i++){const A=P[i],B=P[(i+1)%3],u=id(A),v=id(B),k=u<v?u+'|'+v:v+'|'+u;if(edges.has(k))edges.delete(k);else edges.set(k,[A,B]);}
  }
