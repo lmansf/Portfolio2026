@@ -215,16 +215,27 @@ function plinthShape(w,d,h,chamfer){
 function keeperCraftBlock(w,h,d,bevel=.035){
  const P=[],I=[],ring=(x,z,y,c)=>[[-x+c,-z],[x-c,-z],[x,-z+c],[x,z-c],[x-c,z],[-x+c,z],[-x,z-c],[-x,-z+c]].map(([u,v])=>[u,y,v]);
  const e=Math.min(bevel,w*.13,d*.13,h*.19),h0=h*.5,x=w*.5,z=d*.5;
- for(const a of [ring(x-e,z-e,-h0,e*.65),ring(x,z,-h0+e,e),ring(x,z,h0-e,e),ring(x-e,z-e,h0,e*.65)])P.push(...a.flat());
- for(let j=0;j<3;j++)for(let i=0;i<8;i++){const n=(i+1)%8,a=j*8+i,b=j*8+n,c=(j+1)*8+n,d=(j+1)*8+i;I.push(a,d,c,a,c,b);}
- for(let i=1;i<7;i++){I.push(0,i,i+1);I.push(24,24+i+1,24+i);}
+ // Grounded blocks need a worked upper bevel, not hidden lower bevel
+ // geometry. Three real octagonal rings keep the same visible silhouette.
+ for(const a of [ring(x,z,-h0,e),ring(x,z,h0-e,e),ring(x-e,z-e,h0,e*.65)])P.push(...a.flat());
+ for(let j=0;j<2;j++)for(let i=0;i<8;i++){const n=(i+1)%8,a=j*8+i,b=j*8+n,c=(j+1)*8+n,d=(j+1)*8+i;I.push(a,d,c,a,c,b);}
+ for(let i=1;i<7;i++){I.push(0,i,i+1);I.push(16,16+i+1,16+i);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;
 }
+// Purpose-built closed arch-sector mesh. Low angular tessellation respects
+// the real stone blocks; only prominent voussoirs have a visible bevel.
+// Avoid the general extruder's numerous unseen inset/cap vertices.
 function keeperArchSector(inner,outer,a,b,depth,bevel=.012){
- const sh=new THREE.Shape(),N=Math.max(3,Math.ceil((b-a)*9));
- for(let i=0;i<=N;i++){const t=a+(b-a)*i/N,x=Math.cos(t)*outer,y=Math.sin(t)*outer;if(!i)sh.moveTo(x,y);else sh.lineTo(x,y);}
- for(let i=N;i>=0;i--){const t=a+(b-a)*i/N;sh.lineTo(Math.cos(t)*inner,Math.sin(t)*inner);}sh.closePath();
- const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:1,steps:1,curveSegments:1});g.translate(0,0,-depth*.5);return g;
+ const N=Math.max(2,Math.ceil((b-a)*5)),P=[],I=[];
+ const profile=(inset)=>{const aa=a+inset/(outer+inner),bb=b-inset/(outer+inner),Q=[];for(let i=0;i<=N;i++){const t=aa+(bb-aa)*i/N;Q.push([Math.cos(t)*(outer-inset),Math.sin(t)*(outer-inset)]);}for(let i=N;i>=0;i--){const t=aa+(bb-aa)*i/N;Q.push([Math.cos(t)*(inner+inset),Math.sin(t)*(inner+inset)]);}return Q;};
+ const Q0=profile(0),M=Q0.length,E=Math.min(bevel,(outer-inner)*.23,depth*.18),layers=E>0?[[-depth*.5,E],[-depth*.5+E,0],[depth*.5-E,0],[depth*.5,E]]:[[-depth*.5,0],[depth*.5,0]];
+ let area=0;for(let i=0;i<M;i++){const [x,y]=Q0[i],[u,v]=Q0[(i+1)%M];area+=x*v-y*u;}
+ const ccw=area>0;
+ for(const [z,e]of layers)for(const [x,y]of profile(e))P.push(x,y,z);
+ for(let k=0;k<layers.length-1;k++)for(let i=0;i<M;i++){const n=(i+1)%M,a=k*M+i,b=k*M+n,c=(k+1)*M+n,d=(k+1)*M+i;if(ccw)I.push(a,b,c,a,c,d);else I.push(a,c,b,a,d,c);}
+ const ends=profile(E),tri=THREE.ShapeUtils.triangulateShape(ends.map(q=>new THREE.Vector2(...q)),[]),back=(layers.length-1)*M;
+ for(let [i,j,k] of tri){const a=ends[i],b=ends[j],c=ends[k],z=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(z<0)[j,k]=[k,j];I.push(i,k,j,back+i,back+j,back+k);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;
 }
 function pedestal(b,w,d){
  b.geom(plinthShape(w,d,.09,.13),'ink',0,.045,0).geom(plinthShape(w-.08,d-.08,.09,.12),'stone',0,.135,0)
@@ -361,30 +372,22 @@ function factory(){
  // masonry workshop, not a freestanding steel toy. All additions fit inside
  // the exact original solid foundation footprint (ring stays clear).
  if(new URLSearchParams(location.search).get('keeperDirection')!=='legacy'){
-  const stone=['#a8997e','#c1ad90','#b6a189','#948674'];
+  const stone=['#9e9078','#b3a184','#a99a81','#8e826e'];
   for(const side of [-1,1]){
-   // Load-bearing masonry shoes and end buttresses with real chamfers.
    for(const zz of [-.49,.49]){
-    b.geom(keeperCraftBlock(.36,.14,.34,.025),stone[1],side*.86,.305,zz);
-    b.geom(keeperCraftBlock(.29,.23,.29,.024),stone[2],side*.86,.442,zz);
-    b.geom(keeperCraftBlock(.36,.07,.34,.020),stone[0],side*.86,.588,zz);
+    b.geom(keeperCraftBlock(.35,.15,.34,.025),stone[1],side*.86,.305,zz);
+    b.geom(keeperCraftBlock(.29,.29,.29,.022),stone[2],side*.86,.48,zz);
    }
-   for(let j=0;j<3;j++)b.geom(keeperCraftBlock(.18,.225,.48,.020),stone[j%3],side*1.0,.33+j*.226,-.34);
-   b.geom(keeperCraftBlock(.225,.085,.52,.025),stone[1],side*1.0,.99,-.34);
-   // Brushed copper pipe and return rail physically socketed into the stone.
+   b.geom(keeperCraftBlock(.19,.62,.48,.020),stone[0],side*1.0,.56,-.34);
+   b.geom(keeperCraftBlock(.22,.08,.51,.023),stone[1],side*1.0,.91,-.34);
    b.beam([side*1.02,.44,-.55],[side*1.02,.92,-.55],.043,'bronze','detail',true);
-   b.beam([side*1.02,.92,-.55],[side*.86,1.13,-.49],.043,'brass','detail',true);
   }
-  // Rear workshop casing: a low masonry base and two recessed copper-
-  // ribbed panels. The overhead gantry remains visibly exposed and useful.
-  for(let i=0;i<3;i++)b.geom(keeperCraftBlock(.63,.23,.16,.018),stone[i],-.64+i*.64,.36,-.65);
-  b.geom(keeperCraftBlock(1.98,.085,.20,.022),stone[1],0,.515,-.65);
-  for(const x of [-.69,.68]){
-   b.geom(keeperCraftBlock(.26,.60,.19,.018),stone[0],x,.81,-.65);
-   b.geom(keeperCraftBlock(.31,.075,.23,.015),stone[1],x,1.15,-.65);
-   for(let j=0;j<3;j++)b.b(.022,.34,.035,'bronze',x-.07+j*.07,.87,-.53,'detail');
-  }
-  b.geom(keeperCraftBlock(1.65,.10,.26,.018),'#789081',0,1.22,-.63);
+  // One continuous masonry support behind the actual gantry. The front
+  // remains open, and material logic is the same as the gate/working room.
+  b.geom(keeperCraftBlock(1.98,.24,.18,.018),stone[2],0,.37,-.65);
+  b.geom(keeperCraftBlock(1.98,.075,.20,.022),stone[1],0,.515,-.65);
+  for(const x of [-.69,.68])b.geom(keeperCraftBlock(.26,.55,.19,.018),stone[0],x,.80,-.65);
+  b.geom(keeperCraftBlock(1.65,.08,.26,.018),'#789081',0,1.16,-.63);
   // Authored tool tray: distinct metal spool, clamped pale stock and
   // assembled dark ceramic cover, each seated in its own recess.
   b.geom(keeperCraftBlock(.48,.09,.24,.018),'#7d6d56',-.66,.31,.62);
@@ -766,66 +769,84 @@ function ascentPlantings(heightAt){
 // create foreground depth. No text or navigation UI inlay is part of it.
 function keeperArrivalCraft(b,heightAt,cols,theme){
  const yAt=(x,z)=>heightAt(x,z)??.02,CX=2.81,CZ=2.60,yaw=Math.atan2(.212,-.977),ca=Math.cos(yaw),sa=Math.sin(yaw);
- const local=(x,z)=>[CX+ca*x+sa*z,CZ-sa*x+ca*z],palette=['#c5b393','#ae9b80','#b9a487','#d2bfa0','#998b76'];
+ const local=(x,z)=>[CX+ca*x+sa*z,CZ-sa*x+ca*z],palette=['#a39780','#93876f','#aca086','#b2a28a','#756d5a'];
  const piece=(g,c,x,y,z,kind='solid')=>{g.translate(x,y,z);b.geom(g,c,CX,0,CZ,[0,yaw,0],[1,1,1],kind);};
- // Independent real footings meet the surveyed lower garden level. The
- // arch opens ~2u across the raised walking ribbon and has ample clearance.
- for(const x of [-1.18,1.18]){
-  const [px,pz]=local(x,0),y=yAt(px,pz);
-  const g=(w,h,d,c,yy)=>piece(keeperCraftBlock(w,h,d,.035),c,x,yy,0);
-  g(.54,.13,.58,palette[4],y+.065);g(.46,.15,.50,palette[3],y+.205);
-  for(let i=0;i<3;i++)g(.36+.018*(i%2),.30,.40,palette[i],y+.43+i*.30);
-  g(.49,.12,.51,palette[3],y+1.10);g(.43,.10,.46,palette[1],y+1.21);
-  // Chamfered front inlay and the lowest copper return socket: the arch
-  // is an actual piece of signal infrastructure set into a civic threshold.
-  const front=keeperCraftBlock(.13,.35,.035,.008);piece(front,'#8f7b60',x,y+.68,.216,'detail');
-  piece(new THREE.CylinderGeometry(.078,.096,.075,10),'bronze',x,y+.327,.22,'detail');
-  cols.push([px,pz,.29]);
+ // Slender masonry threshold: a much lower visual hierarchy than the
+ // beacon, with the same stone/copper vocabulary from both directions.
+ for(const x of [-1.12,1.12]){
+  const [px,pz]=local(x,0),y=yAt(px,pz),g=(w,h,d,c,yy)=>piece(keeperCraftBlock(w,h,d,.027),c,x,yy,0);
+  g(.45,.12,.48,palette[4],y+.06);g(.38,.12,.42,palette[2],y+.18);
+  for(let i=0;i<3;i++)g(.29+.012*(i%2),.24,.34,palette[i],y+.36+i*.24);
+  g(.39,.09,.43,palette[3],y+1.00);
+  // Small inset service aperture in the real masonry, not an extra light.
+  for(const side of [-1,1]){
+   piece(keeperCraftBlock(.13,.19,.028,.006),'ink',x,y+.58,side*.180);
+   piece(keeperCraftBlock(.075,.12,.020,.004),'warm',x,y+.58,side*.198,'light');
+  }
+  cols.push([px,pz,.245]);
  }
- const spring=1.27,inner=.99,outer=1.24,N=11;
- // Continuous structural dark backing closes every visible mortar joint.
- piece(keeperArchSector(inner,outer,0,Math.PI,.23,0),'#817461',0,spring,0);
- for(let i=0;i<N;i++){
-  const a=i*Math.PI/N+.012,q=(i+1)*Math.PI/N-.012;
-  piece(keeperArchSector(inner+.014,outer-.006,a,q,.28,.012),palette[i%palette.length],0,spring,0);
+ const spring=1.08,inner=.95,outer=1.14,N=10;
+ piece(keeperArchSector(inner,outer,0,Math.PI,.23,0),'#7b7260',0,spring,0);
+ for(let i=0;i<N;i++){const a=i*Math.PI/N+.010,q=(i+1)*Math.PI/N-.010;piece(keeperArchSector(inner+.010,outer-.004,a,q,.25,.010),palette[i%4],0,spring,0);}
+ // One actual copper inner channel runs through the full depth and is
+ // visible on arrival and reverse. It is not an emissive UI marking.
+ piece(keeperArchSector(inner-.018,inner+.020,0,Math.PI,.292,0),'#a88650',0,spring,0);
+ const crest=keeperCraftBlock(.24,.16,.22,.018);piece(crest,palette[3],0,spring+outer-.021,0);
+ const med=new THREE.CylinderGeometry(.095,.095,.30,10);med.rotateX(Math.PI/2);piece(med,'bronze',0,spring+outer-.023,0);
+ const lens=new THREE.CylinderGeometry(.057,.057,.322,10);lens.rotateX(Math.PI/2);piece(lens,'#8aa99a',0,spring+outer-.023,0);
+ // Folded three-dimensional leaf sprays: intentionally grouped botanical
+ // silhouette rather than repeating crystalline rocks in every planter.
+ function leaves(x,z,y,S,seed0){
+  for(let j=0;j<5;j++){const a=seed0+j*2.39,L=S*(.38+(j%3)*.10),h=S*(.25+(j%2)*.11),w=S*.09,ux=Math.cos(a),uz=Math.sin(a),nx=-uz,nz=ux,k=[0,0,0],mid=[ux*L*.48,h*.85,uz*L*.48],tip=[ux*L,h*.54,uz*L],l=[mid[0]+nx*w,mid[1]-.025,mid[2]+nz*w],r=[mid[0]-nx*w,mid[1]-.025,mid[2]-nz*w],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...k,...l,...mid,...k,...mid,...r,...l,...tip,...mid,...mid,...tip,...r],3));g.computeVertexNormals();b.geom(g,theme.leaf[(j+Math.floor(seed0))%theme.leaf.length],x,y,z);}
  }
- // Recessed unlit copper channel follows the actual inner curve, rather
- // than crossing the road as colored tape. Both ends meet metal sockets.
- piece(keeperArchSector(inner-.017,inner+.025,0,Math.PI,.055,.005),'bronze',0,spring,.157);
- piece(keeperArchSector(inner+.030,inner+.049,0,Math.PI,.027,.003),'brass',0,spring,.164,'detail');
- const crest=keeperCraftBlock(.26,.20,.15,.025);piece(crest,palette[3],0,spring+outer-.015,.10);
- const med=new THREE.CylinderGeometry(.13,.13,.055,14);med.rotateX(Math.PI/2);piece(med,'bronze',0,spring+outer-.018,.205);
- const lens=new THREE.CylinderGeometry(.078,.078,.022,12);lens.rotateX(Math.PI/2);piece(lens,'#9bb6aa',0,spring+outer-.018,.246);
- // Two inhabited receiving gardens frame the actual camera foreground.
- // They are stone troughs integrated into the entry land, not scattered
- // decorative pots. Grounded bronze instruments explain collecting signals.
  function bed(x,z,w,dep,left){
-  const y=yAt(x,z);b.geom(keeperCraftBlock(w,.105,dep,.04),'#988a70',x,y+.052,z);
-  b.geom(keeperCraftBlock(w-.13,.035,dep-.13,.025),'#546a48',x,y+.103,z);
-  for(const s of [-1,1]){b.geom(keeperCraftBlock(w,.16,.125,.022),'#bcab8f',x,y+.182,z+s*(dep/2-.063));b.geom(keeperCraftBlock(.13,.16,dep-.13,.022),'#af9a7d',x+s*(w/2-.065),y+.182,z);}
-  for(let i=0;i<5;i++){
-   const a=(i/5)*Math.PI*2,xx=x+Math.cos(a)*(w*.26),zz=z+Math.sin(a)*(dep*.20);
-   if(left&&i===0||!left&&i===2)continue;
-   b.ico(.20+i%2*.04,theme.leaf[i%theme.leaf.length],xx,y+.23,zz,[1.27,.74,.92],'solid',0,[0,a,0]);
-   b.ico(.135,theme.leaf[(i+2)%theme.leaf.length],xx+.06,y+.31,zz-.035,[1.20,.68,.85],'solid',0);
-  }
-  if(left){const xx=x+.12,zz=z-.035;b.geom(keeperCraftBlock(.30,.14,.30,.022),'#c5b396',xx,y+.18,zz);
-   b.cy(.078,.113,.20,'bronze',xx,y+.34,zz,10);
-   const profile=[new THREE.Vector2(.0,.0),new THREE.Vector2(.08,.0),new THREE.Vector2(.12,.035),new THREE.Vector2(.24,.13),new THREE.Vector2(.25,.17),new THREE.Vector2(.225,.17),new THREE.Vector2(.21,.13),new THREE.Vector2(.07,.04),new THREE.Vector2(.0,.04)];
-   b.geom(new THREE.LatheGeometry(profile,14),'bronze',xx,y+.44,zz);b.cy(.12,.085,.035,'teal',xx,y+.497,zz,10);
-   b.beam([xx,y+.48,zz],[xx+.07,y+.69,zz-.07],.035,'brass','solid',true);b.ico(.045,'ivory',xx+.07,y+.69,zz-.07,[1,.85,1],'solid',0);
+  const y=yAt(x,z);b.geom(keeperCraftBlock(w,.09,dep,.028),palette[4],x,y+.045,z);
+  b.geom(keeperCraftBlock(w-.11,.025,dep-.11,.018),'#506346',x,y+.092,z);
+  for(const s of [-1,1]){b.geom(keeperCraftBlock(w,.11,.10,.016),palette[1],x,y+.147,z+s*(dep/2-.05));b.geom(keeperCraftBlock(.10,.11,dep-.10,.016),palette[0],x+s*(w/2-.05),y+.147,z);}
+  for(let i=0;i<4;i++){const a=i*2.39,xx=x+Math.cos(a)*w*.26,zz=z+Math.sin(a)*dep*.20;if(left&&i===0||!left&&i===2)continue;leaves(xx,zz,y+.12,.39+i%2*.05,a);}
+  if(left){const xx=x+.095,zz=z-.025;b.geom(keeperCraftBlock(.25,.12,.25,.018),palette[2],xx,y+.13,zz);
+   b.cy(.065,.10,.16,'bronze',xx,y+.27,zz,8);
+   const profile=[new THREE.Vector2(.0,.0),new THREE.Vector2(.065,.0),new THREE.Vector2(.09,.027),new THREE.Vector2(.19,.105),new THREE.Vector2(.203,.14),new THREE.Vector2(.185,.14),new THREE.Vector2(.16,.10),new THREE.Vector2(.05,.03),new THREE.Vector2(.0,.03)];
+   b.geom(new THREE.LatheGeometry(profile,10),'bronze',xx,y+.35,zz);b.cy(.085,.065,.025,'teal',xx,y+.39,zz,8);
+   b.beam([xx,y+.37,zz],[xx+.045,y+.55,zz-.05],.027,'brass','solid',true);b.ico(.034,'ivory',xx+.045,y+.55,zz-.05,[1,.85,1],'solid',0);
   }else{
-   // Small collection spools on a fitted brass tray: purposeful, distinct
-   // instrument forms are readable from the doorway as physical work.
-   b.geom(keeperCraftBlock(.57,.075,.31,.026),'#9b8767',x-.06,y+.22,z-.02);
-   for(let j=0;j<3;j++){const X=x-.25+j*.18;b.cy(.069,.083,.12+j*.036,j===1?'teal':'bronze',X,y+.32+j*.018,z-.015,9);b.cy(.079,.079,.030,'brass',X,y+.38+j*.036,z-.015,9);}
+   b.geom(keeperCraftBlock(.46,.055,.25,.018),'#8b765a',x-.04,y+.17,z-.02);
+   for(let j=0;j<3;j++){const X=x-.20+j*.145;b.cy(.052,.065,.09+j*.026,j===1?'teal':'bronze',X,y+.24+j*.013,z-.015,7);b.cy(.058,.058,.022,'brass',X,y+.285+j*.026,z-.015,7);}
   }
-  cols.push([x-w*.24,z,.32],[x+w*.24,z,.32]);
+  cols.push([x-w*.21,z,.245],[x+w*.21,z,.245]);
  }
- bed(.40,6.74,1.02,.72,true);bed(2.52,6.85,.98,.70,false);
- // A fitted small geological/pavement threshold below the gate; selected
- // stone relief projects only a few centimetres, outside the playable lane.
- for(const x of [-1.55,1.52]){const [px,pz]=local(x,.12),y=yAt(px,pz);b.ico(.25,'#a5a087',px,y+.08,pz,[1.35,.42,1.02],'solid',0);b.ico(.18,theme.leaf[1],px+.08,y+.14,pz+.09,[1.3,.66,1.05],'solid',0);}
+ bed(.64,6.69,.82,.58,true);bed(2.34,6.83,.80,.58,false);
+ // Geological contact at the actual gate foot; small leaf sprays and one
+ // weathered stone each, not repeated pots.
+ for(const x of [-1.47,1.47]){const [px,pz]=local(x,.13),y=yAt(px,pz);b.ico(.20,palette[4],px,y+.065,pz,[1.35,.43,.95],'solid',0);leaves(px+.09,pz+.06,y+.06,.32,x+5);}
+ // Occupied receiving room immediately beyond the threshold: a fitted
+ // stone bench, sampling dish and test cabinet under a small copper roof.
+ // Actual collected signals visually feed the preserved Query/Factory yards.
+ {
+  const x=4.62,z=.96,y=yAt(x,z),p=palette;
+  b.geom(keeperCraftBlock(.78,.12,.96,.035),p[4],x,y+.06,z);
+  b.geom(keeperCraftBlock(.60,.31,.78,.028),p[1],x,y+.275,z);
+  b.geom(keeperCraftBlock(.77,.085,.92,.024),p[3],x,y+.472,z);
+  // Rear wall and two restrained copper-framed pillars form a real working
+  // room; open west/front face toward the walking ribbon.
+  b.geom(keeperCraftBlock(.16,.48,.98,.026),p[0],x+.36,y+.49,z);
+  for(const dz of [-.47,.47]){
+   b.geom(keeperCraftBlock(.27,.14,.28,.018),p[3],x+.32,y+.71,z+dz);
+   b.b(.075,.42,.075,'bronze',x+.32,y+.94,z+dz);
+  }
+  b.geom(keeperCraftBlock(.94,.075,1.13,.018),'#78907b',x-.06,y+1.17,z);
+  for(const dz of [-.40,.40])b.beam([x+.29,y+.82,z+dz],[x-.48,y+1.13,z+dz],.048,'bronze','solid');
+  b.b(.95,.039,.055,'bronze',x-.065,y+1.17,z+.55);b.b(.058,.06,1.12,'brass',x-.53,y+1.17,z);
+  // Actual test dishes, a coiled cable socket and glass vial bank. Copper
+  // pipes terminate in the back cabinet, not a decorative ground stripe.
+  b.cy(.13,.092,.06,'bronze',x-.11,y+.56,z-.22,9);b.cy(.095,.075,.03,'teal',x-.11,y+.60,z-.22,8);
+  b.b(.20,.16,.27,'ink',x+.14,y+.60,z+.18);b.b(.16,.08,.20,'glass',x+.13,y+.71,z+.18);
+  b.beam([x-.04,y+.60,z-.22],[x+.18,y+.61,z-.22],.025,'bronze','detail',true);b.beam([x+.18,y+.61,z-.22],[x+.18,y+.58,z+.08],.025,'brass','detail',true);
+  for(let j=0;j<3;j++){const zz=z-.06+j*.12;b.cy(.043,.05,.10+j*.020,j===1?'teal':'brass',x-.20,y+.54+j*.01,zz,6);}
+  b.b(.075,.10,.04,'warm',x+.28,y+.78,z-.27,'light');
+  leaves(x+.44,z+.37,y+.03,.38,4.4);leaves(x+.43,z-.40,y+.03,.35,5.7);
+  cols.push([x,z-.22,.31],[x,z+.22,.31]);
+ }
 }
 function storyPlantings(heightAt,theme){
  const b=new Batch('AiResearchGardens'),cols=[],kind=theme.id,colors=theme.leaf;let seed=1937;const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -894,19 +915,6 @@ function storyPlantings(heightAt,theme){
   else if(kind==='archive'){for(let j=0;j<6;j++)b.b(.065,.055,.76,'#8a6247',x-.43+j*.172,y+1.01,z);}
   else{b.b(1.2,.075,.70,'#75917e',x,y+1.03,z,'solid',[.08,0,0]);b.b(1.22,.055,.05,'bronze',x,y+1.02,z+.34);}
   cols.push([x,z,.50]);
- }
- // Query mill shares the same collection-garden masonry. A low inset
- // trough seats bronze feeding components against the actual rear court;
- // the existing water/duck interaction and front ring are untouched.
- {
-  const x=-8.24,z=1.70,y=yAt(x,z);
-  b.geom(keeperCraftBlock(.66,.12,.80,.035),'#a49376',x,y+.06,z);
-  for(const dz of [-.30,.30])b.geom(keeperCraftBlock(.62,.22,.13,.023),'#c4b394',x,y+.23,z+dz);
-  b.geom(keeperCraftBlock(.14,.23,.56,.020),'#b39e83',x-.25,y+.23,z);
-  b.geom(keeperCraftBlock(.42,.055,.45,.018),'#54756b',x+.05,y+.18,z);
-  b.cy(.09,.13,.17,'bronze',x+.10,y+.32,z-.10,10);
-  b.beam([x+.10,y+.40,z-.10],[x+.28,y+.49,z-.10],.045,'brass','detail',true);
-  cols.push([x,z-.15,.27],[x,z+.15,.27]);
  }
  // Academy convergence: three separate bronze/glass channels meet at a
  // single crafted stone index table. The continuation toward the tower is
