@@ -3,20 +3,32 @@
 // Key Guild -> Owl OS ridge; original Atlas stage stays flat and unchanged.
 import * as T from './vendor/three.module.min.js';
 import {makeHomeTurfSupport} from './home-turf-support.js';
+import {cutNativeRidge,nativeRidgeMesh,ridgeMaterial,ridgeUV,ridgeColor} from './workshop-native-ridge.js';
+import {WORKSHOP_STUDY as STUDY_A} from './workshop-terrain-study-A.js';
+import {WORKSHOP_STUDY as STUDY_B} from './workshop-terrain-study-B.js';
+import {WORKSHOP_STUDY as STUDY_C} from './workshop-terrain-study-C.js';
+import {WORKSHOP_STUDY as STUDY_D} from './workshop-terrain-study-D.js';
+import {WORKSHOP_STUDY as STUDY_G} from './workshop-terrain-study-G.js';
+import {WORKSHOP_STUDY as STUDY_H} from './workshop-terrain-study-H.js';
+import {WORKSHOP_STUDY as STUDY_I} from './workshop-terrain-study-I.js';
+import {WORKSHOP_STUDY as STUDY_J} from './workshop-terrain-study-J.js';
+export const WS_FORM=typeof location!=='undefined'?new URLSearchParams(location.search).get('tinkeringTerrain'):typeof process!=='undefined'?process.env.WS_STUDY:null;
+const studyId=WS_FORM==='E'?'D':WS_FORM==='F'?'C':WS_FORM;
+export const WS_STUDY=studyId==='A'?STUDY_A:studyId==='B'?STUDY_B:studyId==='C'?STUDY_C:studyId==='D'?STUDY_D:studyId==='G'?STUDY_G:studyId==='H'?STUDY_H:studyId==='I'?STUDY_I:studyId==='J'?STUDY_J:null;
 export const WS_RADIUS=7.3;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-export const WS_SHAPE=a=>1+.13*Math.cos(2*(a+.33))+.070*Math.cos(3*(a-.54))+.035*Math.sin(4*a)-.12*Math.exp(-((wrap(a-1.63)/.37)**2))+.38*Math.exp(-((wrap(a+1.57)/.44)**2));
-export const WS_PERCH=[-4.46,3.60];
-export const WS_CENTERS={tv:[-4.84,-2.55],desk:[.15,-8.05],key:[4.95,-2.42],mast:[4.78,3.02],cat:[2.19,1.47],shed:[-1.85,-.70]};
-export const WS_SPOTS={'roku-takeover':[-3.62,-2.0],'owl-os':[.14,-6.78],'ring-unlock':[3.80,-2.70],'cat-finder':[3.8,2.25]};
-export const WS_LEVEL={low:0,key:.78,desk:1.72};
-export const WS_OUTLOOK=[-1.65,-7.06],WS_BENCH=[-1.67,-7.58],WS_TOWER=[-1.0,-1.95],WS_LOWER_SHELF=[3.14,-6.78];
-export const WS_DOCKS={ai:[-3.354169299930291,-4.089329694435559],about:[-.939838407012068,4.8303322778992275]};
-export const WS_SCENIC={ai:[4.974228083244743,-4.0799848323243415],about:[6.931985421350658,1.3487573444256944]};
+export const WS_SHAPE=a=>{const base=1+.13*Math.cos(2*(a+.33))+.070*Math.cos(3*(a-.54))+.035*Math.sin(4*a)-.12*Math.exp(-((wrap(a-1.63)/.37)**2));if(!WS_STUDY)return base+.38*Math.exp(-((wrap(a+1.57)/.44)**2));const b=base+.052*Math.exp(-((wrap(a-1.76)/.35)**2)),g=(c,w)=>Math.exp(-((wrap(a-c)/w)**2));if(studyId==='A')return b+.67*g(-1.57,.58)+.12*g(-1.93,.48);if(['C','G','H','I','J'].includes(studyId))return b+(['I','J'].includes(studyId)?.15*g(-1.39,.29):0)+(studyId==='J'?.035*g(-.43,.22)+.035*g(.88,.26)+.023*g(-1.41,.22):0)+.99*g(-1.57,.59)+.31*g(-1.94,.42)-.64*g(-1,.19)+.13*g(-.53,.23);if(studyId==='D')return b+.025+.94*g(-1.62,.47)+.36*g(-1.93,.38)+.46*g(-2.78,.32)+.48*g(.55,.45)-.28*g(-1.01,.21)-.19*g(2,.22);return b+.90*g(-1.50,.67)+.26*g(-1.94,.44);};
+export const WS_PERCH=WS_STUDY?.perch??[-4.46,3.60];
+export const WS_CENTERS=WS_STUDY?.centers??{tv:[-4.84,-2.55],desk:[.15,-8.05],key:[4.95,-2.42],mast:[4.78,3.02],cat:[2.19,1.47],shed:[-1.85,-.70]};
+export const WS_SPOTS=WS_STUDY?.spots??{'roku-takeover':[-3.62,-2.0],'owl-os':[.14,-6.78],'ring-unlock':[3.80,-2.70],'cat-finder':[3.8,2.25]};
+export const WS_LEVEL=WS_STUDY?.level??{low:0,key:.78,desk:1.72};
+export const WS_OUTLOOK=WS_STUDY?.outlook??[-1.65,-7.06],WS_BENCH=WS_STUDY?.bench??[-1.67,-7.58],WS_TOWER=WS_STUDY?.tower??[-1.0,-1.95],WS_LOWER_SHELF=WS_STUDY?.lowerShelf??[3.14,-6.78];
+export const WS_DOCKS=WS_STUDY?.docks??{ai:[-3.354169299930291,-4.089329694435559],about:[-.939838407012068,4.8303322778992275]};
+export const WS_SCENIC=WS_STUDY?.scenic??{ai:[4.974228083244743,-4.0799848323243415],about:[6.931985421350658,1.3487573444256944]};
 const p=(a,y=0)=>[...a,y],yard=[-2.72,1.72,0],meadow=[2.95,2.77,0],key=p(WS_SPOTS['ring-unlock'],WS_LEVEL.key),loggia=p(WS_SPOTS['owl-os'],WS_LEVEL.desk);
 // Two natural branching paths in the low village, one deliberately ascending
 // route, and optional dock spurs. No perimeter promenade or mandatory route.
-export const WS_RISE=[meadow,p(WS_SPOTS['cat-finder']),[3.50,1.34,0],[3.34,.25,.13],[3.05,-.82,.39],[2.91,-1.75,.58],key,[2.37,-2.85,.78],[1.35,-3.72,.98],[.55,-4.78,1.22],[-.25,-5.74,1.48],[-.42,-6.65,1.66],loggia];
+export const WS_RISE=WS_STUDY?.paths[3]??[meadow,p(WS_SPOTS['cat-finder']),[3.50,1.34,0],[3.34,.25,.13],[3.05,-.82,.39],[2.91,-1.75,.58],key,[2.37,-2.85,.78],[1.35,-3.72,.98],[.55,-4.78,1.22],[-.25,-5.74,1.48],[-.42,-6.65,1.66],loggia];
 const WS_CORE_PATHS=[
  [p(WS_PERCH),[-3.72,2.63,0],yard,[-.9,2.10,0],[1.15,2.58,0],meadow],
  [yard,[-3.78,.55,0],[-3.46,-.72,0],p(WS_SPOTS['roku-takeover'])],
@@ -28,9 +40,9 @@ const WS_CORE_PATHS=[
  [key,[3.78,-3.46,.78],p(WS_SCENIC.ai,.78)],
  [loggia,[-.82,-6.93,WS_LEVEL.desk],p(WS_OUTLOOK,WS_LEVEL.desk)],
 ];
-export const WS_SHELF_PATH=[p(WS_SCENIC.ai,WS_LEVEL.key),[4.22,-4.63,.73],[3.40,-4.88,.55],[3.05,-5.84,.33],[3.60,-6.30,.16],p(WS_LOWER_SHELF,.05)];
-export const WS_PATHS=[...WS_CORE_PATHS,WS_SHELF_PATH];
-export const WS_PADS=[
+export const WS_SHELF_PATH=WS_STUDY?.paths[9]??[p(WS_SCENIC.ai,WS_LEVEL.key),[4.22,-4.63,.73],[3.40,-4.88,.55],[3.05,-5.84,.33],[3.60,-6.30,.16],p(WS_LOWER_SHELF,.05)];
+export const WS_PATHS=WS_STUDY?.paths??[...WS_CORE_PATHS,WS_SHELF_PATH];
+export const WS_PADS=WS_STUDY?.pads??[
  {a:WS_PERCH,b:WS_PERCH,r:.80,h:0},
  {a:[-2.72,1.72],b:[-.9,2.10],r:.91,h:0},
  {a:WS_CENTERS.tv,b:WS_SPOTS['roku-takeover'],r:1.22,h:0},
@@ -64,7 +76,19 @@ function baseHeight(x,z){const h0=fnd(x,z);if(h0)return h0.h;const {ps,ls}=const
  return field*(1-lm)+lh*lm;
 }
 const outline=(x,z)=>WS_RADIUS*WS_SHAPE(Math.atan2(z,x))*.99-Math.hypot(x,z);
+// One closed authored terrain with exact support triangles. The side draw
+// shares the identical boundary coordinates and never enters walk support.
+function studyGeometry(){
+ const decode=(data,Type)=>new Type(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+ const pos=decode(WS_STUDY.positions,Float32Array),originalIdx=decode(WS_STUDY.topIndices,Uint16Array),sideIdx=decode(WS_STUDY.sideIndices,Uint16Array),native=['G','H','I','J'].includes(WS_FORM)?cutNativeRidge(pos,originalIdx,['I','J'].includes(WS_FORM)?'I':WS_FORM==='H'):null,idx=native?.topIndices??originalIdx;
+ const R=WS_STUDY.R,uv=[],color=[],rock=[];
+ for(let j=0;j<pos.length;j+=3){const x=pos[j],y=pos[j+1],z=pos[j+2];uv.push(.5+x/(2*R),.5+z/(2*R));color.push(1,1,1);const t=Math.max(0,Math.min(1,(y+7.3)/7.5)),s=.92+.11*Math.sin(y*5.6+.4*Math.sin(x*.8)+.4*Math.cos(z*.53));const c=new T.Color('#3c3a48').lerp(new T.Color('#727775'),t).multiplyScalar(s);rock.push(c.r,c.g,c.b);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(new T.BufferAttribute(idx,1));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+ const side=new T.BufferGeometry();side.setAttribute('position',new T.BufferAttribute(pos,3));side.setAttribute('color',new T.Float32BufferAttribute(rock,3));side.setIndex(new T.BufferAttribute(sideIdx,1));side.computeVertexNormals();side.computeBoundingSphere();side.computeBoundingBox();if(['H','I','J'].includes(WS_FORM))ridgeUV(side,WS_FORM==='J'?'I':WS_FORM);
+ return {geometry:g,sideGeometry:side,samples:pos.length/3,triangles:idx.length/3,rimTriangles:sideIdx.length/3,R,native};
+}
 export function makeWorkshopSwitchbackGeometry(){
+ if(WS_STUDY)return studyGeometry();
  const step=.22,R=WS_RADIUS*1.4,N=Math.ceil(2*R/step)+1,off=-(N-1)*step/2,h=new Float32Array(N*N),fixed=new Uint8Array(N*N),hard=new Uint8Array(N*N),lane=new Uint8Array(N*N);
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=off+i*step,z=off+j*step,k=j*N+i;h[k]=baseHeight(x,z);const {ps,ls}=constraints(x,z);hard[k]=!!fnd(x,z);lane[k]=ls.some(q=>q.d<=1.27);fixed[k]=hard[k]||ps.some(q=>q.d<=q.r)||lane[k];}
  // Project all intended lane cells onto a bounded grade, retaining exact
@@ -116,14 +140,40 @@ export function makeWorkshopSwitchbackGeometry(){
 function terrainMap(mesh){const S=768,R=mesh.R,C=document.createElement('canvas');C.width=C.height=S;const q=C.getContext('2d'),X=x=>S*(x+R)/(2*R),Y=z=>S*(R-z)/(2*R),U=r=>S*r/(2*R);q.fillStyle='#819276';q.fillRect(0,0,S,S);
  const B=256,raw=document.createElement('canvas');raw.width=raw.height=B;const ctx=raw.getContext('2d'),im=ctx.createImageData(B,B),support=makeHomeTurfSupport(mesh.geometry),H=new Float32Array(B*B),step=2*R/B;H.fill(-99);
  for(let j=0;j<B;j++)for(let i=0;i<B;i++){const xx=(i+.5)*step-R,zz=R-(j+.5)*step,yy=support.surface(xx,zz);if(yy!=null)H[j*B+i]=yy;}
- for(let j=0;j<B;j++)for(let i=0;i<B;i++){const k=j*B+i,h=H[k];if(h<-98)continue;const l=i?H[k-1]:h,r=i<B-1?H[k+1]:h,d=j?H[k-B]:h,u=j<B-1?H[k+B]:h;const gx=((r>-98?r:h)-(l>-98?l:h))/(2*step),gz=((u>-98?u:h)-(d>-98?d:h))/(2*step),grade=Math.hypot(gx,gz);const rock=smooth(.38,.77,grade)*smooth(.14,.43,h);const chapter=smooth(.38,1.1,h);const turf=[122-18*chapter,140-10*chapter,113+6*chapter],slate=[121,130,128];const light=.96+.14*Math.max(-1,Math.min(1,-.38*gx+.31*gz));for(let c=0;c<3;c++)im.data[k*4+c]=Math.round(light*(turf[c]*(1-rock)+slate[c]*rock));im.data[k*4+3]=255;}
+ for(let j=0;j<B;j++)for(let i=0;i<B;i++){const k=j*B+i,h=H[k];if(h<-98)continue;const l=i?H[k-1]:h,r=i<B-1?H[k+1]:h,d=j?H[k-B]:h,u=j<B-1?H[k+B]:h;const gx=((r>-98?r:h)-(l>-98?l:h))/(2*step),gz=((u>-98?u:h)-(d>-98?d:h))/(2*step),grade=Math.hypot(gx,gz);const xx=(i+.5)*step-R,zz=R-(j+.5)*step,art=['H','I','J'].includes(WS_FORM);let rock=smooth(.38,.77,grade)*smooth(.14,.43,h);const chapter=smooth(.38,1.1,h);let turf=[122-18*chapter,140-10*chapter,113+6*chapter],slate=[121,130,128];if(art){const root=Math.min(Math.hypot((xx+3.46)/1.3,(zz+7.95)/1.85),Math.hypot((xx-.61)/1.38,(zz+7.78)/1.75));rock=Math.max(rock,1-smooth(.75,1.4,root));const v=5*Math.sin(xx*5.9+zz*2.8)+3*Math.sin(zz*7.7);turf=[111+v,132+v,103+v];slate=ridgeColor(xx,h,zz,WS_FORM==='J'?'I':WS_FORM);}const light=.96+.14*Math.max(-1,Math.min(1,-.38*gx+.31*gz));for(let c=0;c<3;c++)im.data[k*4+c]=Math.round(light*(turf[c]*(1-rock)+slate[c]*rock));im.data[k*4+3]=255;}
  ctx.putImageData(im,0,0);q.drawImage(raw,0,0,S,S);
  // Distinct chapter floors as subtle color changes solely for layout readability.
 
  const trace=line=>{q.beginPath();line.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));};q.lineCap='round';q.lineJoin='round';
  for(const p of WS_PADS){q.beginPath();q.moveTo(X(p.a[0]),Y(p.a[1]));q.lineTo(X(p.b[0]+.001),Y(p.b[1]));q.lineWidth=U(p.r*2);q.strokeStyle=p.h>1.2?'#a7b3a6':p.h>.2?'#b3a58b':'#c3b894';q.stroke();}
- for(const [w,c]of [[1.54,'#7d7864'],[1.35,'#d3bd91']])for(const line of WS_PATHS){trace(line);q.lineWidth=U(w);q.strokeStyle=c;q.stroke();}
+ if(!WS_STUDY){for(const [w,c]of [[1.54,'#7d7864'],[1.35,'#d3bd91']])for(const line of WS_PATHS){trace(line);q.lineWidth=U(w);q.strokeStyle=c;q.stroke();}}
+ else {
+ // One legible expedition route. Secondary docking spurs and the overlook
+ // have quieter tones, rather than the previous uniform road carpet.
+ for(const phase of [0,1]){
+  for(const [i,line]of WS_PATHS.entries()){const main=i===0||i===3,side=i>=4&&i!==8,wide=main?1.29:side?.95:1.12;trace(line);q.lineWidth=U(wide+(phase?0:.16));q.strokeStyle=['H','I','J'].includes(WS_FORM)?(phase?(main?'#c6b798':side?'#aea98b':'#b4ab91'):'#817b6a'):(phase?(main?'#d0bb8e':side?'#b5ae92':'#c3b496'):'#716d60');q.stroke();}
+ }
+ }
+ if(['H','I','J'].includes(WS_FORM)){
+  // Tactile ground finish is baked into one existing map, not thousands of
+  // small stones or an extra surface. Fine granules follow all existing lanes.
+  const lane=document.createElement('canvas');lane.width=lane.height=S;const lc=lane.getContext('2d');lc.lineCap='round';lc.lineJoin='round';lc.strokeStyle='#fff';for(const [i,line] of WS_PATHS.entries()){lc.beginPath();line.forEach(([x,z],j)=>j?lc.lineTo(X(x),Y(z)):lc.moveTo(X(x),Y(z)));lc.lineWidth=U(i===0||i===3?1.18:.85);lc.stroke();}const mask=lc.getImageData(0,0,S,S).data;let seed=23752,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<12000;i++){const x=Math.floor(rand()*S),y=Math.floor(rand()*S);if(mask[(y*S+x)*4+3]<200)continue;q.fillStyle=i%3===0?'#786d554a':'#eee2c73c';q.fillRect(x,y,.55+rand()*1.65,.55+rand()*.95);}
+  // The small sheltered working nook receives a warm, restrained pool.
+  const x=X(-2.18),y=Y(-9.48),g=q.createRadialGradient(x,y,0,x,y,U(.62));g.addColorStop(0,'#efd49b55');g.addColorStop(1,'#efd49b00');q.fillStyle=g;q.fillRect(x-U(.62),y-U(.62),U(1.24),U(1.24));
+ }
+ if(WS_FORM==='J'){
+ // Exact visual guard: every genuinely nonwalkable, steep triangle is rock,
+ // using its actual face slope rather than the coarse sampled gradient. A
+ // narrow stone line follows the real boundary and the steep face perimeter,
+ // exposing the physical foot-clearance margin instead of a false grassy hop.
+ const pos=mesh.geometry.attributes.position,idx=mesh.geometry.index,edges=new Map();
+ const point=i=>[pos.getX(i),pos.getY(i),pos.getZ(i)],edge=(a,b)=>a<b?a+','+b:b+','+a;
+ for(let i=0;i<idx.count;i+=3){const ids=[idx.getX(i),idx.getX(i+1),idx.getX(i+2)],a=point(ids[0]),b=point(ids[1]),c=point(ids[2]),ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2],det=ux*vz-uz*vx;for(let j=0;j<3;j++){const A=ids[j],B=ids[(j+1)%3],k=edge(A,B),e=edges.get(k);if(e)e.n++;else edges.set(k,{a:A,b:B,n:1});}if(Math.abs(det)<1e-9)continue;const slope=Math.hypot((uy*vz-vy*uz)/det,(ux*vy-vx*uy)/det);if(slope<=.65-1e-6)continue;
+  const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3,col=ridgeColor(x,y,z,'I');q.fillStyle=q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();q.moveTo(X(a[0]),Y(a[2]));q.lineTo(X(b[0]),Y(b[2]));q.lineTo(X(c[0]),Y(c[2]));q.closePath();q.fill();q.lineWidth=U(.12);q.stroke();
+ }
+ q.lineWidth=U(.12);for(const e of edges.values())if(e.n===1){const a=point(e.a),b=point(e.b),col=ridgeColor((a[0]+b[0])*.5,(a[1]+b[1])*.5,(a[2]+b[2])*.5,'I');q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();q.moveTo(X(a[0]),Y(a[2]));q.lineTo(X(b[0]),Y(b[2]));q.stroke();}
+ }
  // Single surface paint, no flat mesh strips, real ramps remain visible.
  const tx=new T.CanvasTexture(C);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=2;return tx;
 }
-export function workshopSwitchbackTerrain(base){const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeWorkshopSwitchbackGeometry();if(!top)throw Error('Workshop shared terrain missing');top.geometry.dispose();top.geometry=m.geometry;top.material=new T.MeshStandardMaterial({map:terrainMap(m),color:'#ffffff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';const side=new T.Mesh(m.sideGeometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.traverse(o=>{if(/^(OuterGrass|RimTufts|CliffRoots)$/.test(o.name)&&o.isInstancedMesh)o.count=0;});}
+export function workshopSwitchbackTerrain(base){const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=makeWorkshopSwitchbackGeometry();if(!top)throw Error('Workshop shared terrain missing');top.geometry.dispose();top.geometry=m.geometry;top.material=new T.MeshStandardMaterial({map:terrainMap(m),color:'#ffffff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';if(WS_STUDY){for(const child of [...base.children])if(child!==top)base.remove(child);delete base.userData.underLod;delete base.userData.underFar;}const side=new T.Mesh(m.sideGeometry,['H','I','J'].includes(WS_FORM)?ridgeMaterial(WS_FORM==='J'?'I':WS_FORM):new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);if(m.native)base.add(nativeRidgeMesh(m.native.rock,['I','J'].includes(WS_FORM)?'I':WS_FORM==='H'));base.traverse(o=>{if(/^(OuterGrass|RimTufts|CliffRoots)$/.test(o.name)&&o.isInstancedMesh)o.count=0;});}

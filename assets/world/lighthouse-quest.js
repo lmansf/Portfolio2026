@@ -68,7 +68,7 @@ export function createLighthouseQuest({scene,wrap,beacon,ring,progress,reduced,o
   const st=progress.state;group.visible=visible&&(st.sweeping||(st.revealed&&!st.holding));
   if(!st.sweeping&&!(st.revealed&&!st.holding))return;
   if(st.sweeping){elapsed=Math.min(BEACON_SWEEP_SECONDS,elapsed+dt);if(elapsed>=BEACON_SWEEP_SECONDS)finish();}
-  beacon.localToWorld(origin.set(0,2.98,-.25));ring.getWorldPosition(destination);
+  const optic=beacon.userData.beaconOpticLocal||[0,2.98,-.25];beacon.localToWorld(origin.set(...optic));ring.getWorldPosition(destination);
   const pose=beaconPose(origin,destination,st.sweeping?elapsed:BEACON_SWEEP_SECONDS);rotation.setFromUnitVectors(UP,pose.direction);
   const len=pose.length;targetHome.copy(origin).addScaledVector(pose.direction,len*.5);
   for(const m of [shell,core]){m.position.copy(targetHome);m.quaternion.copy(rotation);m.scale.set(1,len,1);}

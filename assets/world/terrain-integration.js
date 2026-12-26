@@ -5,7 +5,7 @@ import {makeHomeTurfSupport} from './home-turf-support.js';
 export function attachTerrainSupport(group,base,config={}){
  const top=base.children.find(o=>o.isMesh&&o.userData.ground);
  if(!top)return null;
- const opt=config.heightAware?{maxSlope:.65,...(config.id==='ai'?{worldEdgeTolerance:2e-6}:{}),...(Number.isFinite(config.minWalkY)?{minWalkY:config.minWalkY}:{})}:{};
+ const opt=config.heightAware?{maxSlope:.65,...(config.id==='ai'?{worldEdgeTolerance:2e-6}:{}),...(config.firmNativeTerrain?{firmNativeTop:true,authoritativeTopCount:top.geometry.userData.authoritativeTopCount}:{}),...(Number.isFinite(config.minWalkY)?{minWalkY:config.minWalkY}:{})}:{};
  const support=makeHomeTurfSupport(top.geometry,opt);
  group.userData.turfSupport=support;group.userData.terracedTerrain=!!config.heightAware;
  if(config.heightAware){group.userData.terrainTop=top;top.userData.terrainCameraSolid=true;group.userData.terrainCameraNames=config.cameraSolidNames??[];}

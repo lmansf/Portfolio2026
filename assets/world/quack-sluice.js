@@ -21,6 +21,7 @@ export function resultFor(key){
 }
 import { QUACK_CENTER, QUACK_APPROACH, QUACK_INFO } from './ai-terrace-layout.js';
 import { AI_SOLID_COLS } from './ai-solid-footprints.js';
+import {signalQuayArt} from './nautilus-art-mode.js';
 export { QUACK_CENTER, QUACK_APPROACH, QUACK_INFO };
 export const QUACK_FACING=Math.PI/2;
 export const QUACK_COLLIDERS=AI_SOLID_COLS.quack;
@@ -45,34 +46,46 @@ function tileTexture(){
  for(let i=0;i<3;i++){const a=i*256;x.fillStyle='#d1b47c';x.fillRect(a,0,256,192);x.fillStyle='#293b40';x.fillRect(a+9,9,238,174);x.strokeStyle='#bfa16c';x.lineWidth=3;x.strokeRect(a+16,16,224,160);x.fillStyle='#e8dfbd';x.textAlign='center';x.font='bold 38px Georgia';const lines=[['ALL','DUCKS'],['ONLY','BLUE'],['BIGGEST','FIRST']][i];x.fillText(lines[0],a+128,81);x.fillText(lines[1],a+128,125);x.fillStyle='#b8c8be';x.font='bold 20px sans-serif';x.fillText(String(i+1),a+128,159);}
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex;
 }
-export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent,onDetails,onApproach}){
- const g=new T.Group();g.name='QuackSluice';g.position.set(QUACK_CENTER[0],0,QUACK_CENTER[1]);g.rotation.y=QUACK_FACING;g.userData.colliders=QUACK_COLLIDERS;dress.add(g);
- const live=new T.Group();live.name='QuackCanalActivity';live.userData.live=true;live.userData.noCollide=true;g.add(live);live.visible=false;
- const palette={blue:'#75cbdb',gold:'#f3c880'};const tint=new T.Color();
+// Pure static geometry export for exact offline mesh/material QA.
+export function buildQuackFrameGeometry(quay=false){
  const parts=[],box=(w,h,d,c,x,y,z)=>parts.push([new T.BoxGeometry(w,h,d),c,x,y,z]),cyl=(r,t,h,c,x,y,z,n=10)=>parts.push([new T.CylinderGeometry(r,t,h,n),c,x,y,z]);
  // A standalone hand-built stone canal. Three basins physically separate
  // the source, held rows and ordered result. All masonry is one draw.
- box(2.05,.13,1.19,'#374c53',0,.065,0);
- box(1.99,.05,1.14,'#9caaa1',0,.15,0);
- box(1.88,.19,1.04,'#52676e',0,.25,0);
- box(1.74,.03,.95,'#396a73',0,.35,0);
+ const bevelBlock=(w,h,d,c,x,y,z,k=.045)=>{
+  const rx=w/2,rz=d/2,e=Math.min(k,w*.18,d*.18,h*.20),A=[[-rx+e,-rz],[rx-e,-rz],[rx,-rz+e],[rx,rz-e],[rx-e,rz],[-rx+e,rz],[-rx,rz-e],[-rx,-rz+e]],P=[],I=[];
+  for(const [yy,sc]of [[-h/2,1],[h/2-e,1],[h/2,1-e/Math.max(rx,rz)]])for(const [a,b]of A)P.push(a*sc,yy,b*sc);
+  for(let j=0;j<2;j++)for(let i=0;i<8;i++){const a=j*8+i,b=j*8+(i+1)%8,c=b+8,d=a+8;I.push(a,d,c,a,c,b);}
+  for(let i=1;i<7;i++)I.push(0,i,i+1,16,16+i+1,16+i);
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(P.length/3*2),2));g.setIndex(I);g.computeVertexNormals();parts.push([g,c,x,y,z]);
+ };
+ if(quay){
+  // Actual continuous quarried canal foundations, shared with the Shipwright
+  // quay. Water/duck floor stays at precisely its previous active elevation.
+  bevelBlock(2.05,.13,1.19,'#736d59',0,.065,0,.04);
+  bevelBlock(1.99,.055,1.14,'#b7a68b',0,.15,0,.022);
+  bevelBlock(1.88,.19,1.04,'#71877e',0,.25,0,.035);
+  bevelBlock(1.74,.030,.95,'#416c6e',0,.35,0,.007);
+  // Fine recessed course seams on the original grounded body.
+  for(const x of [-.63,0,.63])box(.018,.14,.012,'#4f655f',x,.25,.525);
+  for(const z of [-.34,0,.34])for(const x of [-.944,.944])box(.012,.14,.018,'#4f655f',x,.25,z);
+ }else{box(2.05,.13,1.19,'#374c53',0,.065,0);box(1.99,.05,1.14,'#9caaa1',0,.15,0);box(1.88,.19,1.04,'#52676e',0,.25,0);box(1.74,.03,.95,'#396a73',0,.35,0);}
  // Rear source tank and side holding basin use distinct mineral water.
  box(1.62,.018,.30,'#6ba3a2',0,.375,-.31);
  box(.48,.018,.40,'#648e90',-.59,.375,.06);
  box(1.72,.022,.27,'#85bec0',0,.375,.365);
  // Stone walls, brass rail caps and split gates; aperture lets toys sail.
  for(const [x,z,w,d] of [[0,-.52,1.91,.09],[-.91,0,.09,1.03],[.91,0,.09,1.03],[0,.51,1.91,.09]]) {
-  box(w,.17,d,'#a5b4a6',x,.42,z);box(w+.015,.025,d+.015,'#bd9d67',x,.517,z);
+  if(quay){bevelBlock(w,.17,d,'#9eaa97',x,.42,z,.012);bevelBlock(w+.015,.025,d+.015,'#bd9d67',x,.517,z,.008);}else{box(w,.17,d,'#a5b4a6',x,.42,z);box(w+.015,.025,d+.015,'#bd9d67',x,.517,z);}
  }
  for(const [x,z,w,d] of [[-.58,-.105,.52,.05],[.57,-.105,.68,.05],[-.33,.04,.05,.29]]){box(w,.026,d,'#8baaa8',x,.365,z);box(w,.008,d,'#bda674',x,.382,z);}
  for(let i=0;i<6;i++){const x=(i-2.5)*.26;box(.012,.009,.21,'#d0c6a2',x+.13,.385,.275);}
  // Six source berth marks, without numerical signs that would clutter view.
  for(let i=0;i<6;i++)box(.094,.009,.035,'#c3c7a5',(i-2.5)*.26,.385,-.40);
  // The request bar is a distinct leaning brass console near the visitor.
- box(1.93,.07,.32,'#614c39',0,.32,.61);
+ if(quay){bevelBlock(1.93,.07,.32,'#80674b',0,.32,.61,.014);box(1.87,.021,.29,'#b9905b',0,.365,.61);}else box(1.93,.07,.32,'#614c39',0,.32,.61);
  for(const x of [-.75,.75]){box(.17,.20,.19,'#74858a',x,.19,.58);box(.21,.035,.23,'#a1ada3',x,.30,.58);}
  // A small masonry wheel tower on the rear-right corner, arch and axle.
- for(const x of [.66,.94])box(.13,.65,.16,'#85958f',x,.46,-.62);
+ for(const x of [.66,.94]){if(quay)bevelBlock(.13,.65,.16,'#958a70',x,.46,-.62,.02);else box(.13,.65,.16,'#85958f',x,.46,-.62);}
  box(.36,.07,.22,'#b6915b',.80,.80,-.62);
  for(const x of [-.57,.29])box(.045,.30,.045,'#7b664a',x,.62,-.52);
  // A small cast-brass duck crest, mounted on the single Quack Query
@@ -83,7 +96,14 @@ export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent,onDeta
  [new T.IcosahedronGeometry(.055,0),'#b38a51',-.59,.98,-.57,1,.64,.43],
  [new T.SphereGeometry(.012,5,4),'#213343',-.346,1.063,-.527]);
  for(const x of [-.98,.98]){cyl(.052,.08,.33,'#847051',x,.30,-.45,8);cyl(.10,.10,.04,'#b59c66',x,.49,-.45,8);}
- const frame=batch(parts);
+ return batch(parts);
+}
+export function createQuackSluice(dress,wrap,{reduced,requestDraw,onEvent,onDetails,onApproach}){
+ const g=new T.Group();g.name='QuackSluice';g.position.set(QUACK_CENTER[0],0,QUACK_CENTER[1]);g.rotation.y=QUACK_FACING;g.userData.colliders=QUACK_COLLIDERS;dress.add(g);
+ const live=new T.Group();live.name='QuackCanalActivity';live.userData.live=true;live.userData.noCollide=true;g.add(live);live.visible=false;
+ const palette={blue:'#75cbdb',gold:'#f3c880'};const tint=new T.Color();
+ const frame=buildQuackFrameGeometry(signalQuayArt());
+
  const surface=new T.Mesh(frame,new T.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.05,emissive:'#30474d',emissiveIntensity:.12}));surface.userData.noCollide=true;surface.userData.quackLandmark=true;const surfaceRay=surface.raycast;surface.raycast=function(...args){if(active)surfaceRay.apply(this,args);};g.add(surface);
  // A little water wheel, animated only for the duration of each request.
  const wp=[];wp.push([new T.TorusGeometry(.21,.035,5,12),'#ae915e',0,0,0]);

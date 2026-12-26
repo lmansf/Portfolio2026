@@ -7,6 +7,8 @@ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 import { YARD_CENTER } from './ai-terrace-layout.js';
 import { AI_SOLID_COLS } from './ai-solid-footprints.js';
+import {ridgeFinish} from './ridge-finish.js';
+import {morphologyEnabled} from './signal-morphology-layout.js';
 export { YARD_CENTER };
 const T = THREE, V = T.Vector3, C = T.Color;
 const palette={dark:'#24333e',slate:'#526673',stone:'#97a9a4',cream:'#e8dfc8',ivory:'#d6d3bc',brass:'#bd985c',gold:'#e7c07c',teal:'#497e7c',glass:'#87cfd2',wood:'#b78b58',darkwood:'#78523d',leaf:'#7caa77',fern:'#477e69',rose:'#d6a27f',ink:'#151d2b',wren:'#a8e4d5',claude:'#f7b967',google:'#bfa8f4',water:'#71b8c1'};
@@ -114,16 +116,20 @@ const person=['Wren','Claude','Google'];
 const roleName=['plans','assembles','finishes'];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const smooth=v=>v*v*(3-2*v);
-export function createRobotYard(parent,wrap,{onEvent=()=>{},isReduced=()=>false,requestDraw=()=>{}}={}){
- const group=new T.Group();group.name='RobotYard';group.position.set(YARD_CENTER[0],.012,YARD_CENTER[1]);group.rotation.y=Math.PI/2;
- // Only the miniature stage has a collision footprint; the adjacent walking
- // approach and old paths remain open. Robots are noncolliding and hover.
- group.userData.colliders=AI_SOLID_COLS.robot;
- parent.add(group);
+// Exact static deck geometry, shared by the live yard and offline spatial proof.
+export function buildCrewStaticDeck(shipwright=false){
  const staticG=geos(),deckZ=-.065;
- chamfer(staticG,1.48,1.21,.064,'dark',0,.028,deckZ);
- chamfer(staticG,1.41,1.14,.035,'stone',0,.071,deckZ);
- chamfer(staticG,1.06,.85,.018,'slate',0,.099,deckZ);
+ // The real crew stage uses the shipwright dry-dock grammar, not another toy:
+ // warm carved stone apron, timber inlay, bronze rails. Top and collider
+ // envelope remain exactly unchanged; selectable tiles and crew stay put.
+ chamfer(staticG,1.48,1.21,.064,shipwright?'#7c7465':'dark',0,.028,deckZ);
+ chamfer(staticG,1.41,1.14,.035,shipwright?'#c2b59a':'stone',0,.071,deckZ);
+ chamfer(staticG,1.06,.85,.018,shipwright?'#7f6e5b':'slate',0,.099,deckZ);
+ if(shipwright){
+   for(let j=-2;j<=2;j++){box(staticG,.012,.005,.78,'darkwood',j*.19,.114,deckZ);}
+   for(const x of [-.68,.68]){box(staticG,.025,.055,.96,'brass',x,.074,deckZ);box(staticG,.028,.016,.96,'teal',x,.108,deckZ);}
+ }
+
  for(const x of [-.50,.50])box(staticG,.028,.014,.82,'brass',x,.117,deckZ);
  for(const z of [-.47,.34])box(staticG,1.00,.013,.025,'brass',0,.117,z);
  // Thin inlaid datum lines; pallet shelves at the far edge, not on the walk.
@@ -132,12 +138,22 @@ export function createRobotYard(parent,wrap,{onEvent=()=>{},isReduced=()=>false,
   cyl(staticG,.042,.068,.066,'brass',x,.10,z,7);sphere(staticG,.035,'glass',x,.151,z,[.85,.75,.85],8);
  }
  // Three small docking/material feeders and sculpted upright brief console.
- for(let j=0;j<3;j++){let x=-.48+j*.48;chamfer(staticG,.36,.29,.035,'slate',x,.118,-.65);box(staticG,.25,.025,.19,['wren','claude','google'][j],x,.142,-.65);}
- chamfer(staticG,1.29,.27,.052,'dark',0,.066,.62);
- box(staticG,1.16,.13,.13,'slate',0,.137,.69);
+ for(let j=0;j<3;j++){let x=-.48+j*.48;chamfer(staticG,.36,.29,.035,shipwright?'#426f70':'slate',x,.118,-.65);box(staticG,.25,.025,.19,['wren','claude','google'][j],x,.142,-.65);}
+ chamfer(staticG,1.29,.27,.052,shipwright?'#a99a80':'dark',0,.066,.62);
+ box(staticG,1.16,.13,.13,shipwright?'#426f70':'slate',0,.137,.69);
  box(staticG,1.25,.038,.20,'brass',0,.220,.65,[.12,0,0]);
  for(const x of [-.42,.42])box(staticG,.043,.62,.052,'brass',x,.35,-.71);
- group.add(merge(staticG,'StaticDeck'));
+ return merge(staticG,'StaticDeck');
+}
+export function createRobotYard(parent,wrap,{onEvent=()=>{},isReduced=()=>false,requestDraw=()=>{}}={}){
+ const group=new T.Group();group.name='RobotYard';group.position.set(YARD_CENTER[0],.012,YARD_CENTER[1]);group.rotation.y=Math.PI/2;
+ // Only the miniature stage has a collision footprint; the adjacent walking
+ // approach and old paths remain open. Robots are noncolliding and hover.
+ group.userData.colliders=AI_SOLID_COLS.robot;
+ parent.add(group);
+ const deckZ=-.065,shipwright=morphologyEnabled()||ridgeFinish()&&new URLSearchParams(location.search).get('spatial')==='B';
+ group.add(buildCrewStaticDeck(shipwright));
+
  // A physical readable sign behind the plot, tilted up toward approach.
  const st=new T.Mesh(new T.PlaneGeometry(1.02,.51),new T.MeshBasicMaterial({map:plateTexture(),toneMapped:false,side:T.FrontSide}));
  st.name='RobotYardSign';st.position.set(0,.68,-.70);st.rotation.x=-.28;st.raycast=()=>{};group.add(st);

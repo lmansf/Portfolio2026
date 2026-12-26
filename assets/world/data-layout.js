@@ -1,9 +1,10 @@
+import {dataEstuary} from './data-estuary-plan.js';
 // Signal Harbour review: spatially authored east civic green / west skyline.
 // Shared real coordinates prevent model, collider, park and path drift.
 export const DATA_RADIUS=10.4;
-export const DATA_PARK=[7.35,-.70];
+export const DATA_PARK=dataEstuary?dataEstuary.park.slice(0,2):[7.35,-.70];
 export const DATA_PARK_RADIUS=.94;
-export const DATA_CITY_ROOTS={
+export const DATA_CITY_ROOTS=dataEstuary?.city??{
  CityHQ:{from:[.50,-1.35],to:[.50,-1.35],r:.546,sy:1,half:[.53,.57]},
  CityTowerA:{from:[-3.05,.50],to:[-4.30,-1.25],r:.303,sy:1,half:[.38,.38]},
  CityTowerB:{from:[2.95,-.35],to:[-3.23,-3.65],r:.458,sy:1,half:[.52,.54]},

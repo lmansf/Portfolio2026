@@ -5,8 +5,10 @@ import { THREE as T } from './kit.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { paintLit } from './models.js';
 import { DATA_PARK } from './data-layout.js';
+import {dataEstuary} from './data-estuary-plan.js';
+import {dataHeadwaterArt} from './data-art-mode.js';
 export const ATTENDANCE_PARK_CENTER=DATA_PARK;
-const YAW=-Math.PI/2+.12, HEIGHT=.51, TAU=Math.PI*2;
+const YAW=dataEstuary?Math.atan2(dataEstuary.parkRing[0]-DATA_PARK[0],dataEstuary.parkRing[1]-DATA_PARK[1]):-Math.PI/2+.12, APPROACH=dataEstuary?Math.hypot(dataEstuary.parkRing[0]-DATA_PARK[0],dataEstuary.parkRing[1]-DATA_PARK[1]):1.39, HEIGHT=.51, TAU=Math.PI*2;
 const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.06,emissive:0x284044,emissiveIntensity:.16});paintLit(mat,.2);
 const colors={ivory:'#ddd2a9',bronze:'#ab8352',stone:'#7b8b88',slate:'#364955',green:'#81976b',forest:'#355b4d',water:'#60a6ab',cream:'#f4dba8',rose:'#b46c5c',teal:'#3e8580',ink:'#273841',gold:'#e8bb70'};
 function geometry(list,g,col,x,y,z,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){
@@ -96,8 +98,10 @@ export function createAttendancePark(parent,wrap,{reduced=()=>false,draw=()=>{}}
    const off=Math.sin(i*8.3)*.027;dummy.position.set(pt[0]+off,.565,pt[1]-off);dummy.rotation.y=i*2.399+elapsed*.15;dummy.scale.setScalar(.86+(i%3)*.09);dummy.updateMatrix();batch.setMatrixAt(i,dummy.matrix);
   }batch.instanceMatrix.needsUpdate=true;
  }
- function sync(on,owl,ui){const wasNear=near;active=on;g.getWorldPosition(world);near=on&&Math.hypot(owl.x-world.x,owl.z-world.z)<2.15;controls=near&&ui;panel.hidden=!controls;guests.visible=near&&!rainy;rainGuests.visible=near&&rainy;plate.visible=near;dialParts.forEach(d=>d.visible=near);if(near&&(!wasNear||reduced()))animate(0,true);}
+ const front=new T.Vector3();
+ function atApproach(owl){g.localToWorld(front.set(0,0,APPROACH));return Math.hypot(owl.x-front.x,owl.z-front.z)<.78;}
+ function sync(on,owl,ui){const wasNear=near;active=on;g.getWorldPosition(world);near=on&&Math.hypot(owl.x-world.x,owl.z-world.z)<2.15&&(!dataHeadwaterArt||atApproach(owl));controls=near&&ui;panel.hidden=!controls;guests.visible=near&&!rainy;rainGuests.visible=near&&rainy;plate.visible=near;dialParts.forEach(d=>d.visible=near);if(near&&(!wasNear||reduced()))animate(0,true);}
  function hit(obj){if(!active||!obj)return null;let a=obj;while(a&&a!==g)a=a.parent;if(a!==g)return null;if(!near||!dialParts.includes(obj))return {approach:true};if(obj===dialParts[1])change('day');else change('weather');return {handled:true};}
  paint();
- return {group:g,sync,tick:animate,hit,change,approach:()=>g.localToWorld(new T.Vector3(0,0,1.39)),get state(){return {rainy,weekend,active,near,count,current,elapsed,revision,guests:(rainy?rainGuests:guests).count,visible:guests.visible||rainGuests.visible,umbrellas:rainGuests.visible};}};
+ return {group:g,sync,atApproach,tick:animate,hit,change,approach:()=>g.localToWorld(new T.Vector3(0,0,APPROACH)),get state(){return {rainy,weekend,active,near,count,current,elapsed,revision,guests:(rainy?rainGuests:guests).count,visible:guests.visible||rainGuests.visible,umbrellas:rainGuests.visible};}};
 }

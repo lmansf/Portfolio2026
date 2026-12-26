@@ -4,12 +4,13 @@
 import {THREE} from './kit.js';
 import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
 import {paintLit,coolShadow} from './models.js';
-import {WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
+import {buildWorkshopGeode} from './workshop-geode.js';
+import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
 
 const R=WS_RADIUS;
 const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c'};
 const perch=WS_PERCH, spots=WS_SPOTS, centers=WS_CENTERS,shape=WS_SHAPE;
-const views={'roku-takeover':1.55,'owl-os':.08,'ring-unlock':-1.82,'cat-finder':-1.45};
+const views={'roku-takeover':1.55,'owl-os':['I','J'].includes(WS_FORM)?Math.atan2(spots['owl-os'][0]-centers.desk[0],spots['owl-os'][1]-centers.desk[1]):.08,'ring-unlock':-1.82,'cat-finder':-1.45};
 // Legacy helper names retained so old art utilities remain editable. Actual
 // paths are the graded chapter centerlines and dock spurs, not old flat art.
 const WEST=[-4.05,1.60],YARD=[-2.72,1.72],COMMON=[-.9,2.10],MEADOW=[2.95,2.77],KEYJ=spots['ring-unlock'],EAST=[3.78,-3.46];
@@ -279,6 +280,19 @@ function theatre(dress){
 // South ridge — the loggia is an open four-post carpentry bay. Its
 // an unmistakable peaked copper gable frames the original Owl OS desk.
 function loggia(dress){
+ if(['I','J'].includes(WS_FORM)){
+  // Rear-supported timber shelter creates an actual open lateral workroom.
+  // The visitor walks out of the terminal court without a front roof post.
+  const a=station(dress,'CodeLoggia',centers.desk,spots['owl-os'],[[-.84,-.59,.15],[.84,-.59,.15]]),{s,d,l,g}=a;
+  s.box(2.04,.10,1.37,'stone',0,.05,-.04).box(1.95,.065,1.28,'wood',0,.125,-.04);
+  for(const x of [-.84,.84]){trimPost(s,x,-.59,1.85);s.beam([x,1.30,-.57],[x,1.95,.13],.095,'wood');s.beam([x,1.80,-.58],[x,1.80,.37],.10,'dark');lantern(d,l,x,1.40,-.50,.58);}
+  s.box(2.03,.14,.14,'dark',0,1.85,-.59);s.box(1.86,.10,.13,'wood',0,.68,-.63);
+  const tilt=.19;s.box(2.12,.09,1.23,'patina',0,2.00,-.12,tilt);for(const x of [-1.04,1.04])s.box(.05,.11,1.28,'copper',x,2.02,-.12,tilt);
+  for(let x=-.85;x<=.86;x+=.28)d.box(.027,.022,1.17,'gold',x,2.059,-.12,tilt);
+  s.box(1.42,.18,.065,'dark',0,1.85,.46);s.box(1.45,.035,.080,'copper',0,1.95,.46);
+  d.box(.19,.27,.14,'copper',-.63,.78,-.60).cyl(.075,.075,.24,'patina',.60,.77,-.60,8);
+  finish(a,'CODE LOGGIA','02  /  OWL OS',1.85,.51,1.20);return g;
+ }
  const a=station(dress,'CodeLoggia',centers.desk,spots['owl-os'],[[-.87,-.58,.14],[.87,-.58,.14],[-.87,.56,.15],[.87,.56,.15]]);
  const {s,d,l,g}=a;
  s.box(2.1,.105,1.45,'stone',0,.053,-.02).box(1.94,.065,1.28,'wood',0,.13,-.02);
@@ -710,6 +724,27 @@ function switchbackOutlook(dress,heightAt){
  const b=new Batch('WorkshopSliceDetailSummitBench'),g=new THREE.Group();g.name='WorkshopSummitOutlook';const [x,z]=WS_BENCH,y=(heightAt(x,z)??.02)-.02;g.position.set(x,y,z);g.rotation.y=Math.PI;g.userData.colliders=[[-.28,0,.15],[0,0,.15],[.28,0,.15]];dress.add(g);
  b.box(.85,.09,.23,'wood',0,.25,0);for(const h of [.38,.47])b.box(.84,.063,.048,'wood',0,h,.10).box(.85,.012,.052,'gold',0,h+.029,.10);for(const x of [-.32,.32])b.box(.09,.22,.20,'stone',x,.13,0).box(.052,.25,.065,'dark',x,.36,.105);b.finish(g);
 }
+// A tiny real working calibration niche on the far side of the stone
+// passage. One ambient tool, not a duplicate exhibit or another modal.
+function nativeCalibration(dress,heightAt){
+ if(!['G','H','I','J'].includes(WS_FORM))return;const x=-2.18,z=-9.48,y=heightAt(x,z);if(y==null)throw Error('native calibration foundation missing');
+ const g=group(dress,'WorkshopNativeCalibration',[x,z],Math.PI/2,[[0,0,.21]]);g.position.y=y-.02;
+ const b=new Batch('WorkshopNativeCalibrationTools'),l=new Batch('WorkshopNativeCalibrationEmber');
+ if(['H','I','J'].includes(WS_FORM)){b.box(.55,.18,.28,'stone',0,.10,0).box(.48,.32,.23,'slate',0,.30,-.02);b.box(.53,.08,.31,'wood',0,.49,0).box(.57,.035,.315,'copper',0,.54,0);b.box(.54,.45,.045,'wood',0,.76,-.15);b.box(.50,.035,.10,'gold',0,.98,-.12);lantern(b,l,.18,.97,-.065,.58);}else b.box(.56,.075,.29,'wood',0,.48,0).box(.57,.035,.315,'copper',0,.52,0);
+ for(const X of [-.21,.21])for(const Z of [-.09,.09])b.box(.042,.42,.042,'dark',X,.24,Z);
+ b.box(.48,.07,.25,'slate',0,.13,0).box(.36,.06,.12,'dark',0,.58,-.035);
+ b.box(.24,.18,.09,'patina',-.115,.65,-.045).cyl(.082,.082,.035,'cream',-.115,.67,.016,14,Math.PI/2);
+ b.cyl(.072,.072,.11,'brass',.15,.58,0,12,Math.PI/2).cyl(.086,.086,.025,'dark',.15,.58,.058,12,Math.PI/2);
+ for(let i=0;i<4;i++)b.torus(.056,.008,'copper',.15,.58,-.025+i*.019);
+ b.beam([-.085,.566,.03],[.07,.58,.08],.016,'rust',true);l.sphere(.019,'teal',.015,.60,.04);
+ b.finish(g);l.finish(g,hot);
+ const needle=new THREE.Group();needle.position.set(-.115,.67,.04);const blade=new THREE.Mesh(new THREE.BoxGeometry(.013,.066,.008),new THREE.MeshBasicMaterial({color:'#583a31'}));blade.position.y=.029;needle.add(blade);needle.name='WorkshopNativeGaugeNeedle';needle.userData.noCollide=true;g.add(needle);dress.userData.nativeGauge=needle;
+}
+function nativeRootPlanting(dress,heightAt){
+ if(!['I','J'].includes(WS_FORM))return;const b=new Batch('WorkshopNativeRootPlanting');const clumps=[[-3.85,-6.92,.74],[-3.80,-8.86,.68],[-2.92,-9.18,.55],[1.37,-6.62,.62],[1.42,-8.83,.64],[6.25,-1.62,.54],[3.95,5.28,.56]];
+ for(let i=0;i<clumps.length;i++){const [x,z,sc]=clumps[i],y=heightAt(x,z);if(y==null||clearings().some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.12))continue;for(let j=0;j<5;j++){const t=j*Math.PI*2/5+i*.83,h=.12+.15*sc,dx=Math.cos(t),dz=Math.sin(t);b.beam([x,y-.025,z],[x+dx*.20*sc,y+h,z+dz*.20*sc],.018,'green');for(let k=1;k<=3;k++){const f=k/4;b.sphere(.062*sc,k%2?'patina':'green',x+dx*.20*sc*f+dz*.07*sc,y+h*f,z+dz*.20*sc*f-dx*.07*sc,[1.45,.40,.64]);b.sphere(.062*sc,'green',x+dx*.20*sc*f-dz*.07*sc,y+h*f,z+dz*.20*sc*f+dx*.07*sc,[1.45,.38,.64]);}}}
+ b.finish(dress,groundMat);
+}
 function build(dress,angles=[],opts={}){
  const old=dress.userData,ws=old.ws,w=ws?.userData,heightAt=opts.heightAt||(()=>.02),anchor=(x,z)=>(heightAt(x,z)??.02)-.02;
  if(!w)throw Error('Workshop legacy room missing');
@@ -725,6 +760,6 @@ function build(dress,angles=[],opts={}){
  w.catOrbit=[...centers.cat,.54];w.cat.position.set(centers.cat[0],0,centers.cat[1]);
  shedCraft(dress);landscaping(dress,angles,heightAt);gardenBeds(dress,angles,!!opts.phone,heightAt);switchbackLights(dress,heightAt);switchbackOutlook(dress,heightAt);
  for(const G of [tv,code,key,sig])G.traverse(o=>{if(o.isMesh&&/Silhouette$/.test(o.name))o.name='WorkshopSliceDetail'+o.name;});
- farArt(dress,[tv,code,key,sig],angles,heightAt);legacyTextures(ws);legacyTextures(old.roku);
+ farArt(dress,[tv,code,key,sig],angles,heightAt);nativeCalibration(dress,heightAt);nativeRootPlanting(dress,heightAt);const geology=buildWorkshopGeode(WS_FORM,heightAt);if(geology)dress.add(geology);legacyTextures(ws);legacyTextures(old.roku);
 }
-export const WORKSHOP_SLICE={id:'workshop',radius:R,shape,perch,spots,paths,clearings,build,terrainMaterial:workshopSwitchbackTerrain,turfSupport:true,heightAware:true,docks:WS_DOCKS,scenicDocks:WS_SCENIC,cameraSolidNames:['WorkshopSwitchbackTerrain','WorkshopSliceDetailWorkshopSignalTheatreSilhouette','WorkshopSliceDetailWorkshopCodeLoggiaSilhouette','WorkshopSliceDetailWorkshopKeyGuildSilhouette','WorkshopSliceDetailWorkshopListeningGardenSilhouette','WorkshopShedGabled','WorkshopSliceDetailFoundryBase'],views,arrivalYaw:-.12,arrivalFraming:{distancePhone:10,distanceDesktop:10,pitch:.37,eyeY:1.70,aimX:1.70,aimZ:-1.20}};
+export const WORKSHOP_SLICE={id:'workshop',radius:R,shape,perch,spots,paths,clearings,build,terrainMaterial:workshopSwitchbackTerrain,turfSupport:true,heightAware:true,solidTerrainBoundary:WS_FORM==='J',docks:WS_DOCKS,scenicDocks:WS_SCENIC,cameraSolidNames:['WorkshopSwitchbackTerrain','WorkshopSliceDetailWorkshopSignalTheatreSilhouette','WorkshopSliceDetailWorkshopCodeLoggiaSilhouette','WorkshopSliceDetailWorkshopKeyGuildSilhouette','WorkshopSliceDetailWorkshopListeningGardenSilhouette','WorkshopShedGabled','WorkshopSliceDetailFoundryBase'],views,arrivalYaw:-.12,arrivalFraming:{distancePhone:10,distanceDesktop:10,pitch:.37,eyeY:1.70,aimX:1.70,aimZ:-1.20}};

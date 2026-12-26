@@ -5,6 +5,7 @@ import {COAST_HARBOR_DATA} from './coast-harbor-data.js';
 import {COAST_SPATIAL_DATA} from './coast-spatial-data.js';
 import {spatialId} from './spatial-village-layout.js';
 import {ridgeFinish,ridgeMaterial,ridgeTerrainUV} from './ridge-finish.js';
+import {morphologyEnabled,morphologyGreybox} from './signal-morphology.js';
 const spatial=()=>typeof location!=='undefined'&&new URLSearchParams(location.search).has('spatial');
 import {mergeVertices} from './vendor/jsm/BufferGeometryUtils.js';
 export const coastStudy=()=>spatial()||typeof location!=='undefined'&&new URLSearchParams(location.search).get('coastStudy')==='on';
@@ -36,6 +37,7 @@ function coastTerrainMaterial(){if(!coastDusk()||coastFoundation())return coastM
 
 export const coastUV=(i,u,v)=>[(768+i%2*128+8+112*T.MathUtils.clamp(u,0,1))/1024,1-(Math.floor(i/2)*128+8+112*(1-T.MathUtils.clamp(v,0,1)))/1024];
 export function coastGreybox(base){
+ if(morphologyEnabled())return morphologyGreybox(base);
  const D=spatial()?COAST_SPATIAL_DATA[spatialId]:coastHarbor()?COAST_HARBOR_DATA:coastFoundation()?COAST_FOUNDATION_DATA:COAST_DATA,dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),v=dec(D.positions,Float32Array),idx=dec(D.faces,Uint16Array),r=dec(D.role,Uint8Array),wall=coastFoundation()?dec(D.wallUV,Uint16Array):null;let wi=0;
  const p=new Float32Array(idx.length*3),slopes=new Float32Array(idx.length),smooth=new Float32Array(v.length),col=new Float32Array(p.length),uv=new Float32Array(idx.length*2),palette=['#657f61','#b5a58a','#789168','#c6bda1','#505c59','#8f8b78','#c2b79d'].map(c=>new T.Color(c)),norm=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),u=new T.Vector3(),w=new T.Vector3(),light=new T.Vector3(-.62,.83,.38).normalize();
  if(coastDusk())for(let i=0;i<idx.length;i+=3){if(r[i/3]===4)continue;a.fromArray(v,idx[i]*3);b.fromArray(v,idx[i+1]*3);c.fromArray(v,idx[i+2]*3);norm.crossVectors(u.subVectors(b,a),w.subVectors(c,a));for(let j=0;j<3;j++){const x=idx[i+j]*3;smooth[x]+=norm.x;smooth[x+1]+=norm.y;smooth[x+2]+=norm.z;}}

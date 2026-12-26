@@ -9,6 +9,7 @@
 // Level & Experience Designer can move them in one place. Copy follows the
 // site's rules and the projects page; keep it in step with projects.html.
 import * as THREE from './vendor/three.module.min.js';
+import {dataEstuary} from './data-estuary-plan.js';
 
 export const EXHIBITS = [
   // Data work (hub): the featured three at Characters & Props' CITY_META spots in
@@ -54,7 +55,7 @@ export const EXHIBITS = [
   { id: 'owl-park', isle: 'oak', at: [-.562, -.344], title: 'Owl Park', tag: 'Live',
     text: 'A live multiplayer owl park with Shopify tickets; every visit and sale lands in Supabase for analysis.',
     links: [['Visit the park', 'https://exploreowlpark.com'], ['Project details', '/projects#owl-park']] },
-  { id: 'patch-board', isle: 'oak', at: [.247, -.725], title: 'Patch Board', tag: 'Live',
+  { id: 'patch-board', isle: dataEstuary?'data':'oak', at: dataEstuary?dataEstuary.stations.find(s=>s.id==='patch-board').ring.slice(0,2):[.247, -.725], title: 'Patch Board', tag: 'Live',
     text: 'Pick the software you run and see which recent CVEs may need a patch, known-exploited ones first, from NIST and CISA data and vendor advisories.',
     links: [['Open the app', 'https://software-cve-detection.vercel.app'], ['Project details', '/projects#patch-board']] },
   { id: 'crow-game', isle: 'oak', at: [-.247, -.725], title: 'Crow Game', tag: 'In progress',

@@ -54,42 +54,96 @@ export function addSpatialRooms(legacy,heightAt){
   const f=T.ShapeUtils.triangulateShape(prof.map(p=>new T.Vector2(...p)),[]);for(let [a,b,c]of f){const A=prof[a],B=prof[b],C=prof[c];if((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0])<0)[b,c]=[c,b];tri.push(a,c,b,n+a,n+b,n+c);}
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));geom.setIndex(tri);attach(geom,c);
  }
- // QUACK: a sheltered real intake flume, open east so the ring, water
- // table, sluice animation and approach remain entirely visible. Two
- // rear structural piers carry a cantilevered asymmetrical slate canopy.
+ // RIVER OF SIGNALS — a single operational coastal courtyard, original
+ // real vernacular reference (stone rubble cellars, slate monopitch/gable,
+ // open timber arcade), adapted around live Query, Factory, and crew.
+ // No separate generic decorative kiosk or duplicate exhibit.
+ const precinctArt=art;
+ function chamferBlock(x,y,z,w,h,d,c='stone',angle=0){
+  const e=Math.min(w*.11,d*.13,h*.13,.045),X=w*.5,Z=d*.5;
+  const ring=(a,b,Y,k)=>[[-a+k,-b],[a-k,-b],[a,-b+k],[a,b-k],[a-k,b],[-a+k,b],[-a,b-k],[-a,-b+k]].map(([X,Z])=>[X,Y,Z]);
+  const p=[...ring(X,Z,-h*.5,e),...ring(X,Z,h*.5-e,e),...ring(X-e,Z-e,h*.5,e*.65)].flat(),idx=[];
+  for(let k=0;k<2;k++)for(let j=0;j<8;j++){const n=(j+1)%8,a=j+k*8,b=n+k*8,c=n+(k+1)*8,d=j+(k+1)*8;idx.push(a,d,c,a,c,b);}
+  for(let j=1;j<7;j++){idx.push(0,j,j+1,16,16+j+1,16+j);}
+  const q=new T.BufferGeometry();q.setAttribute('position',new T.Float32BufferAttribute(p,3));q.setIndex(idx);attach(q,c,x,y,z,angle);
+ }
+ function groundedPier(x,z,height,w=.27,kind='stone'){
+  const y=yAt(x,z),r=w*.72;if(y===null||!clear(x,z,r)){rejected.push(['precinctPier',x,z]);return false;}
+  // Real structural foot, staggered chamfered corner courses and cap, with
+  // continuous tapered masonry backing (no disconnected floating bricks).
+  chamferBlock(x,y+.055,z,w*1.52,.13,w*1.52,'foot');chamferBlock(x,y+height*.46,z,w,height*.91,w,kind);
+  const rows=3;for(let j=0;j<rows;j++){const h=(height*.77)/rows;chamferBlock(x,y+.12+h*(j+.5),z,w*(1.0+(j%2)*.10),h-.018,w*(1.0+((j+1)%2)*.10),j%3===0?'warm':kind);}
+  chamferBlock(x,y+height-.035,z,w*1.30,.11,w*1.30,'warm');cols.push([x,z,r]);return y+height;
+ }
+ function gableInfill(xz,z,profile,kind='stone'){
+  // Closed end wall under a real roof, never a dark triangular hole.
+  const p=[];for(const zz of [z-.075,z+.075])for(const [x,y]of profile)p.push(x,y,zz);
+  const n=profile.length,f=T.ShapeUtils.triangulateShape(profile.map(v=>new T.Vector2(...v)),[]),ix=[];
+  for(let [a,b,c] of f){const A=profile[a],B=profile[b],C=profile[c];if((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0])<0)[b,c]=[c,b];ix.push(a,c,b,a+n,b+n,c+n);}
+  for(let i=0;i<n;i++){const j=(i+1)%n;ix.push(i,n+i,j,n+i,n+j,j);}
+  const geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(ix);attach(geo,kind);
+ }
+ function recessX(x,y,z,w,h,face=1){
+  // Real recessed timber aperture: dark interior, lintel, chamfered stone
+  // sill and frame. Finite small geometry supplies the value contrast.
+  box(.045,h,w,'shade',x,y,z);box(.055,h+.10,.082,'wood',x+face*.046,y,z-w*.5);box(.055,h+.10,.082,'wood',x+face*.046,y,z+w*.5);
+  box(.075,.095,w+.13,'wood',x+face*.05,y+h*.53,z);chamferBlock(x+face*.08,y-h*.58,z,.18,.085,w+.15,'warm');box(.045,h*.88,.039,'wood',x+face*.061,y,z);
+ }
+ function structuralLedge(a,b,uphill,baseH=.2){
+  // Closed battered outer retaining wall surveyed to the real uphill
+  // terrain at each cross section. A real solid join and cap, not projected
+  // brick texture or another freestanding garden fence.
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.ceil(len/.30),w=.35,pts=Array.from({length:count+1},(_,i)=>[a[0]+(b[0]-a[0])*i/count,a[1]+(b[1]-a[1])*i/count]);
+  if(!pts.every(p=>clear(...p,.16)))return false;
+  let V=[],I=[],tops=[];
+  for(const [x,z]of pts){const Y=yAt(x,z),U=yAt(x+uphill[0]*w,z+uphill[1]*w);if(Y===null||U===null)return false;const top=Math.max(Y+baseH,Math.min(Y+.80,U+.06));tops.push(top);V.push(x-uphill[0]*.18,Y-.09,z-uphill[1]*.18,x+uphill[0]*.33,U-.06,z+uphill[1]*.33,x-uphill[0]*.11,top,z-uphill[1]*.11,x+uphill[0]*.20,top,z+uphill[1]*.20);}
+  for(let i=0;i<count;i++){const j=i*4,k=j+4;I.push(j,j+2,k,j+2,k+2,k,j+1,k+1,j+3,j+3,k+1,k+3,j+2,j+3,k+2,j+3,k+3,k+2,j,j+1,k,j+1,k+1,k);}
+  const k=V.length/3-4;I.push(0,1,2,1,3,2,k,k+2,k+1,k+1,k+2,k+3);const q=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(V,3));q.setIndex(I);attach(q,'stone');
+  for(let i=0;i<count;i++){const a0=pts[i],b0=pts[i+1],cx=(a0[0]+b0[0])/2,cz=(a0[1]+b0[1])/2,h=(tops[i]+tops[i+1])*.5;const d=Math.hypot(b0[0]-a0[0],b0[1]-a0[1]),yaw=-Math.atan2(b0[1]-a0[1],b0[0]-a0[0]);chamferBlock(cx+uphill[0]*.045,h+.028,cz+uphill[1]*.045,d+.024,.075,.40,'warm',yaw);cols.push([cx,cz,.16]);}
+  return true;
+ }
+ // WEST CELLAR: actual Quack intake flume sits in the open front. Full
+ // stone-backed, slate roofed volume has real gable ends and two timber
+ // braces, with low recessed store doors on the outside. Front stays open.
  {
-  const A=[-5.30,1.30],B=[-5.30,3.48],Y=Math.max(yAt(...A),yAt(...B));
-  if(hexpost(...A,.24,1.42,'warm','stone')&&hexpost(...B,.24,1.42,'warm','stone')){
-   segment(A,B,.46,.30,'stone','warm');
-   const p=[[-5.62,Y+1.43],[-4.88,Y+1.92],[-3.96,Y+1.52],[-3.96,Y+1.43],[-4.88,Y+1.81],[-5.62,Y+1.34]];
-   roofProfile(null,p,1.08,3.73,'roof');
-   box(.075,.065,2.72,'ridge',-4.88,Y+1.91,2.40);
-   box(.105,.105,2.62,'wood',-5.31,Y+1.40,2.40);if(art){for(const z of [1.16,1.92,2.68,3.46]){beam([-5.59,Y+1.44,z],[-4.88,Y+1.93,z],.025,'ridge');beam([-4.88,Y+1.93,z],[-3.98,Y+1.53,z],.025,'ridge');}}
-   for(const z of [1.30,3.48]){beam([-5.30,Y+1.40,z],[-4.1,Y+1.45,z],.10,'wood');beam([-5.30,Y+.91,z],[-4.64,Y+1.42,z],.09,'wood');beam([-5.32,Y+1.42,z],[-4.88,Y+1.81,z],.075,'wood');}
+  const z0=1.38,z1=3.00,x0=-5.35,x1=-4.72,Y=Math.max(yAt(x0,z0),yAt(x0,z1)),H=1.43;
+  const valid=[[x0,z0,.26],[x0,z1,.26],[x1,z0,.22],[x1,z1,.22]].every(([x,z,w])=>clear(x,z,w*.72));
+  if(!valid)rejected.push(['queryCellarPreflight',x0,z1]);const A=valid&&groundedPier(x0,z0,H,.26,'stone'),B=valid&&groundedPier(x0,z1,H,.26,'stone');
+  const C=valid&&groundedPier(x1,z0,H,.22,'warm'),E=valid&&groundedPier(x1,z1,H,.22,'warm');
+  if(A&&B&&C&&E){
+   segment([x0,z0],[x0,z1],.34,.31,'stone','warm');segment([x0,z0],[x1,z0],.66,.28,'stone','warm');segment([x0,z1],[x1,z1],.66,.28,'stone','warm');
+   // Open service arcade: real dark timber end storage, central passage,
+   // not a solid blank painted stone facade behind the query flume.
+   const middle=(z0+z1)/2;box(.14,.70,.43,'shade',x0-.03,Y+.72,z0+.34);box(.14,.70,.43,'shade',x0-.03,Y+.72,z1-.34);
+   for(const z of [z0+.14,z0+.57,z1-.57,z1-.14])box(.075,.78,.065,'wood',x0+.06,Y+.73,z);
+   box(.30,.09,1.12,'wood',x0+.16,Y+.48,middle);for(const z of [middle-.43,middle+.43])box(.12,.33,.10,'wood',x0+.23,Y+.24,z);
+   for(const [z,h]of [[middle-.29,.22],[middle+.26,.18]]){chamferBlock(x0+.17,Y+.54+h*.5,z,.23,h,.23,'wood');box(.02,h*.77,.21,'brass',x0+.30,Y+.54+h*.5,z);}
+   // Native dark upper beams and a fitted lower coping. A low open
+   // arcade in front, real apparatus and visitor ring remain unobstructed.
+   beam([x0,Y+H,z0],[x0,Y+H,z1],.14,'wood');beam([x1,Y+H,z0],[x1,Y+H,z1],.14,'wood');
+   for(const z of [z0,z1]){beam([x0,Y+H,z],[x1+.04,Y+H,z],.12,'wood');beam([x1,Y+H-.31,z],[x1-.42,Y+H,z],.105,'wood');}
+   const p=[[-5.62,Y+1.46],[-5.02,Y+1.92],[-4.13,Y+1.52],[-4.13,Y+1.42],[-5.02,Y+1.81],[-5.62,Y+1.36]];
+   roofProfile(null,p,z0-.23,z1+.22,'roof');for(const z of [z0-.09,z1+.08])gableInfill(null,z,[[-5.53,Y+1.40],[-5.02,Y+1.81],[-4.52,Y+1.40]],'shade');
+   beam([-5.02,Y+1.93,z0-.25],[-5.02,Y+1.93,z1+.24],.092,'ridge');beam([-4.13,Y+1.48,z0-.23],[-4.13,Y+1.48,z1+.22],.067,'wood');
+   for(const z of [z0-.15,z0+.57,z1-.57,z1+.15]){beam([-5.58,Y+1.55,z],[-5.02,Y+1.93,z],.035,'ridge');beam([-5.02,Y+1.93,z],[-4.13,Y+1.52,z],.035,'ridge');}
+   recessX(x0-.12,Y+.73,1.73,.29,.40,-1);recessX(x0-.12,Y+.73,2.69,.29,.40,-1);
+   // Low physical intake threshold joins the working court without
+   // raising the actual project ring or interfering with its flume.
+   structuralLedge([-5.83,1.50],[-5.83,2.94],[-1,0],.22);
   }
  }
- // FACTORY: the existing fabrication gantry is the hero, not replaced.
- // Its southeast wall and service-wing pitched roof make it a real room
- // rather than an isolated toy. The front machine / existing plaque stay open.
- {
-  const A=[5.30,-4.25],B=[5.30,-2.40],Y=Math.max(yAt(...A),yAt(...B));
-  if(hexpost(...A,.24,1.45,'stone','warm')&&hexpost(...B,.24,1.45,'stone','warm')){
-   segment(A,B,1.02,.28,'shade','warm');
-   const p=[[4.04,Y+1.99],[5.59,Y+1.51],[5.59,Y+1.41],[4.04,Y+1.88]];
-   roofProfile(null,p,-4.51,-2.14,'roof');
-   box(.075,.09,2.40,'ridge',4.04,Y+1.99,-3.325);if(art)for(const z of [-4.43,-3.70,-2.97,-2.22])beam([4.06,Y+2.0,z],[5.57,Y+1.52,z],.024,'ridge');
-   for(const z of [-4.25,-2.40]){beam([5.28,Y+1.45,z],[4.10,Y+1.94,z],.105,'wood');beam([5.28,Y+.92,z],[4.78,Y+1.67,z],.09,'wood');} 
-   hexpost(4.12,-4.30,.18,1.91,'shade','wood');
-   box(.09,.09,2.34,'wood',4.10,Y+1.88,-3.33);
-   box(.12,.12,2.13,'wood',5.29,Y+1.46,-3.30);
-  }
- }
- // CREW COURT: low physical workshop boundary is clear of the
- // projected build plot and all route branches. Work remains visible.
- segment([2.02,2.91],[2.55,2.91],.145,.16,'stone','warm');
- // A low waiting perch along the court edge provides purpose, not a
- // redundant kiosk or another caption. The two sides are one structure.
- // Keep the shared approach open: no free-standing bench in this view.
+ // Signal Shipwright is the actual self-contained Factory landmark; its
+ // rear service spine and canopy now live on the model, not a duplicate
+ // detached scenic shed. Retain only the grounded uphill shelf transition.
+ structuralLedge([5.79,-4.28],[5.79,-2.48],[1,0],.28);
+ // Shared court boundary: the actual robot work plot remains open to
+ // visitor and camera. A low masonry seat and return at its rear side
+ // connects the crew visually to the other operating cells.
+ segment([2.05,2.94],[2.53,2.94],.13,.16,'stone','warm');
+ structuralLedge([5.88,.14],[5.88,1.55],[1,0],.25);
+ // A squat actual stone corner frames entrance rather than hiding the
+ // working plot. Its connected planting is added below at ground contact.
+ structuralLedge([1.52,5.42],[1.06,6.02],[-1,0],.16);
  // ACADEMY: split monumental threshold on the inner bend, two distinct
  // buttresses physically attached to low terrace walls, deliberately no
  // overhead beam across the camera or archive sign. Clear opening >1.9u.
@@ -130,8 +184,8 @@ export function addSpatialRooms(legacy,heightAt){
   function shrub(x,z,h){if(!clear(x,z,.10)||!grounded(x,z,.16))return;const y=yAt(x,z);for(const [dx,dz,rx,ry,c] of [[-.11,.02,.23,.19,'leafDark'],[.11,-.08,.21,.24,'leafMid'],[.03,.11,.18,.17,'leafBlue']])ellipsoid(x+dx*h*1.7,y+ry*h,z+dz*h*1.7,rx*h*1.8,ry*h,rx*h*1.6,c);plants.push(['shrub',x,z,h]);}
   function cluster(x,z,r,h){for(let j=0;j<4;j++){const a=j*2.4+R()*.33,d=r*(.25+.65*R()),xx=x+Math.cos(a)*d,zz=z+Math.sin(a)*d;if(j%2)shrub(xx,zz,h*1.22);else tuft(xx,zz,h*(.68+.32*R()),j%3===0?'rosemary':'grass');}if(clear(x,z,.10)&&grounded(x,z,.15)){const y=yAt(x,z);ellipsoid(x,y+.11,z,.19,.14,.16,'rock');}}
   // Arrival framing: low salt grasses instead of a tall screen-blocking prop.
-  for(const a of [[1.88,6.05,.48,.36],[5.50,6.62,.55,.32],[-5.72,.72,.55,.43],[-6.62,-.95,.57,.44],[-6.75,-2.35,.52,.36],[6.72,.40,.52,.38],[6.93,-.87,.47,.34],[-7.03,-4.10,.45,.34],[-4.79,-8.14,.53,.44],[3.97,-6.84,.62,.40],[1.63,-9.28,.55,.37],[-5.66,-10.78,.52,.36],[-.40,-12.03,.51,.34],[1.18,5.83,.74,.54],[-5.68,.04,.73,.48],[5.93,1.05,.72,.45],[-5.15,-7.93,.63,.43],[2.90,-9.84,.75,.48]])cluster(...a);
-  segment([1.50,5.46],[1.02,5.97],.13,.17,'stone','warm');segment([1.02,5.97],[1.35,6.55],.13,.17,'stone','warm');tree(-6.44,.40,1.18,'olive');tree(-6.68,-2.10,1.42,'cypress');tree(-4.85,-8.34,1.05,'cypress');tree(3.64,-6.70,.92,'olive');tree(4.83,-7.21,.84,'olive');tree(6.68,.53,1.08,'cypress');
+  for(const a of [[1.48,6.06,.71,.50],[-6.32,.35,.62,.48],[-6.76,-2.19,.62,.42],[6.62,.72,.68,.46],[-5.03,-8.06,.62,.43],[3.94,-6.88,.67,.43],[1.55,-9.20,.48,.36],[-5.65,-10.72,.47,.35]])cluster(...a);
+  tree(-6.44,.40,1.20,'olive');tree(-6.68,-2.10,1.32,'cypress');tree(-4.85,-8.34,1.05,'cypress');tree(3.64,-6.70,.98,'olive');tree(4.83,-7.21,.83,'olive');
  }
  if(parts.length){const geo=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(art){const p=geo.attributes.position,c=geo.attributes.color,B=RIDGE_ROOM_BAKE;const sig=B.sampleIndex.flatMap(i=>[Math.round(p.getX(i)*1000),Math.round(p.getY(i)*1000),Math.round(p.getZ(i)*1000)]);if(p.count===B.count&&sig.every((v,i)=>Math.abs(v-B.signature[i])<=1)){const shade=Uint8Array.from(atob(B.shade),v=>v.charCodeAt(0));for(let i=0;i<p.count;i++){const k=shade[i]/255;c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k);}bakeApplied=true;}}geo.computeBoundingSphere();const m=new T.Mesh(geo,art?ridgeMaterial():new T.MeshBasicMaterial({vertexColors:true,color:'#fff'}));m.name='AiSpatialRoomsSilhouette';m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;g.add(m);}
  g.userData.colliders=cols;g.userData.roomMass={triangles:g.children[0]?.geometry.attributes.position.count/3||0,colliders:cols.length,rejected,plants:plants.length,bakeApplied};legacy.add(g);

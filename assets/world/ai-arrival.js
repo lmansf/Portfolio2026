@@ -1,3 +1,4 @@
+import {signalQuayArt} from './nautilus-art-mode.js';
 // AI island: Signal Loom. A low stone courtyard, a suspended lens, and a
 // four-station illustrated relay. No network or model execution happens here.
 import * as THREE from './vendor/three.module.min.js';
@@ -103,10 +104,10 @@ export function signalCourtyard(S=1,stops=STOPS){
  for(let i=0;i<24;i++){
    const a=i*Math.PI/12+.008,b=(i+1)*Math.PI/12-.008;
    const r0=.91,r1=1.32*S,r2=1.47*S;
-   const shade=i%3===0?'#a0a4ad':i%3===1?'#858f9c':'#929ba6';
+   const quay=signalQuayArt(),shade=quay?(i%3===0?'#98aa9c':i%3===1?'#879b90':'#91a397'):(i%3===0?'#a0a4ad':i%3===1?'#858f9c':'#929ba6');
    const y=.026;
    tri([at(r0,a,y),at(r1,a,y),at(r1,b,y),at(r0,a,y),at(r1,b,y),at(r0,b,y)],shade);
-   tri([at(r1,a,y),at(r2,a,y),at(r2,b,y),at(r1,a,y),at(r2,b,y),at(r1,b,y)],'#777982');
+   tri([at(r1,a,y),at(r2,a,y),at(r2,b,y),at(r1,a,y),at(r2,b,y),at(r1,b,y)],quay?'#87958b':'#777982');
  }
  // Four brushed-metal conductors deliberately stop short of the selectable
  // exhibit rings: the rings remain the only project navigation targets.

@@ -16,6 +16,12 @@ import {installKeeperSpatialDraw,keeperSpatialEnabled} from './keeper-spatial-dr
 import {coastStudy,coastArt,coastHarbor} from './coast-greybox.js';
 import {spatialLayout} from './spatial-village-layout.js';
 import {addSpatialRooms} from './spatial-room-massing.js';
+import {ridgeFinish} from './ridge-finish.js';
+import {buildSignalShipwright} from './signal-shipwright.js';
+import {morphologyEnabled} from './signal-morphology-layout.js';
+import {nautilusArt,keeperBeaconArt} from './nautilus-art-mode.js';
+import {buildKeeperBeacon} from './signal-keeper-beacon.js';
+import {addNautilusEnvironment} from './nautilus-environment.js';
 const spatialStudy=()=>new URLSearchParams(location.search).has('spatial');
 import {harborPerch,harborPaths} from './coast-harbor-layout.js';
 import {addCoastCampus} from './coast-campus.js';
@@ -263,6 +269,7 @@ function postLamp(b,x,z,height=.64){
 // completed assembly at right. Static architecture; the live relay remains
 // separate, real, and untouched. Each load path meets a continuous support.
 function factory(){
+ if(morphologyEnabled()||(ridgeFinish()&&spatialStudy()))return buildSignalShipwright({THREE,Batch,plinthShape,keeperCraftBlock,AI_SOLID_COLS});
  const b=new Batch('AiFactoryFoundry');pedestal(b,2.24,1.48);
  const X=.86,Z=.49,steel='#425d63',mill='#456b70',oxid='#7e7463',rib='#829392',copper='#c29a65',edge='#d5c3a0';
  // I-section columns on anchored concrete saddles, thin flanges around a
@@ -403,6 +410,25 @@ function factory(){
   b.b(.12,.065,.15,'bronze',-.80,.39,.62);b.cy(.061,.061,.10,'brass',-.80,.49,.62,8,'detail',[Math.PI/2,0,0]);
   b.b(.14,.055,.12,'ivory',-.66,.39,.62);b.b(.11,.065,.14,'teal',-.51,.40,.62);
  }
+ // The new courtyard's actual main fabrication building, not another
+ // detached roof: a fitted rear slate monitor canopy is integrated into
+ // the real I-section gantry. Its front crane/production aperture is
+ // entirely open and footprint/collider unchanged.
+ if(ridgeFinish()){
+  const roof='#456e73',wood='#807059',ridge='#ac8b55';
+  for(const x of [-.88,.88]){
+   b.beam([x,2.28,-.49],[x,2.37,-.49],.12,'ink');
+   b.beam([x,2.37,-.75],[x,2.57,-.36],.095,wood);
+   b.beam([x,2.57,-.36],[x,2.37,.02],.095,wood);
+   b.beam([x,2.37,-.75],[x,2.37,.02],.09,wood);
+  }
+  b.b(2.15,.055,.46,roof,0,2.47,-.57,'solid',[-.40,0,0]);
+  b.b(2.15,.055,.46,roof,0,2.47,-.16,'solid',[.40,0,0]);
+  b.b(2.19,.06,.065,ridge,0,2.575,-.365);
+  b.b(2.18,.07,.065,wood,0,2.365,-.796);
+  b.b(2.18,.07,.065,wood,0,2.365,.066);
+  for(const x of [-.96,-.51,-.06,.39,.84]){b.beam([x,2.385,-.795],[x,2.575,-.365],.024,ridge,'detail');b.beam([x,2.575,-.365],[x,2.385,.065],.024,ridge,'detail');}
+ }
  return b.finish(AI_SOLID_COLS.factory);
 }
 // ARC-06 Lantern Scriptorium: authored sculpt with high-to-low pigment and
@@ -533,6 +559,7 @@ if (!/[?&]nomodels\b/.test(location.search)) {
 // elegant copper collar and fins. Unlike the data-city spires, an unmistakable
 // cream lighthouse with open lantern and reading desk at a broad overlook.
 function light(phone=false){
+ if(keeperBeaconArt())return buildKeeperBeacon();
  if(beaconArt){const g=new THREE.Group();g.name='AiKnowledgeBeacon';g.userData.colliders=AI_SOLID_COLS.lighthouse;g.add(phone?keeperAssetLod(beaconArt.solid,{name:'AiVillageFarBeacon',cell:.105,omit:.11,distance:14.0}):beaconArt.solid.clone(),beaconArt.prism.clone());return g;}
  const b=new Batch('AiKnowledgeBeacon');pedestal(b,1.96,1.67);
  b.cy(.60,.66,.22,'stone',0,.335,-.25,12).cy(.49,.55,.10,'bronze',0,.49,-.25,12);
@@ -672,14 +699,14 @@ function signs(legacy,anchorY=()=>0){
  for(let i=0;i<stations.length;i++){
   const s=stations[i];if(s.id==='quack-query')continue;const yaw=Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]),dx=Math.sin(yaw),dz=Math.cos(yaw);
   const archiveRecess=s.id==='learning-labs'&&!!archiveArt,recessed=(s.id==='lighthouse'&&!!beaconArt)||archiveRecess;
-  const geo=new THREE.PlaneGeometry((recessed?1.20:1.26)*s.scale,(recessed?.265:.315)*s.scale);const uv=geo.attributes.uv;
+  const newBeacon=s.id==='lighthouse'&&keeperBeaconArt();const geo=new THREE.PlaneGeometry((recessed?1.20:1.26)*s.scale,(newBeacon?.18:recessed?.265:.315)*s.scale);const uv=geo.attributes.uv;
   for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+(1-uv.getY(j)))/4);
   // Placed along the base edge, readable from the interaction ring.
   // Beacon plaque follows the lower foundation's front edge. Tilt it
   // toward the visitor instead of placing a tall upright panel over the door and book.
-  if(recessed)geo.rotateX(-.43);
+  if(recessed&&!newBeacon)geo.rotateX(-.43);
   // Archive plaque is a sloped inset mount; lift/front-offset plane to its visible face.
-  const reach=archiveRecess?.887:.86, height=archiveRecess?.218:recessed?.195:.37;
+  const reach=newBeacon?.915:archiveRecess?.887:.86, height=newBeacon?.202:archiveRecess?.218:recessed?.195:.37;
   geo.rotateY(yaw);geo.translate(s.pos[0]+dx*reach*s.scale,height*s.scale+anchorY(...s.pos),s.pos[1]+dz*reach*s.scale);geos.push(geo);
  }
  const g=mergeGeometries(geos);geos.forEach(x=>x.dispose());
@@ -1001,6 +1028,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(legacyTreeA)legacyTreeA.position.set(spatialStudy()?spatialLayout.treePos[0][0]:-1.8,0,spatialStudy()?spatialLayout.treePos[0][1]:-6.0);
  if(legacyTreeB)legacyTreeB.position.set(spatialStudy()?spatialLayout.treePos[1][0]:-9.2,0,spatialStudy()?spatialLayout.treePos[1][1]:-3.2);
  if(oldLamp)oldLamp.position.set(spatialStudy()?spatialLayout.lamp[0]:2.0,0,spatialStudy()?spatialLayout.lamp[1]:6.3);
+ if(nautilusArt()){legacyTreeA?.removeFromParent();legacyTreeB?.removeFromParent();}
  if(heightAt)for(const obj of legacy.children)obj.position.y+=anchorY(obj.position.x,obj.position.z);
  if(phone&&heightAt){
   // Both static Loom/gateway groups use precisely the same brushed-brass
@@ -1042,8 +1070,9 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  if(glow.length){const geo=mergeGeometries(glow);glow.forEach(g=>g.dispose());const m=new THREE.Mesh(geo,emission);m.name='AiSliceDetailLanternGlow';m.userData.noCollide=true;legacy.add(m);}
  if(phone&&heightAt&&keeperTheme().id==='copper'&&!['off','terrain'].includes(new URLSearchParams(location.search).get('keeperBatch')))mobileLegacyBatches(legacy);
  if(coastArt())addCoastCampus(legacy,heightAt);
- if(spatialStudy()&&new URLSearchParams(location.search).get('spatialRooms')!=='off')addSpatialRooms(legacy,heightAt);
+ if(nautilusArt())addNautilusEnvironment(legacy,heightAt);
+ if(spatialStudy()&&!morphologyEnabled()&&new URLSearchParams(location.search).get('spatialRooms')!=='off')addSpatialRooms(legacy,heightAt);
 
 }
-const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [.15,0,-.15,0][i]]));
-export const AI_SLICE={id:'ai',radius,shape,perch:coastHarbor()?harborPerch.slice(0,2):perch,spots,paths:coastHarbor()?harborPaths:signalPaths,clearings:angles=>coastHarbor()?[...clearings(angles),[...harborPerch.slice(0,2),1.1]]:clearings(angles),build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:spatialStudy()?spatialLayout.view.yaw:-.12,trailheadReveal:true,arrivalFraming:spatialStudy()?spatialLayout.view:coastHarbor()?{distancePhone:5.90,distanceDesktop:7.40,pitch:.40,eyeY:1.30,aimX:.30,aimZ:-1.48}:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stationFraming:spatialStudy()?{'lighthouse':{distancePhone:7.75,distanceDesktop:8.0,pitch:.28,eyeY:1.65,aimX:-.30,aimZ:-.60}}:coastHarbor()?{'lighthouse':{distancePhone:6.85,distanceDesktop:7.1,pitch:.40,eyeY:1.55,aimX:-.90,aimZ:-.42}}:null,stepTerrain:true,lightMap:(def,paths,colliders)=>coastStudy()||new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};
+const views=Object.fromEntries(stations.map((s,i)=>[s.id,Math.atan2(s.ring[0]-s.pos[0],s.ring[1]-s.pos[1]) + [(ridgeFinish()?-.50:.15),0,-.15,0][i]]));
+export const AI_SLICE={id:'ai',radius,shape,perch:coastHarbor()?harborPerch.slice(0,2):perch,spots,paths:coastHarbor()?harborPaths:signalPaths,clearings:angles=>coastHarbor()?[...clearings(angles),[...harborPerch.slice(0,2),1.1]]:clearings(angles),build,stations,views,terrainMaterial:greyTerrain,docks,scenicDocks,turfSupport:true,heightAware:true,arrivalYaw:spatialStudy()?spatialLayout.view.yaw:-.12,trailheadReveal:true,arrivalFraming:spatialStudy()?spatialLayout.view:coastHarbor()?{distancePhone:5.90,distanceDesktop:7.40,pitch:.40,eyeY:1.30,aimX:.30,aimZ:-1.48}:{distancePhone:7.80,distanceDesktop:8.5,pitch:.39,eyeY:1.40,aimX:.52,aimZ:-1.55},stationFraming:spatialStudy()?{'software-factory':{distancePhone:6.35,distanceDesktop:6.75,pitch:.30,eyeY:1.35,aimX:.70,aimZ:-.39},'lighthouse':{distancePhone:7.75,distanceDesktop:8.0,pitch:.28,eyeY:1.65,aimX:-.30,aimZ:-.60}}:coastHarbor()?{'lighthouse':{distancePhone:6.85,distanceDesktop:7.1,pitch:.40,eyeY:1.55,aimX:-.90,aimZ:-.42}}:null,stepTerrain:true,lightMap:(def,paths,colliders)=>coastStudy()||new URLSearchParams(location.search).get('keeperDirection')==='legacy'?null:keeperStoryLight(def,paths,colliders,keeperTheme()),bakeColliders:(actual)=>new URLSearchParams(location.search).get('keeperDirection')!=='legacy'?actual:[...AI_V3_SHADOW_PROXIES.filter(([x,z])=>Math.hypot(x,z)<2.4),...stations.map(s=>[...s.pos,.90*s.scale]),[-6.48,-1.45,.85],[-9.0,1.2,.36],[-9.38,-1.7,.36],[-8.5,-5.9,.36],[-1.8,-12.3,.42],[1.05,-13.8,.42],[7.1,-14.85,.36],[7,0.75,.4],[9.8,1.3,.4]]};

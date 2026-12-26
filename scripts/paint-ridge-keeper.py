@@ -82,7 +82,7 @@ def stone(x,z,w,h,base,joint,seed):
  c=base[None,:]*(1+hash[:,None]*.11+edge[:,None]-shadow[:,None]);return blend(c,joint[None,:],seam*.34)
 im=np.zeros((N,N,3),np.uint8);court={c['id']:c for c in D['villageCourts']};main=D['villageRoutes'][:1];branches=D['villageRoutes'][1:]
 # Deliberate garden soil around authored plant masses, not random ornament.
-plantZones=[(1.60,5.95,.68,.54),(5.5,6.5,.80,.55),(-6.25,.5,.85,1.5),(-6.7,-2.3,.82,1.05),(6.7,.30,1.0,1.25),(-7.05,-4.2,.75,1.0),(-4.7,-8.1,.80,.65),(3.85,-6.9,1.4,1.1),(1.65,-9.15,.80,.8),(-5.7,-10.8,.68,.8),(-.35,-12.1,.65,.85),(1.15,5.82,1.0,1.0),(-5.65,0.0,1.2,.95),(5.92,1.05,1.0,.8),(-5.15,-7.95,1.2,.9),(2.9,-9.8,1.15,.85)]
+plantZones=[(1.48,6.06,.71,.50),(-6.32,.35,.62,.48),(-6.76,-2.19,.62,.42),(6.62,.72,.68,.46),(-5.03,-8.06,.62,.43),(3.94,-6.88,.67,.43),(1.55,-9.20,.48,.36),(-5.65,-10.72,.47,.35)]
 for y0 in range(0,N,32):
  y1=min(N,y0+32);X,Z=np.meshgrid(xv,zv[y0:y1]);p=np.column_stack([X.ravel(),Z.ravel()]);x,z=p.T;d=paths(p,main);b=paths(p,branches)
  broad=.11*np.sin(x*.73+z*.41)+.055*np.sin(x*1.21-z*.95)+.025*np.sin(4*x+3*z)+.015*np.cos(x*12-z*7)
@@ -126,7 +126,7 @@ for y0 in range(0,N,32):
  # Real top normal/shadow. Cool fill preserves green; warm intentional
  # contact pools only near functional machinery and summit.
  light=direction[y0:y1].ravel();sh=shadow[y0:y1].ravel();terra*=light[:,None];terra*=1-sh[:,None]*rgb([.25,.21,.16])[None,:]
- for cx,cz,rx,rz,power in [(0,0,1.1,1.1,.07),(3.3,-2.85,1.0,.8,.07),(-3.8,2.7,.85,.6,.05),(-4.05,-5.95,1.05,.8,.055),(-4.25,-11.8,1.1,1.15,.12),(-1.96,-6.97,.46,.48,.07),(.53,-6.60,.47,.38,.06),(.60,-8.83,.45,.45,.07),(-1.40,-11.75,.50,.50,.07)]:
+ for cx,cz,rx,rz,power in [(0,0,1.1,1.1,.07),(3.3,-2.85,1.0,.8,.07),(-3.8,2.7,.85,.6,.05),(-4.8,2.3,.55,.65,.07),(5.07,-3.35,.46,.58,.07),(-4.05,-5.95,1.05,.8,.055),(-4.25,-11.8,1.1,1.15,.12),(-1.96,-6.97,.46,.48,.07),(.53,-6.60,.47,.38,.06),(.60,-8.83,.45,.45,.07),(-1.40,-11.75,.50,.50,.07)]:
   m=np.exp(-((x-cx)/rx)**2-((z-cz)/rz)**2)*power;terra+=m[:,None]*rgb([110,65,13])[None,:]
  im[y0:y1]=np.clip(terra.reshape(y1-y0,N,3),0,255).astype(np.uint8)
 atlas=Image.new('RGB',(S,S),'#6a7462')
