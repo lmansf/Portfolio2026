@@ -51,6 +51,7 @@ import { createQuackSluice } from './quack-sluice.js';
 import { createRobotYard, YARD_CENTER } from './robot-yard.js';
 import { HOME_RESERVE, HOME_EDGE_POCKETS } from './home-headland.js';
 import { WORKSHOP_SLICE } from './workshop-slice.js';
+import {spaceOffset,WS_SPACE} from './workshop-spacious.js';
 import { WS_FORM, WS_OUTLOOK } from './workshop-switchback.js';
 import { createAtlasBench, ATLAS_CENTER } from './atlas-experience.js';
 import { createTicketStory } from './it-ticket-story.js';
@@ -1672,6 +1673,19 @@ export async function init(root) {
     }
     setSub(wsI, /^(TinkerDesk(Keys|TabletScreen|PowerLed|Screen|Plank1|LampBulb)|RokuTvScreen|RokuGlow|PosCorner(Screen|ReaderScreen)|WifiRing|Ring(Strip|Static)|Cat(Tail|Static)|ShedInteriorStatic|ShedInteriorField|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|WorkshopShedRoofJoinery|WorkshopWindowMullion|ShedDoorPlanks)/);
   }
+  // Only the optional expanded workshop activates local-sector LOD.  Native
+  // terrain and real solid silhouettes stay present; distant close-only
+  // screen/ornament meshes retire on phone and restore automatically near
+  // their actual interactable. Never change collision or quest state.
+  let spaceLodAt=-1,spaceLodRoots=null;
+  function workshopSectorLOD(){
+    if(!WS_SPACE||!phone||mode!=='walk'||cur!==wsI||presentStage<3)return;
+    if(clock.elapsedTime-spaceLodAt<.26)return;spaceLodAt=clock.elapsedTime;
+    const g=isles[wsI];if(!spaceLodRoots){spaceLodRoots=[];g.traverse(o=>{if(o.userData.spaceCourt)spaceLodRoots.push(o);});}
+    const q=g.worldToLocal(v.copy(owl.position));for(const o of spaceLodRoots){const sector=WS_SPACE.courts[o.userData.spaceCourt];if(!sector)continue;const near=Math.hypot(q.x-sector.point[0],q.z-sector.point[1])<16;
+      o.traverse(m=>{if((m.isMesh||m.isSprite)&&/(ShedInteriorField|ShedScopeScreen|ShedInteriorBulb|ShedDoorGlow|TinkerDesk(Keys|TabletScreen|Screen|PowerLed|LampBulb)|RokuTvScreen|RokuGlow|WorkshopSliceDetailPlaque|WorkshopSliceDetail.*Lamp|WorkshopSurveyStationGlass)/.test(m.name))m.layers.set(near?0:31);});
+    }
+  }
   function cloneMatKeep(m) {
     const c = m.clone();
     if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile;
@@ -2122,7 +2136,7 @@ export async function init(root) {
   function updateRouteInvitations(t,force=false){
     if(!CRESCENT)return;
     const groundView=['L','M','N'].includes(WS_FORM)&&ISLANDS[cur]?.id==='workshop'&&!airborne&&launchT<0&&!guidance&&!dockIntent&&!dockShown&&
-      Math.hypot(owl.position.x-isles[cur].position.x-WS_OUTLOOK[0],owl.position.z-isles[cur].position.z-WS_OUTLOOK[1])<1.8;
+      Math.hypot(owl.position.x-isles[cur].position.x-spaceOffset('survey',WS_OUTLOOK)[0],owl.position.z-isles[cur].position.z-spaceOffset('survey',WS_OUTLOOK)[1])<1.8;
     routeInvites.update({visible:!arcade?.engaged&&mode==='walk'&&cur>=0&&fly>=1&&!guidance&&!menu.open&&!ex.openEx,
       airborne,cur,player:owl.position,cameraPos:camera.position,groundView,heading:moveDir.lengthSq()>.001?Math.atan2(moveDir.x,moveDir.z):owl.rotation.y,time:t,force,reduced:reduce.matches});
   }
@@ -2825,7 +2839,7 @@ export async function init(root) {
     if(atlasBench)atlasBench.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='workshop'&&fly>=1&&!airborne,reduce.matches);
     if(robotYard)robotYard.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne,reduce.matches);
     tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
-    farInterior(dt);
+    farInterior(dt);workshopSectorLOD();
     turnstiles(isles, t); // eased turnstile pushes (anim.js), over kit.js's constant spin
     swayers.forEach(o => { o.rotation.z = Math.sin(t * 1.1 + o.userData.sway) * .035; o.rotation.x = Math.sin(t * .8 + o.userData.sway * 2) * .02; });
     for (const m of minis) {

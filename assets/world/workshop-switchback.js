@@ -14,7 +14,7 @@ import {WORKSHOP_STUDY as STUDY_I} from './workshop-terrain-study-I.js';
 import {WORKSHOP_STUDY as STUDY_J} from './workshop-terrain-study-J.js';
 import {WORKSHOP_STUDY as STUDY_K} from './workshop-terrain-study-K.js';
 import {WORKSHOP_STUDY as STUDY_M} from './workshop-terrain-study-M.js';
-export const WS_FORM=typeof location!=='undefined'?new URLSearchParams(location.search).get('tinkeringTerrain'):typeof process!=='undefined'?process.env.WS_STUDY:null;
+export const WS_FORM=typeof location!=='undefined'?(new URLSearchParams(location.search).get('workshopSpace')?'N':new URLSearchParams(location.search).get('tinkeringTerrain')):typeof process!=='undefined'?(process.env.WORKSHOP_SPACE?'N':process.env.WS_STUDY):null;
 const studyId=WS_FORM==='E'?'D':WS_FORM==='F'?'C':WS_FORM==='L'?'K':WS_FORM==='N'?'M':WS_FORM;
 export const WS_STUDY=studyId==='A'?STUDY_A:studyId==='B'?STUDY_B:studyId==='C'?STUDY_C:studyId==='D'?STUDY_D:studyId==='G'?STUDY_G:studyId==='H'?STUDY_H:studyId==='I'?STUDY_I:studyId==='J'?STUDY_J:studyId==='K'?STUDY_K:studyId==='M'?STUDY_M:null;
 export const WS_RADIUS=7.3;

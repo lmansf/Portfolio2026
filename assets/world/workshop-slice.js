@@ -7,11 +7,14 @@ import {paintLit,coolShadow} from './models.js';
 import {buildWorkshopGeode} from './workshop-geode.js';
 import {workshopFieldMaterial} from './workshop-field-material.js';
 import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
+import {WS_SPACE,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject} from './workshop-spacious.js';
+import {makeHomeTurfSupport} from './home-turf-support.js';
+import {makeWorkshopSwitchbackGeometry} from './workshop-switchback.js';
 import {SURVEY_WALL_X,SURVEY_WALL_NORTH,SURVEY_WALL_SOUTH,SURVEY_WALL_COLLIDERS,SURVEY_INSTRUMENT,SURVEY_M_BENCH_COLS,surveyRoomTiles} from './workshop-survey-court.js';
 
-const R=WS_RADIUS;
+const R=WS_SPACE?.radius??WS_RADIUS;
 const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c',fieldOak:'#876245',fieldCharred:'#3e4643',fieldRoof:'#466164',fieldPlaster:'#c1b39b',fieldStone:'#858d83',fieldEnamel:'#304d54',fieldIron:'#586468',fieldPCB:'#426a57',fieldRubber:'#233137',fieldPeg:'#655848',fieldCloth:'#52625c',fieldBronze:'#98774f',fieldWhite:'#b7b5a3'};
-const perch=WS_PERCH, spots=WS_SPOTS, centers=WS_CENTERS,shape=WS_SHAPE;
+const perch=WS_PERCH, spots=WS_SPOTS, centers=WS_CENTERS,shape=WS_SPACE?spaceShape:WS_SHAPE;
 const views={'roku-takeover':1.55,'owl-os':['I','J','K','L','M','N'].includes(WS_FORM)?Math.atan2(spots['owl-os'][0]-centers.desk[0],spots['owl-os'][1]-centers.desk[1]):.08,'ring-unlock':-1.82,'cat-finder':-1.45};
 // Legacy helper names retained so old art utilities remain editable. Actual
 // paths are the graded chapter centerlines and dock spurs, not old flat art.
@@ -21,8 +24,8 @@ const courtyards=[{p:YARD,rx:.98,rz:.78,phase:.23,kind:'maker'},{p:COMMON,rx:.86
 const ANNEX_SHIFT=[centers.shed[0]+.6,centers.shed[1]+.4];
 function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a));}
 function entryPoint(a){return [Math.cos(a)*R*shape(a)*.93,Math.sin(a)*R*shape(a)*.93];}
-function paths(){return WS_PATHS.map(l=>l.map(p=>p.slice(0,2)));}
-function clearings(){const out=WS_PADS.flatMap(q=>[[...q.a,q.r+.16],[...q.b,q.r+.16]]);for(const line of paths())for(let k=1;k<line.length;k++){const a=line[k-1],b=line[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.24);for(let j=0;j<=n;j++){let t=j/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.77]);}}if(['M','N'].includes(WS_FORM))out.push([.72,-11.55,.68],[1.43,-11.44,.82],[2.32,-11.43,.75],[1.55,-10.61,.65],[1.43,-12.62,.81],[2.21,-12.62,.72]);return out;}
+function paths(){if(WS_SPACE)return WS_SPACE.paths;return WS_PATHS.map(l=>l.map(p=>p.slice(0,2)));}
+function clearings(){if(WS_SPACE)return spaceClearings();const out=WS_PADS.flatMap(q=>[[...q.a,q.r+.16],[...q.b,q.r+.16]]);for(const line of paths())for(let k=1;k<line.length;k++){const a=line[k-1],b=line[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.24);for(let j=0;j<=n;j++){let t=j/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.77]);}}if(['M','N'].includes(WS_FORM))out.push([.72,-11.55,.68],[1.43,-11.44,.82],[2.32,-11.43,.75],[1.55,-10.61,.65],[1.43,-12.62,.81],[2.21,-12.62,.72]);return out;}
 const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.06,emissive:0x382b1c,emissiveIntensity:.13});
 // Keep the original art-direction lift in shadow, but carry the albedo into
 // that lift too; otherwise dusk-facing surfaces wash out the texture.
@@ -848,16 +851,16 @@ function farArt(dress,groups,angles,heightAt){
  addWorld(new THREE.CylinderGeometry(.92,1.0,.16,10),'stone',key,0,.08,0);for(const x of [-.77,.77])box(key,.22,1.05,.22,'copper',x,.61,-.13);tube(key,.785,.10,'patina',0,1.16,-.13,0,Math.PI);
  addWorld(new THREE.CylinderGeometry(.85,1.0,.16,10),'stone',sig,0,.09,-.10);box(sig,.12,1.6,.12,'dark',0,.88,-.48);addWorld(new THREE.CylinderGeometry(.86,.14,.37,12),'patina',sig,0,2.12,-.21,Math.PI*.27);
  if(WS_FORM==='N'){
-  const X=WS_TOWER[0],Z=WS_TOWER[1];b.cyl(.56,.67,.15,'fieldStone',X,.075,Z,8);
+  const [X,Z]=spaceOffset('repair',WS_TOWER);b.cyl(.56,.67,.15,'fieldStone',X,.075,Z,8);
   for(const x of [-1,1])for(const z of [-1,1])b.beam([X+x*.4,.20,Z+z*.4],[X+x*.165,2.42,Z+z*.165],.07,'fieldIron');
   for(const y of [.65,1.25,1.9]){const r=.40-(y-.155)/2.265*.235;for(const side of [-1,1])b.beam([X-r,y,Z+side*r],[X+r,y,Z+side*r],.05,'fieldIron').beam([X+side*r,y,Z-r],[X+side*r,y,Z+r],.05,'fieldIron');}
   b.box(.42,.07,.42,'fieldIron',X,2.45,Z).box(.24,.36,.21,'fieldEnamel',X,2.66,Z).cyl(.031,.045,.65,'fieldIron',X,3.10,Z,6).box(.67,.035,.043,'fieldIron',X,3.19,Z).box(.045,.035,.51,'fieldIron',X,3.36,Z);
-  b.box(.38,.65,.34,'fieldEnamel',.79+ANNEX_SHIFT[0],.38,-.98+ANNEX_SHIFT[1]);
+  b.box(.38,.65,.34,'fieldEnamel',.79+ANNEX_SHIFT[0]+(WS_SPACE?.courts.repair.delta[0]??0),.38,-.98+ANNEX_SHIFT[1]+(WS_SPACE?.courts.repair.delta[2]??0));
  }else b.cyl(.20,.29,2.35,'rust',.79+ANNEX_SHIFT[0],1.19,-.98+ANNEX_SHIFT[1],6).cyl(.47,.54,1.0,'patina',WS_TOWER[0],2.21,WS_TOWER[1],10).cyl(.10,.57,.36,'rust',WS_TOWER[0],2.94,WS_TOWER[1],10).cyl(.04,.04,1.70,'dark',WS_TOWER[0],.89,WS_TOWER[1],6);
  // Map and neighboring arrival preserve the silhouette of the inhabited
  // grove; three low crowns represent each actual near tree in the same
  // already-existing far draw.
- for(const spec of groveSpecs){if(!usableTree(spec,angles)||heightAt&&Math.abs((heightAt(...spec.p)??.02)-.02)>.033)continue;
+ for(const spec of (WS_SPACE?[]:groveSpecs)){if(!usableTree(spec,angles)||heightAt&&Math.abs((heightAt(...spec.p)??.02)-.02)>.033)continue;
   const [x,z]=spec.p,{h,type}=spec,birch=type==='birch',c=type==='beech'?['#8b804c','#b5a268']:['#718d52','#a3b66e'];
   b.cyl(birch?.065:.09,birch?.105:.17,h*.67,birch?'#b9ab8c':'wood',x,h*.335,z,6);
   const r=birch?.31:.44;
@@ -1016,8 +1019,17 @@ function nativeRootPlanting(dress,heightAt){
  for(let i=0;i<clumps.length;i++){const [x,z,sc]=clumps[i],y=heightAt(x,z);if(y==null||clearings().some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.12))continue;for(let j=0;j<5;j++){const t=j*Math.PI*2/5+i*.83,h=.12+.15*sc,dx=Math.cos(t),dz=Math.sin(t);b.beam([x,y-.025,z],[x+dx*.20*sc,y+h,z+dz*.20*sc],.018,'green');for(let k=1;k<=3;k++){const f=k/4;b.sphere(.062*sc,k%2?'patina':'green',x+dx*.20*sc*f+dz*.07*sc,y+h*f,z+dz*.20*sc*f-dx*.07*sc,[1.45,.40,.64]);b.sphere(.062*sc,'green',x+dx*.20*sc*f-dz*.07*sc,y+h*f,z+dz*.20*sc*f+dx*.07*sc,[1.45,.38,.64]);}}}
  b.finish(dress,groundMat);
 }
+function spaciousPlanting(dress,heightAt){if(!WS_SPACE)return;
+ const group=new THREE.Group();group.name='WorkshopSpaceCourtShelter';group.userData.colliders=[];dress.add(group);
+ const b=new Batch('WorkshopSliceDetailSpaceGrove'),f=new Batch('WorkshopSliceFarSpaceGrove');
+ const lane=(x,z)=>WS_SPACE.paths.some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
+ for(const [i,c] of Object.values(WS_SPACE.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=heightAt?.(x,z);if(y==null||lane(x,z)||Object.values(WS_SPACE.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
+ const h=.95+.16*Math.sin(i+j);if([heightAt(x+.23,z),heightAt(x-.23,z),heightAt(x,z+.23),heightAt(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
+ group.userData.colliders.push([x,z,.18]);for(const bb of [b,f]){bb.cyl(.06,.12,h*.7,'wood',x,y+h*.35,z,7);bb.sphere(.43,'green',x,y+h*.77,z,[1.15,.92,1.1],0);bb.sphere(.32,'patina',x+.21,y+h*.91,z-.08,[1.13,.93,1.0],0);}
+ }b.finish(group,groundMat);f.finish(group,groundMat);
+}
 function build(dress,angles=[],opts={}){
- const old=dress.userData,ws=old.ws,w=ws?.userData,heightAt=opts.heightAt||(()=>.02),anchor=(x,z)=>(heightAt(x,z)??.02)-.02;
+ const old=dress.userData,ws=old.ws,w=ws?.userData,heightAt=WS_SPACE?makeHomeTurfSupport(makeWorkshopSwitchbackGeometry().geometry).surface:opts.heightAt||(()=>.02),anchor=(x,z)=>(heightAt(x,z)??.02)-.02;
  if(!w)throw Error('Workshop legacy room missing');
  for(const ch of [...dress.children])if(ch!==ws&&ch!==old.roku)dress.remove(ch);
  // Flat original PathWalk mesh is intentionally absent: shared terrain map
@@ -1029,8 +1041,12 @@ function build(dress,angles=[],opts={}){
  ws.add(w.ring);w.ring.position.copy(ringP);w.ring.scale.multiplyScalar(1.2);w.ring.rotation.set(0,.45,0);w.ringHomeParent=ws;w.ringHome=ringP.clone();w.ringRot=w.ring.rotation.clone();
  const sig=signalGarden(dress);sig.position.y=anchor(...centers.mast);const mast=w.rings?.[0]?.parent;if(mast){const p=new THREE.Vector3(.10,.18,.42).applyMatrix4((sig.updateMatrix(),sig.matrix));mast.position.copy(p);mast.rotation.y=sig.rotation.y;mast.scale.setScalar(1.04);const pole=mast.children.find(o=>o.isMesh&&o.material?.isMeshStandardMaterial);if(pole){pole.geometry=pole.geometry.clone();atlasUV(pole.geometry,'brass');pole.material=pole.material.clone();pole.material.map=craftMaterial().map;pole.material.needsUpdate=true;}}
  w.catOrbit=[...centers.cat,.54];w.cat.position.set(centers.cat[0],0,centers.cat[1]);
- if(WS_FORM==='N')fieldServiceYard(dress);else shedCraft(dress);landscaping(dress,angles,heightAt);gardenBeds(dress,angles,!!opts.phone,heightAt);switchbackLights(dress,heightAt);buildSurveyCourtM(dress,heightAt);switchbackOutlook(dress,heightAt);
+ if(WS_FORM==='N')fieldServiceYard(dress);else shedCraft(dress);if(!WS_SPACE){landscaping(dress,angles,heightAt);gardenBeds(dress,angles,!!opts.phone,heightAt);switchbackLights(dress,heightAt);}buildSurveyCourtM(dress,heightAt);switchbackOutlook(dress,heightAt);
  for(const G of [tv,code,key,sig])G.traverse(o=>{if(o.isMesh&&/Silhouette$/.test(o.name))o.name='WorkshopSliceDetail'+o.name;});
- farArt(dress,[tv,code,key,sig],angles,heightAt);nativeCalibration(dress,heightAt);nativeRootPlanting(dress,heightAt);const geology=buildWorkshopGeode(WS_FORM,heightAt);if(geology)dress.add(geology);legacyTextures(ws);legacyTextures(old.roku);
+ nativeCalibration(dress,heightAt);if(WS_SPACE){
+ for(const [name,list] of Object.entries({roku:[tv,old.roku],repair:[w.shed,dress.getObjectByName('WorkshopFoundryAnnex')],atlas:[sig,mast,w.cat],key:[key,w.ring],survey:[code,w.desk,...['WorkshopSurveyCourtPaving','WorkshopSurveyCourtWall','WorkshopSummitOutlook','WorkshopSurveyStation'].map(n=>dress.getObjectByName(n))]}))list.forEach(o=>{translateSpaceObject(o,name);if(o)o.userData.spaceCourt=name;});
+ w.ringHome=w.ring.position.clone();w.catOrbit=[...spaceOffset('atlas',centers.cat),.54];archSpaceObject(dress.getObjectByName('WorkshopNativeCalibration'));
+ spaciousPlanting(dress,opts.heightAt);farArt(dress,[tv,code,key,sig],angles,opts.heightAt);
+ }else{farArt(dress,[tv,code,key,sig],angles,heightAt);nativeRootPlanting(dress,heightAt);}const geology=buildWorkshopGeode(WS_FORM,heightAt);if(geology)dress.add(geology);legacyTextures(ws);legacyTextures(old.roku);
 }
-export const WORKSHOP_SLICE={id:'workshop',radius:R,shape,perch,spots,paths,clearings,build,terrainMaterial:workshopSwitchbackTerrain,turfSupport:true,heightAware:true,solidTerrainBoundary:['J','K','L','M','N'].includes(WS_FORM),docks:WS_DOCKS,scenicDocks:WS_SCENIC,cameraSolidNames:['WorkshopSwitchbackTerrain','WorkshopSliceDetailWorkshopSignalTheatreSilhouette','WorkshopSliceDetailWorkshopCodeLoggiaSilhouette','WorkshopSliceDetailWorkshopKeyGuildSilhouette','WorkshopSliceDetailWorkshopListeningGardenSilhouette','WorkshopShedGabled','WorkshopSliceDetailFoundryBase',...(['K','L','M','N'].includes(WS_FORM)?['WorkshopSurveyStationJoined']:[]),...(['M','N'].includes(WS_FORM)?['WorkshopSurveyWallStone']:[])],views,arrivalYaw:-.12,arrivalFraming:{distancePhone:10,distanceDesktop:10,pitch:.37,eyeY:1.70,aimX:1.70,aimZ:-1.20}};
+export const WORKSHOP_SLICE={id:'workshop',radius:R,shape,perch:WS_SPACE?.perch??perch,spots:spaceSpots()??spots,paths,clearings,build,terrainMaterial:WS_SPACE?spaceTerrain:workshopSwitchbackTerrain,turfSupport:true,heightAware:true,solidTerrainBoundary:['J','K','L','M','N'].includes(WS_FORM),docks:WS_SPACE?.docks??WS_DOCKS,scenicDocks:WS_SPACE?.scenic??WS_SCENIC,cameraSolidNames:['WorkshopSwitchbackTerrain','WorkshopSliceDetailWorkshopSignalTheatreSilhouette','WorkshopSliceDetailWorkshopCodeLoggiaSilhouette','WorkshopSliceDetailWorkshopKeyGuildSilhouette','WorkshopSliceDetailWorkshopListeningGardenSilhouette','WorkshopShedGabled','WorkshopSliceDetailFoundryBase',...(['K','L','M','N'].includes(WS_FORM)?['WorkshopSurveyStationJoined']:[]),...(['M','N'].includes(WS_FORM)?['WorkshopSurveyWallStone']:[])],views,arrivalYaw:-.12,arrivalFraming:{distancePhone:10,distanceDesktop:10,pitch:.37,eyeY:1.70,aimX:1.70,aimZ:-1.20}};

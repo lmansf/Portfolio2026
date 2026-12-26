@@ -1,3 +1,4 @@
+import {spaceOffset} from './workshop-spacious.js';
 // Atlas · an illustrative RF field bench beside the Listening Garden.
 // Public project is early ESP32 Wi-Fi sensing research (motion/stillness/
 // direction/room). This is a fictional laboratory example, not captured
@@ -7,7 +8,7 @@ import { paintLit } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 import { createPhotoRagamuffin } from './ragamuffin-cat.js';
 
-export const ATLAS_CENTER=[2.95,3.55],ATLAS_APPROACH=[2.95,2.77];
+export const ATLAS_CENTER=spaceOffset('atlas',[2.95,3.55]),ATLAS_APPROACH=spaceOffset('atlas',[2.95,2.77]);
 const MAT=new T.MeshStandardMaterial({vertexColors:true,roughness:.80,metalness:.06,emissive:'#35443c',emissiveIntensity:.14});
 paintLit(MAT,.36);
 const palette={wood:'#925d38',darkwood:'#583e2e',stone:'#acb1a4',ivory:'#e0d6b8',slate:'#53645e',ink:'#253c41',bronze:'#c79b5b',copper:'#bd8251',sage:'#6a9275',teal:'#88d9cd',amber:'#f3c487',wall:'#c3b39c',shadow:'#726b5a',subject:'#e6ae60'};
