@@ -824,6 +824,19 @@ function keeperArrivalCraft(b,heightAt,cols,theme){
 // A real inhabited receiving gallery rather than an ornamental gate. The
 // roof's broken profile, open galleries and physical signal cabinets read
 // from the actual climb. All supports touch the surveyed garden terrace.
+// Original Signal Exchange native model: one author-baked near mesh with
+// a low derived painted far silhouette. The truss spans the existing
+// walk with no overhead collider; all actual structure feet are surveyed.
+let exchangeArt=null;
+if(!/[?&]nomodels\b/.test(location.search))try{
+ const glb=await gltfLoader().loadAsync(new URL('./models/signal-exchange.glb',import.meta.url).href),m=glb.scene.getObjectByName('SignalExchangeOpaque');
+ if(!m?.isMesh||!m.material?.map)throw Error('Missing Signal Exchange atlas');
+ m.geometry.translate(-3,0,4.70);m.geometry.computeBoundingSphere();m.name='AiSignalExchangeNear';m.material.side=THREE.FrontSide;m.material.toneMapped=false;m.userData.noCollide=true;m.castShadow=false;m.receiveShadow=false;exchangeArt=m;
+}catch(e){console.warn('Signal Exchange unavailable, preserving receiving gallery',e);}
+function keeperSignalExchange(phone){
+ if(!exchangeArt)return null;const g=new THREE.Group();g.name='AiSignalExchange';g.position.set(3,0,-4.70);g.add(phone?keeperAssetLod(exchangeArt,{name:'AiSignalExchangeFar',cell:.145,omit:.15,distance:13.0}):exchangeArt.clone());
+ const footprints=[[.10,-3.1,.29],[.1,-4.25,.34],[.1,-5.3,.32],[1.65,-2.78,.19],[1.65,-3.65,.19],[1.65,-4.65,.19],[1.65,-5.56,.19],[.48,-3.12,.36],[.43,-4.1,.37],[.43,-5.18,.36],[5.32,-6.12,.47],[5.92,-6.12,.28],[4.81,-5.52,.19],[4.81,-6.73,.20]];g.userData.colliders=footprints.map(([x,z,r])=>[x-3,z+4.70,r]);return g;
+}
 function keeperWorkingGallery(b,heightAt,cols,theme){
  const X=.60,Z=-4.20,Y=heightAt(X,Z)??.76,counts=[b.solid.length,b.detail.length,b.light.length];
  const stone='#8f8067',base='#69675a',trim='#b8a68b',oak='#775c42',copper='#aa8050',patina='#557969',glass='#668e8b';
@@ -925,16 +938,7 @@ function storyPlantings(heightAt,theme){
  }}
  // No road-tape conductor in the worked vignette: physical copper is
  // contained in the threshold, collecting instruments and actual workshops.
- if(kind==='copper'){keeperArrivalCraft(b,heightAt,cols,theme);keeperWorkingGallery(b,heightAt,cols,theme);}
- // Academy convergence: three separate bronze/glass channels meet at a
- // single crafted stone index table. The continuation toward the tower is
- // visually legible yet doesn't obstruct the actual project ring.
- {
-  const x=3.23,z=-11.02,y=yAt(x,z);
-  b.cy(.37,.44,.14,'stone',x,y+.07,z,8);b.cy(.25,.32,.25,'slate',x,y+.24,z,8);b.cy(.42,.36,.08,'limestone',x,y+.41,z,10);
-  for(const [i,a]of [-1.1,0,1.1].entries()){const X=x+Math.sin(a)*.27,Z=z+Math.cos(a)*.27;b.beam([X,y+.49,Z],[x,y+.54,z],.036,theme.copper);b.ico(.065,kind==='storm'?'cyan':i===1?'gold':'bronze',X,y+.50,Z,[.85,.76,.85],'solid',0);}
-  b.ico(.13,kind==='archive'?'ivory':kind==='storm'?'cyan':'brass',x,y+.62,z,[.82,1.1,.82],'solid',0);cols.push([x,z,.42]);
- }
+ if(kind==='copper'){keeperArrivalCraft(b,heightAt,cols,theme);if(!exchangeArt)keeperWorkingGallery(b,heightAt,cols,theme);}
  // Summit return vista: low shelter/seat, never another tall prop fighting
  // the actual Lighthouse silhouette. Its copper line faces back to village.
  {
@@ -983,7 +987,7 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
  // Greybox intentionally omits cosmetic garden furniture/lantern batches;
  // their original positions are preserved in the untouched source layout,
  // and no invisible collider survives their omission. Restore after grade proof.
- if(!heightAt)legacy.add(gardens(),bridgeGate(entranceAngles));else legacy.add(new URLSearchParams(location.search).get('keeperDirection')==='legacy'?ascentPlantings(heightAt):storyPlantings(heightAt,keeperTheme()));signs(legacy,anchorY);
+ if(!heightAt)legacy.add(gardens(),bridgeGate(entranceAngles));else {legacy.add(new URLSearchParams(location.search).get('keeperDirection')==='legacy'?ascentPlantings(heightAt):storyPlantings(heightAt,keeperTheme()));if(keeperTheme().id==='copper'&&new URLSearchParams(location.search).get('keeperDirection')!=='legacy'){const exchange=keeperSignalExchange(phone);if(exchange)legacy.add(exchange);}}signs(legacy,anchorY);
  // One merged exterior batch keeps map and flight costs independent of precinct
  // count; explicit contact footprints stay on each authored landmark group.
  const exterior=[],glow=[];

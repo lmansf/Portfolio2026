@@ -39,6 +39,7 @@ export const villageCourts=[
 // around the original central Loom, not just a visually wide path.
 for(const c of villageCourts.filter(q=>['quack','robot','factory'].includes(q.id))){for(const p of [...c.poly,...(c.garden||[])])p[0]-=.88;}
 villageCourts.push(
+ {id:'receiver-east',name:'Signal Exchange east receiver',h:1.02,color:'#baaa8c',wall:'#91846b',poly:[[4.52,-5.22],[5.68,-5.19],[6.18,-5.62],[6.20,-6.91],[5.76,-7.10],[4.65,-7.00],[4.4,-6.49]]},
  {id:'receiving',name:'Receiving Hall Court',h:.74,color:'#bdac90',wall:'#8e846e',poly:[[-.72,-2.25],[1.32,-2.18],[1.95,-2.80],[1.95,-5.55],[1.28,-6.18],[-.80,-6.12],[-1.12,-5.48],[-1.10,-3.05]],garden:[[-.92,-3.00],[-.50,-2.69],[-.50,-5.72],[-.86,-5.50]]},
  {id:'signal-commons',name:'Signal Commons',h:.004,color:'#b7af96',wall:'#8d8879',poly:[[-2.13,-1.86],[.3,-2.14],[2.15,-1.34],[2.12,.90],[1.31,2.16],[-1.73,2.18],[-2.15,.83]]},
  {id:'arrival-garden',name:'Arrival Grove',h:.18,color:'#b4aa8f',wall:'#94917b',poly:[[5.15,.25],[7.50,-.76],[10.8,-.24],[12.55,1.45],[11.85,3.37],[9.24,4.45],[7.01,3.81],[5.00,2.43]],garden:[[5.82,.62],[7.56,-.17],[10.47,.25],[11.88,1.52],[11.10,3.00],[9.25,3.86],[7.31,3.19],[5.68,2.25]]},
