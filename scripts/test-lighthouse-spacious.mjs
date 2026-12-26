@@ -1,0 +1,36 @@
+// Offline exact transformed native triangle support, rigid model pads, actual
+// rooted environment colliders and dynamic approach planner; no renderer.
+import * as T from '../assets/world/vendor/three.module.min.js';
+import {SIGNAL_MORPHOLOGY_DATA as D} from '../assets/world/signal-morphology-data.js';
+import {COASTLINE_ART_DATA as A} from '../assets/world/signal-coastline-art-data.js';
+import {MORPHOLOGY_LAYOUTS as L} from '../assets/world/signal-morphology-layout.js';
+import {spreadPoint,spreadMeshPoint,spacingRockFaces,spreadVillageLayout} from '../assets/world/signal-village-spacing.js';
+import {AI_SOLID_COLS} from '../assets/world/ai-solid-footprints.js';
+import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
+import {makeTrailPlanner} from '../assets/world/archipelago-route.js';
+import {CRESCENT_POS} from '../assets/world/crescent-travel.js';
+const mode=process.argv[2]??'fan';globalThis.location={search:'?debug&spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace='+mode};
+// imports that evaluate flags at module load must use cache-busting/spatial dynamic actual before loading environment; run each mode in independent process with SIGNAL_SPACING_QUERY matching.
+const d=D['nautilus-ridgewatch'],dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),P=dec(d.positions,Float32Array),I=dec(d.faces,Uint16Array),R=dec(d.role,Uint8Array);P.set(dec(A.positions,Float32Array),A.vertexStart*3);const Q=P.slice();
+for(let k=0;k<Q.length;k+=3){const [x,z]=spreadMeshPoint(P[k],P[k+2],k/3,mode);Q[k]=x;Q[k+2]=z;}
+function geom(p){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(new T.BufferAttribute(I,1));return g;}
+const old=makeHomeTurfSupport(geom(P),{maxSlope:.65,worldEdgeTolerance:2e-6}),support=makeHomeTurfSupport(geom(Q),{maxSlope:.65,worldEdgeTolerance:2e-6});
+const original={...L['nautilus-ridgewatch'],villageRoutes:[...L['nautilus-ridgewatch'].villageRoutes,{id:'beacon-vista',p:[[4.4,-5.5,.75],[4.66,-5.03,.73],[3.90,-4.80,.73]]}]},l=spreadVillageLayout(original,mode);
+const cols=[],add=(k,p,yaw,s)=>{const c=Math.cos(yaw),n=Math.sin(yaw);for(const [x,z,r]of AI_SOLID_COLS[k])cols.push([p[0]+s*(c*x+n*z),p[1]+s*(-n*x+c*z),r*s]);};
+const names={'software-factory':'factory','learning-labs':'library','lighthouse':'lighthouse','quack-query':'quack'};
+for(const st of l.villageStations)add(names[st.id],st.pos,st.id==='quack-query'?Math.PI/2:Math.atan2(st.ring[0]-st.pos[0],st.ring[1]-st.pos[1]),st.id==='quack-query'?1:st.scale);add('robot',l.villageRobot,Math.PI/2,1);
+add('factoryRelay',[-1.45,-.95],-.56,.78*.80);add('learningRelay',[-.94,-1.54],Math.atan2(.94,1.54),.74*.80);add('lighthouseRelay',[1.50,1.50],Math.atan2(-1.5,-1.5),.88*.80);add('quackRelay',[-1.10,1.42],Math.atan2(1.10,-1.42),.84*.80);
+cols.push([0,0,.32],[-.45*.96,-1.58*1.45,.19*.96],[.45*.96,-1.58*1.45,.19*.96]);
+// environment uses its own live layout and flag import; when process query
+// matches test mode this is exactly the runtime geometry/physical collars.
+const {addNautilusEnvironment}=await import('../assets/world/nautilus-environment.js');const g=new T.Group();const env=addNautilusEnvironment(g,support.surface);if(!env)throw Error('native environment missing');cols.push(...env.userData.colliders);
+const paths=l.villageRoutes.map(r=>r.p.map(v=>v.slice(0,2))),planner=process.env.QUICK==='1'?{clear:(x,z)=>support.height(x,z)!==null&&!cols.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.115),route:()=>true}:makeTrailPlanner({radius:l.villageRadius,shape:()=>1.1,paths,colliders:cols,terrain:support,maxStep:.12});
+const goals=[...l.villageStations.map(s=>({id:s.id,at:s.ring})),...Object.entries(l.villageDocks).map(([k,v])=>({id:'direct-'+k,at:v})),...Object.entries(l.villageScenicDocks).map(([k,v])=>({id:'scenic-'+k,at:v})),{id:'robot',at:l.villageRobotApproach},{id:'quack',at:l.villageQuackApproach},{id:'relay',at:[1.8,.5,.15]},{id:'ridge',at:[1.9,-13.5,3.99]}].map(t=>({...t,support:support.height(...t.at),clear:planner.clear(...t.at),route:!!planner.route(l.villagePerch.slice(0,2),t.at.slice(0,2))}));
+let samples=0,holes=0,blocked=0,steep=0,first=[],padErrors=[];for(const r of l.villageRoutes)for(let j=1;j<r.p.length;j++){let a=r.p[j-1],b=r.p[j],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.0001)continue;const N=Math.max(1,Math.ceil(len/.055));for(const side of [0,-.55,.55]){let prev=null;for(let n=0;n<=N;n++){const t=n/N,x=a[0]+dx*t-side*dz/len,z=a[1]+dz*t+side*dx/len,h=support.height(x,z);samples++;if(h===null){holes++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'hole'});}else if(prev!==null&&Math.abs(h-prev)/(len/N)>.65){steep++;}prev=h;if(side===0&&!planner.clear(x,z)){blocked++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'collision'});}}}}
+for(const st of [...l.villageStations,{id:'robot',pos:l.villageRobot,scale:.82}]){let center=support.surface(...st.pos);for(let j=0;j<48;j++){const a=2*Math.PI*j/48,x=st.pos[0]+Math.cos(a)*1.05*st.scale,z=st.pos[1]+Math.sin(a)*1.05*st.scale,h=support.surface(x,z);if(h===null||Math.abs(h-center)>.15)padErrors.push({id:st.id,x,z,h,center});}}
+let upper=0,unchanged=0,topArea=0,baseArea=0,flips=0,flipRoles={},hidden=0,intentionalRock=0,walkCentres=0;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3;const cross=(arr)=>(arr[b]-arr[a])*(arr[c+2]-arr[a+2])-(arr[b+2]-arr[a+2])*(arr[c]-arr[a]);if(cross(P)*cross(Q)<-1e-8){flips++;flipRoles[R[i/3]]=(flipRoles[R[i/3]]??0)+1;}if(R[i/3]<=3||R[i/3]===8){topArea+=Math.abs(cross(Q))/2;baseArea+=Math.abs(cross(P))/2;const x=(Q[a]+Q[b]+Q[c])/3,z=(Q[a+2]+Q[b+2]+Q[c+2])/3;if(old.height((P[a]+P[b]+P[c])/3,(P[a+2]+P[b+2]+P[c+2])/3)!==null){walkCentres++;if(support.height(x,z)===null){if(spacingRockFaces.has(i/3))intentionalRock++;else hidden++;}}}}
+for(let z=-19;z<=-4.25;z+=.055)for(let x=-8;x<=8.5;x+=.055){upper++;if(old.height(x,z)===support.height(x,z)||Math.abs((old.height(x,z)??-99)-(support.height(x,z)??-99))<1e-6)unchanged++;}
+const sep=Object.fromEntries([['crew-factory',l.villageRobot,l.villageStations[1].pos],['query-crew',l.villageStations[0].pos,l.villageRobot],['query-factory',l.villageStations[0].pos,l.villageStations[1].pos]].map(([id,a,b])=>[id,Math.hypot(a[0]-b[0],a[1]-b[1])]));
+const ext={x:[Infinity,-Infinity],z:[Infinity,-Infinity]};for(let k=0;k<Q.length;k+=3){ext.x[0]=Math.min(ext.x[0],Q[k]);ext.x[1]=Math.max(ext.x[1],Q[k]);ext.z[0]=Math.min(ext.z[0],Q[k+2]);ext.z[1]=Math.max(ext.z[1],Q[k+2]);}
+let raster=0,supported=0,publicCount=0;for(let z=ext.z[0]+.10;z<=ext.z[1];z+=.20)for(let x=ext.x[0]+.10;x<=ext.x[1];x+=.20){raster++;if(support.height(x,z)===null)continue;supported++;if(!cols.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.115))publicCount++;}
+console.log(JSON.stringify({mode,raster,supportedArea:supported*.04,publicArea:publicCount*.04,stations:l.villageStations,robot:l.villageRobot,perch:l.villagePerch,docks:l.villageDocks,sep,goals,samples,holes,blocked,steep,padErrors,first,upper,unchanged,flips,flipRoles,hidden,intentionalRock,walkCentres,topArea,baseArea,ext,extent:support.maxExtent,environment:env.userData.nautilusEnvironment,CRESCENT_POS}));

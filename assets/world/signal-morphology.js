@@ -1,6 +1,7 @@
 // Two independent playable 3D geometry blockouts. Opaque, one terrain draw,
 // actual support from these closed triangles. No texture or renderer side effects.
 import * as T from './vendor/three.module.min.js';
+import {spreadMeshPoint,spacingMode,spacingRockFaces} from './signal-village-spacing.js';
 import {SIGNAL_MORPHOLOGY_DATA} from './signal-morphology-data.js';
 import {morphologyId,morphologyEnabled} from './signal-morphology-layout.js';
 import {nautilusArt,signalQuayArt,signalTerraceArt,signalCoastlineArt} from './nautilus-art-mode.js';
@@ -25,11 +26,12 @@ export function morphologyGreybox(base){
   a.fromArray(P,I[i]*3);b.fromArray(P,I[i+1]*3);c.fromArray(P,I[i+2]*3);
   n.crossVectors(u.subVectors(b,a),v.subVectors(c,a)).normalize();
   const physicalCliff=coastline&&i/3>=coastData.sideStart,role=R[i/3],shade=.66+.34*Math.max(0,n.dot(light));paint.set(palette[role]||palette[0]).multiplyScalar(shade);
-  const top=role<=3||(rimcraft&&role===8),sidePalette=['#61736a','#53685e','#485b58'],sideIndex=role===6?1:role===7?2:0;
+  const top=role<=3||(rimcraft&&role===8&&!(spacingMode&&spacingRockFaces.has(i/3))),sidePalette=['#61736a','#53685e','#485b58'],sideIndex=role===6?1:role===7?2:0;
   if(art){if(top)paint.set('#ffffff');else if(physicalCliff)paint.set('#ffffff').multiplyScalar(.80+.20*Math.max(0,n.dot(light)));else paint.set(role===8?'#58635A':sidePalette[sideIndex]).multiplyScalar(.70+.30*Math.max(0,n.dot(light)));}
   const pts=[a,b,c],localRidgewatch=ridgewatch&&terrace&&top&&pts.every(q=>q.x>=-.8&&q.x<=8.8&&q.z>=-19.5&&q.z<=-10.4),localTerrace=terrace&&top&&pts.every(q=>q.x>=-7.8&&q.x<=7.6&&q.z>=-12.6&&q.z<=-4.12),localQuay=quay&&top&&pts.every(q=>q.x>=-7.8&&q.x<=7.5&&q.z>=-4.55&&q.z<=8.4),U=pts.map(q=>q.x*.73+q.z*.43),V=pts.map(q=>q.y*.52),fu=Math.floor((U[0]+U[1]+U[2])/3),fv=Math.floor((V[0]+V[1]+V[2])/3);
   for(let j=0;j<3;j++){
    p.set(P.subarray(I[i+j]*3,I[i+j]*3+3),(i+j)*3);
+   if(spacingMode){const X=spreadMeshPoint(p[(i+j)*3],p[(i+j)*3+2],I[i+j]);p[(i+j)*3]=X[0];p[(i+j)*3+2]=X[1];}
    if(physicalCliff){
     // Match native underbody tone at the shared deep edge rather than leaving
     // a bright zigzag texture border: gradual stone base contact on actual

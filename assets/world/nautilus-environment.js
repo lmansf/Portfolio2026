@@ -3,6 +3,7 @@
 // overdraw, runtime lights, decorative floating objects, or per-rock draws.
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
+import {spreadPoint,spacingMode} from './signal-village-spacing.js';
 import {spatialLayout as L} from './spatial-village-layout.js';
 import {nautilusArt,signalQuayArt,signalTerraceArt,signalPanoramaArt,signalRidgewatchArt,signalFieldworkArt,signalWindwardArt,signalEmberstoneArt,signalCoastlineArt} from './nautilus-art-mode.js';
 const color=c=>new T.Color(c);
@@ -96,14 +97,14 @@ export function addNautilusEnvironment(parent,heightAt){
  // outer rim. Deterministic local variation only within each meant bed.
  const zones=[[-5.0,1.65,.48,4],[-4.9,3.86,.45,3],[2.18,6.20,.40,4],[4.30,6.63,.42,3],[5.46,-1.28,.44,4],[5.58,-3.88,.48,4],[5.74,-6.88,.53,6],[3.47,-9.11,.46,6],[.12,-10.62,.47,7],[-2.53,-9.77,.49,5],[-6.02,-6.30,.40,5],[-2.70,-5.72,.33,4],[1.77,-5.63,.25,2]];
  let n=0;
- for(const [x,z,r,count]of zones)for(let i=0;i<count;i++){
-  const a=R()*Math.PI*2,t=r*Math.sqrt(R()),xx=x+Math.cos(a)*t,zz=z+Math.sin(a)*t;
+ for(const [x0,z0,r,count]of zones)for(let i=0;i<count;i++){
+  const [x,z]=spreadPoint(x0,z0),a=R()*Math.PI*2,t=r*Math.sqrt(R()),xx=x+Math.cos(a)*t,zz=z+Math.sin(a)*t;
   if(!safe(xx,zz))continue;scrub(xx,zz,1.03+R()*.40,1000+n++);
  }
  // Three purposeful fuller coastal shrubs mark the quiet pocket, upper
  // archive garden and ravine turn. Filter the real physical edge first.
  for(const [i,zone]of [[0,[2.05,6.12]],[1,[5.57,-6.95]],[2,[.05,-10.70]],[3,[-5.81,-6.35]]]){
-   const [x,z]=zone;if(!safe(x,z))continue;const y=ground(x,z);
+   const [x,z]=spreadPoint(...zone);if(!safe(x,z))continue;const y=ground(x,z);
    if(coastline&&(i===0||i===1)){if(i===0){oatClump(x,z,.91,873);oatClump(x+.18,z-.10,.72,876);}else{inkberry(x,z,1.1,910);inkberry(x+.15,z+.08,.74,912);}continue;}
    for(let j=0;j<5;j++){let a=j*2.4,dx=.15*Math.cos(a),dz=.15*Math.sin(a);add(new T.IcosahedronGeometry(.16+(j%2)*.04,0),palette[(i+j)%3],x+dx,y+.13+(j%3)*.06,z+dz,[.2,a,.13],[1,.72,.88]);}
    sites.push([x,z,y,'bush']);
@@ -112,7 +113,8 @@ export function addNautilusEnvironment(parent,heightAt){
   // SIGNAL QUAY: one continuous structural grammar around the real lower
   // village. Actual ground-surveyed ribbons connect cut rock, carved stone
   // footing, upper ashlar body and chamfered cornice. Not loose props.
-  function wallBand(points,h,width,id){
+  function wallBand(points,h,width,id,nativeNew=false){
+   if(spacingMode&&!nativeNew)points=points.map(([x,z])=>spreadPoint(x,z));
    const nodes=[];for(let i=0;i<points.length;i++){
     const [x,z]=points[i],y=ground(x,z);if(y===null)return false;
     const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],D=new T.Vector2(b[0]-a[0],b[1]-a[1]).normalize();nodes.push({x,y,z,nx:-D.y,nz:D.x});
@@ -143,6 +145,20 @@ export function addNautilusEnvironment(parent,heightAt){
   wallBand([[-5.10,1.60],[-5.43,1.98],[-5.55,2.65]],.31,.28,'query-quay');
   wallBand([[5.55,-2.2],[5.75,-1.5],[5.55,-.6]],.38,.34,'shipwright-quay');
   wallBand([[-2.15,-.5],[-2.2,-1.1],[-1.85,-1.8]],.25,.28,'exchange-quay');
+  if(spacingMode){
+   // Low physical back/side returns define separate open precincts without
+   // introducing any new toy, block or interaction. Every wall node and
+   // shoulder is surveyed against actual terrain and live route centers.
+   const pts=(p,front,rx,rz)=>[-1.08,-.72,-.36,0,.36,.72,1.08].map(a=>[p[0]-front*rx*Math.cos(a),p[1]+rz*Math.sin(a)]);
+   for(const [id,center,front,rx,rz] of [['expanded-query-court',L.villageStations[0].pos,1,4.15,4.9],['expanded-crew-court',L.villageRobot,1,4.25,4.7],['expanded-factory-court',L.villageStations[1].pos,-1,4.25,4.8]]){
+    let run=[],j=0;const commit=()=>{if(run.length>=2)wallBand(run,.29,.31,id+'-'+j++,true);run=[];};
+    const points=pts(center,front,rx,rz);for(let i=0;i<points.length;i++){
+     const p=points[i],a=points[Math.max(0,i-1)],ok=safe(...p)&&(i===0||Array.from({length:7},(_,k)=>safe(a[0]+(p[0]-a[0])*k/6,a[1]+(p[1]-a[1])*k/6)).every(Boolean));
+     if(!ok){commit();continue;}if(!run.length&&i>0&&safe(...a))run.push(a);run.push(p);
+    }commit();for(const [i,p] of [points[0],points.at(-1)].entries())if(safe(...p))oatClump(p[0],p[1],.82,2230+i);
+   }
+  }
+
   if(signalTerraceArt()){
    // One quiet Academy garden / summit room: continuous slender parapet,
    // masonry beds with live terrain contact, low silhouette and return.
@@ -263,18 +279,18 @@ export function addNautilusEnvironment(parent,heightAt){
   // Physically seated feeder trough at rear of the actual Quack model. Its
   // top aligns with the existing water plane; static architectural feed,
   // not a new fake live query. The actual water wheel/ducks are untouched.
-  const y=ground(-4.93,2.70);if(y!==null&&ground(-5.23,2.70)!==null&&ground(-4.60,2.70)!==null){
+  const Q=L.villageStations.find(s=>s.id==='quack-query').pos,dx=Q[0]+3.8,dz=Q[1]-2.7;const y=ground(-4.93+dx,2.70+dz);if(y!==null&&ground(-5.23+dx,2.70+dz)!==null&&ground(-4.60+dx,2.70+dz)!==null){
    const bottom=y+.018,top=ground(L.villageStations[0].pos[0],L.villageStations[0].pos[1])+.30;
-   const H=Math.max(.12,top-bottom);add(new T.BoxGeometry(.66,H,.36),'#87958A',-4.91,bottom+H*.5,2.70);
-   add(new T.BoxGeometry(.61,.012,.22),'#4E8182',-4.91,top+.007,2.70);
-   for(const z of [2.53,2.87]){add(new T.BoxGeometry(.69,.11,.075),'#B3AA8F',-4.91,top+.03,z);add(new T.BoxGeometry(.71,.025,.09),'#BC9B66',-4.91,top+.096,z);}
-   for(const x of [-5.17,-4.92,-4.67])colliders.push([x,2.70,.19]);
-   sites.push([-4.91,2.70,y,'query-feed']);
+   const H=Math.max(.12,top-bottom);add(new T.BoxGeometry(.66,H,.36),'#87958A',-4.91+dx,bottom+H*.5,2.70+dz);
+   add(new T.BoxGeometry(.61,.012,.22),'#4E8182',-4.91+dx,top+.007,2.70+dz);
+   for(const z of [2.53,2.87]){add(new T.BoxGeometry(.69,.11,.075),'#B3AA8F',-4.91+dx,top+.03,z+dz);add(new T.BoxGeometry(.71,.025,.09),'#BC9B66',-4.91+dx,top+.096,z+dz);}
+   for(const x of [-5.17,-4.92,-4.67])colliders.push([x+dx,2.70+dz,.19]);
+   sites.push([-4.91+dx,2.70+dz,y,'query-feed']);
   }
   // Rooted planted pockets in the actual new arrival wall return, low
   // layered scrub and contact clumps instead of free-standing pots.
-  for(const [i,[x,z]]of [[0,[2.32,6.30]],[1,[2.24,5.95]],[2,[2.37,5.56]],[3,[5.57,-1.76]],[4,[-5.30,2.15]]]){
-   if(safe(x,z)){if(coastline&&i===4){inkberry(x,z,.95,620);continue;}scrub(x,z,1.35,600+i);const y=ground(x,z);add(new T.IcosahedronGeometry(.18,0),palette[i%3],x,y+.11,z,[.1,i*.9,.15],[1.2,.60,.90]);}
+  for(const [i,[x0,z0]]of [[0,[2.32,6.30]],[1,[2.24,5.95]],[2,[2.37,5.56]],[3,[5.57,-1.76]],[4,[-5.30,2.15]]]){
+   const [x,z]=spreadPoint(x0,z0);if(safe(x,z)){if(coastline&&i===4){inkberry(x,z,.95,620);continue;}scrub(x,z,1.35,600+i);const y=ground(x,z);add(new T.IcosahedronGeometry(.18,0),palette[i%3],x,y+.11,z,[.1,i*.9,.15],[1.2,.60,.90]);}
   }
  }
  const mesh=new T.Mesh(mergeGeometries(geos),new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',side:T.DoubleSide}));geos.forEach(g=>g.dispose());mesh.name='AiNautilusRootedEnvironment';mesh.castShadow=false;mesh.receiveShadow=false;mesh.userData.noCollide=true;mesh.geometry.computeBoundingSphere();
