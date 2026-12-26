@@ -1,7 +1,8 @@
 // Original Keeper's coastal campus. One opaque atlas batch, exactly modeled
 // terrain/structure contacts; dynamic relay/screens/bulbs stay their own roots.
 import * as T from './vendor/three.module.min.js';
-import {coastArt,coastDusk,coastMaterial,coastUV} from './coast-greybox.js';
+import {coastArt,coastDusk,coastFoundation,coastMaterial,coastUV} from './coast-greybox.js';
+import {mergeVertices} from './vendor/jsm/BufferGeometryUtils.js';
 import {COAST_BAKE} from './coast-campus-bake.js';
 const shade=new T.Vector3(-.58,.84,.38).normalize();
 const RGB={limestone:'#eee3ca',plaster:'#e5e2d7',roof:'#86a6a3',timber:'#b8a08b',brass:'#e3c99c',dark:'#83918d',leaf:'#a9c198',moss:'#b2c7a3',terracotta:'#dab49a',white:'#ffffff'};
@@ -19,7 +20,7 @@ class NativeBatch {
   }
   const end=this.p.length/9;if(owner)this.owners.push({start,end,owner});geo.dispose();
  }
- mesh(){const geo=new T.BufferGeometry();for(const [key,data,size]of [['position',this.p,3],['normal',this.n,3],['color',this.col,3],['uv',this.uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));geo.computeBoundingSphere();const m=new T.Mesh(geo,coastMaterial());m.name='AiCoastCampus';m.userData.noCollide=true;m.userData.terrainCameraSolid=true;m.userData.coastTriangles=this.p.length/9;m.castShadow=false;m.receiveShadow=false;const owners=this.owners,base=T.Mesh.prototype.raycast;m.raycast=function(ray,out){const hits=[];base.call(this,ray,hits);for(const h of hits){const o=owners.find(a=>h.faceIndex>=a.start&&h.faceIndex<a.end);if(o)h.object=o.owner;out.push(h)}};return m;}
+ mesh(){let geo=new T.BufferGeometry();for(const [key,data,size]of [['position',this.p,3],['normal',this.n,3],['color',this.col,3],['uv',this.uv,2]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));if(coastFoundation()){const old=geo;geo=mergeVertices(old,1e-6);old.dispose();}geo.computeBoundingSphere();const m=new T.Mesh(geo,coastMaterial());m.name='AiCoastCampus';m.userData.noCollide=true;m.userData.terrainCameraSolid=true;m.userData.coastTriangles=this.p.length/9;m.castShadow=false;m.receiveShadow=false;const owners=this.owners,base=T.Mesh.prototype.raycast;m.raycast=function(ray,out){const hits=[];base.call(this,ray,hits);for(const h of hits){const o=owners.find(a=>h.faceIndex>=a.start&&h.faceIndex<a.end);if(o)h.object=o.owner;out.push(h)}};return m;}
 }
 const frame=(x,y,z,yaw=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw),new T.Vector3(1,1,1));
 function triGeo(points,faces){const p=[];for(const f of faces)for(const i of f)p.push(...points[i]);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return g;}
@@ -51,7 +52,7 @@ function modelVillage(b,heightAt,cols,far=false){
  // Purposeful low orchard wall / integrated raised garden boundary. Follows
  // actual ground; no unsupported terrace veneer, no paving overlay.
  function gardenWall(points){for(let j=1;j<points.length;j++){const a=points[j-1],c=points[j],x=(a[0]+c[0])/2,z=(a[1]+c[1])/2,y=(heightAt(x,z)??.02),L=Math.hypot(c[0]-a[0],c[1]-a[1]),ang=Math.atan2(c[0]-a[0],c[1]-a[1]),m=frame(x,y-.11,z,ang);B(m,0,.16,0,.24,.50,L+.04,0,'limestone');B(m,0,.43,0,.35,.10,L+.07,7,'limestone');wallCols(m,[0,-L/2],[0,L/2],.14);}}
- gardenWall([[6.25,.45],[7.6,-.15],[9.2,.10],[10.55,.50]]);gardenWall([[6.9,-6.6],[8.04,-6.25],[9.42,-6.67]]);gardenWall([[-2.40,-10.0],[-2.1,-12.25],[-1.35,-13.7]]);
+ gardenWall([[6.25,.45],[7.6,-.15],[9.2,.10],[10.55,.50]]);if(!coastFoundation())gardenWall([[6.9,-6.6],[8.04,-6.25],[9.42,-6.67]]);gardenWall([[-2.40,-10.0],[-2.1,-12.25],[-1.35,-13.7]]);
  // Wind-pruned maritime trees, not repeated cones: leaning trunks and
  // asymmetrical elliptical crowns in clustered grove/terrace composition.
  let seed=31011;const ran=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -70,5 +71,5 @@ export function finishCoastCampus(isle){if(!coastArt()||!isle)return;const root=
  isle.traverse(o=>{if(!o.isMesh||!o.visible||Array.isArray(o.material))return;const n=o.name;let p=o.parent,owner=null;while(p&&p!==isle){if(p.userData.lantern){owner=p;break;}p=p.parent;}
   if(owner&&/^(LanternStatic|LanternLampStatic)$/.test(n))selected.push({o,owner});else if(/^(AiLegacyWorldBaked|AiLegacyRelayBaked|RelayCourtyardsolid|FocalPlinth|CityPlanter)$/.test(n)){let target=null;if(o.userData.toy||n==='RelayCourtyardsolid'){target=new T.Group();target.name='CoastRelayPick';target.userData.toy='swarm';root.add(target);}selected.push({o,owner:target});}});
  for(const {o,owner}of selected){const matrix=inv.clone().multiply(o.matrixWorld);b.add(o.geometry,matrix,10,'#ffffff',owner,o.material);if(!/^(LanternStatic|LanternLampStatic|FocalPlinth|CityPlanter)$/.test(o.name))f.add(o.geometry,matrix,10,'#ffffff',null,o.material);o.parent.remove(o);}
- const near=b.mesh(),distant=f.mesh();near.name='AiSliceDetailCoastCampus';distant.name='AiSliceFarCoastCampus';if(coastDusk()){const bytes=Uint8Array.from(atob(COAST_BAKE[near.name]),c=>c.charCodeAt(0)),color=near.geometry.attributes.color;const n=bytes.length===color.count?color.count:root.userData.authoredVertexCount===29394?Math.min(29394,color.count):0;near.userData.coastBake={applied:n,source:bytes.length,full:n===color.count};for(let i=0;i<n;i++){const m=bytes[i]/255;color.setXYZ(i,color.getX(i)*m,color.getY(i)*m,color.getZ(i)*m);}color.needsUpdate=true;}distant.visible=false;distant.userData.terrainCameraSolid=false;distant.raycast=()=>{};root.add(near,distant);root.userData.batchStats={nearTriangles:b.p.length/9,farTriangles:f.p.length/9,mergedParts:selected.length,ownerCount:b.owners.length};delete root.userData.nativeBatch;delete root.userData.farBatch;
+ const near=b.mesh(),distant=f.mesh();near.name='AiSliceDetailCoastCampus';distant.name='AiSliceFarCoastCampus';if(coastDusk()&&!coastFoundation()){const bytes=Uint8Array.from(atob(COAST_BAKE[near.name]),c=>c.charCodeAt(0)),color=near.geometry.attributes.color;const n=bytes.length===color.count?color.count:root.userData.authoredVertexCount===29394?Math.min(29394,color.count):0;near.userData.coastBake={applied:n,source:bytes.length,full:n===color.count};for(let i=0;i<n;i++){const m=bytes[i]/255;color.setXYZ(i,color.getX(i)*m,color.getY(i)*m,color.getZ(i)*m);}color.needsUpdate=true;}distant.visible=false;distant.userData.terrainCameraSolid=false;distant.raycast=()=>{};root.add(near,distant);root.userData.batchStats={nearTriangles:b.p.length/9,farTriangles:f.p.length/9,mergedParts:selected.length,ownerCount:b.owners.length};delete root.userData.nativeBatch;delete root.userData.farBatch;
 }
