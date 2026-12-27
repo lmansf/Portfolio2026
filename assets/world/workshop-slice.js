@@ -7,13 +7,15 @@ import {paintLit,coolShadow} from './models.js';
 import {buildWorkshopGeode} from './workshop-geode.js';
 import {workshopFieldMaterial} from './workshop-field-material.js';
 import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
-import {WS_SPACE,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject} from './workshop-spacious.js';
+import {WS_SPACE,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject,spacePaths} from './workshop-spacious.js';
 import {makeHomeTurfSupport} from './home-turf-support.js';
 import {makeWorkshopSwitchbackGeometry} from './workshop-switchback.js';
 import {SURVEY_WALL_X,SURVEY_WALL_NORTH,SURVEY_WALL_SOUTH,SURVEY_WALL_COLLIDERS,SURVEY_INSTRUMENT,SURVEY_M_BENCH_COLS,surveyRoomTiles} from './workshop-survey-court.js';
 
 const R=WS_SPACE?.radius??WS_RADIUS;
-const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c',fieldOak:'#876245',fieldCharred:'#3e4643',fieldRoof:'#466164',fieldPlaster:'#c1b39b',fieldStone:'#858d83',fieldEnamel:'#304d54',fieldIron:'#586468',fieldPCB:'#426a57',fieldRubber:'#233137',fieldPeg:'#655848',fieldCloth:'#52625c',fieldBronze:'#98774f',fieldWhite:'#b7b5a3'};
+// Both spacious layouts share the same optional receiver art study.
+const RECEIVER_CRAFT=WS_FORM==='N'&&!!WS_SPACE&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopCraft')==='receiver':typeof process!=='undefined'&&process.env.WORKSHOP_CRAFT==='receiver');
+const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c',fieldOak:'#876245',fieldCharred:'#3e4643',fieldRoof:'#466164',fieldPlaster:'#c1b39b',fieldStone:'#858d83',fieldEnamel:'#304d54',fieldIron:'#586468',fieldPCB:'#426a57',fieldRubber:'#233137',fieldPeg:'#655848',fieldCloth:'#52625c',fieldBronze:'#98774f',fieldWhite:'#b7b5a3',receiverFace:'#aeb9ac',receiverWeather:'#688a86'};
 const perch=WS_PERCH, spots=WS_SPOTS, centers=WS_CENTERS,shape=WS_SPACE?spaceShape:WS_SHAPE;
 const views={'roku-takeover':1.55,'owl-os':['I','J','K','L','M','N'].includes(WS_FORM)?Math.atan2(spots['owl-os'][0]-centers.desk[0],spots['owl-os'][1]-centers.desk[1]):.08,'ring-unlock':-1.82,'cat-finder':-1.45};
 // Legacy helper names retained so old art utilities remain editable. Actual
@@ -24,7 +26,7 @@ const courtyards=[{p:YARD,rx:.98,rz:.78,phase:.23,kind:'maker'},{p:COMMON,rx:.86
 const ANNEX_SHIFT=[centers.shed[0]+.6,centers.shed[1]+.4];
 function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a));}
 function entryPoint(a){return [Math.cos(a)*R*shape(a)*.93,Math.sin(a)*R*shape(a)*.93];}
-function paths(){if(WS_SPACE)return WS_SPACE.paths;return WS_PATHS.map(l=>l.map(p=>p.slice(0,2)));}
+function paths(){if(WS_SPACE)return spacePaths();return WS_PATHS.map(l=>l.map(p=>p.slice(0,2)));}
 function clearings(){if(WS_SPACE)return spaceClearings();const out=WS_PADS.flatMap(q=>[[...q.a,q.r+.16],[...q.b,q.r+.16]]);for(const line of paths())for(let k=1;k<line.length;k++){const a=line[k-1],b=line[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.24);for(let j=0;j<=n;j++){let t=j/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.77]);}}if(['M','N'].includes(WS_FORM))out.push([.72,-11.55,.68],[1.43,-11.44,.82],[2.32,-11.43,.75],[1.55,-10.61,.65],[1.43,-12.62,.81],[2.21,-12.62,.72]);return out;}
 const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:.06,emissive:0x382b1c,emissiveIntensity:.13});
 // Keep the original art-direction lift in shadow, but carry the albedo into
@@ -105,7 +107,7 @@ function makeAtlas(){
  }
  return tex(c);
 }
-const fieldFamilies={fieldOak:'wood',fieldCharred:'wood',fieldRoof:'roof',fieldPlaster:'plaster',fieldStone:'stone',fieldEnamel:'enamel',fieldIron:'painted',fieldPCB:'pcb',fieldRubber:'enamel',fieldPeg:'pegboard',fieldCloth:'cloth',fieldBronze:'brass',fieldWhite:'plaster'};
+const fieldFamilies={fieldOak:'wood',fieldCharred:'wood',fieldRoof:'roof',fieldPlaster:'plaster',fieldStone:'stone',fieldEnamel:'enamel',fieldIron:'painted',fieldPCB:'pcb',fieldRubber:'enamel',fieldPeg:'pegboard',fieldCloth:'cloth',fieldBronze:'brass',fieldWhite:'plaster',receiverFace:'enamel',receiverWeather:'roof'};
 function family(col){
  if(fieldFamilies[col])return fieldFamilies[col];
  if(col==='wood'||col==='dark')return 'wood';
@@ -752,10 +754,66 @@ function fieldSignalInterior(shed,m){
  for(const x of [-.075,.145])q.box(.046,.023,.076,'fieldRubber',x,-.092,-.065);
  q.box(.082,.013,.005,'fieldBronze',.034,.114,-.05);q.finish(scope,m);
 }
+// Original miniature passive-observation reflector. A scene sculpture, not
+// an operational radio design: formed enamel petals, rim, collector and braced
+// mount make the purpose legible without adding a duplicate exhibit or toy.
+function receiverPetal(a0,a1,rings,n,depth=.018){
+ const p=[],uv=[],idx=[],R=.445,front=r=>-.118+.235*(r/R)**2;
+ for(const layer of [0,1])for(const r of rings)for(let i=0;i<=n;i++){
+  const a=a0+(a1-a0)*i/n;p.push(r*Math.cos(a),r*Math.sin(a),front(r)-layer*depth);uv.push(i/n,r/R);
+ }
+ const stride=n+1,L=rings.length*stride,f=(a,b,c)=>idx.push(a,b,c);
+ for(let j=0;j<rings.length-1;j++)for(let i=0;i<n;i++){
+  const a=j*stride+i,b=(j+1)*stride+i;f(a,b,b+1);f(a,b+1,a+1);f(a+L,b+L+1,b+L);f(a+L,a+L+1,b+L+1);
+ }
+ for(const i of [0,n])for(let j=0;j<rings.length-1;j++){
+  const a=j*stride+i,b=a+stride;if(i===0){f(a,a+L,b+L);f(a,b+L,b);}else{f(a,b,b+L);f(a,b+L,a+L);}
+ }
+ for(const j of [0,rings.length-1])for(let i=0;i<n;i++){
+  const a=j*stride+i,b=a+1;if(j===0){f(a,b,b+L);f(a,b+L,a+L);}else{f(a,a+L,b+L);f(a,b+L,b);}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+function observationReceiver(b,X,Z,far=false){
+ const centerY=2.96,centerZ=.015,tilt=-.28,C=Math.cos(tilt),S=Math.sin(tilt),R=.445;
+ const at=(x,y,z)=>[X+x,centerY+C*y-S*z,Z+centerZ+S*y+C*z];
+ if(far){
+  // Far silhouette is a single shallow curved sheet with formed edge and
+  // three simple identifying parts, rather than all tiny seam/hub geometry.
+  for(let j=0;j<4;j++){const a=j*Math.PI/2;const g=receiverPetal(a+.010,a+Math.PI/2-.010,[.065,.28,R],3);b.add(g,j===1?'receiverWeather':'receiverFace',X,centerY,Z+centerZ,tilt);}
+  b.torus(R,.024,'fieldBronze',...at(0,0,.117),tilt,0,0,Math.PI*2,16,3);
+  b.beam([X,2.48,Z],at(0,-.16,-.13),.12,'fieldIron');
+  b.beam(at(0,0,-.13),at(0,0,.27),.11,'fieldEnamel',true);
+  b.sphere(.049,'fieldWhite',...at(0,0,.288),[1,1,.6],0);
+  return;
+ }
+ const N=8,steps=4,rings=[.065,.165,.305,R];
+ for(let j=0;j<N;j++){const a=j*Math.PI*2/N,edge=.009;const g=receiverPetal(a+edge,a+Math.PI*2/N-edge,rings,steps);b.add(g,j%4===1?'receiverWeather':'receiverFace',X,centerY,Z+centerZ,tilt);}
+ // One rolled rim and a sealed central hub.
+ b.torus(R,.021,'fieldBronze',...at(0,0,.117),tilt,0,0,Math.PI*2,32,5);
+ b.beam(at(0,0,-.15),at(0,0,.047),.137,'fieldEnamel',true);
+ b.torus(.071,.012,'fieldIron',...at(0,0,-.048),tilt,0,0,Math.PI*2,18,4);
+ // Real armature joins tower cap to receiver, terminating on the dish back.
+ for(const dx of [-1,1]){
+  const joint=at(dx*.24,-.13,-.095);
+  b.beam([X+dx*.13,2.48,Z-.06],joint,.061,'fieldIron');
+  b.cyl(.052,.052,.055,'fieldBronze',...joint,12,0,0,Math.PI/2);
+  b.beam(joint,at(dx*.375,0,.055),.033,'fieldIron');
+ }
+ const feed=at(0,0,.245);b.beam(at(0,0,.057),feed,.088,'fieldEnamel',true);
+ for(const a of [Math.PI*.17,Math.PI*.835,Math.PI*1.5])b.beam(at(.36*Math.cos(a),.36*Math.sin(a),.036),feed,.013,'fieldIron');
+ b.torus(.05,.012,'fieldBronze',...at(0,0,.273),tilt,0,0,Math.PI*2,14,4);
+ b.sphere(.043,'fieldWhite',...at(0,0,.288),[1,1,.6],0);
+ // Back ribs express the formed panels. Jacketed cable connects the hub to
+ // the existing truss feedline, with strain relief at its first bend.
+ for(let j=0;j<8;j++){const a=j*Math.PI/4,q=r=>at(r*Math.cos(a),r*Math.sin(a),-.141+.235*(r/R)**2);b.beam(q(.10),q(.265),.018,'fieldIron').beam(q(.265),q(.425),.019,'fieldIron');b.sphere(.013,'fieldBronze',...q(.403),[1,1,.65],0);}
+ const cable=[at(.0,-.06,-.155),[X+.10,2.65,Z-.15],[X+.10,2.46,Z-.08],[X+.10,2.30,Z]];
+ for(let i=1;i<cable.length;i++)b.beam(cable[i-1],cable[i],.023,'fieldRubber',true);
+}
 // Keep the former annex's exact existing collider envelopes and yard
 // positions. Their purpose becomes the on-site signal/service infrastructure
 // of the actual repair house; not a new exhibit or duplicate interaction.
-function fieldServiceYard(dress){
+export function fieldServiceYard(dress,receiver=RECEIVER_CRAFT){
  const b=new Batch('WorkshopSliceDetailFoundryBase'),m=workshopFieldMaterial(),X=WS_TOWER[0]-ANNEX_SHIFT[0],Z=WS_TOWER[1]-ANNEX_SHIFT[1];
  // Weatherproof instrument service cabinet on the old chimney footing.
  const cx=.79,cz=-.98;
@@ -793,15 +851,24 @@ function fieldServiceYard(dress){
   for(const x of [-1,1]){b.beam([X+x*ra,a,Z-ra],[X+x*rc,c,Z+rc],.036,'fieldIron');b.beam([X+x*ra,a,Z+ra],[X+x*rc,c,Z-rc],.030,'fieldBronze');}
   for(const k of [-1,1]){b.beam([X-ra,a,Z+k*ra],[X+ra,a,Z+k*ra],.049,'fieldIron');b.beam([X+k*ra,a,Z-ra],[X+k*ra,a,Z+ra],.049,'fieldIron');}
  }
- b.box(.42,.07,.42,'fieldIron',X,2.45,Z).box(.24,.36,.21,'fieldEnamel',X,2.66,Z);
- b.box(.18,.27,.019,'fieldIron',X,2.66,Z+.113);b.box(.032,.012,.01,'teal',X+.05,2.73,Z+.124);
+ b.box(.42,.07,.42,'fieldIron',X,2.45,Z);
+ if(receiver){
+  b.box(.23,.16,.20,'fieldEnamel',X,2.53,Z-.065).box(.186,.11,.014,'fieldIron',X,2.53,Z+.042);
+  b.box(.035,.014,.012,'teal',X+.043,2.55,Z+.051);
+ }else{
+  // Same original geometry and insertion order on the control.
+  b.box(.24,.36,.21,'fieldEnamel',X,2.66,Z).box(.18,.27,.019,'fieldIron',X,2.66,Z+.113);b.box(.032,.012,.01,'teal',X+.05,2.73,Z+.124);
+ }
  b.beam([X+.10,.18,Z],[X+.10,2.50,Z],.028,'fieldRubber',true);
  for(let j=0;j<4;j++)b.torus(.032,.006,'fieldBronze',X+.10,.45+j*.52,Z,Math.PI/2,0,0,Math.PI*2,10,4);
- b.cyl(.031,.045,.65,'fieldIron',X,3.10,Z,12);b.box(.67,.035,.043,'fieldIron',X,3.19,Z);b.box(.045,.035,.51,'fieldIron',X,3.36,Z);
- for(const x of [-.31,.31])b.cyl(.022,.022,.23,'fieldBronze',X+x,3.31,Z,10);
- for(const z of [-.24,.24])b.cyl(.022,.022,.22,'fieldBronze',X,3.44,Z+z,10);
- b.cyl(.065,.065,.028,'fieldEnamel',X,3.425,Z,12);b.sphere(.037,'fieldWhite',X,3.482,Z);
- const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[-1.69,-1.03,.24],[X,Z,.58]];g.position.set(ANNEX_SHIFT[0],0,ANNEX_SHIFT[1]);dress.add(g);b.finish(g,m);
+ if(receiver)observationReceiver(b,X,Z);else{
+  b.cyl(.031,.045,.65,'fieldIron',X,3.10,Z,12);b.box(.67,.035,.043,'fieldIron',X,3.19,Z);b.box(.045,.035,.51,'fieldIron',X,3.36,Z);
+  for(const x of [-.31,.31])b.cyl(.022,.022,.23,'fieldBronze',X+x,3.31,Z,10);
+  for(const z of [-.24,.24])b.cyl(.022,.022,.22,'fieldBronze',X,3.44,Z+z,10);
+  b.cyl(.065,.065,.028,'fieldEnamel',X,3.425,Z,12);b.sphere(.037,'fieldWhite',X,3.482,Z);
+ }
+ const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[-1.69,-1.03,.24],[X,Z,.58]];g.position.set(ANNEX_SHIFT[0],0,ANNEX_SHIFT[1]);dress.add(g);b.finish(g,m);return g;
+
 }
 function shedCraft(dress){
  // Existing enterable shed stays a small iconic brick house: add a
@@ -854,7 +921,7 @@ function farArt(dress,groups,angles,heightAt){
   const [X,Z]=spaceOffset('repair',WS_TOWER);b.cyl(.56,.67,.15,'fieldStone',X,.075,Z,8);
   for(const x of [-1,1])for(const z of [-1,1])b.beam([X+x*.4,.20,Z+z*.4],[X+x*.165,2.42,Z+z*.165],.07,'fieldIron');
   for(const y of [.65,1.25,1.9]){const r=.40-(y-.155)/2.265*.235;for(const side of [-1,1])b.beam([X-r,y,Z+side*r],[X+r,y,Z+side*r],.05,'fieldIron').beam([X+side*r,y,Z-r],[X+side*r,y,Z+r],.05,'fieldIron');}
-  b.box(.42,.07,.42,'fieldIron',X,2.45,Z).box(.24,.36,.21,'fieldEnamel',X,2.66,Z).cyl(.031,.045,.65,'fieldIron',X,3.10,Z,6).box(.67,.035,.043,'fieldIron',X,3.19,Z).box(.045,.035,.51,'fieldIron',X,3.36,Z);
+  b.box(.42,.07,.42,'fieldIron',X,2.45,Z);if(RECEIVER_CRAFT){b.box(.23,.16,.20,'fieldEnamel',X,2.53,Z-.065);observationReceiver(b,X,Z,true);}else b.box(.24,.36,.21,'fieldEnamel',X,2.66,Z).cyl(.031,.045,.65,'fieldIron',X,3.10,Z,6).box(.67,.035,.043,'fieldIron',X,3.19,Z).box(.045,.035,.51,'fieldIron',X,3.36,Z);
   b.box(.38,.65,.34,'fieldEnamel',.79+ANNEX_SHIFT[0]+(WS_SPACE?.courts.repair.delta[0]??0),.38,-.98+ANNEX_SHIFT[1]+(WS_SPACE?.courts.repair.delta[2]??0));
  }else b.cyl(.20,.29,2.35,'rust',.79+ANNEX_SHIFT[0],1.19,-.98+ANNEX_SHIFT[1],6).cyl(.47,.54,1.0,'patina',WS_TOWER[0],2.21,WS_TOWER[1],10).cyl(.10,.57,.36,'rust',WS_TOWER[0],2.94,WS_TOWER[1],10).cyl(.04,.04,1.70,'dark',WS_TOWER[0],.89,WS_TOWER[1],6);
  // Map and neighboring arrival preserve the silhouette of the inhabited
@@ -1022,7 +1089,7 @@ function nativeRootPlanting(dress,heightAt){
 function spaciousPlanting(dress,heightAt){if(!WS_SPACE)return;
  const group=new THREE.Group();group.name='WorkshopSpaceCourtShelter';group.userData.colliders=[];dress.add(group);
  const b=new Batch('WorkshopSliceDetailSpaceGrove'),f=new Batch('WorkshopSliceFarSpaceGrove');
- const lane=(x,z)=>WS_SPACE.paths.some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
+ const lane=(x,z)=>spacePaths().some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
  for(const [i,c] of Object.values(WS_SPACE.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=heightAt?.(x,z);if(y==null||lane(x,z)||Object.values(WS_SPACE.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
  const h=.95+.16*Math.sin(i+j);if([heightAt(x+.23,z),heightAt(x-.23,z),heightAt(x,z+.23),heightAt(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
  group.userData.colliders.push([x,z,.18]);for(const bb of [b,f]){bb.cyl(.06,.12,h*.7,'wood',x,y+h*.35,z,7);bb.sphere(.43,'green',x,y+h*.77,z,[1.15,.92,1.1],0);bb.sphere(.32,'patina',x+.21,y+h*.91,z-.08,[1.13,.93,1.0],0);}

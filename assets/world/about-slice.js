@@ -8,7 +8,7 @@ import { HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS,HOME_REAR,HOME_RESERVE } 
 import { buildHomeRear,buildHeadlandPockets,buildHomeInterpretation } from './home-rear-art.js';
 import { buildReserveGardens } from './home-reserve-gardens.js';
 import { expeditionOn,expeditionArt,buildCherryMarker } from './home-safari-expedition.js';
-import {wingOn,WING_SPOTS,WING_STATIONS,WING_PATHS,WING_CHERRY,WING_CHERRY_MARKER} from './home-wing-config.js';
+import {wingOn,wingCareerOn,WING_SPOTS,WING_STATIONS,WING_PATHS,WING_CHERRY,WING_CHERRY_MARKER} from './home-wing-config.js';
 import {livingWingShape,buildWingTerrain} from './home-wing-terrain.js';
 import { refineFieldTop,conformFieldGround,LOOKOUT_PATH,lookoutClear,FIELD_SHAPE,FIELD_SHELVES,OBSERVATION_SOLIDS,ZOO_BOULEVARD,HABITAT_TRAIL,HABITAT_OUTER,SHELTER_TRAIL,zooPromenade } from './home-field-station.js';
 
@@ -667,7 +667,7 @@ function plaqueAtlas(dress,heightAt=null){
  // One texture & draw call for five wayfinding plaques, high enough resolution
  // for a phone approach; no HTML overlays or live text layout in the renderer.
  const c=document.createElement('canvas');c.width=768;c.height=1024;const ctx=c.getContext('2d');ctx.clearRect(0,0,768,1024);
- const rows=[...STATIONS,{title:'ROSESTONE TERRACE',sub:'A CAREER IN FIVE STOPS',pos:[5.48,1.46],yaw:1.9915926536}];
+ const rows=[...STATIONS,{title:wingCareerOn()?'THE CAREER TRAIL':'ROSESTONE TERRACE',sub:wingCareerOn()?'EARLIER WORK  ·  WORKING ZOO':'A CAREER IN FIVE STOPS',pos:[5.48,1.46],yaw:1.9915926536}];
  const H=160,planes=[];
  rows.forEach((s,i)=>{const Y=i*H;ctx.fillStyle='#304545';ctx.fillRect(0,Y,768,150);ctx.strokeStyle='#b89560';ctx.lineWidth=5;ctx.strokeRect(9,Y+9,750,130);ctx.textAlign='center';ctx.fillStyle='#f3e6cb';ctx.font='700 43px Georgia,serif';ctx.fillText(s.title,384,Y+63);ctx.fillStyle='#d5dbbf';ctx.font='600 26px system-ui,sans-serif';ctx.fillText(s.sub,384,Y+110);
  const tr=s.id?localTransform(s):{pos:[s.pos[0],0,s.pos[1]],yaw:s.yaw};
@@ -742,6 +742,18 @@ function terrain(base){
  top.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
  top.material=new THREE.MeshBasicMaterial({map:lawnTex,vertexColors:true});
 }
+// Career courts sit on the native graded top, but protected road/reserve
+// faces around the closed rear rooms may remain lower. Real stone footings
+// connect those rigid rear architectural envelopes to terrain. The visitor
+// approaches remain on the sole native walkable top; no added fake floor.
+function chapterFootings(dress,heightAt){if(!heightAt)return;const V=[],I=[],C=[],col=new THREE.Color();const put=(x,y,z,k)=>{const n=V.length/3;V.push(x,y,z);col.set(k);C.push(col.r,col.g,col.b);return n;};
+ for(const s of STATIONS){const center=(heightAt(...s.pos)??.02)+.045,tr=localTransform(s),[x0,x1,z0,z1]=HOME_REAR[s.id],P=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];for(let j=0;j<P.length;j++){const a=P[j],b=P[(j+1)%P.length],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.16);for(let k=0;k<n;k++){const p=[];for(const f of[k/n,(k+1)/n]){const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f,[X,Z]=convert(tr,x,z),Y=heightAt(X,Z)??center;p.push({X,Z,Y:Math.min(Y,center)});}if(p.every(v=>center-v.Y<.025))continue;const ids=[put(p[0].X,p[0].Y-.012,p[0].Z,k%2?'#6f7760':'#747a65'),put(p[1].X,p[1].Y-.012,p[1].Z,k%2?'#6f7760':'#747a65'),put(p[1].X,center,p[1].Z,'#aba590'),put(p[0].X,center,p[0].Z,'#aba590')];I.push(ids[0],ids[1],ids[2],ids[0],ids[2],ids[3]);}}}
+ if(I.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(V,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,side:THREE.DoubleSide}));m.name='AboutCareerNativeRearFootings';m.userData.noCollide=true;dress.add(m);}}
+// Small physical chapter props remain inside the existing closed rear
+// galleries: scouting analysis vs educational field reporting. No new UI,
+// duplicate project, or obstacle added to the front interaction routes.
+function chapterDetails(B,tr,id){if(id==='esports'){for(const x of[-.45,.0,.45]){B.box(.34,.055,.21,'darkwood',x,.70,-1.51,0,0,0,tr);B.box(.30,.25,.04,'charcoal',x,.84,-1.57,-.12,0,0,tr);B.box(.25,.17,.025,'cyan',x,.85,-1.54,-.12,0,0,tr);for(let j=0;j<3;j++)B.box(.032,.04+j*.026,.016,'gold',x-.07+j*.055,.80+j*.013,-1.515,0,0,0,tr);}}
+ if(id==='zootampa'){B.box(.90,.10,.35,'wood',0,.68,-1.86,0,0,0,tr);for(const x of[-.34,.34])B.box(.07,.60,.09,'charcoal',x,.34,-1.86,0,0,0,tr);B.box(.38,.035,.22,'ivory',-.21,.75,-1.86,0,.12,0,tr).box(.32,.015,.17,'sage',-.21,.775,-1.86,0,.12,0,tr);for(let i=0;i<3;i++)B.box(.20,.009,.02,'ink',-.21,.79,-1.92+i*.055,0,.12,0,tr);for(const x of[.11,.26])B.cyl(.055,.055,.20,'charcoal',x,.80,-1.83,8,Math.PI/2,0,0,tr);B.box(.19,.055,.11,'wood',.185,.80,-1.83,0,0,0,tr);}}
 function build(dress,angles=[],{heightAt=null}={}){
  const anchor=(x,z)=>heightAt?((heightAt(x,z)??.02)-.02):0;
  const u=dress.userData,career=u.career||{},keep=new Set([u.homeTree,...Object.values(career).filter(v=>v&&v.isObject3D)].filter(Boolean));
@@ -758,7 +770,7 @@ function build(dress,angles=[],{heightAt=null}={}){
   // The rear shell shares the already existing per-station batch. Its tight
   // bounds permit real frustum culling rather than submitting five façades
   // whenever any other landmark is on screen. No additional draws or pop.
-  if(HEADLAND)buildHomeRear(near,near,G,F,tr,s.id);
+  if(HEADLAND)buildHomeRear(near,near,G,F,tr,s.id);if(wingCareerOn())chapterDetails(near,tr,s.id);
   near.finish(dress,'AboutSliceDetail_'+s.id);
   // All decorative static art is non-colliding; protect the actual physical
   // pillars separately so the existing turnstile/booth and legacy props work.
@@ -779,6 +791,6 @@ function build(dress,angles=[],{heightAt=null}={}){
  if(WING){for(const line of WING_PATHS)ribbon(F,line,.48,'stone',.025);const tr={pos:[WING_CHERRY[0],0,WING_CHERRY[1]],yaw:0};B.cyl(.13,.19,1.1,'darkwood',0,.55,0,8,0,0,0,tr);for(const [x,z,y,r] of [[-.32,0,1.23,.45],[.38,.07,1.38,.49],[0,-.25,1.63,.58],[.12,.35,1.18,.34]]){flora.ico(r,'darkleaf',x,y,z,[1.15,.9,1.1],1,tr);for(let i=0;i<4;i++)B.ico(.065,'rust',x+Math.cos(i*1.57)*r*.77,y-.20,z+Math.sin(i*1.57)*r*.77,[1,1,1],0,tr);}buildCherryMarker(dress,heightAt,{cherry:WING_CHERRY,marker:WING_CHERRY_MARKER,yaw:Math.PI/2});}else{pave(F,D,angles);garden(B,D,G,F,dress,flora);}const furniture=new THREE.Group();furniture.name="RosestoneSolidFurnishings";furniture.userData.colliders=homeSolidPlacements();dress.add(furniture);if(HEADLAND&&!WING){buildHeadlandPockets(B,D,flora,false,lookoutClear);buildReserveGardens(B,F,flora,false,dress,lookoutClear);fieldTerraceMassing(B,D,F,dress);if(expeditionOn()){const parts=[0,1,2,3,4,5].map(()=>new Batch(false,true,heightAt));expeditionArt(B,i=>parts[i],F,dress,{heightAt});for(let i=0;i<parts.length;i++){const m=parts[i].finish(dress,i===5?'SafariExpeditionHeroCrown':'SafariExpeditionCrown'+i,plantMat);if(m)m.userData.coastCanopy=true;}buildCherryMarker(dress,heightAt);}}flora.finish(dress,'AboutSliceDetail_RoseGarden',plantMat);
  B.finish(dress,'AboutSliceDetailLandmarks');F.finish(dress,'AboutSliceDetailTerracePaving',groundMat,true);
  D.finish(dress,'AboutSliceDetail_GardenAndPaving');G.finish(dress,'AboutSliceDetail_WarmLamps',glow);
- plaqueAtlas(dress,heightAt);if(HEADLAND)buildHomeInterpretation(dress,STATIONS,s=>{const tr=localTransform(s);tr.pos[1]=anchor(...s.pos);return tr;});farSilhouettes(dress,angles,heightAt);
+ if(wingCareerOn())chapterFootings(dress,heightAt);plaqueAtlas(dress,heightAt);if(HEADLAND)buildHomeInterpretation(dress,STATIONS,s=>{const tr=localTransform(s);tr.pos[1]=anchor(...s.pos);return tr;});farSilhouettes(dress,angles,heightAt);
 }
-export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,heightAware:HEADLAND,arrivalYaw:HEADLAND?3.0:undefined,turfSupport:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,preserveDynamicScenicDock:HEADLAND,fixedScenicDocks:HEADLAND?{workshop:[12.051424453031354,2.344847291766283],data:[-5.925618943493008,14.932116481964602]}:null,legacyScenicShape:HEADLAND?homeShape:null,safariShape:HEADLAND?homeShape:null,wing:WING,perch:PERCH,spots:SPOTS,views:{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};
+export const ABOUT_SLICE={id:'about',radius:R,shape:SHAPE,headland:HEADLAND,heightAware:HEADLAND,arrivalYaw:HEADLAND?3.0:undefined,turfSupport:HEADLAND,docks:HEADLAND?HOME_DOCKS:null,scenicDocks:HEADLAND?HOME_SCENIC_DOCKS:null,preserveDynamicScenicDock:HEADLAND,fixedScenicDocks:HEADLAND?{workshop:[12.051424453031354,2.344847291766283],data:[-5.925618943493008,14.932116481964602]}:null,legacyScenicShape:HEADLAND?homeShape:null,safariShape:HEADLAND?homeShape:null,wing:WING,perch:PERCH,spots:SPOTS,views:wingCareerOn()?Object.fromEntries(STATIONS.map(s=>[s.id,yawFor(s)])):{esports:-2.08,zootampa:3.33,itpos:1.55,resume:1.03,contact:.24},paths,clearings,terrain,build,bakeColliders};

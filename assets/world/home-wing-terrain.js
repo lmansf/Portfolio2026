@@ -6,6 +6,8 @@ import {wingGrade,wingGradeCount} from './home-wing-grade-data.js';
 import {wingOutline,wingSites} from './home-wing-outline-data.js';
 import {wingRouteData} from './home-wing-route-data.js';
 import {makeHomeTurfSupport} from './home-turf-support.js';
+import {wingCareerOn} from './home-wing-config.js';
+import {gradeWingCareerCourts} from './home-wing-career-terrain.js';
 const TAU=2*Math.PI,BASE=.02,N=192;const clamp=a=>Math.max(0,Math.min(1,a));const sm=a=>{const t=clamp(a);return t*t*(3-2*t);};
 export function wingRadius(a){const t=((a+Math.PI)%TAU+TAU)%TAU/TAU*wingOutline.length,i=Math.floor(t),f=t-i;return wingOutline[i%wingOutline.length]*(1-f)+wingOutline[(i+1)%wingOutline.length]*f;}
 export const livingWingShape=a=>wingRadius(a)/14.6;
@@ -40,4 +42,5 @@ export function buildWingTerrain({fit=true,grade=true}={}){const fractions=[...A
  for(let j=0;j<I.length;j+=3){const a=I[j],b=I[j+1],c=I[j+2],x=(V[a*3]+V[b*3]+V[c*3])/3,z=(V[a*3+2]+V[b*3+2]+V[c*3+2])/3;if(Math.hypot(x-wall[0],z-wall[1])<1.55){const ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a);detailed.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);}else detailed.push(a,b,c);}
  I.length=0;I.push(...detailed);
  for(let i=0;i<V.length/3;i++){const x=V[i*3],z=V[i*3+2],a=Math.atan2((z-wall[1])/.76,(x-wall[0])/.80),d=Math.hypot((x-wall[0])/.80,(z-wall[1])/.76)/(1+.06*Math.sin(3*a+.5)+.035*Math.cos(5*a));if(d>=1.24)continue;const base=V[i*3+1],target=.018+.118*sm((d-.27)/.48),blend=1-sm((d-.78)/.46);V[i*3+1]=base+(target-base)*blend;const wet=1-sm((d-.54)/.38),slope=1-sm(Math.abs(d-.72)/.45),c=new T.Color().setRGB(C[i*3],C[i*3+1],C[i*3+2]);c.lerp(new T.Color('#a58b66'),slope*.42);c.lerp(new T.Color('#6b6851'),wet*.60);C[i*3]=c.r;C[i*3+1]=c.g;C[i*3+2]=c.b;}
+ if(wingCareerOn())gradeWingCareerCourts(V,I,C,(x,z)=>routeHeight(x,z).best);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(V,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setIndex(I);geo.computeVertexNormals();geo.computeBoundingSphere();const top=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));top.userData.ground=true;top.name='LivingWingPersistentTerrain';return {top,support:makeHomeTurfSupport(geo,{maxSlope:.65}),routeHeight};}

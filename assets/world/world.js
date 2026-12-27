@@ -60,7 +60,7 @@ import { createChickenCampfire } from './chicken-campfire.js';
 import { createHomeTortoise } from './home-tortoise.js';
 import { makeTrailPlanner } from './archipelago-route.js';
 import { makeHomeTurfSupport } from './home-turf-support.js';
-import {wingOn,WING_SPOTS,WING_STATIONS} from './home-wing-config.js';
+import {wingOn,wingCareerOn,WING_SPOTS,WING_STATIONS} from './home-wing-config.js';
 import {buildWingRoads} from './home-wing-roads.js';
 import {buildWingShoulders} from './home-wing-shoulders.js';
 import {createWingSpatialDraw} from './home-wing-spatial-draw.js';
@@ -1905,7 +1905,7 @@ export async function init(root) {
   const homeCoreMarker=(expeditionOn()||wingOn())?isles[aboutIdx]?.userData.dress.getObjectByName('SafariCherryMarker'):null;
   let homeCoreCollected=!!(homeCoreMarker&&fieldCoreState().collected);
   function ownsHomeCore(o){for(let p=o;p;p=p.parent)if(p===homeCoreMarker)return true;return false;}
-  function tryWingLever(){if(!wingRuntime||mode!=='walk'||cur!==aboutIdx||airborne||safari?.riding||safari?.boarding)return false;if(!safari?.pullLever(owl.position))return false;toastSay(safari.state.nextSelection==='canopy'?'Next route · Canopy Exchange':'Next route · Estuary');audio.playPickup();if(reduce.matches)draw();return true;}
+  function tryWingLever(){if(!wingRuntime||mode!=='walk'||cur!==aboutIdx||airborne||safari?.riding||safari?.boarding)return false;if(!safari?.pullLever(owl.position))return false;toastSay(wingCareerOn()?(safari.state.nextSelection==='canopy'?'Canopy · earlier analytics & field education':'Estuary · field archive & posthouse'):(safari.state.nextSelection==='canopy'?'Next route · Canopy Exchange':'Next route · Estuary'));audio.playPickup();if(reduce.matches)draw();return true;}
   function tryHomeCore(){
     if(!homeCoreMarker||mode!=='walk'||cur!==aboutIdx||fly<1||airborne||ex.openEx||safari?.riding||safari?.boarding||guidance)return false;
     const p=homeCoreMarker.getWorldPosition(new THREE.Vector3());if(Math.hypot(owl.position.x-p.x,owl.position.z-p.z)>.72)return false;
