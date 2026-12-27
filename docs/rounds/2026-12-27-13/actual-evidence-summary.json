@@ -1,0 +1,146 @@
+{
+  "initial-readiness": {
+    "manifest_sha256": "ba194f4b339839282706ff006952aeee6e10cd55719bc3e6341ad1fd6d291243",
+    "status": "hold-preserve-first-divergence",
+    "elapsed_seconds_audit_only": 68.371,
+    "jobs": [
+      {
+        "id": "floor-about",
+        "status": "HOLD",
+        "checks": 2,
+        "issues": [
+          "actual runtime errors/invalid",
+          "failed check",
+          "required checks missing",
+          "missing arrival pose",
+          "missing ordinary pose",
+          "missing original panels"
+        ],
+        "report_sha256": "c9b885de3271acdd2523e359a8c1dd74645192ef0f24423292a47b9f669e247b",
+        "elapsed_seconds_audit_only": 68.37
+      }
+    ],
+    "diagnosis": "Actual atlas passed. Runtime values readiness1, mesh3130, colliders13, gravel128, terrain26389 reproduced exactly by integrated source native assembly. Prior harness demanded mesh2116 and terrain26111 before Field Dispatch/population. Only two numeric equality operands changed; original evidence preserved."
+  },
+  "primary-corrected": {
+    "manifest_sha256": "cd69a0e6c6d9b1ae43a9e0c9e1296eede34964f0ec5c5cb34d0033ada644182f",
+    "status": "hold-preserve-first-divergence",
+    "elapsed_seconds_audit_only": 476.402,
+    "jobs": [
+      {
+        "id": "floor-about",
+        "status": "PASS",
+        "checks": 13,
+        "issues": [],
+        "report_sha256": "56384c8554f8c8a64de38fc3e98d11764ee6d0b4f6b9bcc52886cfcaa068d746",
+        "elapsed_seconds_audit_only": 121.846
+      },
+      {
+        "id": "safari-both-laps",
+        "status": "PASS",
+        "checks": 23,
+        "issues": [],
+        "report_sha256": "1ff8e8917fa5b150f529d640d5b355b6c14cc44c49ef205d14c6103a52363fb1",
+        "elapsed_seconds_audit_only": 173.005
+      },
+      {
+        "id": "species-witnesses-all18",
+        "status": "HOLD",
+        "checks": 17,
+        "issues": [
+          "actual runtime errors/invalid",
+          "failed check",
+          "required checks missing"
+        ],
+        "report_sha256": "a4e5961156fe866294a88a50797d5bd62baa2496ca8e8a975d3132b4258ada67",
+        "elapsed_seconds_audit_only": 181.546
+      }
+    ],
+    "species_failure": "Exact all11 species/18 actors loaded, 3 normal canopy rides completed. 7/8 individual canopy witnesses, crane:1 missing. No estuary/penguin run in this sequence."
+  },
+  "independent-estuary-penguin": {
+    "manifest_sha256": "040598da2b08e9a52b407bf51f921d2ffdf8bda90b684640cb14ecff8fcf4b3e",
+    "status": "functional-physical-pass-art-review-pending",
+    "elapsed_seconds_audit_only": 357.803,
+    "jobs": [
+      {
+        "id": "penguin-lap-390",
+        "status": "PASS",
+        "checks": 7,
+        "issues": [],
+        "report_sha256": "ac7eccac90619983d7b904ce7b77272c593d71464a0f465b1bb2a7035e3d1756",
+        "elapsed_seconds_audit_only": 132.483
+      },
+      {
+        "id": "species-estuary-only-diagnostic",
+        "status": "PASS",
+        "checks": 23,
+        "issues": [],
+        "report_sha256": "521bdea6e8d34c78dffbbea209f13cac19f801e05382026ff68e7481caad3117",
+        "elapsed_seconds_audit_only": 225.319
+      }
+    ],
+    "result": "Penguin ordinary one lap and Estuary all10 witnesses plus five career panels passed, max3 laps."
+  },
+  "balanced-canopy": {
+    "manifest_sha256": "28c7bec4f4ff0ddb6d246346afdb2e6db100a5bcf115378b14e03954f9117396",
+    "status": "hold-preserve-first-divergence",
+    "elapsed_seconds_audit_only": 159.932,
+    "jobs": [
+      {
+        "id": "species-canopy-balanced-diagnostic",
+        "status": "HOLD",
+        "checks": 14,
+        "issues": [
+          "required checks missing"
+        ],
+        "report_sha256": "d605278f5a9adc8736dc8ee54090d8d2c5c6bc83006555ce0bfbd8de89ef7669",
+        "elapsed_seconds_audit_only": 159.932
+      }
+    ],
+    "result": "Same exact source; separate predeclared camera opportunity split and ordinary Q/E; same witness threshold and max3 laps. 8/8 witnesses in 2 full laps, 14/14 actual checks, zero runtime errors. Wrapper mistakenly required 5 redundant career-panel checks which diagnostic intentionally does not run. Offline validator of intended diagnostic: PASS14; five panels already passed twice separately. Original primary failure remains and is not rewritten."
+  },
+  "quality": {
+    "rubric": "strict AAA10, independent locks before key",
+    "candidate_A": {
+      "N_exact": "5.575",
+      "C_exact": "5.258333333333...",
+      "A_exact": "5.1125"
+    },
+    "prior_B": {
+      "sha": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+      "N_exact": "5.291666666666...",
+      "C_exact": "5.058333333333...",
+      "A_exact": "5.116666666666..."
+    },
+    "candidate_A_art_role_reviewer1": [
+      4.6,
+      4.85,
+      5.2,
+      5.6,
+      4.65,
+      5.35
+    ],
+    "candidate_A_art_role_reviewer2": [
+      5.1,
+      5.2,
+      4.8,
+      5.6,
+      5.3,
+      5.1
+    ],
+    "paired_key": {
+      "X": "prior",
+      "Y": "candidate"
+    },
+    "matched_roles": 6,
+    "identity_strict": {
+      "recognized": 0,
+      "total": 24
+    },
+    "art_floor_pass": true,
+    "art_delta": "-0.004166666666...",
+    "leap": false,
+    "whole_realm_identity_stretch": false
+  }
+}

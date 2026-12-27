@@ -1,0 +1,65 @@
+{
+  "candidate": "2a80b123c0bb12deb9750fb40219eb6c8728f3da",
+  "base": "92936d6758a84659a17d5699a50463b33f2c177f",
+  "bundle_sha256": "acef43daa945cdd7c66e2bc0f3d3e1f39d6a5acde8479c46c1c245a1dba06614",
+  "css_sha256": "7d0b2d3cd767ddffc776dfeedb0d80962301c71e6123b6b1e76f0fd7e91df6ee",
+  "native_proof_sha256": "dd963e714f69690ec148a17aba76fe28f6f6599033ea702976ced7295c304045",
+  "source_patches": [
+    {
+      "lane": "arcade watch",
+      "source_commit": "658bfeb623d135270ee71f1f26e77a6b59934917",
+      "sha256": "af7cccbc0749f40be8f2373d2895de641bbd62510a0804accf55c1e1ed060a43",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "character story",
+      "source_commit": "78c13bbb9547d625fcbb40ddb161e037491737b0",
+      "sha256": "1b322dfe2b3421f9e2656861c32ea6525ea4942000fc55675831f16635d64e71",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "feedback private synthetic",
+      "source_commit": "314e38826aa8ad8f319f793a0329eccadb0e599a",
+      "sha256": "c1ac94cbf9604295a523418351e3dca0126466b18ec04d8edb4d57d65e726716",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "feedback hardening",
+      "source_commit": "044b660d4c629c13bf302da28629ce075c4a0f2b",
+      "sha256": "06ec0bb523c0986924dd7c1b321f2f71f943513b22828b0d09505caab7e4d3bb",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "shared geology",
+      "source_commit": "5dd142",
+      "sha256": "6333ab458f229814406963ffc59d9f6209239258f3baf4694fd0064f7ba7832f",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "fieldglass",
+      "source_commit": "a511f104201e4f11138ef7a09738ee7d95d61ab5",
+      "sha256": "8e63b514ea54979b025418a4e96e1973148fcea7708e2db7a5bcb31e88b5ea20",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "ranger campus",
+      "source_commit": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+      "sha256": "938d4791c111e01cf275a9b1bc988cfbb581161e9d67c81f483d83eb09afc96f",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "field dispatch",
+      "source_commit": "eb2ea0bd004d147c215cd5b60f7332ffbd01c278",
+      "sha256": "d248243306162b91ce2d4d22cdab4d0e595e9aeb647b5694b35e43f44915dd6c",
+      "archive_includes_patch": false
+    },
+    {
+      "lane": "population",
+      "source_commit": "7b2414fb1e1c4935add4a874bd203dc1f75a87af",
+      "sha256": "ce4ea27b139b6b07980bfc1c96ad1339515e7c73e999a664f3d67dc0d0c62843",
+      "archive_includes_patch": false
+    }
+  ],
+  "normal_flags": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined&oxbowArt=continuum&watershedScene=bluff&watershedWorks=spillway&watershedPavilion=on&dataRealm=watershed&watershedOutflow=on&watershedValley=on&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on&keeperVillage=C&wingRealm=expedition&wingExpeditionCareer=on&arcadeReload=on&arcadePerf=on&lightsOut=on&watchLean=both&oakStoryDetail=on&sharedGeology=faulted&fieldglass=on&wingCampus=on&wingFieldDispatch=on&wingPopulation=on",
+  "scope": "Docs-only archive. Hashes identify independently staged source patches, not published files; no private receiver configuration or data."
+}
