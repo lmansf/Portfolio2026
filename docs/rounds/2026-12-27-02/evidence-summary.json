@@ -135,20 +135,17 @@
       ],
       "candidate_mean_NCA": [
         7.305,
-        6.64,
+        6.675,
         5.865
       ],
-      "reported_candidate_creativity_mean": 6.64,
-      "reported_creativity_gain": 0.53,
       "gain_NCA": [
         0.73,
-        0.53,
+        0.565,
         0.045
       ],
       "art": "practical tie",
       "status": "held",
-      "corrective_action": "One visible physical reservoir lip/headwall and discharge/drop readable from normal route camera; integrated upper/lower markings and contrasting material silhouette. No more tiny props or overlays. Repeat actual comprehension, broader QA, matched art/pacing.",
-      "note": "Reported locked aggregate retained as supplied; rounded individual creativity scores average 6.675, discrepancy noted rather than silently changing locked score; either result below leap threshold."
+      "corrective_action": "One visible physical reservoir lip/headwall and discharge/drop readable from normal route camera; integrated upper/lower markings and contrasting material silhouette. No more tiny props or overlays. Repeat actual comprehension, broader QA, matched art/pacing."
     }
   },
   "maze": {
