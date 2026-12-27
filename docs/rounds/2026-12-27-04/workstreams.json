@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-04",
+  "public_parent": "a3534d5478ea36b66881b25cd228355bcead3c40",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [
+        {
+          "candidate": "9dc6391620881b1685cd53cb7eb1221070312e66",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 38,
+            "insertions": 1148,
+            "deletions": 10,
+            "binary_files": 4
+          },
+          "archive": "../2026-12-27-03/patches/01-weather-commons.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "accepted-baseline"
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [
+        {
+          "candidate": "fc22a0caf90a961781755a82f6269ea5b879637a",
+          "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+          "source_changes": {
+            "files": 29,
+            "insertions": 651,
+            "deletions": 5,
+            "binary_files": 4
+          },
+          "archive": "patches/03-forest-native-compact.patch",
+          "status": "held-offline-alternative"
+        },
+        {
+          "candidate": "fd6242df8fbd22e80f7081914bde312747db3b75",
+          "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+          "source_changes": {
+            "files": 30,
+            "insertions": 701,
+            "deletions": 5,
+            "binary_files": 4
+          },
+          "archive": "patches/03-layered-forest.patch",
+          "status": "held-performance"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [
+        {
+          "candidate": "564df99852195e7b75170323b478459b9a656362",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 21,
+            "insertions": 827,
+            "deletions": 35,
+            "binary_files": 0
+          },
+          "archive": "../2026-12-27-03/patches/04-service-landscape.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "30d847be7c742c14b87429a1122a0b8912987525",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 20,
+            "insertions": 771,
+            "deletions": 35,
+            "binary_files": 0
+          },
+          "archive": "patches/04-excavated-field.patch",
+          "status": "held-offline-alternative"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [
+        {
+          "candidate": "4936d202a8c482e508d9d0743cd52b7af2773816",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 37,
+            "insertions": 1271,
+            "deletions": 16,
+            "binary_files": 1
+          },
+          "archive": "../2026-12-27-03/patches/05-headwall-reach.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 37,
+            "insertions": 1324,
+            "deletions": 16,
+            "binary_files": 1
+          },
+          "archive": "patches/05-rain-harvest-pavilion.patch",
+          "status": "held-next-round-native"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [
+        {
+          "status": "concept/native cloud preparation; not actual-tested or locally archived",
+          "private_base": "a3534d5478ea36b66881b25cd228355bcead3c40",
+          "candidate": null,
+          "archive": null,
+          "native_studies": [
+            "Rain Vault:20 triangles,2.23u\u00b2 support,20/48 wet shoulder projection,0/48 normal doorway",
+            "Living Cathedral:720 triangles,2 ribs,8/8 original native route probes"
+          ],
+          "actual": "unverified"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "accepted-baseline"
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "design-only"
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-03/workstreams.json",
+      "round_04_candidates": [],
+      "status": "held-studies"
+    }
+  ]
+}

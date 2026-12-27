@@ -1,0 +1,353 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "03-forest-native-compact",
+      "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+      "candidate": "fc22a0caf90a961781755a82f6269ea5b879637a",
+      "status": "held-offline-alternative",
+      "patch": "patches/03-forest-native-compact.patch",
+      "sha256": "3439566c80a241f020ff0c8daeb5ea62e9fa862601b5f49f5df8494c4de89683",
+      "bytes": 364431,
+      "all_source_changes": {
+        "files": 29,
+        "insertions": 651,
+        "deletions": 5,
+        "binary_files": 4
+      },
+      "archived_changes": {
+        "files": 20,
+        "insertions": 451,
+        "deletions": 5,
+        "binary_files": 4
+      },
+      "archived_files": [
+        "assets/world/home-wing-botany-light.js",
+        "assets/world/home-wing-config.js",
+        "assets/world/home-wing-hero-habitats.js",
+        "assets/world/home-wing-hero-mesh.js",
+        "assets/world/home-wing-okapi-hero.js",
+        "assets/world/home-wing-shoebill-hero.js",
+        "assets/world/home-wing-terrain.js",
+        "assets/world/okapi-hero-albedo.png",
+        "assets/world/okapi-hero-normal.png",
+        "assets/world/shoebill-hero-albedo.png",
+        "assets/world/shoebill-hero-normal.png",
+        "assets/world/world.js",
+        "scripts/test-forest-lean-method.mjs",
+        "scripts/test-wing-baked-botany.mjs",
+        "scripts/test-wing-hero-habitats.mjs",
+        "scripts/test-wing-hero-pacing-lod.mjs",
+        "scripts/test-wing-hero-reveal.mjs",
+        "scripts/test-wing-hero-species.mjs",
+        "scripts/test-wing-hero-world-integration.mjs",
+        "scripts/test-wing-marsh-reveal.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/forest-lean-methods.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/build-world-preview.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-forest-lean-board.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/BAKED-BOTANY.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/HABITAT.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/PACING-LOD.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/REFERENCE.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/report.json",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "03-layered-forest",
+      "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+      "candidate": "fd6242df8fbd22e80f7081914bde312747db3b75",
+      "status": "held-performance",
+      "patch": "patches/03-layered-forest.patch",
+      "sha256": "7b8aea7822933ba849549886922f0fd971c18293ddeca308f8123ac79512ab79",
+      "bytes": 368423,
+      "all_source_changes": {
+        "files": 30,
+        "insertions": 701,
+        "deletions": 5,
+        "binary_files": 4
+      },
+      "archived_changes": {
+        "files": 20,
+        "insertions": 477,
+        "deletions": 5,
+        "binary_files": 4
+      },
+      "archived_files": [
+        "assets/world/home-wing-botany-light.js",
+        "assets/world/home-wing-config.js",
+        "assets/world/home-wing-hero-habitats.js",
+        "assets/world/home-wing-hero-mesh.js",
+        "assets/world/home-wing-okapi-hero.js",
+        "assets/world/home-wing-shoebill-hero.js",
+        "assets/world/home-wing-terrain.js",
+        "assets/world/okapi-hero-albedo.png",
+        "assets/world/okapi-hero-normal.png",
+        "assets/world/shoebill-hero-albedo.png",
+        "assets/world/shoebill-hero-normal.png",
+        "assets/world/world.js",
+        "scripts/test-forest-lean-method.mjs",
+        "scripts/test-wing-baked-botany.mjs",
+        "scripts/test-wing-hero-habitats.mjs",
+        "scripts/test-wing-hero-pacing-lod.mjs",
+        "scripts/test-wing-hero-reveal.mjs",
+        "scripts/test-wing-hero-species.mjs",
+        "scripts/test-wing-hero-world-integration.mjs",
+        "scripts/test-wing-marsh-reveal.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/forest-lean-methods.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-forest-lean-methods.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/build-world-preview.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-forest-lean-board.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/BAKED-BOTANY.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/HABITAT.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/PACING-LOD.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/REFERENCE.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/report.json",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "04-excavated-field",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "30d847be7c742c14b87429a1122a0b8912987525",
+      "status": "held-offline-alternative",
+      "patch": "patches/04-excavated-field.patch",
+      "sha256": "45917637c3cf1d342e709acb9a450e8bf558798bb7166025c549bcb0e9d50823",
+      "bytes": 74787,
+      "all_source_changes": {
+        "files": 20,
+        "insertions": 771,
+        "deletions": 35,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 13,
+        "insertions": 531,
+        "deletions": 27,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-calibration-shelter.js",
+        "assets/world/workshop-excavation.js",
+        "assets/world/workshop-living-precincts.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-working-cut.js",
+        "scripts/test-workshop-calibration-shelter.mjs",
+        "scripts/test-workshop-excavation.mjs",
+        "scripts/test-workshop-living-precincts.mjs",
+        "scripts/test-workshop-open-field-school.mjs",
+        "scripts/test-workshop-receiver.mjs",
+        "scripts/test-workshop-weathered-field.mjs",
+        "scripts/test-workshop-working-cut.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/workshop-b-field-circuit-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-calibration-shelter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-living-precincts.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-open-field-school.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-weathered-field-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-working-cut-chapter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-spacious.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-rain-harvest-pavilion",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+      "status": "held-next-round-native",
+      "patch": "patches/05-rain-harvest-pavilion.patch",
+      "sha256": "cff3c1bcc6a3c48a67d77b723fcdc3b736849e467232a1d5d3f653d70ea6f961",
+      "bytes": 1521736,
+      "all_source_changes": {
+        "files": 37,
+        "insertions": 1324,
+        "deletions": 16,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 27,
+        "insertions": 968,
+        "deletions": 16,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/data-civil-spillway.js",
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-continuum-atlas.webp",
+        "assets/world/data-oxbow-continuum-bank.js",
+        "assets/world/data-oxbow-continuum-material.js",
+        "assets/world/data-oxbow-scene-canopy.js",
+        "assets/world/data-oxbow-scene-sculpt.js",
+        "assets/world/data-oxbow-scene-shape-data.js",
+        "assets/world/data-oxbow-scene-survey.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-tideline.js",
+        "assets/world/data-rain-pavilion.js",
+        "assets/world/data-slice.js",
+        "assets/world/world.js",
+        "scripts/test-civil-gauge.mjs",
+        "scripts/test-civil-spillway-physical.mjs",
+        "scripts/test-civil-spillway-runtime.mjs",
+        "scripts/test-oxbow-continuum-atlas.py",
+        "scripts/test-oxbow-continuum.mjs",
+        "scripts/test-oxbow-runtime.mjs",
+        "scripts/test-oxbow-scene-landform.mjs",
+        "scripts/test-oxbow-scene-paired.mjs",
+        "scripts/test-oxbow-scene-runtime.mjs",
+        "scripts/test-oxbow-tideline-pair.mjs",
+        "scripts/test-oxbow-tideline.mjs",
+        "scripts/test-rain-pavilion-physical.mjs",
+        "scripts/test-rain-pavilion-runtime.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/data-civil-spillway-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-continuum-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-tideline-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-rain-harvest-pavilion-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-watershed-authored-scene.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/oxbow-scene-sculpt-generator.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-continuum.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-view-study.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ]
+}
