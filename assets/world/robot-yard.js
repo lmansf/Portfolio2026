@@ -6,6 +6,7 @@ import { paintLit } from './models.js';
 import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
 
 import { YARD_CENTER } from './ai-terrace-layout.js';
+import {FIELD_CAMERA,FIELD_BRIEFS,fieldCameraParts,fieldTestTarget} from './field-camera-kit.js';
 import { AI_SOLID_COLS } from './ai-solid-footprints.js';
 import {ridgeFinish} from './ridge-finish.js';
 import {morphologyEnabled} from './signal-morphology-layout.js';
@@ -43,14 +44,16 @@ function plateTexture(){
  const c=document.createElement('canvas');c.width=512;c.height=256;const s=c.getContext('2d');
  s.fillStyle='#1e303a';s.fillRect(0,0,512,256);s.strokeStyle='#c4a16a';s.lineWidth=4;s.strokeRect(8,8,496,240);
  s.fillStyle='#f1d7aa';s.font='700 46px Georgia';s.textAlign='center';s.fillText('CREW WORKYARD',256,69);
- s.fillStyle='#91cbd0';s.font='600 23px sans-serif';s.fillText('BRIEF → BUILD → FINISH',256,107);
+ s.fillStyle='#91cbd0';s.font='600 23px sans-serif';s.fillText(FIELD_CAMERA?'SPEC → ASSEMBLE → VERIFY':'BRIEF → BUILD → FINISH',256,107);
  s.strokeStyle='#77989a';s.lineWidth=2;s.beginPath();s.moveTo(38,125);s.lineTo(474,125);s.stroke();
  s.font='600 19px sans-serif';s.fillStyle='#d5ded8';s.fillText('WREN · CLAUDE · GOOGLE',256,160);s.fillStyle='#9ab9bb';s.font='500 16px sans-serif';s.fillText('A local, illustrative construction demo',256,204);
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;return t;
 }
 function kit(kind){
- const specs=[],push=(name,role,x,y,z,build)=>{const a=geos();build(a);specs.push({name,role,pos:new V(x,y,z),mesh:merge(a,kind+name)});};
- if(kind==='cabin'){
+ const specs=[],push=(name,role,x,y,z,build,action)=>{const a=geos();build(a);const mesh=merge(a,kind+name);if(FIELD_CAMERA)mesh.geometry.computeBoundingBox();specs.push({name,role,pos:new V(x,y,z),mesh,action});};
+ const helpers={T,add,geos,box,cyl,sphere,ico,beam,shape,chamfer,merge};
+ if(FIELD_CAMERA)fieldCameraParts(kind,push,helpers);
+ else if(kind==='cabin'){
   push('Stone foundation',0,0,.035,0,a=>{chamfer(a,.82,.62,.050,'stone',0,.01,0);box(a,.69,.038,.52,'wood',0,.047,0);for(let i=-2;i<=2;i++)box(a,.011,.005,.52,'darkwood',i*.12,.068,0)});
   push('Timber frame',1,0,.14,0,a=>{for(const x of [-.29,.29])for(const z of [-.215,.215])box(a,.055,.36,.055,'darkwood',x,.17,z);for(const x of [-.29,.29])box(a,.055,.045,.46,'darkwood',x,.35,0);for(const z of [-.215,.215])box(a,.63,.055,.055,'wood',0,.35,z)});
   push('Paneled walls',1,0,.14,0,a=>{box(a,.61,.31,.045,'wood',0,.167,-.22);for(const x of [-.29,.29])box(a,.047,.31,.41,'wood',x,.167,0);for(const x of [-.21,.21])box(a,.20,.31,.047,'wood',x,.167,.22);for(let j=1;j<4;j++){box(a,.60,.010,.010,'darkwood',0,j*.077,-.247);for(const x of [-.319,.319])box(a,.010,.010,.41,'darkwood',x,j*.077,0)}});
@@ -76,7 +79,8 @@ function kit(kind){
  const completeParts=[];
  for(const s of specs){s.mesh.position.copy(s.pos);s.mesh.visible=false;g.add(s.mesh);completeParts.push(s.mesh.geometry.clone().translate(s.pos.x,s.pos.y,s.pos.z));}
  const finished=merge(completeParts,kind+'Finished');finished.visible=false;g.add(finished);
- return {g,parts:specs,finished};
+ const test=FIELD_CAMERA?fieldTestTarget(kind,helpers):null;if(test)g.add(test.g);
+ return {g,parts:specs,finished,test};
 }
 function bot(role){
  const a=geos();const accent=['wren','claude','google'][role];
@@ -111,7 +115,7 @@ function bot(role){
 }
 // The same recognizable Wren shell can repair another illustrative exhibit.
 export const createCrewBot=role=>bot(Math.max(0,Math.min(2,role|0)));
-const briefs=[['cabin','Cabin','A small timber cabin'],['shuttle','Shuttle','A civilian survey shuttle'],['garden','Garden','A reading garden']];
+const briefs=FIELD_CAMERA?FIELD_BRIEFS:[['cabin','Cabin','A small timber cabin'],['shuttle','Shuttle','A civilian survey shuttle'],['garden','Garden','A reading garden']];
 const person=['Wren','Claude','Google'];
 const roleName=['plans','assembles','finishes'];
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -162,64 +166,113 @@ export function createRobotYard(parent,wrap,{onEvent=()=>{},isReduced=()=>false,
   const a=geos(),x=-.39+j*.39,c=['wren','claude','google'][j];
   chamfer(a,.31,.20,.041,'ink',0,0,0);chamfer(a,.27,.16,.016,c,0,.03,0);
   // Mini relief icons communicate the three choices without reading.
-  if(j===0){box(a,.105,.040,.074,'cream',0,.054,0);shape(a,[[-.067,0],[0,.071],[.067,0]],.038,'darkwood',[0,.082,0],.003);}
-  if(j===1){sphere(a,.055,'ivory',0,.075,0,[.59,.59,1.23],8);box(a,.15,.014,.037,'teal',0,.058,-.012);}
-  if(j===2){for(const xx of [-.025,.025])ico(a,.042,'leaf',xx,.07,0,[.9,1.24,.9]);cyl(a,.018,.022,.022,'water',0,.05,.035,8);}
+  if(FIELD_CAMERA){box(a,.13,.060,.086,'cream',0,.066,0);cyl(a,j===0?.047:.037,j===0?.047:.037,j===1?.074:.034,'ink',0,.075,j===1?.050:.036,10,[Math.PI/2,0,0]);cyl(a,.024,.024,.012,'glass',0,.075,j===1?.094:.059,9,[Math.PI/2,0,0]);if(j===2)add(a,new T.TorusGeometry(.046,.010,4,12),'gold',0,.075,.068);}
+  else if(j===0){box(a,.105,.040,.074,'cream',0,.054,0);shape(a,[[-.067,0],[0,.071],[.067,0]],.038,'darkwood',[0,.082,0],.003);}
+  else if(j===1){sphere(a,.055,'ivory',0,.075,0,[.59,.59,1.23],8);box(a,.15,.014,.037,'teal',0,.058,-.012);}
+  else if(j===2){for(const xx of [-.025,.025])ico(a,.042,'leaf',xx,.07,0,[.9,1.24,.9]);cyl(a,.018,.022,.022,'water',0,.05,.035,8);}
   const m=merge(a,'BriefTile'+j);m.position.set(x,.234,.65);m.userData.yardBrief=briefs[j][0];group.add(m);tiles.push(m);
  }
  const crew=[0,1,2].map(bot);crew.forEach(g=>group.add(g));
- const homes=[new V(-.61,.37,-.23),new V(-.04,.42,-.59),new V(.61,.37,-.23)];
+ const homes=FIELD_CAMERA?[new V(-.76,.42,-.15),new V(.85,.45,-.59),new V(.76,.42,.16)]:[new V(-.61,.37,-.23),new V(-.04,.42,-.59),new V(.61,.37,-.23)];
  const feeders=[new V(-.49,.32,-.61),new V(0,.37,-.61),new V(.49,.32,-.61)];
- const kits=Object.fromEntries(briefs.map(([k])=>[k,kit(k)]));
+ const kits=FIELD_CAMERA?{}:Object.fromEntries(briefs.map(([k])=>[k,kit(k)]));
  for(const it of Object.values(kits)){it.g.position.set(0,.13,deckZ);group.add(it.g);}
  const controller=document.createElement('section');
  controller.className='tw-yard';
  controller.hidden=true;controller.setAttribute('aria-label','Software Factory miniature build yard');
  controller.style.cssText='position:absolute;z-index:12;max-width:calc(100% - 24px);width:270px;pointer-events:auto;background:rgba(22,32,45,.94);border:1px solid #c6a56f8c;border-radius:13px;padding:8px 9px;color:#f5e4c1;box-shadow:0 5px 21px #02091368;font:600 12px/1.3 system-ui,sans-serif;box-sizing:border-box;transform:translateX(-50%);touch-action:manipulation;';
- const title=document.createElement('div');title.textContent='CREW WORKYARD · KIT DEMO';title.style.cssText='letter-spacing:.10em;color:#edcf99;font-size:10px;margin:0 0 5px;';
+ const title=document.createElement('div');title.textContent=FIELD_CAMERA?'CREW WORKYARD · FIELD CAMERAS':'CREW WORKYARD · KIT DEMO';title.style.cssText='letter-spacing:.10em;color:#edcf99;font-size:10px;margin:0 0 5px;';
  const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:5px;';
  const status=document.createElement('p');status.className='tw-yard-status';status.setAttribute('aria-live','polite');status.style.cssText='margin:6px 0 0;color:#b8d1d5;font:500 11px/1.25 system-ui,sans-serif;min-height:14px;';
  const buttons={};
  for(let i=0;i<briefs.length;i++){const [k,label,desc]=briefs[i],b=document.createElement('button');b.className='tw-yard-brief';b.type='button';b.dataset.yardBrief=k;b.textContent=label;b.setAttribute('aria-label','Build '+desc.toLowerCase());b.setAttribute('aria-pressed','false');b.style.cssText='min-height:44px;padding:6px 4px;border:1px solid #82999b5e;background:#2c414d;color:#f3e8cf;border-radius:8px;font:700 12px system-ui,sans-serif;cursor:pointer;touch-action:manipulation;';b.addEventListener('click',()=>start(k));row.append(b);buttons[k]=b;}
  controller.append(title,row,status);wrap.append(controller);
- const temp=new V(),world=new V(),target=new V(),drop=new V(),carry=new V(),screen=new V();
+ const temp=new V(),world=new V(),target=new V(),drop=new V(),carry=new V(),screen=new V(),pickup=new V(),lift=new V(),service=new V(),testScan=new V(.56,1.02,-.18),testFinal=new V(.55,.99,.06);
  let active=false,near=false,current=null,index=0,elapsed=0,phase='idle',done=false,total=0;
- const dur=1.30,stageDur=dur,baseY=.13,apronZ=deckZ;
+ const dur=FIELD_CAMERA?1.02:1.30,stageDur=dur,testDur=2.85,baseY=.13,apronZ=deckZ;
  function say(t){if(status.textContent!==t)status.textContent=t;}
  function cleanTiles(){for(const m of tiles)m.raycast=(raycaster,intersects)=>{if(active&&group.visible)T.Mesh.prototype.raycast.call(m,raycaster,intersects);};}
  cleanTiles();
  function updateButtons(){for(const [k,b] of Object.entries(buttons)){const sel=k===current;b.setAttribute('aria-pressed',String(sel));b.style.background=sel?'#8b744f':'#2c414d';b.style.color=sel?'#fff2d6':'#f3e8cf';}}
  function homeCrew(time=0,still=false){for(let i=0;i<crew.length;i++){const b=crew[i],h=homes[i];b.position.copy(h);if(!still)b.position.y+=.018*Math.sin(time*2.6+i*1.95);b.rotation.y=i===0?.30:i===2?-.30:0;}}
- homeCrew(0,true);group.visible=false;say('Pick a brief. Three specialists, one tiny build.');
- function complete(){if(!current)return;const k=kits[current];k.parts.forEach(p=>{p.mesh.visible=false;p.mesh.position.copy(p.pos);p.mesh.rotation.set(0,0,0);p.mesh.scale.setScalar(1);});k.finished.visible=true;done=true;phase='complete';index=k.parts.length;homeCrew(0,true);say(briefs.find(x=>x[0]===current)[1]+' complete · choose another or replay');onEvent('robot-yard-complete',{brief:current,parts:k.parts.length});}
- function stage(i){const k=kits[current],p=k.parts[i];phase='building';say(person[p.role]+' '+roleName[p.role]+' · '+p.name+' ('+(i+1)+'/'+k.parts.length+')');onEvent('robot-yard-stage',{brief:current,part:p.name,role:person[p.role],index:i});}
+ homeCrew(0,true);group.visible=false;say(FIELD_CAMERA?'Pick an optical brief. Design, assembly and test.':'Pick a brief. Three specialists, one tiny build.');
+ function complete(){if(!current)return;const k=kits[current];k.parts.forEach(p=>{p.mesh.visible=false;p.mesh.position.copy(p.pos);p.mesh.rotation.set(0,0,0);p.mesh.scale.setScalar(1);});k.finished.visible=true;k.finished.rotation.y=0;done=true;phase='complete';index=k.parts.length;homeCrew(0,true);
+ if(FIELD_CAMERA){k.test.g.visible=true;k.test.light.material.color.set('#8de0be');say(k.test.description+' checked · choose another or replay');onEvent('robot-yard-test-complete',{brief:current,check:k.test.description,mode:'illustrative'});}
+ else say(briefs.find(x=>x[0]===current)[1]+' complete · choose another or replay');
+ onEvent('robot-yard-complete',{brief:current,parts:k.parts.length});}
+ function beginTest(){const k=kits[current];k.parts.forEach(p=>p.mesh.visible=false);k.finished.visible=true;k.test.g.visible=true;k.test.light.material.color.set('#d3a15e');phase='testing';elapsed=0;homeCrew(0,true);say('Google calibrates · '+k.test.description);onEvent('robot-yard-test',{brief:current,check:k.test.description,mode:'illustrative'});}
+ function testTick(dt){const k=kits[current];elapsed+=dt;const t=clamp(elapsed/testDur,0,1),turn=t<.32?smooth(t/.32):t<.68?1:1-smooth((t-.68)/.32);
+   // Actual assembled camera swivels toward the selected physical target.
+   k.finished.rotation.y=Math.atan2(k.test.g.position.x,k.test.g.position.z)*turn;
+   const b=crew[2],scan=testScan,final=testFinal;
+   if(t<.21){b.position.copy(homes[2]);b.position.y=T.MathUtils.lerp(homes[2].y,scan.y,smooth(t/.21));}else if(t<.40){b.position.copy(homes[2]).lerp(scan,smooth((t-.21)/.19));b.position.y=scan.y;}else if(t<.70)b.position.lerpVectors(scan,final,smooth((t-.40)/.30));else if(t<.85){b.position.lerpVectors(final,homes[2],smooth((t-.70)/.15));b.position.y=final.y;}else{b.position.copy(homes[2]);b.position.y=T.MathUtils.lerp(final.y,homes[2].y,smooth((t-.85)/.15));}
+   b.rotation.y=Math.atan2(.08-b.position.x,.14-b.position.z);if(t>.50){k.test.light.material.color.set('#8de0be');say(k.test.description+' · demonstration check passed');}
+   if(t>=1)complete();
+ }
+ function stage(i){const k=kits[current],p=k.parts[i];phase='building';say(person[p.role]+' '+(p.action||roleName[p.role])+' · '+p.name+' ('+(i+1)+'/'+k.parts.length+')');onEvent('robot-yard-stage',{brief:current,part:p.name,role:person[p.role],index:i});}
  function start(k){
-  if(!active||!near||!kits[k])return false;
+  if(!active||!near||!briefs.some(b=>b[0]===k))return false;
+  if(FIELD_CAMERA&&!kits[k]){
+   // Only the selected camera is built/uploaded; swapping releases every
+   // geometry and the unique test light material from the previous brief.
+   // Shared vertex-color material, original deck and crew are untouched.
+   const next=kit(k);next.g.position.set(0,baseY,apronZ);next.g.visible=false;
+   for(const [id,old] of Object.entries(kits)){group.remove(old.g);old.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();});old.test?.light.material.dispose();delete kits[id];}
+   kits[k]=next;group.add(next.g);
+  }
   // Selecting any preset starts a deterministic local kit. Revisit or replay at will.
   current=k;index=0;elapsed=0;total=0;done=false;
-  for(const [id,v] of Object.entries(kits)){v.g.visible=id===k;v.finished.visible=false;v.parts.forEach(p=>{p.mesh.visible=false;p.mesh.position.copy(p.pos);p.mesh.rotation.set(0,0,0);p.mesh.scale.setScalar(1);});}
+  for(const [id,v] of Object.entries(kits)){v.g.visible=id===k;v.finished.visible=false;v.finished.rotation.y=0;if(v.test){v.test.g.visible=false;v.test.light.material.color.set('#d3a15e');}v.parts.forEach(p=>{p.mesh.visible=false;p.mesh.position.copy(p.pos);p.mesh.rotation.set(0,0,0);p.mesh.scale.setScalar(1);});}
   updateButtons();onEvent('robot-yard-start',{brief:k,mode:'deterministic',parts:kits[k].parts.length});
-  if(isReduced()){complete();requestDraw();return true;}stage(0);return true;
+  if(isReduced()){if(FIELD_CAMERA)beginTest();complete();requestDraw();return true;}stage(0);return true;
  }
  function tick(dt,isOn,reduced=false){
   if(active!==isOn){active=isOn;group.visible=isOn;controller.hidden=true;near=false;if(!isOn)return;}
   if(!active)return;
-  if(reduced){if(current&&!done)complete();homeCrew(0,true);return;}
+  if(reduced){if(current&&!done){if(FIELD_CAMERA&&phase!=='testing')beginTest();complete();}homeCrew(0,true);return;}
   total+=Math.min(Math.max(dt||0,0),.075);
   homeCrew(total,false);
   if(!current||done)return;
+  if(FIELD_CAMERA&&phase==='testing'){testTick(Math.min(Math.max(dt||0,0),.075));return;}
   const k=kits[current],p=k.parts[index];elapsed+=Math.min(Math.max(dt||0,0),.075);
   const f=clamp(elapsed/stageDur,0,1),role=p.role,b=crew[role];
   target.copy(p.pos);target.y+=baseY;target.z+=apronZ;
   // One specialist leaves its dock, carries the actual kit piece above the
   // ground, sets it down, then withdraws. Other crew hold their stations.
   drop.copy(target);drop.y+=.34;drop.z-=.14;
-  if(f<.17){b.position.lerpVectors(homes[role],feeders[role],smooth(f/.17));p.mesh.visible=false;}
-  else if(f<.65){const a=smooth((f-.17)/.48);b.position.lerpVectors(feeders[role],drop,a);b.position.y+=Math.sin(a*Math.PI)*.18;p.mesh.visible=true;carry.copy(b.position);carry.y-=.22;carry.z+=.08;p.mesh.position.set(carry.x,carry.y-baseY,carry.z-apronZ);}
-  else if(f<.79){const a=smooth((f-.65)/.14);b.position.copy(drop);carry.copy(drop);carry.y-=.22;carry.z+=.08;p.mesh.position.set(carry.x,carry.y-baseY,carry.z-apronZ).lerp(p.pos,a);p.mesh.visible=true;}
+  if(FIELD_CAMERA){
+    // Each lift is based on actual geometry bounds. No module travels
+    // under the datum deck or through the already assembled module stack.
+    const bounds=p.mesh.geometry.boundingBox,top=bounds.max.y,bottom=bounds.min.y;
+    let prevTop=baseY;for(let j=0;j<index;j++){const q=k.parts[j];prevTop=Math.max(prevTop,baseY+q.pos.y+q.mesh.geometry.boundingBox.max.y);}
+    pickup.set((role-1)*.27,baseY+Math.max(.055,-bottom+.035),-.38);
+    const safe=Math.max(target.y,pickup.y,prevTop-bottom+.11),t0=.14,t1=role===0?.36:role===1?.30:.27,t2=role===0?.61:role===1?.58:.51,t3=role===0?.79:role===1?.79:.66;
+    lift.set(pickup.x,safe,pickup.z);
+    // Keep the drone's actual body above component bounds; the visual
+    // articulated tool approaches the module's top instead of crossing it.
+    if(f<t0){drop.copy(pickup);drop.y+=top+.20;drop.z-=.115;b.position.lerpVectors(homes[role],drop,smooth(f/t0));p.mesh.visible=false;}
+    else{
+      p.mesh.visible=true;
+      if(f<t1){carry.copy(pickup).lerp(lift,smooth((f-t0)/(t1-t0)));p.mesh.rotation.set(0,0,0);}
+      else if(f<t2){const s=smooth((f-t1)/(t2-t1));carry.copy(lift);carry.x=T.MathUtils.lerp(pickup.x,target.x,s);carry.z=T.MathUtils.lerp(pickup.z,target.z,s);carry.y+=Math.sin(Math.PI*s)*(role===1?.12:.045);p.mesh.rotation.set(role===1?.14*Math.sin(Math.PI*s):0,role===0?.18*Math.sin(Math.PI*s):0,0);}
+      else if(f<t3){const s=smooth((f-t2)/(t3-t2));carry.copy(target);carry.y=T.MathUtils.lerp(safe,target.y,s);p.mesh.rotation.set(0,0,0);}
+      else{carry.copy(target);p.mesh.rotation.set(0,0,0);}
+      p.mesh.position.set(carry.x,carry.y-baseY,carry.z-apronZ);drop.copy(carry);drop.y+=top+.20;drop.z-=.115;b.position.copy(drop);
+      if(f>=t3){
+       // Wren performs a short lateral datum sweep, Claude retracts
+       // vertically after seating, Google spends longer inspecting optics.
+       let t=clamp((f-t3)/(1-t3),0,1),sw=Math.sin(Math.PI*t);
+       service.copy(drop);service.x+=(role===0?-.11:role===2?.20:0)*sw;service.y+=(role===1?.15:role===2?.045:.08)*sw;
+       const leave=role===2?.46:.25;
+       if(t<leave)b.position.copy(service);else{const w=smooth((t-leave)/(1-leave));if(w<.72){const h=smooth(w/.72);b.position.lerpVectors(service,homes[role],h);b.position.y=Math.max(service.y,prevTop+.23,target.y+top+.23)+Math.sin(Math.PI*h)*.10;}else{b.position.copy(homes[role]);b.position.y=T.MathUtils.lerp(Math.max(service.y,prevTop+.23,target.y+top+.23),homes[role].y,smooth((w-.72)/.28));}}
+      }
+    }
+  }else if(f<.17){b.position.lerpVectors(homes[role],feeders[role],smooth(f/.17));p.mesh.visible=false;}
+  else if(f<.65){const a=smooth((f-.17)/.48);b.position.lerpVectors(feeders[role],drop,a);b.position.y+=Math.sin(a*Math.PI)*.18;p.mesh.visible=true;carry.copy(b.position);carry.y-=.22;carry.z+=.08;p.mesh.position.set(carry.x,carry.y-baseY,carry.z-apronZ);if(FIELD_CAMERA)p.mesh.rotation.x=.48*Math.sin(Math.PI*a);}
+  else if(f<.79){const a=smooth((f-.65)/.14);b.position.copy(drop);carry.copy(drop);carry.y-=.22;carry.z+=.08;p.mesh.position.set(carry.x,carry.y-baseY,carry.z-apronZ).lerp(p.pos,a);p.mesh.visible=true;if(FIELD_CAMERA)p.mesh.rotation.x=.12*(1-a);}
   else{p.mesh.visible=true;p.mesh.position.copy(p.pos);b.position.lerpVectors(drop,homes[role],smooth((f-.79)/.21));}
   b.rotation.y=Math.atan2(target.x-b.position.x,target.z-b.position.z);
-  if(elapsed>=stageDur){p.mesh.position.copy(p.pos);p.mesh.visible=true;index++;elapsed-=stageDur;if(index===k.parts.length)complete();else stage(index);}
+  if(elapsed>=stageDur){p.mesh.position.copy(p.pos);p.mesh.rotation.set(0,0,0);p.mesh.visible=true;index++;elapsed-=stageDur;if(index===k.parts.length){if(FIELD_CAMERA)beginTest();else complete();}else stage(index);}
  }
  let lastLeft=-1,lastTop=-1;
  function sync(isOn,player,camera,uiAllowed=true){
@@ -241,5 +294,5 @@ export function createRobotYard(parent,wrap,{onEvent=()=>{},isReduced=()=>false,
   return near?(start(k),{handled:true}):{handled:true,approach:approach()};
  }
  function approach(){return group.localToWorld(temp.set(0,0,1.19)).clone();}
- return {group,tick,sync,hit,start,approach,get state(){return{active,near,brief:current,phase,index,done,visibleParts:current?kits[current].parts.filter(p=>p.mesh.visible).length:0,finished:current?kits[current].finished.visible:false,anchor:group.position.toArray()};}};
+ return {group,tick,sync,hit,start,approach,get state(){return{active,near,brief:current,phase,index,done,visibleParts:current?kits[current].parts.filter(p=>p.mesh.visible).length:0,finished:current?kits[current].finished.visible:false,...(FIELD_CAMERA?{testTarget:current?kits[current].test.g.visible:false,testResult:current&&done?'illustrative-pass':null}:{}),anchor:group.position.toArray()};}};
 }
