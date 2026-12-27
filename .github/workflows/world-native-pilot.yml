@@ -1,0 +1,38 @@
+name: Portfolio world native fixture pilot
+# One-shot first creation of the explicitly approved pilot branch only.
+on:
+  push:
+    branches: ['wren/ci-worker-pilot-2026-12-27']
+permissions:
+  contents: read
+concurrency:
+  group: world-native-pilot-2026-12-27
+  cancel-in-progress: false
+jobs:
+  known-sha-native:
+    if: ${{ github.event.created && github.repository == 'lmansf/Portfolio2026' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d7c82c73086d680fd09aa6309f1bb39b43733251
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact reviewed source
+        run: |
+          test "$(git rev-parse HEAD)" = d7c82c73086d680fd09aa6309f1bb39b43733251
+          node --version
+      - name: Three deterministic fixtures (no browser, no external services)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in test-handheld-controls.mjs test-after-storm-round.mjs test-whole-route-gates.mjs; do
+            echo "::group::$test"
+            /usr/bin/time -f 'wall_seconds=%e user_seconds=%U sys_seconds=%S peak_kb=%M' node "scripts/$test"
+            echo "::endgroup::"
+          done
+          echo "Known-SHA native checks passed; no frame pacing or actual phone claim." >> "$GITHUB_STEP_SUMMARY"
