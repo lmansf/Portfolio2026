@@ -1,0 +1,393 @@
+diff --git a/assets/world/home-wing-expedition-landscape.js b/assets/world/home-wing-expedition-landscape.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..da84e63b862d7404eb964788c31d10f89f3b5e2b
+--- /dev/null
++++ b/assets/world/home-wing-expedition-landscape.js
+@@ -0,0 +1,116 @@
++// One native scene composition: park expedition depot, papyrus wetland,
++// continuous forest gallery and rain-shadow rocky acacia basin. Terrain
++// grade/support is shared with all actors; solids have explicit colliders.
++import * as T from './vendor/three.module.min.js';
++import {WING_PATHS} from './home-wing-config.js';
++import {wingSites} from './home-wing-outline-data.js';
++import {makeWater} from './home-wing-hero-habitats.js';
++import {bakeNativeBotanyLight} from './home-wing-botany-light.js';
++const col=s=>new T.Color(s),TAU=Math.PI*2;
++const clamp=x=>Math.max(0,Math.min(1,x));
++const seg=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],u=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1));return Math.hypot(x-a[0]-dx*u,z-a[1]-dz*u)};
++const heroWalk=[[-9.46,11.86],[-8.60,10.95],[-7.52,11.20],[-7.11,12.44],[-7.62,14.15],[-8.65,14.64],[-9.61,13.48]];
++const shoeWalk=[[6.90,1.60],[7.38,1.95],[8.22,1.87],[8.60,1.10],[8.05,.53],[7.15,.55]];
++function batch(){const V=[],C=[],I=[],parts={},ranges=[];let zone='';return{V,C,I,parts,ranges,zone:n=>{if(ranges.length)ranges.at(-1).end=V.length/3;zone=n;ranges.push({name:n,start:V.length/3,end:Infinity})},put(p,c){let i=V.length/3;V.push(...p);c.toArray(C,i*3);return i},face(a,b,c){I.push(a,b,c);parts[zone]=(parts[zone]||0)+1},quad(a,b,c,d){this.face(a,b,c);this.face(a,c,d)},geo(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(V,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();return g}}}
++export function clipPool(terrain,{id,x,z,r,level}){
++ // Clip the actual terrain triangles, flood only one connected component.
++ // Reject an arbitrary cut edge: every outer shoreline segment must be
++ // within millimetres of the native level, no floating hard water edge.
++ const src=terrain.sourceGeometry,P=src.attributes.position,I=src.index,polys=[],links=new Map();let start=-1,near=Infinity;
++ for(let i=0;i<I.count;i+=3){const ids=[I.getX(i),I.getX(i+1),I.getX(i+2)],a=ids.map(k=>[P.getX(k),P.getY(k),P.getZ(k)]);
++  if(!a.some(p=>p[1]<level&&Math.hypot(p[0]-x,p[2]-z)<r)||!a.every(p=>Math.hypot(p[0]-x,p[2]-z)<r+.8))continue;
++  const q=[];for(let j=0;j<3;j++){const p=a[j],n=a[(j+1)%3],A=p[1]-level,B=n[1]-level;if(A<=0)q.push(p);if((A<=0)!==(B<=0)){let t=A/(A-B);q.push([p[0]+(n[0]-p[0])*t,level,p[2]+(n[2]-p[2])*t])}}
++  if(q.length<3)continue;const k=polys.length;polys.push(q);ids.forEach((v,j)=>{if(a[j][1]>=level)return;if(!links.has(v))links.set(v,[]);links.get(v).push(k);const d=Math.hypot(a[j][0]-x,a[j][2]-z);if(d<near){near=d;start=k}});
++ }
++ const neighbors=Array.from({length:polys.length},()=>[]);for(const v of links.values())for(const a of v)for(const b of v)if(a!==b)neighbors[a].push(b);
++ const seen=new Set([start]),todo=[start];while(todo.length){const a=todo.pop();for(const b of neighbors[a]||[])if(!seen.has(b)){seen.add(b);todo.push(b)}}
++ const B=batch();B.zone(id);let area=0;const edges=new Map();
++ for(const k of seen){const a=polys[k];if(!a)continue;const ids=a.map(p=>B.put([p[0],level+.001,p[2]],col('#829e94').lerp(col('#426f78'),clamp((level-p[1])/.13))));
++  for(let j=1;j<ids.length-1;j++){B.face(ids[0],ids[j],ids[j+1]);area+=Math.abs((a[j][0]-a[0][0])*(a[j+1][2]-a[0][2])-(a[j+1][0]-a[0][0])*(a[j][2]-a[0][2]))*.5}
++  for(let j=0;j<a.length;j++){const q=a[j],s=a[(j+1)%a.length],key=[q,s].map(p=>[p[0],p[2]].map(v=>v.toFixed(5)).join(',')).sort().join('|');const old=edges.get(key)||{n:0,q,s};old.n++;edges.set(key,old)}
++ }
++ let cut=0,shoreMax=0;for(const e of edges.values())if(e.n===1){const p=[(e.q[0]+e.s[0])/2,(e.q[2]+e.s[2])/2],y=terrain.surface(...p);const gap=y===null?Infinity:level-y;shoreMax=Math.max(shoreMax,gap);if(gap>.002)cut++}
++ return{B,id,area,cut,shoreMax,level};
++}
++export function makeExpeditionLandscape(terrain,roads){
++ const B=batch(),roots=[],colliders=[],shelters=[];
++ const reserved=wingSites.filter(q=>['contact','resume','esports','it','guest','cherry','lever','rhino'].includes(q.id));
++ function clear(x,z){const rd=Math.min(...Object.values(roads.routes).flatMap(r=>r.points.map(p=>Math.hypot(x-p[0],z-p[2])))),pd=Math.min(...WING_PATHS.flatMap(l=>l.slice(1).map((b,i)=>seg(x,z,l[i],b))));const res=Math.min(...reserved.map(q=>Math.hypot(x-q.p[0],z-q.p[1])-q.r-(q.id==='rhino'?1.1:.45)));return Math.min(rd-1.45,pd-.80,res)}
++ function animalClear(x,z){return Math.min(...[heroWalk,shoeWalk].flatMap(l=>l.map((p,i)=>seg(x,z,p,l[(i+1)%l.length]))))}
++ function root(id,x,z,r=.1,animal=true){const y=terrain.height(x,z),m=clear(x,z);if(y===null||m<r+.16||(animal&&animalClear(x,z)<r+.72))return null;roots.push({id,x,y,z,r,margin:m});if(r>.015)colliders.push([x,z,r]);return y}
++ function stem(a,b,ra,rb,color,n=6){const A=new T.Vector3(...a),D=new T.Vector3(...b),v=D.clone().sub(A).normalize(),u=new T.Vector3(1,0,0).addScaledVector(v,-v.x);if(u.lengthSq()<.01)u.set(0,0,1).addScaledVector(v,-v.z);u.normalize();const w=v.clone().cross(u),rows=[];
++  for(const [p,r]of[[A,ra],[D,rb]]){const q=[];for(let j=0;j<n;j++){const t=j*TAU/n,s=1+.08*Math.sin(j*3.1+a[0]),f=p.clone().addScaledVector(u,r*s*Math.cos(t)).addScaledVector(w,r*s*Math.sin(t));q.push(B.put(f.toArray(),color.clone().multiplyScalar(.88+.12*Math.sin(j*2.5)**2)))}rows.push(q)}
++  for(let j=0;j<n;j++)B.quad(rows[0][j],rows[1][j],rows[1][(j+1)%n],rows[0][(j+1)%n]);for(let j=1;j<n-1;j++)B.face(rows[1][0],rows[1][j+1],rows[1][j]);
++ }
++ function crown(cx,cy,cz,r,h,seed,color){const rings=[],n=8;for(let j=0;j<3;j++){const [rad,y]=[[.42,-.45],[1,.04],[.48,.64]][j],ids=[];for(let k=0;k<n;k++){const t=k*TAU/n+seed*.17,rr=rad*r*(.85+.12*Math.sin(3*t+seed)+.11*Math.cos(5*t-seed));ids.push(B.put([cx+Math.cos(t)*rr,cy+h*(y+.11*Math.sin(t*4+seed)),cz+Math.sin(t)*rr*.86],color.clone().lerp(col(j===2?'#b7b477':'#2d523f'),j===2?.18:.12+Math.sin(k+seed)**2*.17)))}rings.push(ids)}
++  for(let j=1;j<rings.length;j++)for(let k=0;k<n;k++)B.quad(rings[j-1][k],rings[j][k],rings[j][(k+1)%n],rings[j-1][(k+1)%n]);for(let k=1;k<n-1;k++){B.face(rings[0][0],rings[0][k+1],rings[0][k]);B.face(rings[2][0],rings[2][k],rings[2][k+1])}
++ }
++ function tree(id,x,z,h,r,flat=false){const y=root(id,x,z,.14);if(y===null)return false;const bark=col(flat?'#79684b':'#554c37'),leaf=col(flat?'#9d9d60':'#416e4b');const a=[x,y-.02,z],b=[x+.04,y+h*.48,z-.025],c=[x-.06,y+h*.77,z+.05];stem(a,b,.16,.11,bark);stem(b,c,.11,.044,bark);
++  for(let i=0;i<3;i++){const t=i*TAU/3+.45,xx=x+Math.cos(t)*r*.42,zz=z+Math.sin(t)*r*.42,yy=y+h*(.83+.10*Math.sin(i*2.1));stem(b,[xx,yy-.13,zz],.075,.022,bark,5);crown(xx,yy,zz,r*.66,flat?.36:.72,i+x,leaf)}
++  shelters.push({id,x,z,y,h,r});return true}
++ // Tall continuous papyrus/back screen outside the actual shoebill route.
++ B.zone('papyrus-gallery');
++ const reedSpine=[[5.7,-.7],[6.4,-.85],[7.0,-1.0],[7.7,-1.08],[8.4,-.92],[9.1,-.65],[9.8,-.2],[10.4,.3],[10.5,1.1]];
++ for(let k=0;k<reedSpine.length;k++)for(let j=0;j<4;j++){const a=k*1.8+j*2.39,x=reedSpine[k][0]+Math.cos(a)*.20,z=reedSpine[k][1]+Math.sin(a)*.20,y=root('marsh-reed',x,z,.006);if(y===null)continue;const h=.93+.44*Math.sin(k*2.5+j)**2,t=[x+.035*Math.sin(a),y+h,z+.035*Math.cos(a)];stem([x,y-.01,z],t,.022,.012,col('#6f854d'),4);for(let n=0;n<4;n++){const q=n*TAU/4+a,l=.11+.04*Math.sin(n+k)**2;B.face(B.put(t,col('#9caf62')),B.put([t[0]+Math.cos(q)*l,t[1]-.04,t[2]+Math.sin(q)*l],col('#aab775')),B.put([t[0]+Math.cos(q+.30)*l*.84,t[1]+.02,t[2]+Math.sin(q+.30)*l*.84],col('#879d56')))}}
++ tree('marsh-shade',8.4,-1.95,2.65,1.15);tree('marsh-lee-shade',7.0,-1.85,2.45,1.36);
++ // A continuous emergent sedge bank screens the shore retreat from
++ // passenger sight while leaving the open central water window alone.
++ for(const [x,z]of[[6.65,-.42],[7.05,-.45],[7.45,-.46],[7.85,-.44],[8.25,-.43],[8.65,-.43]]){const y=root('marsh-sedge-screen',x,z,.007);if(y===null)continue;crown(x,y+.67,z,.36,.70,x,col('#617f49'));}
++
++ B.zone('forest-gallery');
++ // Grove in layers behind the open viewing glade, root safety preserves
++ // possible future native actor core path. No dummy animals or visitor posing.
++ for(const p of [[-6.15,11.3,2.85,1.20],[-5.65,13.2,3.05,1.42],[-6.05,15.25,3.15,1.30],[-7.60,16.55,2.50,1.16],[-10.65,9.25,2.70,1.24],[-11.15,16.9,2.6,1.12],[-11.20,10.8,3.05,1.40],[-11.15,15.3,3.20,1.50],[-11.0,11.85,2.65,1.30],[-11.06,14.05,2.75,1.38]])tree('okapi-gallery',...p);
++ // Understory behind the open left/right framing, not in the central
++ // observation window. Connected shade pockets with distinct species
++ // silhouette and explicit rest-space clearance.
++ for(const [x,z]of[[-11.80,14.8],[-11.7,15.24],[-11.62,15.68],[-11.5,16.12]]){const y=root('forest-rest-screen',x,z,.12);if(y===null)continue;crown(x,y+.82,z,.55,.84,z,col('#3f6549'));}
++ B.zone('dry-valley-gallery');
++ for(const p of [[13.5,48.2,2.3,1.45],[17.8,50.0,2.7,1.55],[19.1,47.0,2.5,1.30],[12.7,51.1,2.2,1.30]])tree('elephant-shade',...p,true);
++ // Low layered geological outcrop on dry-side refuge margins. Conforming
++ // footings; no wall or obstruction across a pedestrian/truck corridor.
++ for(const [x,z,s]of[[13.4,49.8,.42],[14.2,50.25,.40],[15.0,50.65,.52],[15.8,50.9,.45],[16.6,51.1,.52],[17.5,51.3,.42],[15.82,48.65,.84],[16.6,48.9,.93],[17.35,49.07,.84]]){const y=root('dry-outcrop',x,z,s*.63,false);if(y===null)continue;const c=col('#a08a6c'),q=[],upper=[];for(let k=0;k<7;k++){const t=k*TAU/7,r=s*(.85+.16*Math.sin(k*2.8));q.push(B.put([x+Math.cos(t)*r,y-.015,z+Math.sin(t)*r*.70],c));upper.push(B.put([x+Math.cos(t)*r*.70+.05,y+s*(.92+.16*Math.sin(k*2.5+x)),z+Math.sin(t)*r*.56-.04],c.clone().lerp(col('#c6ad86'),.24)))}for(let k=0;k<7;k++)B.quad(q[k],q[(k+1)%7],upper[(k+1)%7],upper[k]);for(let k=1;k<6;k++)B.face(upper[0],upper[k],upper[k+1])}
++ // Expedition shelter, attached visually to the shared station approach:
++ // open sides, no false floor, native roots, real side clearance.
++ B.zone('ranger-depot');
++ const poleCenters=[[9.35,8.4],[10.65,8.85],[9.32,9.05],[10.78,9.55]],poleY=poleCenters.map(p=>terrain.height(...p));const maxY=Math.max(...poleY.filter(y=>y!==null)),eave=maxY+1.92;
++ if(poleY.every(y=>y!==null)&&poleCenters.every(p=>clear(...p)>.28)){
++  for(let i=0;i<poleCenters.length;i++){const p=poleCenters[i],y=root('ranger-depot-post',...p,.085,false);stem([p[0],y-.015,p[1]],[p[0],eave,p[1]],.075,.065,col('#866948'),4)}
++  const roo=[[9.02,eave,8.07],[11.21,eave,8.65],[11.17,eave,9.91],[8.98,eave,9.38]],ridge=[[9.01,eave+.39,8.72],[11.19,eave+.39,9.26]];
++  for(const face of [[roo[0],roo[1],ridge[1],ridge[0]],[ridge[0],ridge[1],roo[2],roo[3]]]){const ids=face.map(p=>B.put(p,col('#647f70')));B.quad(...ids)}
++  stem(roo[0],roo[1],.04,.04,col('#7e6449'),4);stem(roo[3],roo[2],.04,.04,col('#7e6449'),4);
++  // A built-in field-equipment counter beneath the same shelter. It
++  // occupies only the rear corner, with a single steel/wood rain cask
++  // and shaded work surface rather than loose decorative objects.
++  const benchX=10.55,benchZ=9.20,benchY=terrain.height(benchX,benchZ);
++  if(benchY!==null&&clear(benchX,benchZ)>.55){
++    const c=col('#ad966d'),r=.40,top=benchY+.52;
++    B.quad(...[[benchX-r,top,benchZ-.23],[benchX+r,top,benchZ-.23],[benchX+r,top,benchZ+.23],[benchX-r,top,benchZ+.23]].map(p=>B.put(p,c)));
++    for(const x of[benchX-r+.08,benchX+r-.08])for(const z of[benchZ-.16,benchZ+.16]){const y=terrain.height(x,z);if(y!==null&&clear(x,z)>.18){stem([x,y-.015,z],[x,top,z],.04,.04,col('#695236'),4);colliders.push([x,z,.05]);}}
++    const tx=benchX+.17,tz=benchZ-.02;stem([tx,benchY-.01,tz],[tx,benchY+.48,tz],.23,.22,col('#7d978d'),8);
++    colliders.push([tx,tz,.23]);
++  }
++  // Structural rear windbreak of a working depot; native ground follows
++  // each short upright. Keep open visitor-facing side and clear exits.
++  for(let j=0;j<8;j++){const f=j/8,g=(j+1)/8,x=9.32+(10.72-9.32)*f,z=8.48+(8.93-8.48)*f,X=9.32+(10.72-9.32)*g,Z=8.48+(8.93-8.48)*g,y=terrain.height(x,z),Y=terrain.height(X,Z);if(y===null||Y===null||clear(x,z)<.25||clear(X,Z)<.25)continue;const c=col('#92764e').lerp(col('#bba17a'),j%3*.10);B.quad(B.put([x,y+.04,z],c),B.put([X,Y+.04,Z],c),B.put([X,eave-.58,Z],c),B.put([x,eave-.58,z],c));colliders.push([(x+X)/2,(z+Z)/2,.11]);}
++
++ }
++ // Same native ranger timber/corrugated roof language physically frames
++ // the lever station's outer deck edge, not the truck lane or ramp. The
++ // actual station surface supports posts; lever grip and boarding point
++ // remain free. Explicit post colliders join the same scenery batch.
++ B.zone('lever-depot-awning');
++ const awningY=1.278,awningTop=awningY+1.55,awningPosts=[[16.49,11.70],[16.49,14.30],[15.95,11.70],[15.95,14.30]];
++ for(const [x,z]of awningPosts){stem([x,awningY-.005,z],[x,awningTop,z],.055,.05,col('#866948'),4);colliders.push([x,z,.055]);}
++ const awning=[[15.80,awningTop+.14,11.56],[16.64,awningTop,11.56],[16.64,awningTop,14.43],[15.80,awningTop+.14,14.43]];
++ B.quad(...awning.map(p=>B.put(p,col('#647f70'))));
++ stem(awning[0],awning[3],.035,.035,col('#78604a'),4);stem(awning[1],awning[2],.035,.035,col('#78604a'),4);
++ const baked=B.geo();B.ranges.at(-1).end=baked.attributes.position.count;bakeNativeBotanyLight(baked,terrain,B.ranges,[],null);const mesh=new T.Mesh(baked,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));mesh.name='WingExpeditionHabitatMasses';mesh.userData.colliders=colliders;
++ const pools=[clipPool(terrain,{id:'hippo',x:9.5,z:25.2,r:4.1,level:.050}),clipPool(terrain,{id:'crane',x:-6.5,z:2.1,r:3.2,level:.000}),clipPool(terrain,{id:'marabou',x:23.1,z:17,r:3.4,level:.040})];
++ const acceptedPools=pools.filter(q=>q.area>.20&&q.cut===0&&q.shoreMax<=.002);const WB=batch();WB.zone('wetland-chain');
++ for(const p of acceptedPools){const off=WB.V.length/3;WB.V.push(...p.B.V);WB.C.push(...p.B.C);WB.I.push(...p.B.I.map(i=>i+off))}
++ const old=makeWater(terrain).mesh.geometry,off=WB.V.length/3;WB.V.push(...old.attributes.position.array);WB.C.push(...old.attributes.color.array);WB.I.push(...Array.from(old.index.array,i=>i+off));
++ const water=new T.Mesh(WB.geo(),new T.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.03,side:T.DoubleSide,emissive:0x1e3336,emissiveIntensity:.09}));water.name='WingExpeditionNativeWaterChain';water.userData.noCollide=true;
++ const retreats=[{id:'marsh-bank',center:[7.55,-1.30],route:'A',at:7.7,extent:.23},{id:'forest-nook',center:[-10.20,15.75],route:'A',at:40.25,extent:.35},{id:'dry-back-grove',center:[16.7,50.1],route:'B',at:57.05,extent:.38}];
++ return{mesh,water,roots,colliders,shelters,retreats,parts:B.parts,pools:pools.map(({B,...p})=>p),acceptedPools:acceptedPools.map(q=>q.id),awningPosts,clear,animalClear};
++}
+diff --git a/assets/world/home-wing-expedition-relief.js b/assets/world/home-wing-expedition-relief.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..38a4e959d1c0bb80cad3571dba9e61f500e3c8fc
+--- /dev/null
++++ b/assets/world/home-wing-expedition-relief.js
+@@ -0,0 +1,77 @@
++// Round08 spatial landscape experiments. Immutable existing road/paths, refuge,
++// rim, and project foundations. Changes only the actual shared top mesh.
++import {wingSites} from './home-wing-outline-data.js';
++import {WING_PATHS} from './home-wing-config.js';
++const clamp=x=>Math.max(0,Math.min(1,x));
++const smooth=(a,b,v)=>{const q=clamp((v-a)/(b-a));return q*q*(3-2*q)};
++const blob=(x,z,cx,cz,rx,rz)=>{const q=Math.hypot((x-cx)/rx,(z-cz)/rz);return 1-smooth(.0,1,q)};
++const ring=(x,z,cx,cz,rx,rz,width=.34)=>{const q=Math.hypot((x-cx)/rx,(z-cz)/rz);return 1-smooth(.0,width,Math.abs(q-1))};
++const seg=(x,z,a,b)=>{let dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1));return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)};
++const humanSites=wingSites.filter(s=>['contact','resume','esports','it','guest','cherry','lever','rhino'].includes(s.id));
++const heroRef=wingSites.filter(s=>['shoebill','okapi'].includes(s.id));
++export const wingExpeditionReliefOn=()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('wingRealm')==='expedition';
++export const spatialMethods=['ridge','basins','terraces'];
++export function spatialTarget(mode,x,z){
++  const ridge=.88*blob(x,z,-11.5,14.0,5.5,12)+.65*blob(x,z,-10.5,24.1,4.5,6.0)+.80*blob(x,z,22,33,9,10)+.95*blob(x,z,16.0,49,7.1,7.8)
++    +.60*blob(x,z,9.8,3.0,3.0,4.0)+.75*blob(x,z,10.4,9.1,2.5,3.4)+.40*blob(x,z,8,8,4.3,4.4)-.32*blob(x,z,10,24,4.4,6.2);
++  // Cut water pockets and use excavated earth for integrated lower banks.
++  const basins=-.64*blob(x,z,-6.5,2.1,4.4,4.4)-.68*blob(x,z,9.6,25.4,4.6,5.7)-.43*blob(x,z,23.2,17.2,4.0,4.4)
++   +.70*ring(x,z,-6.5,2.1,4.1,4.0,.48)+.86*ring(x,z,9.6,25.4,4.4,5.0,.40)+.70*ring(x,z,23.2,17.2,3.8,4.1,.46)
++   +.58*blob(x,z,9.6,3.5,2.4,3.8)+.70*blob(x,z,-6.2,13.0,3.0,4.6)+.45*blob(x,z,16.0,48.0,7.1,7.8);
++  // Nested habitat courts: water/meadow floor, asymmetric back banks that
++  // catch shade, and stepped dry ridge. No continuous artificial visible wall.
++  const terraced=-.40*blob(x,z,-6.5,2.1,4.0,3.9)-.49*blob(x,z,9.5,25.2,4.4,5.1)-.38*blob(x,z,23.1,17,4.0,4.0)
++   +1.02*blob(x,z,-13.0,12.3,3.4,8.0)+.82*blob(x,z,-12.2,23.8,3.8,4.7)+.67*blob(x,z,-2.0,16.0,3.4,6.0)
++   +.92*blob(x,z,6.0,27.4,3.8,5.0)+.67*blob(x,z,24.9,24.8,6.0,4.3)
++   +1.18*blob(x,z,15.2,49.6,6.2,8.2)+.70*blob(x,z,20.7,41.9,4.5,6.2)
++   +.50*blob(x,z,32.9,36.3,4.3,4.7)+.88*blob(x,z,9.5,9.0,2.7,3.0)+.75*blob(x,z,10.0,3.2,3.0,4.2)+.92*blob(x,z,-5.7,13.7,3.0,4.3);
++  return mode==='ridge'?ridge:mode==='basins'?basins:terraced;
++}
++export function refineExpeditionFaces(V,I,C,{mode='terraces'}={}){
++ const triangles=[];let count=0;
++ for(let f=0;f<I.length;f+=3){const ids=[I[f],I[f+1],I[f+2]],p=ids.map(i=>[V[i*3],V[i*3+1],V[i*3+2]]),x=(p[0][0]+p[1][0]+p[2][0])/3,z=(p[0][2]+p[1][2]+p[2][2])/3,area=Math.abs((p[1][0]-p[0][0])*(p[2][2]-p[0][2])-(p[1][2]-p[0][2])*(p[2][0]-p[0][0]))*.5;
++  const patch=(Math.hypot((x-9.4)/4.2,(z-3)/4.4)<1||Math.hypot((x+7.0)/5.6,(z-13)/7.2)<1||Math.hypot((x-10)/3.8,(z-9)/4.2)<1||Math.hypot((x-15.6)/7.0,(z-46.8)/8.0)<1||Math.hypot((x-9.5)/5.0,(z-25.2)/5.5)<1||Math.hypot((x-23.1)/4.5,(z-17)/4.8)<1);
++  if(patch&&area>.08&&Math.abs(spatialTarget(mode,x,z))>.085&&count<1000){const k=V.length/3;for(let q=0;q<3;q++){V.push((p[0][q]+p[1][q]+p[2][q])/3);C.push((C[ids[0]*3+q]+C[ids[1]*3+q]+C[ids[2]*3+q])/3);}triangles.push(ids[0],ids[1],k,ids[1],ids[2],k,ids[2],ids[0],k);count++;}
++  else triangles.push(...ids);
++ }I.length=0;I.push(...triangles);return count;
++}
++export function applyExpeditionRelief(V,I,{mode='terraces',radius,routeHeight}){
++ const n=V.length/3, before=Float64Array.from({length:n},(_,k)=>V[k*3+1]), delta=new Float64Array(n), locked=new Uint8Array(n), faces=[];
++ const pos=k=>[V[k*3],V[k*3+2]];
++ // Lock actual route and footprints, including edge of upper/lower arch.
++ function margin(x,z){
++  const nearRoad=routeHeight(x,z).best;
++  const path=Math.min(...WING_PATHS.flatMap(l=>l.slice(1).map((b,i)=>seg(x,z,l[i],b))));
++  const publicGap=Math.min(...humanSites.map(s=>Math.hypot(x-s.p[0],z-s.p[1])-s.r-(s.id==='rhino'?1.1:.75)));
++  // Preserve proved marsh surface and actual actor-core dimensions; the
++  // optional hero-on branches remain separate (must re-ground before merge).
++  const heroGap=Math.min(Math.hypot((x-7.55)/1.9,(z-1.15)/1.45)*1.45-1.60,Math.hypot(x+8.3,z-13)-1.6);
++  const rim=(1-Math.hypot(x,z)/radius(Math.atan2(z,x)))*radius(Math.atan2(z,x));
++  const arch=Math.hypot(x,z-13)-4.3;
++  return Math.min(nearRoad-1.08,path-.76,publicGap,heroGap,rim-.70,arch);
++ }
++ // Slope from triangle, not vertex neighbors. Existing genuine cliff faces
++ // remain exactly as authored rather than relaxing the walking slope limit.
++ function slope(a,b,c,values){
++  const ax=V[3*a],az=V[3*a+2],ux=V[3*b]-ax,uz=V[3*b+2]-az,vx=V[3*c]-ax,vz=V[3*c+2]-az,uy=values[b]-values[a],vy=values[c]-values[a],det=ux*vz-uz*vx;
++  return Math.abs(det)<1e-9?0:Math.hypot((uy*vz-vy*uz)/det,(ux*vy-vx*uy)/det);
++ }
++ for(let i=0;i<n;i++){const [x,z]=pos(i),m=margin(x,z);if(m<.03)locked[i]=1;delta[i]=spatialTarget(mode,x,z)*smooth(.03,1.30,m);
++  if(delta[i]<0)delta[i]=Math.max(delta[i],Math.min(0,-.035-before[i]));}
++ // Every edge midpoint and centroid protects thin triangles spanning a
++ // public corridor, not just triangles with protected endpoint vertices.
++ for(let f=0;f<I.length;f+=3){
++  const ids=[I[f],I[f+1],I[f+2]],p=ids.map(pos),old=slope(...ids,before);
++  let min=Infinity;for(let a=0;a<=4;a++)for(let b=0;b<=4-a;b++){const c=4-a-b,x=(p[0][0]*a+p[1][0]*b+p[2][0]*c)/4,z=(p[0][1]*a+p[1][1]*b+p[2][1]*c)/4;min=Math.min(min,margin(x,z));}
++  if(min<=0||old>.643)for(const id of ids)locked[id]=1;
++  faces.push({ids,old,limit:Math.max(.633,old+.0000001)});
++ }
++ for(let i=0;i<n;i++)if(locked[i])delta[i]=0;
++ const h=Float64Array.from(before,(x,i)=>x+delta[i]);
++ // Solve local only; scale a violating face's movable deltas, no global
++ // slope threshold changes and zero modifications to locked vertices.
++ for(let iter=0;iter<64;iter++){const fix=new Set();for(const f of faces)if(slope(...f.ids,h)>f.limit+1e-7)for(const id of f.ids)if(!locked[id]&&Math.abs(h[id]-before[id])>1e-9)fix.add(id);if(!fix.size)break;for(const id of fix)h[id]=before[id]+(h[id]-before[id])*.76;}
++ let changed=0,lockedCount=0,maxUp=0,maxDown=0,bad=0;for(let i=0;i<n;i++){if(locked[i])lockedCount++;const d=h[i]-before[i];if(Math.abs(d)>.00001){changed++;maxUp=Math.max(maxUp,d);maxDown=Math.min(maxDown,d);}V[3*i+1]=h[i];}
++ for(const f of faces)if(slope(...f.ids,h)>f.limit+1.1e-7)bad++;
++ return {mode,changed,locked:lockedCount,maxUp,maxDown,bad,vertexCount:n};
++}
+diff --git a/assets/world/home-wing-terrain.js b/assets/world/home-wing-terrain.js
+index faf15e96f6cccb9d566c7bfc3f143f104dd0780b..d094595629edded6966372578c03aa2561cd953e 100644
+--- a/assets/world/home-wing-terrain.js
++++ b/assets/world/home-wing-terrain.js
+@@ -8,6 +8,7 @@ import {wingRouteData} from './home-wing-route-data.js';
+ import {makeHomeTurfSupport} from './home-turf-support.js';
+ import {wingHeroesOn,WING_PATHS} from './home-wing-config.js';
+ import {wingWatershedOn,terrainRealmColors} from './home-wing-watershed.js';
++import {wingExpeditionReliefOn,refineExpeditionFaces,applyExpeditionRelief} from './home-wing-expedition-relief.js';
+ const TAU=2*Math.PI,BASE=.02,N=192;const clamp=a=>Math.max(0,Math.min(1,a));const sm=a=>{const t=clamp(a);return t*t*(3-2*t);};
+ export function wingRadius(a){const t=((a+Math.PI)%TAU+TAU)%TAU/TAU*wingOutline.length,i=Math.floor(t),f=t-i;return wingOutline[i%wingOutline.length]*(1-f)+wingOutline[(i+1)%wingOutline.length]*f;}
+ export const livingWingShape=a=>wingRadius(a)/14.6;
+@@ -21,7 +22,7 @@ function routeHeight(x,z){let best=Infinity,h=BASE,lowNear=Infinity,lowY=BASE;fo
+ export function wingTerrainHeight(x,z){const {height,best}=routeHeight(x,z);let h=height;const court=1.27*(1-sm((Math.hypot(x-18.05,z-12.9)-2.05)/2.4));h=Math.max(h,BASE+(court-BASE)*sm((best-.78)/.85));for(const site of wingSites){if(!['hippo','shoebill','marabou'].includes(site.id))continue;const d=Math.hypot(x-site.p[0],z-site.p[1])/site.r;const depth=.18*(1-sm(d));if(best>1.35)h-=depth*(sm((best-1.35)/1.3));}return h;}
+ // A lightweight polar top with sufficient angular silhouette resolution. It is
+ // the actual render/collision mesh, no hidden flat island or fake lip support.
+-export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn(),realm=wingWatershedOn()}={}){const fractions=[...Array.from({length:31},(_,i)=>(i+1)*.90/31),.93,.96,.984,.997,1.004],V=[0,wingTerrainHeight(0,0),0],I=[],C=[.99,1,.92],sector=[];const grass=new T.Color('#81946a'),rock=new T.Color('#655e64');
++export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn(),realm=wingWatershedOn(),expedition=wingExpeditionReliefOn()&&!wingHeroesOn()?'basins':null}={}){const fractions=[...Array.from({length:31},(_,i)=>(i+1)*.90/31),.93,.96,.984,.997,1.004],V=[0,wingTerrainHeight(0,0),0],I=[],C=[.99,1,.92],sector=[];const grass=new T.Color('#81946a'),rock=new T.Color('#655e64');
+  for(let j=0;j<fractions.length;j++){const f=fractions[j];for(let i=0;i<N;i++){const a=-Math.PI+i*TAU/N,r=wingRadius(a)*f,x=Math.cos(a)*r,z=Math.sin(a)*r;const lip=f>.96?sm((f-.96)/.044)*-.12:0;V.push(x,wingTerrainHeight(x,z)+lip,z);const c=grass.clone().lerp(rock,sm((f-.93)/.075));C.push(c.r,c.g,c.b);if(j===0)I.push(0,1+j*N+(i+1)%N,1+j*N+i);else{const a=1+(j-1)*N+i,b=1+(j-1)*N+(i+1)%N,d=1+j*N+i,e=1+j*N+(i+1)%N;I.push(a,b,d,b,e,d);}}}
+  if(fit)for(const [i,y] of wingFit)V[3*i+1]=y;
+  // Locally refine only the hero habitat's actual top. Preserve the frozen road
+@@ -45,7 +46,7 @@ export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn(),real
+  // Optional native A1 papyrus marsh grade, independent from the accepted
+  // rhino terrain. A shallow, closed body of water shares this exact terrain
+  // mesh and collision surface. No road, project, or outer footprint edits.
+- if(heroes||realm){const wetCenter=[7.55,1.15],rx=1.68,rz=1.15,before=Array.from({length:V.length/3},(_,i)=>V[3*i+1]);
++ if(heroes||realm||expedition){const wetCenter=[7.55,1.15],rx=1.68,rz=1.15,before=Array.from({length:V.length/3},(_,i)=>V[3*i+1]);
+  for(let i=0;i<V.length/3;i++){const x=V[3*i],z=V[3*i+2],a=Math.atan2((z-wetCenter[1])/rz,(x-wetCenter[0])/rx),d=Math.hypot((x-wetCenter[0])/rx,(z-wetCenter[1])/rz)/(1+.065*Math.sin(3*a+.55)+.035*Math.cos(5*a));if(d<1.32){const road=routeHeight(x,z).best;if(road>1.70){const lift=.072*Math.exp(-(((d-.80)/.31)**2)),cut=.029*(1-sm(d/.75)),blend=(1-sm((d-.90)/.42))*sm((road-1.70)/.65);V[3*i+1]=Math.max(-.038,V[3*i+1]+(lift-cut)*blend);const col=new T.Color().setRGB(C[3*i],C[3*i+1],C[3*i+2]),mud=new T.Color('#778167').lerp(new T.Color('#a79b75'),.35+.18*Math.sin(x*5+z*8));col.lerp(mud,blend*.74);C[3*i]=col.r;C[3*i+1]=col.g;C[3*i+2]=col.b;}}
+  const f=Math.hypot((x+8.3)/4.5,(z-13.0)/4.6),edge=1-sm((f-.72)/.28);if(edge>0&&routeHeight(x,z).best>1.60){const shade=new T.Color('#50664c').lerp(new T.Color('#8b7952'),.14+.18*Math.sin(x*2.3+z*4.1)+.1*Math.cos(x*9-z*7)),cur=new T.Color().setRGB(C[3*i],C[3*i+1],C[3*i+2]);cur.lerp(shade,edge*.86*sm((routeHeight(x,z).best-1.6)/.9));C[3*i]=cur.r;C[3*i+1]=cur.g;C[3*i+2]=cur.b;}}
+  // The source polar grid can contain narrow triangles near low banks.
+@@ -58,5 +59,7 @@ export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn(),real
+  const affected=[];for(let j=0;j<I.length;j+=3){const a=I[j],b=I[j+1],c=I[j+2];if([a,b,c].some(k=>Math.abs(V[3*k+1]-before[k])>1e-9))affected.push([a,b,c,Math.max(.635,slope(a,b,c,true)+.000001)]);}
+  for(let iter=0;iter<28;iter++){const fix=new Set();for(const [a,b,c,limit]of affected)if(slope(a,b,c)>limit)for(const k of [a,b,c])if(Math.abs(V[3*k+1]-before[k])>1e-10)fix.add(k);if(!fix.size)break;for(const k of fix)V[3*k+1]=before[k]+(V[3*k+1]-before[k])*.65;}
+  }
+- if(realm)terrainRealmColors(V,C,{radius:wingRadius,routeHeight,heroes});
+- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(V,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setIndex(I);geo.computeVertexNormals();geo.computeBoundingSphere();const top=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));top.userData.ground=true;top.name='LivingWingPersistentTerrain';return {top,support:makeHomeTurfSupport(geo,{maxSlope:.65}),routeHeight};}
++ const refinedCount=expedition?refineExpeditionFaces(V,I,C,{mode:expedition}):0;
++ const relief=expedition?{...applyExpeditionRelief(V,I,{mode:expedition,radius:wingRadius,routeHeight}),refinedCount}:null;
++ if(realm||expedition)terrainRealmColors(V,C,{radius:wingRadius,routeHeight,heroes});
++ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(V,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setIndex(I);geo.computeVertexNormals();geo.computeBoundingSphere();const top=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));top.userData.ground=true;top.name='LivingWingPersistentTerrain';return {top,support:makeHomeTurfSupport(geo,{maxSlope:.65}),routeHeight,relief};}
+diff --git a/assets/world/home-wing-watershed.js b/assets/world/home-wing-watershed.js
+index 6220d4850147d18cd3c7fd72a21c582333444e83..603a0e9db1be6c8b76a63ec50c58675392bbf4de 100644
+--- a/assets/world/home-wing-watershed.js
++++ b/assets/world/home-wing-watershed.js
+@@ -9,7 +9,7 @@ const wet=col('#507b71'), reed=col('#889b67'), forest=col('#385a43'), humus=col(
+ const reserve=(x,z,p,r)=>Math.hypot(x-p[0],z-p[1])-r;
+ const rhino=wingSites.find(s=>s.id==='rhino');
+ const heroSites=wingSites.filter(s=>s.id==='okapi'||s.id==='shoebill');
+-export const wingWatershedOn=()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('wingRealm')==='watershed';
++export const wingWatershedOn=()=>typeof location!=='undefined'&&['watershed','expedition'].includes(new URLSearchParams(location.search).get('wingRealm'));
+ export function realmField(x,y,z){
+   // West's ridge and east's rain shadow are contiguous gradients. Drainage
+   // and height shape the colors; no hard circled species or checkerboard edges.
+diff --git a/assets/world/world.js b/assets/world/world.js
+index 99d75f3fee5d90533d9dc8e3f91f21cf689885ee..dff5b9087089654e5325647c875ee1276bb20377 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -64,6 +64,8 @@ import {createRhinoHabitat} from './home-wing-rhino-habitat.js';
+ import {createWingHeroHabitats,makeWater} from './home-wing-hero-habitats.js';
+ import {buildWingStation} from './home-wing-station.js';
+ import {wingWatershedOn,makeWatershedFringe} from './home-wing-watershed.js';
++import {wingExpeditionReliefOn} from './home-wing-expedition-relief.js';
++import {makeExpeditionLandscape} from './home-wing-expedition-landscape.js';
+ import {createWingSupport} from './home-wing-support.js';
+ import {createWingSafariTruck} from './home-wing-truck.js';
+ import { attachTerrainSupport,anchorTerrainRoot,terrainCameraSolid,terracedAirFloor } from './terrain-integration.js';
+@@ -703,7 +705,7 @@ export async function init(root) {
+       // Do not allocate the legacy crossed alpha-card interior lawn: at phone
+       // size the cloned cards appeared as black X-shaped debris.
+ 
+-      slice.build(g,angles,{phone,heightAt:slice.heightAware?grp.userData.turfSupport.surface:null});if(def.id==='about'&&wingRuntime){g.add(wingRuntime.rhino.group);if(wingRuntime.heroes)g.add(wingRuntime.heroes.group);if(wingWatershedOn()){wingRuntime.realm=makeWatershedFringe(grp.userData.turfSupport,wingRuntime.roads);g.add(wingRuntime.realm.mesh);if(!wingRuntime.heroes){wingRuntime.realm.water=makeWater(grp.userData.turfSupport);g.add(wingRuntime.realm.water.mesh);}}}
++      slice.build(g,angles,{phone,heightAt:slice.heightAware?grp.userData.turfSupport.surface:null});if(def.id==='about'&&wingRuntime){g.add(wingRuntime.rhino.group);if(wingRuntime.heroes)g.add(wingRuntime.heroes.group);if(wingExpeditionReliefOn()&&!wingRuntime.heroes){wingRuntime.realm=makeExpeditionLandscape(grp.userData.turfSupport,wingRuntime.roads);g.add(wingRuntime.realm.mesh,wingRuntime.realm.water);}else if(wingWatershedOn()){wingRuntime.realm=makeWatershedFringe(grp.userData.turfSupport,wingRuntime.roads);g.add(wingRuntime.realm.mesh);if(!wingRuntime.heroes){wingRuntime.realm.water=makeWater(grp.userData.turfSupport);g.add(wingRuntime.realm.water.mesh);}}}
+       if(def.id==='data')attendancePark=createAttendancePark(g,wrap,{reduced:()=>reduce.matches,draw:()=>draw()});
+       if(def.id==='ai'){quackSluice=createQuackSluice(g,wrap,{reduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onEvent:(...args)=>emit(...args),onDetails:()=>{const e=ex.list.find(e=>e.id==='quack-query');if(e){target=null;route=[];pendingEx=null;quackFocus=false;ex.open(e);if(reduce.matches)draw();}},onApproach:()=>approachQuackCanal()});}
+       if(def.id==='about')ticketStory=createTicketStory(g,wrap,{isReduced:()=>reduce.matches,requestDraw:()=>{if(reduce.matches)draw();},onDetails:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)ex.open(e);},onApproach:()=>{const e=ex.list.find(e=>e.id==='itpos');if(e)walkToExhibit(e);},onEvent:(name,detail)=>{emit(name,detail);if(name==='it-ticket-story-start'){ticketFocus=true;}else if(name==='it-safari-phase'&&detail?.phase==='walk-to-safari'){ticketFocus=false;camSwing=null;}}});
+diff --git a/scripts/test-wing-expedition-final.mjs b/scripts/test-wing-expedition-final.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..14c096f9d9db6417db1a220850cd7cfa654cc08e
+--- /dev/null
++++ b/scripts/test-wing-expedition-final.mjs
+@@ -0,0 +1,43 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++import{buildWingTerrain}from'../assets/world/home-wing-terrain.js';import{buildWingRoads}from'../assets/world/home-wing-roads.js';import{buildWingStation}from'../assets/world/home-wing-station.js';import{makeExpeditionLandscape}from'../assets/world/home-wing-expedition-landscape.js';import{makeWatershedFringe}from'../assets/world/home-wing-watershed.js';import{makeWater}from'../assets/world/home-wing-hero-habitats.js';import{WING_PATHS}from'../assets/world/home-wing-config.js';import{wingSites}from'../assets/world/home-wing-outline-data.js';
++const a=buildWingTerrain({realm:true,heroes:false,expedition:null}),b=buildWingTerrain({realm:true,heroes:false,expedition:'basins'}),roads=buildWingRoads({realm:true}),land=makeExpeditionLandscape(b.support,roads),old=makeWatershedFringe(a.support,roads),oldWater=makeWater(a.support),station=buildWingStation(b.support),ray=new T.Raycaster();
++const objects=[b.top,land.mesh,land.water],oldObjects=[a.top,old.mesh,oldWater.mesh];for(const m of[...objects,...oldObjects])m.updateMatrixWorld(true);
++let support=0,changed=0,lost=0,road=0,path=0,rhino=0;
++for(let x=-18;x<=44;x+=.12)for(let z=-14;z<=55;z+=.12){const A=a.support.surface(x,z),B=b.support.surface(x,z);if(A===null&&B===null)continue;assert(A!==null&&B!==null);support++;if(Math.abs(A-B)>1e-5)changed++;if(a.support.height(x,z)!==null&&b.support.height(x,z)===null)lost++;if(Math.hypot(x-37,z-21.7)<4.8){rhino++;assert(Math.abs(A-B)<1e-6)}}
++assert.equal(lost,0);
++for(const p of Object.values(roads.routes)){const N=Math.ceil(p.length/.027);for(let i=0;i<=N;i++){const d=p.length*i/N,{q,nx,nz}=roads.frame(p,d);for(const w of[-.755,-.57,-.38,-.19,0,.19,.38,.57,.755]){const x=q[0]+nx*w,z=q[2]+nz*w,L=roads.support.layers(x,z);if(!L.length)continue;road++;assert(Math.abs(a.support.surface(x,z)-b.support.surface(x,z))<1e-6);}}}
++for(const line of WING_PATHS)for(let i=1;i<line.length;i++){const p=line[i-1],q=line[i],N=Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1])/.04);for(let j=0;j<=N;j++){const f=j/N,x=p[0]+(q[0]-p[0])*f,z=p[1]+(q[1]-p[1])*f;path++;assert(Math.abs(a.support.surface(x,z)-b.support.surface(x,z))<1e-6);}}
++assert.equal(land.acceptedPools.length,3);assert(land.pools.every(q=>q.cut===0&&q.shoreMax<=.002));
++for(const q of land.roots)assert.equal(b.support.height(q.x,q.z),q.y);
++for(const [x,z]of land.awningPosts){const y=station.support.layers(x,z);assert(y.some(v=>Math.abs(v-1.278)<.001));}
++let roadMargin=Infinity,pathMargin=Infinity,leverMargin=Infinity;
++for(const [x,z,r]of land.colliders){const roadD=Math.min(...Object.values(roads.routes).flatMap(p=>p.points.map(v=>Math.hypot(v[0]-x,v[2]-z))))-r-.78;roadMargin=Math.min(roadMargin,roadD);leverMargin=Math.min(leverMargin,Math.hypot(x-15.8,z-13)-r);}
++assert(roadMargin>.25&&leverMargin>.55);
++const w=land.water.geometry,wp=w.attributes.position,wi=w.index;let wN=0,wMin=Infinity,wMax=-Infinity,wetRoad=Infinity;
++for(let i=0;i<wi.count;i+=3){const A=new T.Vector3().fromBufferAttribute(wp,wi.getX(i)),B=new T.Vector3().fromBufferAttribute(wp,wi.getX(i+1)),C=new T.Vector3().fromBufferAttribute(wp,wi.getX(i+2));assert(Math.abs(A.y-B.y)<.00001&&Math.abs(A.y-C.y)<.00001);for(let j=0;j<=4;j++)for(let k=0;k<=4-j;k++){const p=A.clone().multiplyScalar(1-(j+k)/4).addScaledVector(B,j/4).addScaledVector(C,k/4),f=b.support.surface(p.x,p.z);assert(f!==null&&b.support.height(p.x,p.z)!==null);wMin=Math.min(wMin,p.y-f);wMax=Math.max(wMax,p.y-f);const d=Math.min(...Object.values(roads.routes).flatMap(r=>r.points.map(q=>Math.hypot(q[0]-p.x,q[2]-p.z))));wetRoad=Math.min(wetRoad,d);wN++}}
++assert(wMin>.0005&&wMax<.14&&wetRoad>1.35);
++const p=land.mesh.geometry.attributes.position;let intrusion=0,minClear=Infinity;
++for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);for(const r of Object.values(roads.routes))for(const v of r.points){const d=Math.hypot(v[0]-x,v[2]-z);if(d<.91){minClear=Math.min(minClear,y-v[1]);if(y-v[1]<2.2)intrusion++;}}}
++assert.equal(intrusion,0);
++const roles=[
++ ['station',[14,1.27,13],[9.4,.9,10.2]],['Canopy marsh',roads.routes.A.sample(7.7),[7.55,.23,1.15]],['Canopy forest',roads.routes.A.sample(40.25),[-8.3,.95,13]],['Estuary savanna',roads.routes.B.sample(29.75),[37,.8,21.7]],['Estuary dry valley',roads.routes.B.sample(57.05),[15.6,.4,46.8]]];
++const views=[];for(const[name,from,aim]of roles){const cam=new T.PerspectiveCamera(54,320/710,.05,100);cam.position.set(from[0],from[1]+1.2,from[2]);cam.lookAt(...aim);cam.updateMatrixWorld(true);let neu=0,prev=0,water=0,oldWet=0,moved=0,substantial=0,all=0;
++ for(let i=0;i<25;i++)for(let j=0;j<35;j++){ray.setFromCamera(new T.Vector2(-.98+i*1.96/24,-.98+j*1.96/34),cam);ray.far=100;const A=ray.intersectObjects(oldObjects)[0],B=ray.intersectObjects(objects)[0];if(!A&&!B)continue;all++;if(A?.object===old.mesh)prev++;if(A?.object===oldWater.mesh)oldWet++;if(B?.object===land.mesh)neu++;if(B?.object===land.water)water++;if(!A||!B||Math.abs(A.distance-B.distance)>.10)moved++;if(!A||!B||Math.abs(A.distance-B.distance)>.35)substantial++;}
++ views.push({name,all,oldScenery:prev,newScenery:neu,oldWet,water,moved,substantial,share:substantial/all});
++}
++const habitats=[['shoebill','A',7.7],['duiker','A',26.95],['bongo','A',32.2],['crane','A',51.1],['okapi','A',40.25],['hippo','A',73.85],['marabou','B',18.55],['rhino','B',29.75],['giraffe','B',40.95],['aldabra','B',41.65],['elephant','B',57.05]];
++function visible(o,from,target){const d=target.clone().sub(from);ray.set(from,d.clone().normalize());ray.far=d.length()-.08;return !ray.intersectObjects(o).length;}
++let sight=[];for(const [id,r,d]of habitats){const s=wingSites.find(s=>s.id===id),q=roads.routes[r].sample(d),from=new T.Vector3(q[0],q[1]+1.2,q[2]),t=new T.Vector2(s.p[0]-q[0],s.p[1]-q[2]).normalize(),u=new T.Vector2(-t.y,t.x);let f=0,oldF=0,back=0,oldBack=0,total=0;
++ for(const off of[-.25,0,.25])for(const h of[.35,.65,1])for(const [type,depth]of[['front',-.18],['back',.60]]){const x=s.p[0]+s.r*(t.x*depth+u.x*off),z=s.p[1]+s.r*(t.y*depth+u.y*off),y=b.support.surface(x,z),zOld=a.support.surface(x,z);if(y===null||zOld===null)continue;const v=visible([b.top,land.mesh],from,new T.Vector3(x,y+h,z)),oldV=visible([a.top,old.mesh],from,new T.Vector3(x,zOld+h,z));if(type==='front'){f+=v;oldF+=oldV;total++;}else{back+=v;oldBack+=oldV;}}
++ sight.push({id,front:f,oldFront:oldF,back,oldBack,total});
++}
++// Physical retreat pockets are pre-authored coordinates, not selected by
++// scanning for favorable rays. Preserve 11 front focus windows; validate
++// designated private, shaded retreat areas at each distinct route chapter.
++assert(sight.every(q=>q.front===q.oldFront&&q.front===q.total));
++const retreatChecks=[];for(const q of land.retreats){let shade=0,privacy=0,n=0,margin=Infinity;const p=roads.routes[q.route].sample(q.at),from=new T.Vector3(p[0],p[1]+1.2,p[2]);for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const x=q.center[0]+q.extent*i/2,z=q.center[1]+q.extent*j/2,y=b.support.height(x,z);if(y===null)continue;for(const[a,b,r]of land.colliders)margin=Math.min(margin,Math.hypot(x-a,z-b)-r);const target=new T.Vector3(x,y+.33,z);n++;privacy+=!visible([b.top,land.mesh],from,target);ray.set(target,new T.Vector3(0,1,0));ray.far=5;shade+=ray.intersectObjects([land.mesh]).length>0;}
++ assert(n===25&&privacy>=20&&shade>=13&&margin>=.15);retreatChecks.push({id:q.id,n,privacy,shade,margin});}
++assert(views.filter(q=>q.share>=.10).length>=3);
++assert(views.find(q=>q.name==='Estuary savanna').substantial===0);
++assert(land.mesh.geometry.index.count/3<=4000&&land.water.geometry.index.count/3<=900);
++console.log(JSON.stringify({retreatChecks,native:b.relief,support,changed,lost,road,path,rhino,oldTriangles:a.top.geometry.index.count/3,newTriangles:b.top.geometry.index.count/3,meshTriangles:land.mesh.geometry.index.count/3,waterTriangles:land.water.geometry.index.count/3,roots:land.roots.length,colliders:land.colliders.length,shelters:land.shelters.length,parts:land.parts,pools:land.pools,wN,wMin,wMax,wetRoad,roadMargin,leverMargin,intrusion,minClear,views,sight},null,2));
+diff --git a/scripts/test-wing-expedition-integration.mjs b/scripts/test-wing-expedition-integration.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..30d533f600c3d6c5db8d766b72d50354c77e41b1
+--- /dev/null
++++ b/scripts/test-wing-expedition-integration.mjs
+@@ -0,0 +1,10 @@
++import fs from 'node:fs';import assert from 'node:assert/strict';
++globalThis.location={search:'?nomodels&livingWing=C&wingRealm=expedition'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const ctx=new Proxy({measureText:()=>({width:20}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),getImageData:()=>({data:new Uint8ClampedArray(4)})},{get:(o,k)=>k in o?o[k]:(()=>{})});
++globalThis.document={createElement:()=>({style:{},getContext(){return ctx},setAttribute(){},addEventListener(){}})};
++const {THREE:T}=await import('../assets/world/kit.js'),{islandBase,withTwilightSeed}=await import('../assets/world/twilight.js'),
++ {ABOUT_SLICE}=await import('../assets/world/about-slice.js'),{makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js'),
++ {makeTrailPlanner}=await import('../assets/world/archipelago-route.js'),{createSafariTruck}=await import('../assets/world/safari-truck.js'),
++ {EXPEDITION_SCENES,CHERRY_MARKER,SCREENS,fieldCoreState,collectHomeCore}=await import('../assets/world/home-safari-expedition.js'),
++ {HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS}=await import('../assets/world/home-headland.js');
++const angles=[Math.atan2(-22.1,4.3),Math.atan2(-10.1,-20.5)],paths=ABOUT_SLICE.paths(angles),clear=ABOUT_SLICE.clearings(angles);const t=performance.now();const base=withTwilightSeed(19091+4*827,()=>islandBase(HOME_R,4,'grass',{footprint:ABOUT_SLICE.shape,clear,lawn:true,meadow:false,nativeDetail:.40,nativeFarSpacing:.72,nativeNearSpacing:.40}));ABOUT_SLICE.terrain(base);const top=base.children.find(o=>o.isMesh&&o.userData.ground),support=makeHomeTurfSupport(top.geometry,{maxSlope:.65}),dress=new T.Group();ABOUT_SLICE.build(dress,angles,{heightAt:support.surface});const {buildWingRoads}=await import('../assets/world/home-wing-roads.js'),{makeExpeditionLandscape}=await import('../assets/world/home-wing-expedition-landscape.js');const habitat=makeExpeditionLandscape(support,buildWingRoads());dress.add(habitat.mesh,habitat.water);dress.updateMatrixWorld(true);const colliders=[];dress.traverse(o=>{if(o.userData.colliders)colliders.push(...o.userData.colliders);});const P=makeTrailPlanner({radius:HOME_R,shape:ABOUT_SLICE.shape,paths,colliders,terrain:support});const goals=[...Object.entries(ABOUT_SLICE.spots).map(([id,p])=>[id,p]),...Object.entries(HOME_DOCKS),...Object.entries(ABOUT_SLICE.fixedScenicDocks).map(([k,p])=>['scenic '+k,p]),['cherry',[12.25,14.2]],['lever',[15.8,13]]];const result=goals.map(([id,p])=>({id,p,clear:P.clear(...p),reachable:!!P.route(ABOUT_SLICE.perch,p),support:support.height(...p)}));let tris=0;dress.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;});const {wingRouteData}=await import('../assets/world/home-wing-route-data.js');const roadPts=Object.values(wingRouteData).flat();const roadMargins=colliders.map(([x,z,r])=>({x,z,r,min:Math.min(...roadPts.map(p=>Math.hypot(x-p[0],z-p[2])))-r-.76}));console.log(JSON.stringify({roadMargin:Math.min(...roadMargins.map(q=>q.min)),badRoad:roadMargins.filter(q=>q.min<0),ms:performance.now()-t,colliders:colliders.length,dressTris:tris,goals:result},null,2));assert(result.every(q=>q.clear&&q.reachable));assert(habitat.shelters.length===13);assert(habitat.acceptedPools.length===3);assert(roadMargins.every(q=>q.min>0));
+\ No newline at end of file
+diff --git a/scripts/test-wing-expedition-spatial-methods.mjs b/scripts/test-wing-expedition-spatial-methods.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9df2282ddd6ff760509ab999973c2b60416a3d73
+--- /dev/null
++++ b/scripts/test-wing-expedition-spatial-methods.mjs
+@@ -0,0 +1,41 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++import {buildWingTerrain} from '../assets/world/home-wing-terrain.js';import {buildWingRoads} from '../assets/world/home-wing-roads.js';import {WING_PATHS} from '../assets/world/home-wing-config.js';import {spatialMethods} from '../assets/world/home-wing-expedition-relief.js';import {wingSites} from '../assets/world/home-wing-outline-data.js';
++const base=buildWingTerrain({heroes:false,realm:true,expedition:null}),roads=buildWingRoads({realm:true}), ray=new T.Raycaster();
++const roles=[
++ ['station',[14,1.27,13],[9.4,.9,10.2]],
++ ['Canopy marsh',roads.routes.A.sample(7.7),[7.55,.23,1.15]],
++ ['Canopy forest',roads.routes.A.sample(40.25),[-8.3,.95,13]],
++ ['Estuary savanna',roads.routes.B.sample(29.75),[37,.8,21.7]],
++ ['Estuary dry valley',roads.routes.B.sample(57.05),[15.6,.4,46.8]]
++];
++const sites=[['shoebill','A',7.7],['duiker','A',26.95],['bongo','A',32.2],['crane','A',51.1],['okapi','A',40.25],['hippo','A',73.85],['marabou','B',18.55],['rhino','B',29.75],['giraffe','B',40.95],['aldabra','B',41.65],['elephant','B',57.05]];
++const G=base.top.geometry; base.top.updateMatrixWorld(true);
++function open(model,from,target){const d=target.clone().sub(from);ray.set(from,d.clone().normalize());ray.far=d.length()-.10;return !ray.intersectObject(model.top).length;}
++function habitatSight(model){
++ const out=[];for(const [id,r,d] of sites){const s=wingSites.find(s=>s.id===id),q=roads.routes[r].sample(d),from=new T.Vector3(q[0],q[1]+1.20,q[2]);const toward=new T.Vector2(s.p[0]-q[0],s.p[1]-q[2]).normalize(),side=new T.Vector2(-toward.y,toward.x);
++   let focusOpen=0,focusTotal=0,backOpen=0,backTotal=0;
++   for(const off of[-.25,0,.25])for(const height of[.35,.65,1.0]){
++    for(const [type,depth]of[['focus',-.18],['back',.60]]){
++      const x=s.p[0]+s.r*(toward.x*depth+side.x*off),z=s.p[1]+s.r*(toward.y*depth+side.y*off),y=model.support.surface(x,z);
++      if(y===null)continue;const yes=open(model,from,new T.Vector3(x,y+height,z));if(type==='focus'){focusTotal++;focusOpen+=yes;}else{backTotal++;backOpen+=yes;}
++    }
++   }out.push({id,focusOpen,focusTotal,backOpen,backTotal});
++ }return out;
++}
++const oldSight=habitatSight(base);
++for(const mode of spatialMethods){
++ const c=buildWingTerrain({heroes:false,realm:true,expedition:mode});c.top.updateMatrixWorld(true);let n=0,changed=0,lost=0,road=0,path=0,protectedRhino=0,roadChange=0,pathChange=0,rhinoChange=0;
++ for(let x=-18;x<=44;x+=.12)for(let z=-14;z<=55;z+=.12){const a=base.support.surface(x,z),b=c.support.surface(x,z);if(a===null&&b===null)continue;assert(a!==null&&b!==null);n++;if(Math.abs(a-b)>1e-5)changed++;if(base.support.height(x,z)!==null&&c.support.height(x,z)===null)lost++;if(Math.hypot(x-37,z-21.7)<4.8){protectedRhino++;if(Math.abs(a-b)>1e-6)rhinoChange++;}}
++ for(const p of Object.values(roads.routes)){const N=Math.ceil(p.length/.027);for(let i=0;i<=N;i++){const d=p.length*i/N,{q,nx,nz}=roads.frame(p,d);for(const w of[-.755,-.57,-.38,-.19,0,.19,.38,.57,.755]){const x=q[0]+nx*w,z=q[2]+nz*w,L=roads.support.layers(x,z);if(!L.length)continue;road++;if(Math.abs(c.support.surface(x,z)-base.support.surface(x,z))>1e-6)roadChange++;}}}
++ for(const line of WING_PATHS)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],N=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.04);for(let j=0;j<=N;j++){const f=j/N,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;path++;if(Math.abs(c.support.surface(x,z)-base.support.surface(x,z))>1e-6)pathChange++;}}
++ let view=[];for(const [name,from,aim] of roles){
++  const cam=new T.PerspectiveCamera(54,320/710,.05,100);cam.position.set(from[0],from[1]+1.2,from[2]);cam.lookAt(...aim);cam.updateMatrixWorld(true);let terrainHits=0,moved=0,substantial=0,horizon=0,max=0;
++  for(let i=0;i<25;i++)for(let j=0;j<35;j++){
++   ray.far=100;ray.setFromCamera(new T.Vector2(-.98+i*1.96/24,-.98+j*1.96/34),cam);const a=ray.intersectObject(base.top)[0],b=ray.intersectObject(c.top)[0];if(!a&&!b)continue;terrainHits++;
++   if(!a||!b){horizon++;moved++;substantial++;continue;}const d=Math.abs(a.distance-b.distance);if(d>.10)moved++;if(d>.35)substantial++;max=Math.max(max,d);
++  }
++  view.push({name,terrainHits,moved,substantial,horizon,share:substantial/terrainHits,max});
++ }
++ const sight=habitatSight(c).map((q,i)=>({...q,oldFocus:oldSight[i].focusOpen,oldBack:oldSight[i].backOpen}));
++ console.log(JSON.stringify({mode,relief:c.relief,n,changed,lost,road,path,protectedRhino,roadChange,pathChange,rhinoChange,view,sight}));
++}

@@ -1,0 +1,257 @@
+diff --git a/assets/world/nautilus-environment.js b/assets/world/nautilus-environment.js
+index 7856be8445a2690692693c3808a93d7471776ed1..e27d83c48730eccae8399efcd272c5184909edb3 100644
+--- a/assets/world/nautilus-environment.js
++++ b/assets/world/nautilus-environment.js
+@@ -4,6 +4,8 @@
+ import * as T from './vendor/three.module.min.js';
+ import {weatherCommonsEnabled} from './signal-weather-commons-grade.js';
+ import {buildWeatherCommons} from './signal-weather-commons.js';
++import {keeperVillagePremise} from './signal-keeper-village-grade.js';
++import {buildKeeperWorkCourts} from './signal-keeper-work-courts.js';
+ import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
+ import {spreadPoint,spacingMode} from './signal-village-spacing.js';
+ import {signalMaze,MAZE_BANKS} from './signal-maze-layout.js';
+@@ -425,6 +427,7 @@ export function addNautilusEnvironment(parent,heightAt){
+   }
+  }
+  let weatherCommons=null;if(weatherCommonsEnabled()){const p=buildWeatherCommons(heightAt);if(p){geos.push(p.geometry);colliders.push(...p.colliders);weatherCommons={feet:p.feet,sites:p.sites,triangles:p.triangles,colliders:p.colliders};}}
++ let keeperWorkCourts=null;if(keeperVillagePremise()==='C'){const p=buildKeeperWorkCourts(heightAt,paths,colliders);geos.push(p.geometry);colliders.push(...p.colliders);keeperWorkCourts={feet:p.feet,sites:p.sites,goals:p.goals,landmarks:p.landmarks,triangles:p.triangles,colliders:p.colliders};}
+  const mesh=new T.Mesh(mergeGeometries(geos),new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',side:T.DoubleSide}));geos.forEach(g=>g.dispose());mesh.name='AiNautilusRootedEnvironment';mesh.castShadow=false;mesh.receiveShadow=false;mesh.userData.noCollide=true;mesh.geometry.computeBoundingSphere();
+- const group=new T.Group();group.name='AiNautilusEnvironment';group.userData.colliders=colliders;group.userData.nautilusEnvironment={triangles:mesh.geometry.attributes.position.count/3,sites,colliders,plants:n,gardenBanks,...(weatherCommons?{weatherCommons}: {})};group.add(mesh);parent.add(group);return group;
++ const group=new T.Group();group.name='AiNautilusEnvironment';group.userData.colliders=colliders;group.userData.nautilusEnvironment={triangles:mesh.geometry.attributes.position.count/3,sites,colliders,plants:n,gardenBanks,...(weatherCommons?{weatherCommons}: {}),...(keeperWorkCourts?{keeperWorkCourts}: {})};group.add(mesh);parent.add(group);return group;
+ }
+diff --git a/assets/world/signal-keeper-village-grade.js b/assets/world/signal-keeper-village-grade.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..4e8e1ba55c9022f0b154af86c7a8a3affd0d036e
+--- /dev/null
++++ b/assets/world/signal-keeper-village-grade.js
+@@ -0,0 +1,41 @@
++// Private structural premises: native topological grades, not prop layers.
++// Preserve exact route/pad anchors, existing upper ridge and perimeter.
++import {weatherCommonsEnabled} from './signal-weather-commons-grade.js';
++import {spreadMeshPoint} from './signal-village-spacing.js';
++export function keeperVillagePremise(){const q=typeof location!=='undefined'&&new URLSearchParams(location.search).get('keeperVillage');return weatherCommonsEnabled()&&['A','B','C'].includes(q)?q:null;}
++const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
++const sm=(a,b,x)=>{let t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
++const dseg=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t)};
++const chain=(p,a)=>Math.min(...a.slice(1).map((b,i)=>dseg(p,a[i],b)));
++const ellipse=(p,c,rx,rz)=>Math.hypot((p[0]-c[0])/rx,(p[1]-c[1])/rz);
++const ring=(p,c,rx,rz,h)=>{const r=ellipse(p,c,rx,rz);return h*(.38*(sm(.14,.34,r)-sm(.99,1.19,r))+.34*(sm(.30,.48,r)-sm(.83,.99,r))+.28*(sm(.47,.62,r)-sm(.70,.86,r)))};
++const gradeBand=(p,line,w,h)=>{const d=chain(p,line);return h*(.43*(1-sm(w*.80,w*1.12,d))+.34*(1-sm(w*.48,w*.73,d))+.23*(1-sm(w*.23,w*.40,d)))};
++const lines=[
++ [[21.8,31],[21.7,27],[21.8,23],[22,20.5]],
++ [[-27,20],[-23.5,20.05],[-19,20.15],[-14,20],[-11,19.5]],
++ [[-9.2,16.5],[-6.8,16.45],[-4.4,16.55],[-2.1,16.7]],
++ [[7.2,22.5],[5.0,20.5],[2.8,18.5]],
++];
++export function gradeKeeperVillage(P,I,R,L,{premise=keeperVillagePremise(),alreadySpread=false,coastSideStart=I.length/3}={}){
++ if(!premise)return {changed:new Set(),maxLift:0,maxCut:0};
++ const coords=Array.from({length:P.length/3},(_,i)=>alreadySpread?[P[i*3],P[i*3+2]]:spreadMeshPoint(P[i*3],P[i*3+2],i));
++ const route=L.villageRoutes.flatMap(r=>r.p.slice(1).map((b,i)=>[r.p[i],b]));
++ const pads=[...L.villageStations.map(s=>[s.pos,2.40*s.scale]),...L.villageStations.map(s=>[s.ring,1.85]),[L.villageRobot,2.5],[L.villageRobotApproach,1.6],[L.villagePerch,1.7],...Object.values(L.villageDocks).map(p=>[p,2.0]),...Object.values(L.villageScenicDocks).map(p=>[p,2.0]),[[-6.60,10.34],1.0],[[-10.90,10.3],.8],[[-8.5,11.92],.7],[[-8.65,9.92],1.4]];
++ const top=new Set(),locked=new Set(),edge=new Set();
++ for(let k=0;k<I.length;k+=3){const ids=[I[k],I[k+1],I[k+2]],face=k/3;if(face>=coastSideStart||R[face]>3){for(let i of ids)edge.add(i);continue;}ids.forEach(i=>top.add(i));}
++ const query=L.villageStations[0].pos,queryBank=[-1.08,-.72,-.36,0,.36,.72,1.08].map(a=>[query[0]-4.15*Math.cos(a),query[1]+4.9*Math.sin(a)]),crew=L.villageRobot,crewBank=[-1.08,-.72,-.36,0,.36,.72,1.08].map(a=>[crew[0]-4.25*Math.cos(a),crew[1]+4.7*Math.sin(a)]);
++ const routeDist=p=>Math.min(...route.map(([a,b])=>dseg(p,a,b))),padDist=p=>Math.min(chain(p,queryBank)-.85,chain(p,crewBank)-.85,...pads.map(([a,r])=>Math.hypot(p[0]-a[0],p[1]-a[1])-r));
++ // Lock entire faces touching a route corridor or station foundation, not just their vertices.
++ for(let k=0;k<I.length;k+=3){const ids=[I[k],I[k+1],I[k+2]],face=k/3;if(face>=coastSideStart||R[face]>3)continue;const a=coords[ids[0]],b=coords[ids[1]],c=coords[ids[2]],probes=[a,b,c,[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3],[(a[0]+b[0])/2,(a[1]+b[1])/2],[(a[0]+c[0])/2,(a[1]+c[1])/2],[(b[0]+c[0])/2,(b[1]+c[1])/2]];
++ if(probes.some(p=>routeDist(p)<1.08||padDist(p)<.15||p[1]<-.8))ids.forEach(i=>locked.add(i));}
++ const changed=new Set();let maxLift=0,maxCut=0;
++ for(let i of top){if(edge.has(i)||locked.has(i))continue;const p=coords[i],rd=routeDist(p),pd=padDist(p);if(p[1]<1||rd<1.08||pd<.15)continue;
++  const protect=sm(1.08,2.35,rd)*sm(.15,1.18,pd)*sm(1,3.2,p[1]);
++  let h=0;
++  if(premise==='A')h=Math.max(...lines.map((l,j)=>gradeBand(p,l,[2.45,3.2,1.7,1.8][j],[2.4,2.15,1.5,1.6][j])));
++  if(premise==='B'){const a=chain(p,[[20.8,32],[20.9,24],[21.6,18]]),b=chain(p,[[-23,20],[-17,19],[-11,17]]);h=Math.max(gradeBand(p,lines[0],2.55,1.55),gradeBand(p,lines[2],2.2,1.7))-.95*(1-sm(.45,1.70,Math.min(a,b)));h+=1.32*(sm(.9,1.8,b)-sm(2.5,3.7,b));}
++  if(premise==='C')h=Math.max(ring(p,[-17.1,16],7.2,4.7,1.8),ring(p,[15.6,27.5],5.4,7.0,2.1),ring(p,[1.0,16.3],6.1,3.1,1.45));
++  const delta=h*protect;if(Math.abs(delta)<.004)continue;P[i*3+1]+=delta;changed.add(i);maxLift=Math.max(maxLift,delta);maxCut=Math.min(maxCut,delta);
++ }
++ return {changed,maxLift,maxCut,topCount:top.size,locked:locked.size};
++}
+diff --git a/assets/world/signal-keeper-work-courts.js b/assets/world/signal-keeper-work-courts.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9fd364070ef7b4d16c642565fe0d8f929530270
+--- /dev/null
++++ b/assets/world/signal-keeper-work-courts.js
+@@ -0,0 +1,62 @@
++// Native-grounded keeper work courts. Open fronts on existing walk routes;
++// roofs genuinely collect water and house optical equipment, one shared mesh.
++import * as T from './vendor/three.module.min.js';
++import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
++const light=new T.Vector3(-.5,.76,.43).normalize(),color=new T.Color(),n=new T.Vector3(),q=new T.Quaternion(),Y=new T.Vector3(0,1,0);
++const distance=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=T.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)};
++export function buildKeeperWorkCourts(heightAt,paths,existing){
++ const geos=[],feet=[],colliders=[],sites=[],goals=[],landmarks=[];
++ const lane=(x,z)=>Math.min(...paths.map(([a,b])=>distance(x,z,a,b)));
++ const clearance=(x,z)=>Math.min(Infinity,...existing.map(([a,b,r])=>Math.hypot(x-a,z-b)-r));
++ function ground(x,z){const y=heightAt(x,z);if(!Number.isFinite(y))throw Error('Keeper court unsupported '+x+','+z);return y;}
++ function foot(x,z){const y=ground(x,z);feet.push([x,z,y]);return y;}
++ function add(g,col){if(!g.attributes.normal)g.computeVertexNormals();const a=g.index?g.toNonIndexed():g;if(a!==g)g.dispose();const v=a.attributes.position,N=a.attributes.normal,C=new Float32Array(v.count*3);color.set(col);for(let i=0;i<v.count;i++){n.fromBufferAttribute(N,i).normalize();let b=.72+.28*Math.max(0,Math.abs(n.dot(light)));C.set([color.r*b,color.g*b,color.b*b],i*3);}a.setAttribute('color',new T.BufferAttribute(C,3));for(const k of Object.keys(a.attributes))if(!['position','normal','color'].includes(k))a.deleteAttribute(k);geos.push(a);}
++ function quad(a,b,c,d,col){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));g.computeVertexNormals();add(g,col);}
++ function tri(a,b,c,col){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c],3));g.computeVertexNormals();add(g,col);}
++ function box(w,h,d,col,x,y,z){const g=new T.BoxGeometry(w,h,d);g.translate(x,y,z);add(g,col);}
++ function beam(a,b,r,col,k=5){const A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A);const g=new T.CylinderGeometry(r*.83,r,d.length(),k);q.setFromUnitVectors(Y,d.normalize());g.applyQuaternion(q);g.translate(...A.add(B).multiplyScalar(.5).toArray());add(g,col);}
++ const stone='#8f8269',cap='#bca889',dark='#635e53',copper='#92765b',beamCol='#60534a',roof='#5f6d68';
++ function post(x,z,top,r=.105){const h=foot(x,z);if(top-h<.65||lane(x,z)<1.25||clearance(x,z)<r+.13)throw Error('Keeper post clearance '+x+','+z);box(r*2+.12,.16,r*2+.12,stone,x,h+.055,z);box(r*2,top-h,r*2,beamCol,x,(h+top)*.5,z);box(r*2+.10,.08,r*2+.10,cap,x,top-.035,z);colliders.push([x,z,r+.075]);return h;}
++ // Visual stone setts are flush with the sampled actual native walk surface.
++ // They follow the graded footing, never create an alternate collision plane.
++ function court(x0,x1,z0,z1){for(let i=0;i<5;i++)for(let j=0;j<4;j++){let a=x0+(x1-x0)*i/5,b=x0+(x1-x0)*(i+1)/5,c=z0+(z1-z0)*j/4,d=z0+(z1-z0)*(j+1)/4;const e=.006,P=(x,z)=>[x,foot(x,z)+.013,z];quad(P(a+e,c+e),P(b-e,c+e),P(b-e,d-e),P(a+e,d-e),['#998e77','#aa9c83','#a59a82','#b7aa91'][(i+2*j)%4]);}}
++ // Lower-turn optical court nested into actual graded bank. The west
++ // opening is broad and faces the walking corridor; rear buttress links it
++ // physically to the upper native rock. Open roof keeps visitor-eye views.
++ const F={x0:20.78,x1:21.86,z0:25.28,z1:26.16};const qh=Math.max(...[[F.x0,F.z0],[F.x0,F.z1],[F.x1,F.z0],[F.x1,F.z1]].map(p=>ground(...p))),roofH=qh+1.28;
++ court(F.x0+.06,F.x1-.06,F.z0+.06,F.z1-.06);
++ for(let z of [F.z0,F.z1]){post(F.x0,z,roofH+.16);post(F.x1,z,roofH);}
++ // Real rear stone retaining body, measured every course against native slope.
++ for(let z=F.z0;z<F.z1-1e-5;z+=.22){let zz=Math.min(z+.22,F.z1),x=F.x1+.13;const a=foot(x,z),b=foot(x,zz);const y0=Math.max(a,b);quad([x-.13,a-.03,z],[x-.13,b-.03,zz],[x-.13,y0+.48,zz],[x-.13,y0+.48,z],stone);quad([x-.13,y0+.48,z],[x-.13,y0+.48,zz],[x+.10,y0+.43,zz],[x+.10,y0+.43,z],cap);colliders.push([x,z+.08,.17]);}
++ // A single sloped copper-clad canopy, visible understructure and eaves.
++ const a=[F.x0-.14,roofH+.24,F.z0-.15],b=[F.x1+.15,roofH+.03,F.z0-.15],c=[F.x1+.15,roofH+.03,F.z1+.15],d=[F.x0-.14,roofH+.24,F.z1+.15];quad(a,b,c,d,roof);quad([a[0],a[1]-.055,a[2]],[b[0],b[1]-.055,b[2]],[c[0],c[1]-.055,c[2]],[d[0],d[1]-.055,d[2]],dark);for(let z of [F.z0-.12,F.z0+.2,F.z0+.5,F.z1+.12])beam([F.x0-.10,roofH+.25,z],[F.x1+.12,roofH+.04,z],.023,copper);
++ // A real mounted optical aperture aimed west, centered within the framed
++ // court. This is a readable keeper tool, not another project marker.
++ const lx=F.x1-.22,lz=(F.z0+F.z1)/2,ly=ground(lx,lz)+.59;
++ box(.24,.47,.34,dark,lx,ly-.28,lz);box(.30,.075,.40,cap,lx,ly-.01,lz);
++ const ring=new T.TorusGeometry(.26,.040,6,24);ring.rotateY(Math.PI/2);ring.translate(lx-.04,ly+.30,lz);add(ring,'#ad9057');
++ const inner=new T.TorusGeometry(.17,.012,5,18);inner.rotateY(Math.PI/2);inner.translate(lx-.052,ly+.30,lz);add(inner,'#c7ba84');
++ beam([lx-.06,ly+.04,lz],[lx-.06,ly+.52,lz],.013,'#726b56');
++ beam([lx-.06,ly+.30,lz-.21],[lx-.06,ly+.30,lz+.21],.013,'#726b56');
++ colliders.push([lx,lz,.24]);goals.push({id:'optical-approach',p:[20.37,25.72]});landmarks.push({id:'optical-court',p:[lx,ly+.30,lz],roof:[(F.x0+F.x1)/2,roofH+.26,lz]});sites.push({id:'optical-court',roofH,rectangle:F});
++ // Weather commons leeward rain-work court: literal sloping roof and gutter,
++ // pipe down to a ringed collecting cistern. The existing weather instrument
++ // and approach remain independent, with open front to native commons.
++ const W={x0:-6.06,x1:-5.18,z0:10.38,z1:10.82},wh=Math.max(...[[W.x0,W.z0],[W.x0,W.z1],[W.x1,W.z0],[W.x1,W.z1]].map(p=>ground(...p)))+1.10;
++ for(const x of [W.x0,W.x1])for(const z of [W.z0,W.z1])post(x,z,wh+(x===W.x0?.20:0),.07);
++ court(W.x0+.08,W.x1-.08,W.z0+.06,W.z1-.06);
++ const wa=[W.x0-.10,wh+.27,W.z0-.10],wb=[W.x1+.09,wh+.05,W.z0-.10],wc=[W.x1+.09,wh+.05,W.z1+.10],wd=[W.x0-.10,wh+.27,W.z1+.10];quad(wa,wb,wc,wd,roof);quad([wa[0],wa[1]-.044,wa[2]],[wb[0],wb[1]-.044,wb[2]],[wc[0],wc[1]-.044,wc[2]],[wd[0],wd[1]-.044,wd[2]],dark);
++ for(let z of [W.z0-.08,W.z0+.24,W.z1+.09])beam([W.x0-.08,wh+.28,z],[W.x1+.08,wh+.06,z],.018,copper);
++ // Roof slopes to this open gutter, gutter slopes into downspout, whose
++ // mouth meets an actual filled cistern. Work court reads physically.
++ const cx=-4.84,cz=10.58,cy=foot(cx,cz),gx=W.x1+.11,gz=10.58;
++ beam([gx,wh+.055,W.z0-.10],[gx,wh+.02,W.z1+.10],.045,'#99785c');
++ beam([gx,wh+.02,gz],[gx+.13,wh-.10,gz],.035,copper);
++ beam([gx+.13,wh-.10,gz],[gx+.13,cy+.54,gz],.035,copper);
++ beam([gx+.13,cy+.54,gz],[cx-.12,cy+.37,cz],.035,copper);
++ const N=10,P=(a,r,h)=>[cx+r*Math.cos(a),cy+h,cz+r*Math.sin(a)];
++ if(lane(cx,cz)<1.35||clearance(cx,cz)<.29)throw Error('Cistern clearance');
++ for(let i=0;i<N;i++){const a=i*Math.PI*2/N,b=(i+1)*Math.PI*2/N;quad(P(a,.29,.02),P(b,.29,.02),P(b,.29,.32),P(a,.29,.32),stone);quad(P(a,.29,.32),P(b,.29,.32),P(b,.21,.30),P(a,.21,.30),cap);quad(P(a,.21,.30),P(b,.21,.30),P(b,.21,.16),P(a,.21,.16),dark);tri([cx,cy+.18,cz],P(a,.21,.18),P(b,.21,.18),'#527879');foot(cx+.27*Math.cos(a),cz+.27*Math.sin(a));}
++ colliders.push([cx,cz,.31]);goals.push({id:'rain-court-approach',p:[-6.42,10.72]});landmarks.push({id:'rain-cistern',p:[cx,cy+.29,cz],roof:[(W.x0+W.x1)/2,wh+.28,(W.z0+W.z1)/2]});sites.push({id:'rain-work-court',roofFall:.22,receiver:[cx,cy+.18,cz],rectangle:W});
++ const geom=mergeGeometries(geos);geos.forEach(g=>g.dispose());geom.computeBoundingSphere();return {geometry:geom,feet,colliders,sites,goals,landmarks,triangles:geom.attributes.position.count/3};
++}
+diff --git a/assets/world/signal-morphology.js b/assets/world/signal-morphology.js
+index 93bd1996e0b76d1ba4e799828d7a40aeabaaec1f..a5161c2239fe2e20423b2072568f49917ec3bf7a 100644
+--- a/assets/world/signal-morphology.js
++++ b/assets/world/signal-morphology.js
+@@ -3,6 +3,8 @@
+ import * as T from './vendor/three.module.min.js';
+ import {spreadMeshPoint,spacingMode,spacingRockFaces} from './signal-village-spacing.js';
+ import {signalMaze} from './signal-maze-layout.js';
++import {keeperVillagePremise,gradeKeeperVillage} from './signal-keeper-village-grade.js';
++import {spatialLayout as keeperLayout} from './spatial-village-layout.js';
+ import {applySignalMazeGrade} from './signal-maze-grade.js';
+ import {weatherCommonsEnabled,applyWeatherCommonsGrade} from './signal-weather-commons-grade.js';
+ import {applySignalMazeMaterial} from './signal-maze-material.js';
+@@ -27,6 +29,7 @@ export function morphologyGreybox(base){
+  if(coastline)P.set(dec(coastData.positions,Float32Array),coastData.vertexStart*3);
+  if(signalMaze())applySignalMazeGrade(P);
+  if(weatherCommonsEnabled())applyWeatherCommonsGrade(P);
++ const keeperRockFaces=[],keeperGrade=keeperVillagePremise()?gradeKeeperVillage(P,I,R,keeperLayout,{coastSideStart:coastData?.sideStart??I.length/3}):null;
+  const art=nautilusArt(),quay=signalQuayArt(),terrace=signalTerraceArt(),atlasH=terrace?1536:1024,uv=new Float32Array(I.length*2),p=new Float32Array(I.length*3),colors=new Float32Array(p.length),light=new T.Vector3(-.54,.75,.49).normalize();
+  const maze=signalMaze(),mazeTop=maze?new Float32Array(I.length):null;
+  const palette=['#708e85','#c5bd9e','#a7b3a1','#9e9684','#536965','#62685e','#485d5c','#3b4e50'],a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3(),paint=new T.Color();
+@@ -34,8 +37,10 @@ export function morphologyGreybox(base){
+   a.fromArray(P,I[i]*3);b.fromArray(P,I[i+1]*3);c.fromArray(P,I[i+2]*3);
+   n.crossVectors(u.subVectors(b,a),v.subVectors(c,a)).normalize();
+   const physicalCliff=coastline&&i/3>=coastData.sideStart,role=R[i/3],shade=.66+.34*Math.max(0,n.dot(light));paint.set(palette[role]||palette[0]).multiplyScalar(shade);
+-  const top=role<=3||(rimcraft&&role===8&&!(spacingMode&&spacingRockFaces.has(i/3))),sidePalette=['#61736a','#53685e','#485b58'],sideIndex=role===6?1:role===7?2:0;
+-  if(art){if(top)paint.set('#ffffff');else if(physicalCliff)paint.set('#ffffff').multiplyScalar(.80+.20*Math.max(0,n.dot(light)));else paint.set(role===8?'#58635A':sidePalette[sideIndex]).multiplyScalar(.70+.30*Math.max(0,n.dot(light)));}
++  let keeperRock=false;if(keeperGrade&&[I[i],I[i+1],I[i+2]].some(j=>keeperGrade.changed.has(j))){const q=[a,b,c].map((v,j)=>{const [x,z]=spreadMeshPoint(v.x,v.z,I[i+j]);return new T.Vector3(x,v.y,z);});keeperRock=Math.abs(q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).normalize().y)<.84;}
++  if(keeperRock)keeperRockFaces.push(i/3);
++  const top=!keeperRock&&(role<=3||(rimcraft&&role===8&&!(spacingMode&&spacingRockFaces.has(i/3)))),sidePalette=['#61736a','#53685e','#485b58'],sideIndex=role===6?1:role===7?2:0;
++  if(art){if(top)paint.set('#ffffff');else if(physicalCliff)paint.set('#ffffff').multiplyScalar(.80+.20*Math.max(0,n.dot(light)));else paint.set(keeperRock?'#a89a83':role===8?'#58635A':sidePalette[sideIndex]).multiplyScalar(.70+.30*Math.max(0,n.dot(light)));}
+   const pts=[a,b,c],localRidgewatch=ridgewatch&&terrace&&top&&pts.every(q=>q.x>=-.8&&q.x<=8.8&&q.z>=-19.5&&q.z<=-10.4),localTerrace=terrace&&top&&pts.every(q=>q.x>=-7.8&&q.x<=7.6&&q.z>=-12.6&&q.z<=-4.12),localQuay=quay&&top&&pts.every(q=>q.x>=-7.8&&q.x<=7.5&&q.z>=-4.55&&q.z<=8.4),U=pts.map(q=>q.x*.73+q.z*.43),V=pts.map(q=>q.y*.52),fu=Math.floor((U[0]+U[1]+U[2])/3),fv=Math.floor((V[0]+V[1]+V[2])/3);
+   for(let j=0;j<3;j++){
+    if(mazeTop)mazeTop[i+j]=top&&!physicalCliff&&role<=3?1:0;
+@@ -53,7 +58,7 @@ export function morphologyGreybox(base){
+     else{uv[(i+j)*2]=(776+56+112*T.MathUtils.clamp(U[j]-fu,-.49,1.49))/(quay?2048:1024);uv[(i+j)*2+1]=1-(8+56+112*T.MathUtils.clamp(V[j]-fv,-.49,1.49))/atlasH;}}
+   }
+  }
+- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(p,3));geo.setAttribute('color',new T.BufferAttribute(colors,3));if(art)geo.setAttribute('uv',new T.BufferAttribute(uv,2));if(mazeTop)geo.setAttribute('mazeTop',new T.BufferAttribute(mazeTop,1));geo.computeVertexNormals();geo.computeBoundingSphere();
++ const geo=new T.BufferGeometry();if(keeperGrade)geo.userData.keeperGrade={changed:keeperGrade.changed.size,maxLift:keeperGrade.maxLift,maxCut:keeperGrade.maxCut,locked:keeperGrade.locked,rockFaces:keeperRockFaces};geo.setAttribute('position',new T.BufferAttribute(p,3));geo.setAttribute('color',new T.BufferAttribute(colors,3));if(art)geo.setAttribute('uv',new T.BufferAttribute(uv,2));if(mazeTop)geo.setAttribute('mazeTop',new T.BufferAttribute(mazeTop,1));geo.computeVertexNormals();geo.computeBoundingSphere();
+  const top=base.children.find(o=>o.isMesh&&o.userData.ground);if(!top)throw Error('Morphology physical ground missing');
+  top.geometry.dispose();top.geometry=geo;top.name='SignalAscentTerrain';const atlasUrl=art?(terrace?(ridgewatch?(coastline?'/assets/world/signal-ridgewatch-coastline-rim-atlas.webp':emberstone?(rimcraft?'/assets/world/signal-ridgewatch-emberstone-rim-atlas.webp':'/assets/world/signal-ridgewatch-emberstone-atlas.webp'):windward?(rimcraft?'/assets/world/signal-ridgewatch-windward-rim-atlas.webp':'/assets/world/signal-ridgewatch-windward-atlas.webp'):fieldwork?(rimcraft?'/assets/world/signal-ridgewatch-fieldwork-rim-atlas.webp':'/assets/world/signal-ridgewatch-fieldwork-atlas.webp'):(rimcraft?'/assets/world/signal-ridgewatch-rim-atlas.webp':'/assets/world/signal-ridgewatch-atlas.webp')):panorama?'/assets/world/signal-panorama-atlas.webp':'/assets/world/signal-terrace-atlas.webp'):quay?'/assets/world/signal-quay-atlas.webp':'/assets/world/nautilus-surface-atlas.webp'):null;const baked=signalMazeBaked()&&coastline&&art?applyFullMazeMetricUV(geo):null,loader=new T.TextureLoader();if(baked){top.userData.mazeBaked={faces:baked.faces.length,ready:false};}const tex=atlasUrl?loader.load(baked?(weatherCommonsEnabled()?'/assets/world/signal-weather-commons-bake.webp':FULL_MAZE_ATLAS):atlasUrl,()=>{if(baked)top.userData.mazeBaked.ready=true;},undefined,()=>{if(!baked)return;baked.restore();top.userData.mazeBaked.ready=false;top.material.map?.dispose();const fallback=loader.load(atlasUrl);fallback.colorSpace=T.SRGBColorSpace;fallback.anisotropy=2;top.material.map=fallback;top.material.needsUpdate=true;}):null;if(tex){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=2;}top.material=new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',map:tex});if(maze&&!baked)applySignalMazeMaterial(top.material);top.userData.coastOwnBake=true;top.castShadow=false;top.receiveShadow=false;
+  for(const ch of [...base.children])if(ch!==top)base.remove(ch);
+diff --git a/scripts/test-keeper-village-premises.mjs b/scripts/test-keeper-village-premises.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c1442e11996ba891f4493e97fc38e23ad4d148b
+--- /dev/null
++++ b/scripts/test-keeper-village-premises.mjs
+@@ -0,0 +1,17 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
++globalThis.location={search:'?spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on'};
++T.TextureLoader.prototype.load=()=>new T.Texture();const {morphologyGreybox}=await import('../assets/world/signal-morphology.js'),{spatialLayout:L}=await import('../assets/world/spatial-village-layout.js'),{addNautilusEnvironment}=await import('../assets/world/nautilus-environment.js');
++function make(){const g=new T.Group(),o=new T.Mesh(new T.BufferGeometry());o.userData.ground=true;g.add(o);const geom=morphologyGreybox(g).geometry,s=makeHomeTurfSupport(geom,{maxSlope:.65,worldEdgeTolerance:2e-6});let env=null,error=null;try{env=addNautilusEnvironment(new T.Group(),s.surface);}catch(e){error=e.message;}return {g,geom,s,env,error};}
++const base=make(),A=base.geom.attributes.position;
++const roles=[['arrival',[16.38,40.245],[2.0475,-14.1]],['lower-village-turn',[18.4275,26.145],[3.2,-1]],['query-court',[-12.5,11.745],[-1,6]],['weather-commons',[-6.6,10.34],[1,0]],['beacon-climb',[-4.55,-4.45],[1.75,-.05]]];
++const paths=L.villageRoutes.flatMap(r=>r.p.slice(1).map((b,i)=>[r.p[i],b]));
++const pads=[...L.villageStations.map(s=>s.pos),...L.villageStations.map(s=>s.ring),L.villagePerch,L.villageRobot,L.villageRobotApproach,...Object.values(L.villageDocks),...Object.values(L.villageScenicDocks)];
++for(const mode of process.argv[2]?[process.argv[2]]:['A','B','C']){
++ location.search=location.search.replace(/&keeperVillage=./,'')+'&keeperVillage='+mode;const now=make(),B=now.geom.attributes.position;let changed=0,maxLift=0,maxCut=0,xy=0;const points=[];
++ for(let i=0;i<A.count;i++){assert.equal(A.getX(i),B.getX(i));assert.equal(A.getZ(i),B.getZ(i));let d=B.getY(i)-A.getY(i);if(Math.abs(d)>.004){changed++;maxLift=Math.max(maxLift,d);maxCut=Math.min(maxCut,d);if(i%3===0)points.push(new T.Vector3(B.getX(i),B.getY(i)+.02,B.getZ(i)));}}
++ let count=0,holes=0,change=0,centerMax=0;for(const [a,b] of paths){let dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<.0001)continue;let n=Math.ceil(l/.065);for(let j=0;j<=n;j++)for(const off of [0,-.55,.55]){let t=j/n,x=a[0]+dx*t-dz/l*off,z=a[1]+dz*t+dx/l*off,old=base.s.height(x,z),h=now.s.height(x,z);count++;if(old!==null&&h===null)holes++;if(h!==null&&old!==null){if(Math.abs(old-h)>.01)change++;if(!off)centerMax=Math.max(centerMax,Math.abs(old-h));}}}
++ let padDelta=0;for(const p of pads)for(let i=0;i<16;i++){const angle=i*Math.PI*2/16,x=p[0]+Math.cos(angle)*.6,z=p[1]+Math.sin(angle)*.6,h=now.s.height(x,z),a=base.s.height(x,z);if(h!==null&&a!==null)padDelta=Math.max(padDelta,Math.abs(h-a));}
++ now.g.updateMatrixWorld(true);now.env?.updateMatrixWorld(true);const ray=new T.Raycaster(),res=[];
++ for(const [name,p,head]of roles){let y=now.s.height(...p);if(y===null){res.push({name,support:false});continue;}const d=new T.Vector2(...head).normalize(),cam=new T.PerspectiveCamera(60,390/844,.1,100);cam.position.set(p[0]-d.x*4.6,y+3.7,p[1]-d.y*4.6);cam.lookAt(p[0]+d.x,y+.7,p[1]+d.y);cam.updateMatrixWorld(true);function visible(t){let ndc=t.clone().project(cam),dir=t.clone().sub(cam.position);if(Math.abs(ndc.x)>=1||Math.abs(ndc.y)>=1||ndc.z<=-1||ndc.z>=1)return false;ray.set(cam.position,dir.clone().normalize());ray.far=dir.length()-.085;return !ray.intersectObjects(now.env?[now.g,now.env]:[now.g],true).length;}let probe=new T.Vector3(p[0],y+.35,p[1]);res.push({name,support:true,actor:visible(probe),changedVisible:points.filter(visible).length});}
++ console.log(JSON.stringify({mode,native:now.geom.userData.keeperGrade,changed,maxLift,maxCut,routeSamples:count,holes,sampleChange:change,centerMax,padDelta,envReady:!!now.env,envError:now.error,roles:res}));
++}
+diff --git a/scripts/test-keeper-village-structural.mjs b/scripts/test-keeper-village-structural.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a438b267ea6268566a0608f02343119dde4b5f5
+--- /dev/null
++++ b/scripts/test-keeper-village-structural.mjs
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
++globalThis.location={search:'?spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on'};
++let urls=[];T.TextureLoader.prototype.load=url=>{urls.push(url);return new T.Texture();};const {morphologyGreybox}=await import('../assets/world/signal-morphology.js'),{spatialLayout:L}=await import('../assets/world/spatial-village-layout.js'),{addNautilusEnvironment}=await import('../assets/world/nautilus-environment.js');
++function build(){const g=new T.Group(),o=new T.Mesh(new T.BufferGeometry());o.userData.ground=true;g.add(o);const geom=morphologyGreybox(g).geometry,s=makeHomeTurfSupport(geom,{maxSlope:.65,worldEdgeTolerance:2e-6}),env=addNautilusEnvironment(new T.Group(),s.surface);g.updateMatrixWorld(true);env.updateMatrixWorld(true);return{g,geom,s,env,meta:env.userData.nautilusEnvironment};}
++const old=build(),anchors=JSON.stringify(L),oldUrl=urls.at(-1);location.search+='&keeperVillage=C';const now=build(),p=now.meta.keeperWorkCourts,grade=now.geom.userData.keeperGrade;assert.equal(JSON.stringify(L),anchors);assert.equal(urls.at(-1),oldUrl);assert.equal(now.env.children.length,old.env.children.length);assert(p.triangles<=1500);assert(grade.changed>10&&grade.maxLift>.9&&grade.maxCut===0&&grade.rockFaces.length>0);
++for(const [x,z,y] of p.feet)assert(Math.abs(now.s.surface(x,z)-y)<1e-6);const A=old.geom.attributes.position,B=now.geom.attributes.position;assert.equal(A.count,B.count);for(let i=0;i<A.count;i++){assert.equal(A.getX(i),B.getX(i));assert.equal(A.getZ(i),B.getZ(i));if(A.getZ(i)<-.8)assert.equal(A.getY(i),B.getY(i));}
++const tagged=new Set(grade.rockFaces),intentionalCliff=[];for(let i=0;i<A.count;i+=3){const x=(A.getX(i)+A.getX(i+1)+A.getX(i+2))/3,z=(A.getZ(i)+A.getZ(i+1)+A.getZ(i+2))/3;if(old.s.height(x,z)!==null&&now.s.height(x,z)===null&&Math.abs(A.getY(i)+A.getY(i+1)+A.getY(i+2)-B.getY(i)-B.getY(i+1)-B.getY(i+2))>.001){assert(tagged.has(i/3),'new inaccessible turf must be visible rock: '+i/3);intentionalCliff.push(i/3);}}
++const ray=new T.Raycaster(),roles=[['arrival',[16.38,40.245],[2.0475,-14.1]],['lower-village-turn',[18.4275,26.145],[3.2,-1]],['query-court',[-12.5,11.745],[-1,6]],['weather-commons',[-6.6,10.34],[1,0]],['beacon-climb',[-4.55,-4.45],[1.75,-.05]]],res=[];
++for(const [name,at,dir] of roles){const y=now.s.height(...at);assert(y!==null&&Math.abs(y-old.s.height(...at))<1e-6);const d=new T.Vector2(...dir).normalize(),cam=new T.PerspectiveCamera(60,390/844,.1,100);cam.position.set(at[0]-d.x*4.6,y+3.7,at[1]-d.y*4.6);cam.lookAt(at[0]+d.x,y+.7,at[1]+d.y);cam.updateMatrixWorld(true);function visible(t){let ndc=t.clone().project(cam),dir=t.clone().sub(cam.position);if(Math.abs(ndc.x)>=1||Math.abs(ndc.y)>=1||ndc.z<=-1||ndc.z>=1)return false;ray.set(cam.position,dir.clone().normalize());ray.far=dir.length()-.13;return !ray.intersectObjects([now.g,now.env],true).length;}const actor=visible(new T.Vector3(at[0],y+.35,at[1]));assert(actor);const landmarks=p.landmarks.map(q=>({id:q.id,object:visible(new T.Vector3(...q.p)),roof:visible(new T.Vector3(...q.roof))}));res.push({name,actor,landmarks});}
++assert(res[0].landmarks[0].roof);assert(res[1].landmarks[0].object);assert(res[3].landmarks[1].object&&res[3].landmarks[1].roof);
++console.log(JSON.stringify({originalAnchorsExact:true,originalXZAndUpperYExact:true,reusedAtlas:oldUrl,terrainFaces:B.count/3,intentionalCliffFaces:intentionalCliff,grade:{...grade,rockFaces:grade.rockFaces.length},oldEnvironmentTriangles:old.meta.triangles,newEnvironmentTriangles:now.meta.triangles,addedCourtTriangles:p.triangles,groundedFeet:p.feet.length,goals:p.goals,draws:now.env.children.length,roles:res,warning:'Native planned camera/ray proxies only; actual normal-camera visual quality and recognition not measured.'},null,2));
+diff --git a/scripts/test-lighthouse-spacious.mjs b/scripts/test-lighthouse-spacious.mjs
+index 07fb51d18364b22ceaf3757497c0b0e30a97f94c..5af25e1d83b5261f48192f8e5065c901be42d52c 100644
+--- a/scripts/test-lighthouse-spacious.mjs
++++ b/scripts/test-lighthouse-spacious.mjs
+@@ -7,19 +7,21 @@ import {MORPHOLOGY_LAYOUTS as L} from '../assets/world/signal-morphology-layout.
+ import {spreadPoint,spreadMeshPoint,spacingRockFaces,spreadVillageLayout} from '../assets/world/signal-village-spacing.js';
+ import {applySignalMazeGrade} from '../assets/world/signal-maze-grade.js';
+ import {applyWeatherCommonsGrade} from '../assets/world/signal-weather-commons-grade.js';
++import {gradeKeeperVillage} from '../assets/world/signal-keeper-village-grade.js';
+ import {withMazePaths,MAZE_LINKS,signalMaze} from '../assets/world/signal-maze-layout.js';
+ import {AI_SOLID_COLS} from '../assets/world/ai-solid-footprints.js';
+ import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
+ import {makeTrailPlanner} from '../assets/world/archipelago-route.js';
+ import {CRESCENT_POS} from '../assets/world/crescent-travel.js';
+-const mode=process.argv[2]??'fan';globalThis.location={search:'?debug&spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace='+mode+(process.env.SIGNAL_COURT_ART==='1'?'&signalCourts=on':'')+(process.env.SIGNAL_MAZE_ART==='1'?'&signalMaze=on':'')+(process.env.WEATHER_COMMONS==='1'?'&signalMazeBake=on&weatherCommons=on':'')};
++const mode=process.argv[2]??'fan';globalThis.location={search:'?debug&spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace='+mode+(process.env.SIGNAL_COURT_ART==='1'?'&signalCourts=on':'')+(process.env.SIGNAL_MAZE_ART==='1'?'&signalMaze=on':'')+(process.env.WEATHER_COMMONS==='1'?'&signalMazeBake=on&weatherCommons=on':'')+(process.env.KEEPER_VILLAGE?'&keeperVillage='+process.env.KEEPER_VILLAGE:'')};
+ // imports that evaluate flags at module load must use cache-busting/spatial dynamic actual before loading environment; run each mode in independent process with SIGNAL_SPACING_QUERY matching.
+ const d=D['nautilus-ridgewatch'],dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),P=dec(d.positions,Float32Array),I=dec(d.faces,Uint16Array),R=dec(d.role,Uint8Array);P.set(dec(A.positions,Float32Array),A.vertexStart*3);const Q=P.slice();
+ for(let k=0;k<Q.length;k+=3){const [x,z]=spreadMeshPoint(P[k],P[k+2],k/3,mode);Q[k]=x;Q[k+2]=z;}
+ if(signalMaze())applySignalMazeGrade(Q);if(process.env.WEATHER_COMMONS==='1')applyWeatherCommonsGrade(Q);
+ function geom(p){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(new T.BufferAttribute(I,1));return g;}
+-const old=makeHomeTurfSupport(geom(P),{maxSlope:.65,worldEdgeTolerance:2e-6}),support=makeHomeTurfSupport(geom(Q),{maxSlope:.65,worldEdgeTolerance:2e-6});
+ const original={...L['nautilus-ridgewatch'],villageRoutes:[...L['nautilus-ridgewatch'].villageRoutes,{id:'beacon-vista',p:[[4.4,-5.5,.75],[4.66,-5.03,.73],[3.90,-4.80,.73]]}]},l=withMazePaths(spreadVillageLayout(original,mode));
++if(process.env.KEEPER_VILLAGE)gradeKeeperVillage(Q,I,R,l,{premise:process.env.KEEPER_VILLAGE,alreadySpread:true,coastSideStart:A.sideStart});
++const old=makeHomeTurfSupport(geom(P),{maxSlope:.65,worldEdgeTolerance:2e-6}),support=makeHomeTurfSupport(geom(Q),{maxSlope:.65,worldEdgeTolerance:2e-6});
+ const cols=[],add=(k,p,yaw,s)=>{const c=Math.cos(yaw),n=Math.sin(yaw);for(const [x,z,r]of AI_SOLID_COLS[k])cols.push([p[0]+s*(c*x+n*z),p[1]+s*(-n*x+c*z),r*s]);};
+ const names={'software-factory':'factory','learning-labs':'library','lighthouse':'lighthouse','quack-query':'quack'};
+ for(const st of l.villageStations)add(names[st.id],st.pos,st.id==='quack-query'?Math.PI/2:Math.atan2(st.ring[0]-st.pos[0],st.ring[1]-st.pos[1]),st.id==='quack-query'?1:st.scale);add('robot',l.villageRobot,Math.PI/2,1);
+@@ -29,7 +31,7 @@ cols.push([0,0,.32],[-.45*.96,-1.58*1.45,.19*.96],[.45*.96,-1.58*1.45,.19*.96]);
+ // matches test mode this is exactly the runtime geometry/physical collars.
+ const {addNautilusEnvironment}=await import('../assets/world/nautilus-environment.js');const g=new T.Group();const env=addNautilusEnvironment(g,support.surface);if(!env)throw Error('native environment missing');cols.push(...env.userData.colliders);
+ const paths=l.villageRoutes.map(r=>r.p.map(v=>v.slice(0,2))),planner=process.env.QUICK==='1'?{clear:(x,z)=>support.height(x,z)!==null&&!cols.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.115),route:()=>true}:makeTrailPlanner({radius:l.villageRadius,shape:()=>1.1,paths,colliders:cols,terrain:support,maxStep:.12});
+-const goals=[...l.villageStations.map(s=>({id:s.id,at:s.ring})),...Object.entries(l.villageDocks).map(([k,v])=>({id:'direct-'+k,at:v})),...Object.entries(l.villageScenicDocks).map(([k,v])=>({id:'scenic-'+k,at:v})),{id:'robot',at:l.villageRobotApproach},{id:'quack',at:l.villageQuackApproach},{id:'relay',at:[1.8,.5,.15]},{id:'ridge',at:[1.9,-13.5,3.99]},...(process.env.WEATHER_COMMONS==='1'?[{id:'commons-east',at:[-6.60,10.34]},{id:'commons-west',at:[-10.90,10.30]},{id:'commons-view',at:[-8.50,11.92]}]:[])].map(t=>({...t,support:support.height(...t.at),clear:planner.clear(...t.at),route:!!planner.route(l.villagePerch.slice(0,2),t.at.slice(0,2))}));
++const goals=[...l.villageStations.map(s=>({id:s.id,at:s.ring})),...Object.entries(l.villageDocks).map(([k,v])=>({id:'direct-'+k,at:v})),...Object.entries(l.villageScenicDocks).map(([k,v])=>({id:'scenic-'+k,at:v})),{id:'robot',at:l.villageRobotApproach},{id:'quack',at:l.villageQuackApproach},{id:'relay',at:[1.8,.5,.15]},{id:'ridge',at:[1.9,-13.5,3.99]},...(process.env.WEATHER_COMMONS==='1'?[{id:'commons-east',at:[-6.60,10.34]},{id:'commons-west',at:[-10.90,10.30]},{id:'commons-view',at:[-8.50,11.92]}]:[]),...(env.userData.nautilusEnvironment.keeperWorkCourts?.goals??[]).map(q=>({id:q.id,at:q.p}))].map(t=>({...t,support:support.height(...t.at),clear:planner.clear(...t.at),route:!!planner.route(l.villagePerch.slice(0,2),t.at.slice(0,2))}));
+ let samples=0,holes=0,blocked=0,steep=0,first=[],padErrors=[];for(const r of l.villageRoutes)for(let j=1;j<r.p.length;j++){let a=r.p[j-1],b=r.p[j],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.0001)continue;const N=Math.max(1,Math.ceil(len/.055));for(const side of [0,-.55,.55]){let prev=null;for(let n=0;n<=N;n++){const t=n/N,x=a[0]+dx*t-side*dz/len,z=a[1]+dz*t+side*dx/len,h=support.height(x,z);samples++;if(h===null){holes++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'hole'});}else if(prev!==null&&Math.abs(h-prev)/(len/N)>.65){steep++;}prev=h;if(side===0&&!planner.clear(x,z)){blocked++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'collision'});}}}}
+ for(const st of [...l.villageStations,{id:'robot',pos:l.villageRobot,scale:.82}]){let center=support.surface(...st.pos);for(let j=0;j<48;j++){const a=2*Math.PI*j/48,x=st.pos[0]+Math.cos(a)*1.05*st.scale,z=st.pos[1]+Math.sin(a)*1.05*st.scale,h=support.surface(x,z);if(h===null||Math.abs(h-center)>.15)padErrors.push({id:st.id,x,z,h,center});}}
+ let upper=0,unchanged=0,topArea=0,baseArea=0,flips=0,flipRoles={},hidden=0,intentionalRock=0,walkCentres=0;for(let i=0;i<I.length;i+=3){const a=I[i]*3,b=I[i+1]*3,c=I[i+2]*3;const cross=(arr)=>(arr[b]-arr[a])*(arr[c+2]-arr[a+2])-(arr[b+2]-arr[a+2])*(arr[c]-arr[a]);if(cross(P)*cross(Q)<-1e-8){flips++;flipRoles[R[i/3]]=(flipRoles[R[i/3]]??0)+1;}if(R[i/3]<=3||R[i/3]===8){topArea+=Math.abs(cross(Q))/2;baseArea+=Math.abs(cross(P))/2;const x=(Q[a]+Q[b]+Q[c])/3,z=(Q[a+2]+Q[b+2]+Q[c+2])/3;if(old.height((P[a]+P[b]+P[c])/3,(P[a+2]+P[b+2]+P[c+2])/3)!==null){walkCentres++;if(support.height(x,z)===null){if(spacingRockFaces.has(i/3))intentionalRock++;else hidden++;}}}}

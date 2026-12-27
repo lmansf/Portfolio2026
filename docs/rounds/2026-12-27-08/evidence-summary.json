@@ -1,0 +1,299 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-08",
+  "quality": {
+    "identity_threshold": [
+      4,
+      5
+    ],
+    "meaningful_directional_gain": 0.7,
+    "full_point_target": 1,
+    "meta_comparable_accepted_gain_multiplier": 2,
+    "meta_comparable_gain_per_total_hour_target": 4,
+    "accepted_runtime": false,
+    "whole_island_score": null,
+    "physical_iphone_verified": false,
+    "full_point_met": false,
+    "identity_met": false,
+    "scored_islands_this_round": 4,
+    "meaningful_gain_met": false
+  },
+  "process": {
+    "renderer_active_sec": 1051.852,
+    "collective_elapsed_approx_sec": 1101,
+    "hard_lease_min": 38,
+    "renderer_retests": 0,
+    "attempted_pairs": 5,
+    "valid_matched_role_pairs": 24,
+    "check_records": 156,
+    "check_true": 153,
+    "check_failed": 1,
+    "ray_audits_separately_validated": 2,
+    "renderer_job_seconds": {
+      "data_cloud_diagnostic": 179.939,
+      "baltimore": 173.286,
+      "oak": 92.625,
+      "lighthouse": 130.555,
+      "safari": 116.201,
+      "data_full": 359.246
+    },
+    "design_build_native_partial_elapsed_sec": {
+      "lighthouse_approx": 600,
+      "safari_native": 858,
+      "data_scene_approx": 540,
+      "data_config_approx": 60,
+      "oak_approx": 1200,
+      "baltimore_full": null,
+      "baltimore_final_route": 8.997,
+      "baltimore_native_camera_flight_approx": 10,
+      "baltimore_build": 0.132
+    },
+    "comparable_gain_per_total_hour": null,
+    "accepted_quality_multiplier": null,
+    "scope_note": "Overlapping design phases, incomplete full end-to-end timing; renderer scope differs from prior rounds."
+  },
+  "baltimore": {
+    "prior_raw": [
+      [
+        6.29,
+        5.93,
+        5.42
+      ],
+      [
+        7.43,
+        6.6,
+        6.15
+      ]
+    ],
+    "candidate_raw": [
+      [
+        6.68,
+        6.16,
+        5.72
+      ],
+      [
+        7.64,
+        6.75,
+        6.47
+      ]
+    ],
+    "prior_mean": [
+      6.86,
+      6.265,
+      5.785
+    ],
+    "candidate_mean": [
+      7.16,
+      6.455,
+      6.095
+    ],
+    "gain": [
+      0.3,
+      0.19,
+      0.31
+    ],
+    "prior_identity_each": [
+      1,
+      1
+    ],
+    "candidate_identity_each": [
+      1,
+      2
+    ],
+    "acceptance": "held",
+    "control": "a903aa04ff830c487f6badb89a2616576de3d81c",
+    "candidate": "2c0aa6e28e393c85659b2de03e4df421e3e33340",
+    "actual_check_records_each": 19,
+    "matched_primary_roles": 7,
+    "actual_errors": 0
+  },
+  "oak": {
+    "prior_raw": [
+      [
+        6.45,
+        6.0,
+        5.62
+      ],
+      [
+        6.85,
+        6.18,
+        5.7
+      ]
+    ],
+    "candidate_raw": [
+      [
+        6.62,
+        6.17,
+        5.57
+      ],
+      [
+        7.08,
+        6.49,
+        5.55
+      ]
+    ],
+    "prior_mean": [
+      6.65,
+      6.09,
+      5.66
+    ],
+    "candidate_mean": [
+      6.85,
+      6.33,
+      5.56
+    ],
+    "gain": [
+      0.2,
+      0.24,
+      -0.1
+    ],
+    "prior_identity_each": [
+      0,
+      0
+    ],
+    "candidate_identity_each": [
+      2,
+      2
+    ],
+    "acceptance": "held",
+    "control": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+    "candidate": "2cbfcf379f4f408f3778829b31c04fe1dffee5eb",
+    "actual_check_records_each": 10,
+    "matched_primary_roles": 5,
+    "actual_errors": 0
+  },
+  "lighthouse": {
+    "prior_raw": [
+      [
+        5.845,
+        5.5,
+        5.475
+      ],
+      [
+        6.23,
+        5.39,
+        5.43
+      ]
+    ],
+    "candidate_raw": [
+      [
+        6.0,
+        5.775,
+        5.525
+      ],
+      [
+        6.38,
+        5.65,
+        5.48
+      ]
+    ],
+    "prior_mean": [
+      6.0375,
+      5.445,
+      5.4525
+    ],
+    "candidate_mean": [
+      6.19,
+      5.7125,
+      5.5025
+    ],
+    "gain": [
+      0.1525,
+      0.2675,
+      0.05
+    ],
+    "prior_identity_each": [
+      2,
+      2
+    ],
+    "candidate_identity_each": [
+      2,
+      2
+    ],
+    "acceptance": "held",
+    "control": "d239ed14f24ac4ab919a0e5ccc1adcf5ed8c5406",
+    "candidate": "744f04e2c37756083aaffe5798e7c578f3112d5d",
+    "actual_check_records_each": 9,
+    "matched_primary_roles": 5,
+    "actual_errors": 0
+  },
+  "data": {
+    "prior_raw": [
+      [
+        6.44,
+        6.02,
+        5.63
+      ],
+      [
+        6.83,
+        6.36,
+        5.79
+      ]
+    ],
+    "candidate_raw": [
+      [
+        6.63,
+        6.1,
+        5.72
+      ],
+      [
+        7.01,
+        6.45,
+        5.96
+      ]
+    ],
+    "prior_mean": [
+      6.635,
+      6.19,
+      5.71
+    ],
+    "candidate_mean": [
+      6.82,
+      6.275,
+      5.84
+    ],
+    "gain": [
+      0.185,
+      0.085,
+      0.13
+    ],
+    "prior_identity_each": [
+      2,
+      2
+    ],
+    "candidate_identity_each": [
+      2,
+      2
+    ],
+    "acceptance": "held",
+    "control": "67be67b850fa70eb58da14f0d9e9a7f7ac64a2c0",
+    "candidate": "d706ef8574f7857ad4a2c9757c571ed4c958a177",
+    "actual_check_records_each": 19,
+    "matched_primary_roles": 7,
+    "actual_errors": 0,
+    "ray_audit_each": 1,
+    "bool_assertions_each": 18,
+    "max_matched_actor_camera_quaternion_delta": 0
+  },
+  "data_cloud_diagnostic": {
+    "same_pose_delta": 0,
+    "original_upper_rays_hitting_cloud": 9,
+    "elevated_upper_rays_hitting_cloud": 0,
+    "elevated_cloud_minimum_y": 17.18,
+    "before_after_visually_verified": true,
+    "check_records_each": 7,
+    "grade": null,
+    "integrated_acceptance": false
+  },
+  "safari": {
+    "control_checks_passed": 23,
+    "candidate_checks_passed": 4,
+    "candidate_checks_failed": 1,
+    "failed_check": "canopy-board",
+    "actual_grade": null,
+    "native_followup": "7ea781f42b0304e8b8891e946450686ad7eb394e",
+    "native_followup_actual_tested": false,
+    "control": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+    "candidate": "6f95c994fe05f4f99268701cf533b2318776d848"
+  }
+}

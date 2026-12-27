@@ -1,0 +1,283 @@
+diff --git a/assets/world/oak-rootworks-footings.js b/assets/world/oak-rootworks-footings.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f40aaa37167a3788610d629918ae8951d3350ce
+--- /dev/null
++++ b/assets/world/oak-rootworks-footings.js
+@@ -0,0 +1,2 @@
++// Existing exact local rooted prop footprints, retained before carving the wetland reaches.
++export const ROOTWORKS_PROTECTED=[[-4.77,9.42,0.482],[-19.74,3.03,0.25],[-19.06,3.03,0.25],[-19.4,3,0.89],[-19.74,5.23,0.25],[-19.06,5.23,0.25],[-19.4,5.2,0.89],[-19.74,7.63,0.25],[-19.06,7.63,0.25],[-19.4,7.6,0.89],[1.431,-11.952,0.473],[0.795,8.64,0.09],[-1.59,-15.54,0.09],[-5.25,10,0.3],[-3,9.75,0.45],[1.5,9.25,0.3],[2.8,8.25,0.3],[4.65,3.95,0.3],[3.3,4,0.3]];
+diff --git a/assets/world/oak-rootworks.js b/assets/world/oak-rootworks.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..5a69abff1592c0fe8f643c50d84f62e3c9b4c7d6
+--- /dev/null
++++ b/assets/world/oak-rootworks.js
+@@ -0,0 +1,95 @@
++// Native connected wetland/rootworks study on the already camera-clear realm.
++// The four local rainfall catchments have real lowered beds, not a painted water
++// stripe or invented waterfall. The public path and project foundations stay
++// at their old level: the wet banks reveal their limestone causeway character.
++import * as T from './vendor/three.module.min.js';
++import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
++import {ROOTWORKS_PROTECTED as PROTECTED} from './oak-rootworks-footings.js';
++export const rootworksEnabled=()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('oakRootworks')==='on';
++const reach=[
++ {id:'marsh-refuge',level:-.23,bed:-.48,width:1.38,lines:[[[-5.55,7.65],[-3.6,7.65],[-1.5,7.85],[-.45,8.55]],[[-3.2,7.7],[-2.9,8.35],[-1.65,8.7]]]},
++ {id:'ridge-spring',level:.16,bed:-.12,width:1.62,lines:[[[-7.35,-12.2],[-5.5,-12.3],[-3.5,-11.8],[-1.85,-12.4]],[[-5.35,-12.3],[-4.9,-13.6],[-3.5,-13.35]]]},
++ {id:'sanctuary-raingarden',level:-.31,bed:-.57,width:1.25,lines:[[[-22.1,4.9],[-21.8,7.2],[-22.2,9.25],[-21.8,11.2],[-20.85,12.65]]]},
++ {id:'civic-stormgarden',level:-.43,bed:-.70,width:1.15,lines:[[[19.6,1.7],[19.9,3.1],[19.6,4.6],[18.9,5.5]]]}
++];
++// Real normal camera/ground travel corridor across the archive-to-civic
++// shortcut, absent from formal authored path ribbons.
++const PUBLIC_SHORTCUTS=[[[0,5.052],[7.5525,5.13]],[[3.5775,-5.9],[3.5775,-7.09]]];
++const dist=(x,z,a,b)=>{let dx=b[0]-a[0],dz=b[1]-a[1],f=T.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-f*dx,z-a[1]-f*dz)};
++const lineDist=(x,z,lines)=>Math.min(...lines.flatMap(l=>l.slice(1).map((b,i)=>dist(x,z,l[i],b))));
++const color=new T.Color();
++function clipBelow(poly,level){let q=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],ia=a[1]<=level,ib=b[1]<=level;if(ia)q.push(a);if(ia!==ib){const t=(level-a[1])/(b[1]-a[1]);q.push([T.MathUtils.lerp(a[0],b[0],t),level,T.MathUtils.lerp(a[2],b[2],t)]);}}return q;}
++let waterData=null;
++export function carveRootworks(geo,surface,outline){
++ const p=geo.attributes.position,c=geo.attributes.color,I=geo.index,changed=new Int8Array(p.count).fill(-1),orig=new Float32Array(p.array),stats=reach.map(q=>({id:q.id,vertices:0,faces:0,area:0,depth:0}));
++ for(let i=0;i<p.count;i++){
++  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),s=surface(x,z),path=s.d-s.r.width*.5,shortcut=lineDist(x,z,PUBLIC_SHORTCUTS),feet=Math.min(Infinity,...PROTECTED.map(([a,b,r])=>Math.hypot(x-a,z-b)-r));
++  // Exact old route/props/base/edge protected, not fewer collision checks.
++  const edge=Math.min(...outline.map((a,j)=>dist(x,z,a,outline[(j+1)%outline.length])));const protect=Math.min(path-.90,shortcut-1.10,feet-.35,Math.hypot(x,z)-4.0,edge-1.05);if(protect<=0)continue;
++  for(let j=0;j<reach.length;j++){const r=reach[j],d=lineDist(x,z,r.lines);if(d>=r.width+1.35||y<r.level-.60)continue;
++   const core=1-T.MathUtils.smoothstep(d,.52,r.width+1.35),safe=T.MathUtils.smoothstep(protect,0,.70),dy=Math.max(0,y-r.bed)*core*safe;if(dy<.015)continue;
++   const next=y-dy;p.setY(i,next);changed[i]=j;stats[j].vertices++;stats[j].depth=Math.max(stats[j].depth,dy);
++   if(c){color.fromBufferAttribute(c,i).lerp(new T.Color('#50634d'),Math.min(.55,core*.45));c.setXYZ(i,color.r,color.g,color.b);}break;
++  }
++ }
++ const water=[];for(let k=0;k<I.count;k+=3){const ids=[I.getX(k),I.getX(k+1),I.getX(k+2)],j=ids.map(i=>changed[i]).find(q=>q>=0);if(j===undefined)continue;const r=reach[j],tri=ids.map(i=>[p.getX(i),p.getY(i),p.getZ(i)]);if(tri.every(a=>lineDist(a[0],a[2],r.lines)>r.width+1.55))continue;
++  const w=clipBelow(tri,r.level);for(let k=1;k<w.length-1;k++){const v=[w[0],w[k],w[k+1]],a=Math.abs((v[1][0]-v[0][0])*(v[2][2]-v[0][2])-(v[1][2]-v[0][2])*(v[2][0]-v[0][0]))*.5;if(a<1e-7)continue;stats[j].faces++;stats[j].area+=a;water.push({reach:j,p:v.map(q=>[q[0],r.level+.004,q[2]])});}
++ }
++ p.needsUpdate=true;if(c)c.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
++ // Keep each catchment one physically continuous water body. Tiny isolated
++ // depressions remain native damp soil, not disconnected decorative water.
++ const kept=[];
++ for(let j=0;j<reach.length;j++){
++   const faces=water.filter(t=>t.reach===j),parent=faces.map((_,i)=>i),seen=new Map(),areas=faces.map(({p:[a,b,c]})=>Math.abs((b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]))*.5);
++   const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
++   for(let i=0;i<faces.length;i++)for(const [x,y,z] of faces[i].p){const key=x.toFixed(4)+','+z.toFixed(4);if(seen.has(key))parent[find(i)]=find(seen.get(key));else seen.set(key,i);}
++   const components=new Map();for(let i=0;i<faces.length;i++){const k=find(i);components.set(k,(components.get(k)||0)+areas[i]);}
++   const biggest=[...components.entries()].sort((a,b)=>b[1]-a[1])[0],active=faces.filter((_,i)=>find(i)===biggest?.[0]);
++   stats[j].smallDryIsolatedArea=stats[j].area-(biggest?.[1]||0);stats[j].area=biggest?.[1]||0;stats[j].faces=active.length;stats[j].connectedComponents=active.length?1:0;kept.push(...active);
++ }
++ waterData={water:kept,stats,changed:Array.from(changed),orig};geo.userData.rootworksStats=stats;return geo;
++}
++function geometryOf(P,C){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.computeVertexNormals();g.computeBoundingSphere();return g;}
++function face(P,C,a,b,c,pigment){for(const q of [a,b,c]){P.push(...q);color.set(pigment);const f=.93+.07*Math.sin(q[0]*.71+q[1]*1.22+q[2]*.47);C.push(color.r*f,color.g*f,color.b*f);}}
++export const ROOTWORKS_ROOTS=[
++ {id:'ridge-landbridge',anchors:[[-1.9,4.65,-1.8],[-2.6,5.8,-4.2],[-3.35,6.2,-6.8],[-3.7,6.05,-8.4],[-4.2,4.6,-10.65],[-5.0,2.65,-12.8],[-5.8,null,-14.15]],radius:1.05},
++ {id:'refuge-landbridge',anchors:[[-2,4.65,1.1],[-1.4,5.85,3.5],[.4,6.55,5.55],[2,7.0,7.4],[3.7,6.0,8.2],[4.6,4.5,8.2],[4.8,2.1,7.5],[4.9,null,6.6]],radius:.86}
++ ];
++export function buildRootworks(heightAt,roots=ROOTWORKS_ROOTS){
++ const group=new T.Group();group.name='OakRootworksRefuge';const colliders=[],feet=[],spans=[];
++ if(!waterData)return group;
++ const WP=[],WC=[];for(const t of waterData.water){const [a,b,c]=t.p;face(WP,WC,a,b,c,['#496f67','#4e7770','#536f60','#476d6b'][t.reach]);}
++ const water=new T.Mesh(geometryOf(WP,WC),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide}));water.name='OakRootworksWetland';water.userData.noCollide=true;water.userData.catchments=waterData.stats;group.add(water);
++ const P=[],C=[];
++ // Two organically connected buttress ribs grow out of the existing ancient
++ // oak collar/trunk. They span actual low channels and native public walk
++ // corridors from above, never present a false second walkable surface.
++ for(const r of roots){
++  const anchors=r.anchors.map(([x,y,z])=>{const h=heightAt(x,z);if(y==null&&!Number.isFinite(h))throw Error('Root foot unsupported');return new T.Vector3(x,y??(h+.20),z);});
++  const curve=new T.CatmullRomCurve3(anchors,false,'centripetal'),N=35,K=14,V=[],R=[];
++  for(let j=0;j<=N;j++){const t=j/N,q=curve.getPoint(t),tangent=curve.getTangent(t).normalize(),side=new T.Vector3().crossVectors(tangent,new T.Vector3(0,1,0)).normalize();if(side.lengthSq()<1e-6)side.set(1,0,0);const up=new T.Vector3().crossVectors(side,tangent).normalize();
++   const radius=r.radius*(.22+.78*Math.pow(1-t,.66)),ring=[];
++   for(let k=0;k<K;k++){const a=k*Math.PI*2/K,flute=1+.10*Math.cos(k*2.69+t*4.5)+.07*Math.sin(k*1.75+t*13),v=q.clone().addScaledVector(side,Math.cos(a)*radius*flute).addScaledVector(up,Math.sin(a)*radius*.80*flute);ring.push(v.toArray());}V.push(ring);R.push({x:q.x,y:q.y,z:q.z,radius});
++   // Only low footings get real ground obstacles. Overhead arch remains traversable.
++   const g=heightAt(q.x,q.z);if(Number.isFinite(g)&&q.y-g-radius*.8<.68&&j%2===0){colliders.push([q.x,q.z,radius*.86]);feet.push([q.x,q.z,g]);}
++  }
++  for(let j=0;j<N;j++)for(let k=0;k<K;k++){const a=V[j][k],b=V[j+1][k],c=V[j+1][(k+1)%K],d=V[j][(k+1)%K],pigment=['#6c513e','#815e45','#917052','#654936','#7a5842','#a07e58','#76543c'][k%7];face(P,C,a,b,c,pigment);face(P,C,a,c,d,pigment);}
++  const end=anchors.at(-1).toArray();for(let k=0;k<K;k++)face(P,C,end,V[N][k],V[N][(k+1)%K],'#6d513b');
++  spans.push({id:r.id,anchors:anchors.map(x=>x.toArray()),length:curve.getLength(),rings:R});
++ }
++ const rootsMesh=new T.Mesh(geometryOf(P,C),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide}));rootsMesh.name='OakContinuousRootLandbridge';rootsMesh.userData.terrainCameraSolid=true;rootsMesh.userData.rootworksSpans=spans;group.add(rootsMesh);
++ // Continuous low limestone coping grounds the native raised paths where the
++ // fitted marsh banks meet the dry refuge; not a decorative free-floating ribbon.
++ const SP=[],SC=[],walls=[];
++ const lines=[[[-5.45,6.23],[-3.4,6.25],[-1.5,6.4],[-.50,6.65]],[[-6.65,-10.25],[-4.8,-10.15],[-3.1,-10.0],[-1.7,-10.25]],[[-20.3,4.65],[-20.05,7.1],[-20.45,9.05],[-20.05,10.5]],[[18.0,1.45],[18.1,3.0],[17.95,4.65]]];
++ for(const [i,line]of lines.entries()){
++  let rows=[];
++  for(let j=1;j<line.length;j++){const a=line[j-1],b=line[j],N=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.34);for(let k=0;k<N+(j===line.length-1);k++){let t=k/N,x=T.MathUtils.lerp(a[0],b[0],t),z=T.MathUtils.lerp(a[1],b[1],t),dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),nx=-dz/l,nz=dx/l;const v=[-.19,.19].map(w=>{const X=x+w*nx,Z=z+w*nz,h=heightAt(X,Z);return [X,h,Z]});if(v.some(q=>!Number.isFinite(q[1])))continue;rows.push({x,z,v});}}
++  for(let j=1;j<rows.length;j++){const a=rows[j-1],b=rows[j],h=.23;for(let k=0;k<2;k++){const A=a.v[k],B=b.v[k],U=[A[0],A[1]+h,A[2]],V=[B[0],B[1]+h,B[2]];face(SP,SC,A,B,V,'#938f76');face(SP,SC,A,V,U,'#a6a18a');}let [A,B]=a.v.map(q=>[q[0],q[1]+h,q[2]]),[D,E]=b.v.map(q=>[q[0],q[1]+h,q[2]]);face(SP,SC,A,B,E,j%2?'#c5c0aa':'#b9b49e');face(SP,SC,A,E,D,'#d1c9b2');}
++  for(const q of rows)colliders.push([q.x,q.z,.20]);
++  for(const q of [rows[0],rows.at(-1)])if(q){const [a,b]=q.v,c=[b[0],b[1]+.23,b[2]],d=[a[0],a[1]+.23,a[2]];face(SP,SC,a,b,c,'#938f76');face(SP,SC,a,c,d,'#a6a18a');}
++  walls.push({id:i,rows:rows.map(q=>[q.x,q.z])});
++ }
++ const wallsMesh=new T.Mesh(geometryOf(SP,SC),new T.MeshBasicMaterial({vertexColors:true,toneMapped:false,side:T.DoubleSide}));wallsMesh.name='OakRaisedLimestoneBank';wallsMesh.userData.terrainCameraSolid=true;group.add(wallsMesh);
++ group.userData.colliders=colliders;group.userData.rootworks={stats:waterData.stats,feet,spans,walls,newTriangles:(P.length+WP.length+SP.length)/9};return group;
++}
+diff --git a/assets/world/oak-slice.js b/assets/world/oak-slice.js
+index 8d28a22719d92d8a68b291a0c954e9a72bb7359b..c221dc7d4b7e434f79c635deb166c6aaa755be5f 100644
+--- a/assets/world/oak-slice.js
++++ b/assets/world/oak-slice.js
+@@ -6,6 +6,7 @@ import { paintLit, coolShadow } from './models.js';
+ import { mergeGeometries } from './vendor/jsm/BufferGeometryUtils.js';
+ import { makeHomeTurfSupport } from './home-turf-support.js';
+ import {realmTerrainColor,realmTextureTint,buildRootRainGrove} from './oak-root-rain-realm.js';
++import {rootworksEnabled,carveRootworks,buildRootworks} from './oak-rootworks.js';
+ import { OAK_NARRATIVE_PATHS,OAK_NARRATIVE_PADS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakNarrativeOffset,OAK_STORY,OAK_RADICAL,oakStorySurface } from './oak-narrative-layout.js';
+ 
+ // Isolated art study; exact Rootwake geometry and gameplay are unchanged.
+@@ -542,6 +543,7 @@ export function oakRadicalBase(){
+  const data=OAK_RADICAL,p=data.topV,I=data.topI,c=[],uv=[],hybrid=OAK_STORY.layout.key==='rootwake';
+  for(const [x,y,z] of p){const C=ROOT_RAIN?realmTerrainColor(x,y,z,oakStorySurface):nativeRadicalColor(x,y,z);c.push(C.r,C.g,C.b);const [u,v]=oakExpanseInverse(x,z);uv.push(...(OAK_ANCIENT?[(x+27)/54,(z+27)/54]:hybrid?[(u+12.5)/25,(v+12.5)/25]:[x*.42,z*.42]));}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p.flat(),3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();
++ if(ROOT_RAIN&&rootworksEnabled())carveRootworks(g,oakStorySurface,OAK_STORY.layout.outline);
+  const mat=hybrid?new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}):new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,emissive:'#182c23',emissiveIntensity:.06});
+  if(hybrid&&(!OAK_EXPANSE||OAK_ANCIENT)&&typeof document.createElementNS==='function'){
+    // Original layout-specific offline baked terrain atlas; use measured
+@@ -863,6 +865,7 @@ function buildOakStorySlice(angle){
+   // Already grounded against the same native indexed mesh; never conform twice.
+   const grove=buildRootRainGrove({heightAt:(x,z)=>narrativeSupport.surface(x,z),surface:oakStorySurface,colliders:cs});
+   group.add(grove);group.userData.colliders=[...cs,...grove.userData.colliders];
++  if(rootworksEnabled()){const works=buildRootworks(narrativeSupport.surface);group.add(works);group.userData.colliders.push(...works.userData.colliders);}
+  }
+  return group;
+ }
+diff --git a/scripts/test-oak-rootworks-camera.mjs b/scripts/test-oak-rootworks-camera.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0779bdc68224309bf0ea17341b909867437cab8
+--- /dev/null
++++ b/scripts/test-oak-rootworks-camera.mjs
+@@ -0,0 +1,17 @@
++// Actual local camera-corridor audit, captured from the fixed control phone run.
++// No WebGL, camera overrides, or production runtime changes.
++import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&worldScale=expanse&oakExpanse=grove&oakAncient=on&oakRealm=rootrain&oakRootworks=on'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const fn=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:fn}),createRadialGradient:()=>({addColorStop:fn})},{get:(t,k)=>t[k]??fn});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakRadicalBase,oakNarrativeHeight,buildOakSlice}=await import('../assets/world/oak-slice.js');
++const {oakStorySurface}=await import('../assets/world/oak-narrative-layout.js');
++oakRadicalBase();const slice=buildOakSlice([.97377334935,-.49367391773]),g=slice.getObjectByName('RootRainCypressHammock'),works=slice.getObjectByName('OakRootworksRefuge'),rootworks=works.getObjectByName('OakContinuousRootLandbridge'),banks=works.getObjectByName('OakRaisedLimestoneBank');slice.updateMatrixWorld(true);
++const roles=[{"role":"public-arrival","actor":[-9.6725,0.02427091580560159,14.620000000000005],"camera":[-8.885634202942953,3.3123243189720375,19.82636953570389],"quaternion":[-0.1653298192050289,-0.020960236116204987,-0.003514522629748364,0.9860093141113173],"fov":60,"samples":[]},{"role":"sanctuary-approach","actor":[-7.305181844184986,0.027499553318508063,2.6665573049673768],"camera":[-1.2276238181901817,3.9954522606806444,0.14139898332791034],"quaternion":[-0.11629267725134676,0.8133150606398684,0.17424944611722387,0.542799922514661],"fov":60,"samples":[[-9.46,12.319999999999997],[-9.240000000000002,10.120000000000001],[-8.580000000000002,7.919999999999998],[-7.920000000000002,5.720000000000002],[-7.48,3.5199999999999996],[-7.2875,2.53]]},{"role":"archive-root-bend","actor":[-0.12188084949751499,0.02660310636039931,5.047741287476967],"camera":[-0.310091652006534,4.018777307168773,11.626322354669192],"quaternion":[-0.20947044430143963,-0.013983094376552905,-0.002995820627837382,0.9777104024682256],"fov":60,"samples":[[-5.5,4.180000000000003],[-4.18,4.84],[-1.9800000000000004,4.84],[0,5.052]]},{"role":"civic-approach","actor":[7.440710647800955,-0.5694330728992005,5.120158463001019],"camera":[1.4923641999433812,3.4228861935852626,7.936654101760638],"quaternion":[-0.17701058695072405,-0.5229478781495175,-0.11203704133016272,0.8262205941613058],"fov":60,"samples":[[2.1999999999999993,5.059999999999999],[4.400000000000002,5.059999999999999],[6.599999999999998,5.059999999999999],[7.5525,5.13]]},{"role":"skyline-return","actor":[-3.315087008052302,0.976319418552615,-18.64524319640354],"camera":[-4.524431319058479,4.765631091352003,-25.114449111427206],"quaternion":[0.019330099498665328,0.9736389460888223,0.20859818065167465,-0.09022388232186858],"fov":60,"samples":[[7.260000000000002,2.860000000000003],[7.040000000000003,0.6600000000000001],[7.260000000000002,-1.5399999999999991],[7.48,-3.740000000000002],[7.48,-5.940000000000001],[7.040000000000003,-8.14],[6.599999999999998,-10.34],[5.720000000000002,-12.54],[4.620000000000001,-14.52],[3.080000000000002,-16.060000000000002],[1.3200000000000003,-17.6],[-0.21999999999999886,-18.48],[-2.4200000000000017,-18.48],[-3.445,-18.66]]},{"role":"weather-latch","actor":[3.653154926591043,0.060450519428195904,-5.977454279838348],"camera":[4.2458797977165545,3.858511113597232,-12.532093747631592],"quaternion":[-0.009442832678310795,0.9768171188191399,0.2092761635332968,0.044075352178611596],"fov":60,"samples":[[-1.1000000000000014,-18.48],[0.4400000000000013,-18.259999999999998],[2.1999999999999993,-16.72],[3.9599999999999973,-15.18],[5.279999999999998,-13.420000000000002],[6.16,-11.440000000000001],[6.819999999999997,-9.46],[6.819999999999997,-7.260000000000002],[5.940000000000001,-6.82],[4.180000000000003,-6.600000000000001],[3.5775,-5.9]]}];
++const ray=new T.Raycaster(),corridors=[],hits=[],all=new Set();let rays=0;
++for(const p of roles){const a=new T.Vector3(...p.actor).add(new T.Vector3(0,.45,0)),b=new T.Vector3(...p.camera),d=b.clone().sub(a),samples=[...p.samples,p.actor.filter((_,i)=>i!==1)];
++ const roleHits=new Set();
++ for(let j=0;j<Math.max(1,samples.length-1);j++){const u=samples[j],v=samples[j+1]||u,n=Math.max(1,Math.ceil(Math.hypot(u[0]-v[0],u[1]-v[1])/.2));for(let k=0;k<=n;k++){const f=k/n,x=u[0]+(v[0]-u[0])*f,z=u[1]+(v[1]-u[1])*f,aa=new T.Vector3(x,oakNarrativeHeight(x,z)+.45,z);for(const theta of [0,-.12,.12]){const dd=d.clone().applyAxisAngle(new T.Vector3(0,1,0),theta);corridors.push([aa.toArray(),aa.clone().add(dd).toArray()]);ray.set(aa,dd.clone().normalize());ray.far=dd.length()+.2;rays++;for(const h of ray.intersectObjects([g,rootworks,banks],false)){const t=h.object===g?g.userData.realmPlacements.map(t=>({id:t.x+','+t.z,d:Math.hypot(t.x-h.point.x,t.z-h.point.z)})).sort((a,b)=>a.d-b.d)[0]:{id:h.object.name};roleHits.add(t.id);all.add(t.id)}}}}
++ hits.push({role:p.role,sweptHits:[...roleHits]});}
++const screen=roles.map(p=>{const c=new T.PerspectiveCamera(p.fov,390/844,.1,520);c.position.set(...p.camera);c.quaternion.set(...p.quaternion);c.updateMatrixWorld(true);const trees=g.userData.realmPlacements.filter(t=>{const v=new T.Vector3(t.x,t.y+t.h*.85,t.z).project(c);return v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1;});return {role:p.role,projectedTrees:trees.map(t=>[t.belt,t.x,t.z])};});
++console.log(JSON.stringify({roles:hits,rays,placements:g.userData.realmPlacements,hitTrees:[...all],screen},null,2));
++if(process.env.OAK_CAMERA_ASSERT==='1'&&all.size)throw Error('Added vegetation intersects recorded control camera envelope');
+diff --git a/scripts/test-oak-rootworks-native.mjs b/scripts/test-oak-rootworks-native.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..73a4f1e01a3d0cdec8cdca02336c3a725f5e71aa
+--- /dev/null
++++ b/scripts/test-oak-rootworks-native.mjs
+@@ -0,0 +1,44 @@
++// Actual opt-in native entry gate, no renderer. Audits source geometry, support and approximate phone role projection.
++import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on'+(process.env.OAK_REALM==='rootrain'?'&oakRealm=rootrain&oakRootworks=on':'')};
++globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const fn=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:fn}),createRadialGradient:()=>({addColorStop:fn})},{get:(t,k)=>t[k]??fn});
++globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakRadicalBase,oakNarrativeHeight,buildOakSlice,oakPaths,OAK_RADIUS,oakShape,OAK_PERCH,OAK_SPOTS}=await import('../assets/world/oak-slice.js');
++const {OAK_NARRATIVE_PATHS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakStorySurface}=await import('../assets/world/oak-narrative-layout.js');
++const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
++const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');
++const top=oakRadicalBase().children.find(o=>o.userData.ground),support=makeHomeTurfSupport(top.geometry,{minWalkY:-1.2,maxSlope:.65});
++const terrain={height(x,z){const y=support.surface(x,z);if(y==null||y< -1.2)return null;const a=support.surface(x+.03,z),b=support.surface(x,z+.03);if(a==null||b==null||Math.hypot(a-y,b-y)/.03>.65)return null;return y;},maxExtent:support.maxExtent};
++const angles=[.97377334935,-.49367391773],slice=buildOakSlice(angles),cs=slice.userData.colliders;
++const planner=makeTrailPlanner({radius:OAK_RADIUS,shape:oakShape,terrain,paths:oakPaths(angles),colliders:cs});
++const archive=OAK_NARRATIVE_PATHS.find(r=>r.kind==='oak-archive');
++const clearDist=(x,z)=>{const q=oakStorySurface(x,z);return q.d-q.r.width*.5};
++const {OAK_STORY}=await import('../assets/world/oak-narrative-layout.js');
++const {mergeGeometries}=await import('../assets/world/vendor/jsm/BufferGeometryUtils.js');
++const grove=slice.getObjectByName('RootRainCypressHammock'),placed=grove?.userData.realmPlacements||[],shape=top.geometry,p=shape.attributes.position,classes=[];
++const routeClass=k=>/marsh|underpass/.test(k)?'wetland':/sanctuary|garden/.test(k)?'hammock':/street|crow|climb/.test(k)?'civic':/archive/.test(k)?'rootwood':'ridge';
++for(let i=0;i<p.count;i++)classes.push(routeClass(oakStorySurface(p.getX(i),p.getZ(i)).r.kind));
++if(process.env.OAK_REALM==='rootrain'&&(!grove||!placed.length))throw Error('Opt-in actual grove absent');
++if(process.env.OAK_REALM!=='rootrain'&&grove)throw Error('Default altered');
++const {createHash}=await import('node:crypto');
++const bytehash=a=>createHash('sha256').update(Buffer.from(a.buffer,a.byteOffset,a.byteLength)).digest('hex');
++const S=OAK_STORY.layout.stations,owl=S.find(q=>q.id==='owl-park'),crow=S.find(q=>q.id==='crow-game');
++const face=s=>Math.atan2(s.ring[0]-s.model[0],s.ring[1]-s.model[1]);
++const roles=[
++ {name:'public marsh arrival',p:OAK_PERCH,yaw:.15,pitch:.50,d:6,eye:1.04,aim:[1.05,-.98]},
++ {name:'Owl Park sanctuary approach',p:owl.ring,yaw:face(owl),pitch:.45,d:5.4,eye:.72,aim:[0,0]},
++ {name:'Crow civic arcade approach',p:crow.ring,yaw:face(crow),pitch:.43,d:5.4,eye:.72,aim:[0,0]},
++ {name:'archive rooted bend',p:archive.points.at(-2).slice(0,2),yaw:0,pitch:.5,d:7.5,eye:.94,aim:[0,0]},
++ {name:'skyline return',p:OAK_STORY.layout.sky.slice(0,2),yaw:Math.PI,pitch:.5,d:7.5,eye:.94,aim:[0,0]}
++];
++function view(r){let [x,z]=r.p,y=oakNarrativeHeight(x,z),cam=new T.PerspectiveCamera(40,390/844,.1,520);cam.position.set(x+Math.sin(r.yaw)*Math.cos(r.pitch)*r.d,y+.3+Math.sin(r.pitch)*r.d,z+Math.cos(r.yaw)*Math.cos(r.pitch)*r.d);cam.lookAt(x+r.aim[0],y+r.eye,z+r.aim[1]);cam.updateMatrixWorld(true);return cam;}
++const frustum=(v,cam)=>{const p=v.project(cam);return p.z>-1&&p.z<1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1;};
++const results=roles.map(r=>{const cam=view(r),onScreen=placed.filter(q=>frustum(new T.Vector3(q.x,q.y+q.h*.7,q.z),cam));let counts={},total=0;for(let i=0;i<p.count;i++){if(frustum(new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)),cam)){counts[classes[i]]=(counts[classes[i]]||0)+1;total++;}}return{name:r.name,clear:planner.clear(...r.p),trees:onScreen.map(x=>x.belt),nearbyLandUseVertices:counts,visibleTerrainVertices:total};});
++const works=slice.getObjectByName('OakRootworksRefuge');if(works)console.error(JSON.stringify({rootworks:works.userData.rootworks,water:works.getObjectByName('OakRootworksWetland')?.geometry.attributes.position.count/3}));
++const proposed=planner;
++const goals=[OAK_PERCH,...Object.values(OAK_SPOTS),...Object.values(OAK_NARRATIVE_DOCKS),...Object.values(OAK_NARRATIVE_SCENIC),[0,1.82],OAK_STORY.layout.sky.slice(0,2)];
++let regressions=[],routes=0;for(const [i,a] of goals.entries())for(const [j,b] of goals.entries())if(i!==j){const old=planner.clear(...a)&&planner.clear(...b)&&!!planner.route(a,b);if(old)routes++;else regressions.push([i,j]);}
++let laneRegressions=0;for(const r of OAK_NARRATIVE_PATHS)for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.12);for(let j=0;j<=n;j++){const f=j/n,x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f;if(!proposed.clear(x,z))laneRegressions++;}}
++if(regressions.length)throw Error('Existing ordered routes fail '+JSON.stringify(regressions));
++console.log(JSON.stringify({study:'native geometry-only macro candidate; projection approximation, not visible occlusion or blind art proof',groundTriangles:shape.index.count/3,groundPositionSHA:bytehash(p.array),groundIndexSHA:bytehash(shape.index.array),addedOpaqueForestTriangles:grove?.geometry.attributes.position.count/3||0,addedDrawCalls:grove?1:0,safePlacements:placed,allOrderedExistingRoutes:routes,regressions,laneRegressions,roles:results,rolesWithProjectedTree:results.filter(r=>r.trees.length).length},null,2));
+diff --git a/scripts/test-oak-rootworks-preservation.mjs b/scripts/test-oak-rootworks-preservation.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1c4061f9851e75dc2bd08546f0c55e77772dcc5
+--- /dev/null
++++ b/scripts/test-oak-rootworks-preservation.mjs
+@@ -0,0 +1,18 @@
++// Actual opt-in native entry gate, no renderer. Audits source geometry, support and approximate phone role projection.
++import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on'+(process.env.OAK_REALM==='rootrain'?'&oakRealm=rootrain&oakRootworks=on':'')};
++globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const fn=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:fn}),createRadialGradient:()=>({addColorStop:fn})},{get:(t,k)=>t[k]??fn});
++globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakRadicalBase,oakNarrativeHeight,buildOakSlice,oakPaths,OAK_RADIUS,oakShape,OAK_PERCH,OAK_SPOTS}=await import('../assets/world/oak-slice.js');
++const {OAK_NARRATIVE_PATHS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakStorySurface}=await import('../assets/world/oak-narrative-layout.js');
++const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
++const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');
++
++const flags=location.search;location.search=flags.replace('&oakRootworks=on','');const oldBase=oakRadicalBase(),oldTop=oldBase.children.find(o=>o.userData.ground),oldSupport=makeHomeTurfSupport(oldTop.geometry,{maxSlope:.65,minWalkY:-1.2}),oldSlice=buildOakSlice([.97377334935,-.49367391773]);location.search=flags;const newBase=oakRadicalBase(),newTop=newBase.children.find(o=>o.userData.ground),newSupport=makeHomeTurfSupport(newTop.geometry,{maxSlope:.65,minWalkY:-1.2}),newSlice=buildOakSlice([.97377334935,-.49367391773]);
++const oldP=oldTop.geometry.attributes.position,newP=newTop.geometry.attributes.position;let changed=0,maxOldFoot=0,pathMaxDelta=0,missing=0,pathProbes=0,footProbes=0;
++if(oldP.count!==newP.count||oldTop.geometry.index.count!==newTop.geometry.index.count||oldTop.geometry.index.array.some((x,i)=>x!==newTop.geometry.index.array[i]))throw Error('Top indexed footprint changed');for(let i=0;i<oldP.count;i++){if(oldP.getX(i)!==newP.getX(i)||oldP.getZ(i)!==newP.getZ(i))throw Error('XZ changed');if(oldP.getY(i)!==newP.getY(i))changed++;}
++for(const [x,z,r] of oldSlice.userData.colliders)for(let k=0;k<9;k++){const a=k*Math.PI/4,d=k===8?0:r*.75,X=x+d*Math.cos(a),Z=z+d*Math.sin(a),A=oldSupport.surface(X,Z),B=newSupport.surface(X,Z);if(A!==null&&B!==null){footProbes++;maxOldFoot=Math.max(maxOldFoot,Math.abs(A-B));}}
++for(const path of OAK_NARRATIVE_PATHS)for(let j=1;j<path.points.length;j++){const a=path.points[j-1],b=path.points[j],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=Math.ceil(l/.035);for(let k=0;k<=n;k++){for(const u of [-path.width*.44,0,path.width*.44]){const x=a[0]+dx*k/n-dz/l*u,z=a[1]+dz*k/n+dx/l*u,A=oldSupport.height(x,z),B=newSupport.height(x,z);pathProbes++;if(A!==null&&B===null)missing++;if(A!==null&&B!==null)pathMaxDelta=Math.max(pathMaxDelta,Math.abs(A-B));}}}
++console.log(JSON.stringify({changedVertices:changed,oldFootProbes:footProbes,maxOldFootDelta:maxOldFoot,pathProbes,missingNewSupport:missing,pathMaxDelta,oldColliders:oldSlice.userData.colliders.length,newColliders:newSlice.userData.colliders.length,exactIndexXZ:true},null,2));
++if(!changed||missing||pathMaxDelta>.04||maxOldFoot>.035)throw Error('Existing path/footing changed too much');
+diff --git a/scripts/test-oak-rootworks-projection.mjs b/scripts/test-oak-rootworks-projection.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..2add49a19b70a8b56151bd7207905eab354368a8
+--- /dev/null
++++ b/scripts/test-oak-rootworks-projection.mjs
+@@ -0,0 +1,17 @@
++// Actual local camera-corridor audit, captured from the fixed control phone run.
++// No WebGL, camera overrides, or production runtime changes.
++import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&worldScale=expanse&oakExpanse=grove&oakAncient=on&oakRealm=rootrain&oakRootworks=on'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const fn=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:fn}),createRadialGradient:()=>({addColorStop:fn})},{get:(t,k)=>t[k]??fn});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakRadicalBase,oakNarrativeHeight,buildOakSlice}=await import('../assets/world/oak-slice.js');
++const {oakStorySurface}=await import('../assets/world/oak-narrative-layout.js');
++oakRadicalBase();const slice=buildOakSlice([.97377334935,-.49367391773]),g=slice.getObjectByName('RootRainCypressHammock'),works=slice.getObjectByName('OakRootworksRefuge'),rootworks=works.getObjectByName('OakContinuousRootLandbridge'),banks=works.getObjectByName('OakRaisedLimestoneBank');slice.updateMatrixWorld(true);
++const roles=[{"role":"public-arrival","actor":[-9.6725,0.02427091580560159,14.620000000000005],"camera":[-8.885634202942953,3.3123243189720375,19.82636953570389],"quaternion":[-0.1653298192050289,-0.020960236116204987,-0.003514522629748364,0.9860093141113173],"fov":60,"samples":[]},{"role":"sanctuary-approach","actor":[-7.305181844184986,0.027499553318508063,2.6665573049673768],"camera":[-1.2276238181901817,3.9954522606806444,0.14139898332791034],"quaternion":[-0.11629267725134676,0.8133150606398684,0.17424944611722387,0.542799922514661],"fov":60,"samples":[[-9.46,12.319999999999997],[-9.240000000000002,10.120000000000001],[-8.580000000000002,7.919999999999998],[-7.920000000000002,5.720000000000002],[-7.48,3.5199999999999996],[-7.2875,2.53]]},{"role":"archive-root-bend","actor":[-0.12188084949751499,0.02660310636039931,5.047741287476967],"camera":[-0.310091652006534,4.018777307168773,11.626322354669192],"quaternion":[-0.20947044430143963,-0.013983094376552905,-0.002995820627837382,0.9777104024682256],"fov":60,"samples":[[-5.5,4.180000000000003],[-4.18,4.84],[-1.9800000000000004,4.84],[0,5.052]]},{"role":"civic-approach","actor":[7.440710647800955,-0.5694330728992005,5.120158463001019],"camera":[1.4923641999433812,3.4228861935852626,7.936654101760638],"quaternion":[-0.17701058695072405,-0.5229478781495175,-0.11203704133016272,0.8262205941613058],"fov":60,"samples":[[2.1999999999999993,5.059999999999999],[4.400000000000002,5.059999999999999],[6.599999999999998,5.059999999999999],[7.5525,5.13]]},{"role":"skyline-return","actor":[-3.315087008052302,0.976319418552615,-18.64524319640354],"camera":[-4.524431319058479,4.765631091352003,-25.114449111427206],"quaternion":[0.019330099498665328,0.9736389460888223,0.20859818065167465,-0.09022388232186858],"fov":60,"samples":[[7.260000000000002,2.860000000000003],[7.040000000000003,0.6600000000000001],[7.260000000000002,-1.5399999999999991],[7.48,-3.740000000000002],[7.48,-5.940000000000001],[7.040000000000003,-8.14],[6.599999999999998,-10.34],[5.720000000000002,-12.54],[4.620000000000001,-14.52],[3.080000000000002,-16.060000000000002],[1.3200000000000003,-17.6],[-0.21999999999999886,-18.48],[-2.4200000000000017,-18.48],[-3.445,-18.66]]},{"role":"weather-latch","actor":[3.653154926591043,0.060450519428195904,-5.977454279838348],"camera":[4.2458797977165545,3.858511113597232,-12.532093747631592],"quaternion":[-0.009442832678310795,0.9768171188191399,0.2092761635332968,0.044075352178611596],"fov":60,"samples":[[-1.1000000000000014,-18.48],[0.4400000000000013,-18.259999999999998],[2.1999999999999993,-16.72],[3.9599999999999973,-15.18],[5.279999999999998,-13.420000000000002],[6.16,-11.440000000000001],[6.819999999999997,-9.46],[6.819999999999997,-7.260000000000002],[5.940000000000001,-6.82],[4.180000000000003,-6.600000000000001],[3.5775,-5.9]]}];
++
++const base=oakRadicalBase(),water=works.getObjectByName('OakRootworksWetland');base.updateMatrixWorld(true);slice.updateMatrixWorld(true);
++const visibleMeshes=[];function gather(o,visible=true){if(!visible||!o.visible)return;if(o.isMesh&&o.material.visible!==false&&!o.userData?.elderCrown)visibleMeshes.push(o);for(const c of o.children)gather(c,true);}gather(base);gather(slice);
++const ray=new T.Raycaster(),newMeshes=[rootworks,water,banks],results=[];
++for(const role of roles){const cam=new T.PerspectiveCamera(role.fov,390/844,.1,520);cam.position.set(...role.camera);cam.quaternion.set(...role.quaternion);cam.updateMatrixWorld(true);
++const out={};for(const m of newMeshes){const p=m.geometry.attributes.position,grid=new Set(),frustum=new Set();const stride=Math.max(1,Math.floor(p.count/3/225));for(let i=0;i<p.count/3;i+=stride){const a=new T.Vector3().fromBufferAttribute(p,i*3),b=new T.Vector3().fromBufferAttribute(p,i*3+1),c=new T.Vector3().fromBufferAttribute(p,i*3+2),q=a.add(b).add(c).multiplyScalar(1/3).applyMatrix4(m.matrixWorld),v=q.clone().project(cam);if(Math.abs(v.x)>=.98||Math.abs(v.y)>=.98||v.z< -1||v.z>1)continue;const key=Math.floor((v.x+1)*8)+':'+Math.floor((v.y+1)*12);frustum.add(key);const delta=q.clone().sub(cam.position);ray.set(cam.position,delta.clone().normalize());ray.far=delta.length()-.045;const hits=ray.intersectObjects(visibleMeshes,false);if(!hits.length)grid.add(key);}
++ out[m.name]={projectedCells:frustum.size,clearCells:grid.size};}results.push({role:role.role,meshes:out});}
++console.log(JSON.stringify({results,method:'Fixed actual role camera proxy; triangle-centroid samples with native geometry ray occlusion, excludes distant crown LOD. Not actual renderer recognition or score.'},null,2));
+diff --git a/scripts/test-oak-rootworks-water.mjs b/scripts/test-oak-rootworks-water.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..df36b312a9a9280868b62c2656f411866adf738e
+--- /dev/null
++++ b/scripts/test-oak-rootworks-water.mjs
+@@ -0,0 +1,20 @@
++// Actual opt-in native entry gate, no renderer. Audits source geometry, support and approximate phone role projection.
++import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on'+(process.env.OAK_REALM==='rootrain'?'&oakRealm=rootrain&oakRootworks=on':'')};
++globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const fn=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:fn}),createRadialGradient:()=>({addColorStop:fn})},{get:(t,k)=>t[k]??fn});
++globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakRadicalBase,oakNarrativeHeight,buildOakSlice,oakPaths,OAK_RADIUS,oakShape,OAK_PERCH,OAK_SPOTS}=await import('../assets/world/oak-slice.js');
++const {OAK_NARRATIVE_PATHS,OAK_NARRATIVE_DOCKS,OAK_NARRATIVE_SCENIC,oakStorySurface}=await import('../assets/world/oak-narrative-layout.js');
++const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
++const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');
++const top=oakRadicalBase().children.find(o=>o.userData.ground),support=makeHomeTurfSupport(top.geometry,{minWalkY:-1.2,maxSlope:.65});
++const terrain={height(x,z){const y=support.surface(x,z);if(y==null||y< -1.2)return null;const a=support.surface(x+.03,z),b=support.surface(x,z+.03);if(a==null||b==null||Math.hypot(a-y,b-y)/.03>.65)return null;return y;},maxExtent:support.maxExtent};
++const angles=[.97377334935,-.49367391773],slice=buildOakSlice(angles),cs=slice.userData.colliders;
++
++const W=slice.getObjectByName('OakRootworksWetland'),P=W.geometry.attributes.position,verts=P.count/3,groups=new Map();for(let i=0;i<verts;i++){let k=P.getY(i*3).toFixed(3);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i);}
++let outcomes=[],badFloor=0;for(const [height,ids]of groups){const seen=new Map(),parent=new Map(ids.map(i=>[i,i])),areas=new Map();const find=i=>{while(parent.get(i)!==i){parent.set(i,parent.get(parent.get(i)));i=parent.get(i)}return i};
++for(const i of ids){const q=[0,1,2].map(n=>new T.Vector3().fromBufferAttribute(P,i*3+n)),a=Math.abs((q[1].x-q[0].x)*(q[2].z-q[0].z)-(q[1].z-q[0].z)*(q[2].x-q[0].x))*.5;areas.set(i,a);const c=q[0].clone().add(q[1]).add(q[2]).multiplyScalar(1/3),floor=support.surface(c.x,c.z);if(!Number.isFinite(floor)||floor>c.y+.002)badFloor++;for(const p of q){const key=p.x.toFixed(4)+','+p.z.toFixed(4);if(seen.has(key))parent.set(find(i),find(seen.get(key)));else seen.set(key,i);}}
++const cs=new Map();for(const i of ids){const q=find(i);cs.set(q,(cs.get(q)||0)+areas.get(i))}outcomes.push({height,faces:ids.length,components:[...cs.values()].sort((a,b)=>b-a)});}
++if(badFloor||outcomes.length!==4||outcomes.some(x=>x.components.length!==1||x.components[0]<3))throw Error('Disconnected or floating native wetland');
++console.log(JSON.stringify({outcomes,badFloor},null,2));

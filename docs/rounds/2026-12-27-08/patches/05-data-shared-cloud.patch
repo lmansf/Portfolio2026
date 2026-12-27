@@ -1,0 +1,23 @@
+diff --git a/assets/world/world.js b/assets/world/world.js
+index e49c13226f19a880d5726753d5ce6961f482636d..479a228ea767d0eff3ec9bf2eabfff334eef7033 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -841,6 +841,18 @@ export async function init(root) {
+   for (let i = 0; i < 18; i++) {
+     const far = i < 6, c = cloud(far ? 1.4 + rnd() : .5 + rnd() * .6), a = rnd() * 6.28, d = far ? 20 + rnd() * 10 : 5 + rnd() * 12;
+     c.position.set(Math.cos(a) * d, far ? -1 + rnd() * 4 : -6.5 - rnd() * 5, Math.sin(a) * d); c.userData.speed = .05 + rnd() * .1; c.userData.a = a; c.userData.d = d;
++    c.name='AmbientCloud-'+i;
++    // Expanded-world sky-layer experiment: legacy high orbits cross the
++    // enlarged walkable island. Move (never hide or camera-crop) the existing
++    // high cloud meshes above the previously surveyed flight envelope. Lower
++    // atmosphere, scale, motion, random stream and normal visibility stay exact.
++    if(EXPANSE_ON&&far&&new URLSearchParams(location.search).get('realmCloudClearance')==='on'){
++      const bounds=new THREE.Box3().setFromObject(c);
++      const oldY=c.position.y;
++      const bottom=bounds.isEmpty()?oldY-3:bounds.min.y;
++      c.position.y+=Math.max(0,16.5-bottom)+i*.34;
++      c.userData.skyClearance={oldY,bottom,minimum:16.5+i*.34};
++    }
+     scene.add(c); clouds.push(c);
+   }
+   // Birds circling (batched into one InstancedMesh: -8 draw calls).

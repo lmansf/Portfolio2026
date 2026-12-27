@@ -1,0 +1,26 @@
+diff --git a/assets/world/home-wing-expedition-landscape.js b/assets/world/home-wing-expedition-landscape.js
+index da84e63b862d7404eb964788c31d10f89f3b5e2b..5818b00ea14443716bcc1bb53a2c3f7c5e44bfe2 100644
+--- a/assets/world/home-wing-expedition-landscape.js
++++ b/assets/world/home-wing-expedition-landscape.js
+@@ -95,16 +95,11 @@ export function makeExpeditionLandscape(terrain,roads){
+   for(let j=0;j<8;j++){const f=j/8,g=(j+1)/8,x=9.32+(10.72-9.32)*f,z=8.48+(8.93-8.48)*f,X=9.32+(10.72-9.32)*g,Z=8.48+(8.93-8.48)*g,y=terrain.height(x,z),Y=terrain.height(X,Z);if(y===null||Y===null||clear(x,z)<.25||clear(X,Z)<.25)continue;const c=col('#92764e').lerp(col('#bba17a'),j%3*.10);B.quad(B.put([x,y+.04,z],c),B.put([X,Y+.04,Z],c),B.put([X,eave-.58,Z],c),B.put([x,eave-.58,z],c));colliders.push([(x+X)/2,(z+Z)/2,.11]);}
+ 
+  }
+- // Same native ranger timber/corrugated roof language physically frames
+- // the lever station's outer deck edge, not the truck lane or ramp. The
+- // actual station surface supports posts; lever grip and boarding point
+- // remain free. Explicit post colliders join the same scenery batch.
+- B.zone('lever-depot-awning');
+- const awningY=1.278,awningTop=awningY+1.55,awningPosts=[[16.49,11.70],[16.49,14.30],[15.95,11.70],[15.95,14.30]];
+- for(const [x,z]of awningPosts){stem([x,awningY-.005,z],[x,awningTop,z],.055,.05,col('#866948'),4);colliders.push([x,z,.055]);}
+- const awning=[[15.80,awningTop+.14,11.56],[16.64,awningTop,11.56],[16.64,awningTop,14.43],[15.80,awningTop+.14,14.43]];
+- B.quad(...awning.map(p=>B.put(p,col('#647f70'))));
+- stem(awning[0],awning[3],.035,.035,col('#78604a'),4);stem(awning[1],awning[2],.035,.035,col('#78604a'),4);
++ // Keep the actual boarding/lever deck open. The overhead station
++ // awning was rejected in a real mobile playtest: both the normal follow
++ // camera and the tap ray to the truck bed intersected its native roof.
++ // The independent ranger depot and all habitat geometry remain intact.
++ const awningPosts=[];
+  const baked=B.geo();B.ranges.at(-1).end=baked.attributes.position.count;bakeNativeBotanyLight(baked,terrain,B.ranges,[],null);const mesh=new T.Mesh(baked,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));mesh.name='WingExpeditionHabitatMasses';mesh.userData.colliders=colliders;
+  const pools=[clipPool(terrain,{id:'hippo',x:9.5,z:25.2,r:4.1,level:.050}),clipPool(terrain,{id:'crane',x:-6.5,z:2.1,r:3.2,level:.000}),clipPool(terrain,{id:'marabou',x:23.1,z:17,r:3.4,level:.040})];
+  const acceptedPools=pools.filter(q=>q.area>.20&&q.cut===0&&q.shoreMax<=.002);const WB=batch();WB.zone('wetland-chain');

@@ -1,0 +1,365 @@
+diff --git a/assets/world/workshop-inner-harbor.js b/assets/world/workshop-inner-harbor.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f041c57b05a07f712c15977cc1963d7bb61eaee0
+--- /dev/null
++++ b/assets/world/workshop-inner-harbor.js
+@@ -0,0 +1,100 @@
++// Open inlet alternatives. Joined option physically closes the concave
++// inner shore into one continuous low native bed and organic cliff mouth,
++// not detached water overlays or a fake sea plane.
++const Q=typeof location!=='undefined'?new URLSearchParams(location.search):null;
++const req=Q?.get('workshopInlet')??(typeof process!=='undefined'?process.env.WORKSHOP_INLET:null);
++const water=Q?.get('workshopWaterfront')??(typeof process!=='undefined'?process.env.WORKSHOP_WATERFRONT:null);
++export const INLET=water==='docks'&&['joined','west','east'].includes(req)?req:null;
++export const INNER_ARMS=[
++ {id:'receiving-arm',x:-11.1,z:10.5,rx:6.8,rz:3.25,p:6},
++ {id:'aquarium-arm',x:8.3,z:11.5,rx:6.2,rz:3.10,p:6}
++];
++const A=142,B=208,FLOOR=-.49,edge=(a,b)=>a<b?a+','+b:b+','+a;
++const cross=(p,a,b,c)=>(p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[b*3+2]-p[a*3+2])*(p[c*3]-p[a*3]);
++const dist=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
++const contains=(x,z,poly)=>{let on=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(dist(x,z,a,b)<.0005)return true;if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])on=!on;}return on;};
++export function prepareInnerHarbor(pos,top,side,rock,T,variant=INLET){
++ if(!variant)return null;
++ if(variant!=='joined'){
++  const arms=[INNER_ARMS[variant==='west'?0:1]],lowerRim=(i,x,z)=>i>=A&&i<=B&&z>5&&z<15&&Math.abs(x)>3.6;
++  return {pos,top,side,arms,options:{basins:arms,lowerRim:(i,x,z)=>lowerRim(i,x,z)},mouth:[],addedBedVertices:0,addedBedTriangles:0,sideGroupsReplaced:0};
++ }
++ const p=Array.from(pos),out=Array.from(top),oldSide=Array.from(side),newSide=[],bottom=new Map();let base=null,removed=0;
++ for(let j=0;j<oldSide.length;j+=9){const f=oldSide.slice(j,j+9),[a,b,bb,, ,aa,,,center]=f;bottom.set(a,aa);bottom.set(b,bb);base=center;if(a>=A&&a<B&&b===a+1){removed++;continue;}newSide.push(...f);}
++ if(removed!==B-A||!bottom.has(A)||!bottom.has(B))throw Error('cannot verify exact original inner shore seam');
++ const boundary=[];for(let k=A;k<=B;k++)boundary.push(k);
++ // Submerged mouth in native cliff. Outer lip endpoints stay original.
++ const opposite=[],q0=p.slice(B*3,B*3+3),q1=p.slice(A*3,A*3+3),N=Math.ceil(Math.hypot(q1[0]-q0[0],q1[2]-q0[2])/.85);
++ for(let k=1;k<N;k++){const t=k/N,x=q0[0]+(q1[0]-q0[0])*t,z=q0[2]+(q1[2]-q0[2])*t,j=p.length/3;p.push(x,FLOOR,z);boundary.push(j);opposite.push(j);}
++ const poly=boundary.map(i=>[p[i*3],p[i*3+2]]),faces=T.ShapeUtils.triangulateShape(poly.map(([x,z])=>new T.Vector2(x,z)),[]).map(f=>f.map(i=>boundary[i]));
++ // One conforming internal-edge split. Old inner shore boundary remains
++ // byte-exact unless deliberately lowered by the protected arm cuts.
++ const external=new Set(boundary.map((a,i)=>edge(a,boundary[(i+1)%boundary.length]))),mids=new Map();
++ for(const t of faces)for(let j=0;j<3;j++){const a=t[j],b=t[(j+1)%3],e=edge(a,b);if(external.has(e)||mids.has(e))continue;const k=p.length/3;mids.set(e,k);p.push((p[a*3]+p[b*3])/2,FLOOR,(p[a*3+2]+p[b*3+2])/2);}
++ const bed=[];for(let t of faces){let [a,b,c]=t;if(cross(p,a,b,c)>0)[b,c]=[c,b];const ab=mids.get(edge(a,b)),bc=mids.get(edge(b,c)),ca=mids.get(edge(c,a)),n=[ab,bc,ca].filter(i=>i!==undefined).length;
++  if(!n){const k=p.length/3;p.push((p[a*3]+p[b*3]+p[c*3])/3,FLOOR,(p[a*3+2]+p[b*3+2]+p[c*3+2])/3);bed.push(a,b,k,b,c,k,c,a,k);}
++  else if(n===3)bed.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);
++  else if(n===1){if(ab!==undefined)bed.push(a,ab,c,ab,b,c);else if(bc!==undefined)bed.push(b,bc,a,bc,c,a);else bed.push(c,ca,b,ca,a,b);}
++  else {if(ab===undefined)bed.push(c,ca,bc,ca,a,b,ca,b,bc);else if(bc===undefined)bed.push(a,ab,ca,ab,b,c,ab,c,ca);else bed.push(b,bc,ab,bc,c,a,bc,a,ab);}
++ }
++ // Replace only the exact old inward-facing side strip. New native cliff
++ // mouth joins the unchanged original lower ring/fan and existing island.
++ const mouth=[A,...opposite.slice().reverse(),B],bA=bottom.get(A),bB=bottom.get(B);
++ for(let j=1;j<mouth.length-1;j++){const i=mouth[j],t=j/(mouth.length-1),k=p.length/3;p.push(p[i*3]*.77,p[bA*3+1]*(1-t)+p[bB*3+1]*t,p[i*3+2]*.77);bottom.set(i,k);}
++ for(let j=1;j<mouth.length;j++){const a=mouth[j-1],b=mouth[j],aa=bottom.get(a),bb=bottom.get(b);newSide.push(a,b,bb,a,bb,aa,aa,bb,base);}
++ const P=new Float32Array(p),I=new Uint16Array([...out,...bed]),S=new Uint16Array(newSide);if(P.length/3>65535)throw Error('inner harbor index budget');
++ const options={basins:INNER_ARMS,extraOwners:[{id:'inner-harbor'}],preWet:(x,y,z)=>y<-.085&&contains(x,z,poly)?INNER_ARMS.length:-1};
++ return {pos:P,top:I,side:S,arms:INNER_ARMS,options,mouth,poly,addedBedVertices:P.length/3-pos.length/3,addedBedTriangles:bed.length/3,sideGroupsReplaced:removed};
++}
++// Unequal founded finger piers: exact solid native support tops at the
++// existing dry-quay height, physically extending down through the bed.
++// Their footprints are subtracted from the actual clipped wet surface.
++export const FINGER_PIERS=[{id:'receiving-finger',x0:-7.45,x1:-.40,z0:5.30,z1:7.10,y:.02,low:-.58},{id:'east-finger',x0:1.80,x1:5.85,z0:6.25,z1:7.98,y:.02,low:-.58}];
++const half=(poly,axis,v,positive)=>{const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],aa=positive?a[axis]>=v-1e-8:a[axis]<=v+1e-8,bb=positive?b[axis]>=v-1e-8:b[axis]<=v+1e-8;if(aa)out.push(a);if(aa!==bb){const t=(v-a[axis])/(b[axis]-a[axis]),q=a.map((x,j)=>j===axis?v:x+(b[j]-x)*t);out.push(q);}}return out;};
++const subtract=(poly,r)=>{let active=poly,out=[];for(const [axis,v,positive]of [[0,r.x0,true],[0,r.x1,false],[2,r.z0,true],[2,r.z1,false]]){const off=half(active,axis,v,!positive);if(off.length>=3)out.push(off);active=half(active,axis,v,positive);if(active.length<3)break;}return out;};
++export function addFingerPiers(pos,top,side,w){
++ const P=Array.from(pos),I=Array.from(top),S=Array.from(side),original=Array.from(w.original),water=[],owners=[];let removed=0;
++ for(const r of FINGER_PIERS){const i=P.length/3,A=[r.x0,r.low,r.z0,r.x1,r.low,r.z0,r.x1,r.low,r.z1,r.x0,r.low,r.z1,r.x0,r.y,r.z0,r.x1,r.y,r.z0,r.x1,r.y,r.z1,r.x0,r.y,r.z1];P.push(...A);original.push(...A);I.push(...[4,7,6,4,6,5].map(k=>i+k));S.push(...[0,1,2,0,2,3,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0].map(k=>i+k));}
++ for(let k=0;k<w.water.length;k+=9){let pp=[Array.from(w.water.slice(k,k+3)),Array.from(w.water.slice(k+3,k+6)),Array.from(w.water.slice(k+6,k+9))],parts=[pp],area0=Math.abs((pp[1][0]-pp[0][0])*(pp[2][2]-pp[0][2])-(pp[1][2]-pp[0][2])*(pp[2][0]-pp[0][0]))*.5,area=0;for(const r of FINGER_PIERS)parts=parts.flatMap(p=>subtract(p,r));for(const p of parts)for(let j=1;j<p.length-1;j++){let [a,b,c]=[p[0],p[j],p[j+1]],d=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);if(Math.abs(d)<1e-8)continue;if(d>0)[b,c]=[c,b];water.push(...a,...b,...c);owners.push(w.waterOwner[k/9]);area+=Math.abs(d)*.5;}removed+=Math.max(0,area0-area);}
++ w.water=new Float32Array(water);w.waterOwner=owners;w.original=new Float32Array(original);w.fingerPiers=FINGER_PIERS;w.pierWaterAreaRemoved=removed;
++ return {pos:new Float32Array(P),top:new Uint16Array(I),side:new Uint16Array(S)};
++}
++export function buildOpenLipFalls(pos,side,waterY=-.085){
++ const f=[],lip=[];for(let i=0;i<side.length;i+=3){const a=side[i],b=side[i+1],c=side[i+2];if(pos[a*3+1]<-1.2||pos[b*3+1]<-1.2||pos[c*3+1]>-1.2)continue;
++  let A=Array.from(pos.slice(a*3,a*3+3)),B=Array.from(pos.slice(b*3,b*3+3));if(A[1]>=waterY&&B[1]>=waterY)continue;if(A[1]>=waterY||B[1]>=waterY){const t=(waterY-A[1])/(B[1]-A[1]),q=A.map((v,j)=>v+(B[j]-v)*t);if(A[1]>=waterY)A=q;else B=q;}
++  // Actual native lip only, never projected detached streams.
++  const len=Math.hypot(B[0]-A[0],B[2]-A[2]);if(len<.035)continue;lip.push({a:A,b:B,length:len});
++  const ax=[A[0],waterY+.004,A[2]],bx=[B[0],waterY+.004,B[2]],ay=[A[0],-2.1,A[2]+.20],by=[B[0],-2.1,B[2]+.20];f.push(...ax,...bx,...by,...ax,...by,...ay);
++ }
++ return {faces:new Float32Array(f),lip};
++}
++export function paintInnerHarborQuay(q,X,Y,U,arms,piers){
++ // Long open loading avenues along native inner-arm banks; no concentric
++ // pool border and no transverse stripe across either open harbor mouth.
++ for(const b of arms){for(const s of [-1,1]){
++  const z=b.z+s*b.rz,dx=b.id==='receiving-arm'?-1:1,landX=b.x+dx*b.rx*.18,w=b.rx*1.65;
++  q.fillStyle='#817c72';q.fillRect(X(landX-w/2),Y(z+.70),U(w),U(1.40));q.fillStyle='#a0937e';q.fillRect(X(landX-w/2),Y(z+.43),U(w),U(.86));
++  q.strokeStyle='#623f34';q.lineWidth=U(.11);q.beginPath();q.moveTo(X(landX-w/2),Y(z));q.lineTo(X(landX+w/2),Y(z));q.stroke();
++  q.strokeStyle='#544e49';q.lineWidth=U(.024);for(let x=landX-w/2;x<=landX+w/2;x+=.90){q.beginPath();q.moveTo(X(x),Y(z+.70));q.lineTo(X(x),Y(z-.70));q.stroke();}
++ }}
++ // Dry repair loading/service yard replaces the isolated pool.
++ q.fillStyle='#91816f';q.fillRect(X(-26.25),Y(-2.8),U(3.45),U(5.5));q.strokeStyle='#5d534a';q.lineWidth=U(.045);for(let x=-26.25;x<-22.8;x+=.55){q.beginPath();q.moveTo(X(x),Y(-2.8));q.lineTo(X(x),Y(-8.3));q.stroke();}
++ for(const r of piers||[]){q.fillStyle='#9d9280';q.fillRect(X(r.x0),Y(r.z1),U(r.x1-r.x0),U(r.z1-r.z0));q.strokeStyle='#4b4a46';q.lineWidth=U(.035);for(let x=r.x0+.45;x<r.x1;x+=.50){q.beginPath();q.moveTo(X(x),Y(r.z0));q.lineTo(X(x),Y(r.z1));q.stroke();}}
++}
++export function planInnerHarborFrontage(surface){
++ const out=[],put=(id,kind,x,z,radius,yaw,row,bay)=>{const h=[surface(x,z)];for(let j=0;j<12;j++){const a=j*Math.PI/6;h.push(surface(x+radius*Math.cos(a),z+radius*Math.sin(a)));}if(h.some(v=>!Number.isFinite(v))||Math.max(...h)-Math.min(...h)>(row==='repair'?.34:.32))throw Error('open harbor foundation '+id);out.push({id,kind,x,z,radius,yaw,row,bay,y:Math.min(...h),topY:Math.max(...h),contacts:h.length});};
++ // Three visually different connected working streets, all real native
++ // dry foundations outside the original project core and entry buffers.
++ for(let i=0;i<3;i++)put('receiving-row-'+i,'waterfrontBay',-14.98+i*1.48,6.45,.88,0,'receiving',i);
++ for(let i=0;i<3;i++)put('repair-row-'+i,'waterfrontBay',-23.9,-9.43+i*1.48,.88,Math.PI/2,'repair',i);
++ for(let i=0;i<3;i++)put('aquarium-row-'+i,'waterfrontBay',7.52+i*1.48,7.25,.88,0,'aquarium',i);
++ // Crane and tangible cargo share the actual founded west finger pier,
++ // leave a continuous 0.55u clear south edge for grounded visitors.
++ put('finger-crane','waterfrontCrane',-6.65,5.83,.57,Math.PI/2,'receiving',0);
++ put('finger-cargo','harborCargo',-4.36,5.84,.39,Math.PI/2,'receiving',0);
++ return out;
++}
++// One existing ornamental court-grove tree stood inside the relocated
++// flight-safe repair warehouse foundation. Remove that exact scene tree
++// rather than move a working project or allow an overlapping collider.
++export const replacedRepairGrove=(x,z)=>Math.hypot(x+24.049779299870735,z+9.781134062024917)<.025;
+diff --git a/assets/world/workshop-slice.js b/assets/world/workshop-slice.js
+index 96e7060774d39d2086101a39f590a603918b72da..cd715d876a9e2f3d73e7b047e006bb55a6522005 100644
+--- a/assets/world/workshop-slice.js
++++ b/assets/world/workshop-slice.js
+@@ -8,6 +8,7 @@ import {buildWorkshopGeode} from './workshop-geode.js';
+ import {workshopFieldMaterial} from './workshop-field-material.js';
+ import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
+ import {WS_SPACE,spaceMesh,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject,spacePaths,WEATHERED_FIELD,WORKING_CUT,CALIBRATION_SHELTER,LIVING_PRECINCTS,FIELD_CROSS_LINK} from './workshop-spacious.js';
++import {INLET,INNER_ARMS,FINGER_PIERS,planInnerHarborFrontage,replacedRepairGrove} from './workshop-inner-harbor.js';
+ import {WATERFRONT,BASINS,basinQ,planWaterfrontFrontage} from './workshop-waterfront.js';
+ import {SCRAP_REALM,scraps,scrapColors,planScrapRealm,planHarborAquarium} from './workshop-scrap-realm.js';
+ import {fieldCutPlan} from './workshop-working-cut.js';
+@@ -1225,7 +1226,7 @@ export function spaciousPlanting(dress,heightAt,weathered=WEATHERED_FIELD){if(!W
+  const b=new Batch('WorkshopSliceDetailSpaceGrove'),f=new Batch('WorkshopSliceFarSpaceGrove');
+  const lane=(x,z)=>spacePaths().some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
+  for(const [i,c] of Object.values(WS_SPACE.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=heightAt?.(x,z);if(y==null||lane(x,z)||Object.values(WS_SPACE.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
+- if(WATERFRONT==='docks'&&SCRAP_REALM==='harbor'&&BASINS.docks.some(b=>basinQ(x,z,b)<1.08))continue;
++ if(WATERFRONT==='docks'&&SCRAP_REALM==='harbor'&&((INLET==='joined'&&replacedRepairGrove(x,z))||(INLET==='joined'?INNER_ARMS:BASINS.docks).some(b=>basinQ(x,z,b)<1.08)))continue;
+  const h=.95+.16*Math.sin(i+j);if([heightAt(x+.23,z),heightAt(x-.23,z),heightAt(x,z+.23),heightAt(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
+  group.userData.colliders.push([x,z,.18]);
+  if(weathered){
+@@ -1263,7 +1264,7 @@ export function buildWorkingCut(dress,heightAt){
+ // Salvage architecture uses the prior shared atlas. Merged authored near
+ // meshes, no particle effects, shadow lights, video or animated screens.
+ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+- const native=spaceMesh(),firm=makeHomeTurfSupport(native.geometry,{maxSlope:.65}).height,sites=WATERFRONT==='docks'&&variant==='harbor'?planWaterfrontFrontage(firm,WS_SPACE):planScrapRealm(spacePaths(),WS_SPACE,firm,variant),aquarium=planHarborAquarium(firm,sites,variant),root=new THREE.Group();root.name='WorkshopScrapRealm';root.userData.colliders=sites.map(s=>[s.x,s.z,s.radius]);if(aquarium)root.userData.colliders.push([aquarium.x,aquarium.z,aquarium.radius]);dress.add(root);
++ const native=spaceMesh(),firm=makeHomeTurfSupport(native.geometry,{maxSlope:.65}).height,sites=INLET==='joined'&&variant==='harbor'?planInnerHarborFrontage(firm):WATERFRONT==='docks'&&variant==='harbor'?planWaterfrontFrontage(firm,WS_SPACE):planScrapRealm(spacePaths(),WS_SPACE,firm,variant),aquarium=planHarborAquarium(firm,sites,variant),root=new THREE.Group();root.name='WorkshopScrapRealm';root.userData.colliders=sites.map(s=>[s.x,s.z,s.radius]);if(aquarium)root.userData.colliders.push([aquarium.x,aquarium.z,aquarium.radius]);dress.add(root);
+  const b=new Batch('WorkshopSliceDetailScrapDistrict'),l=new Batch('WorkshopSliceDetailScrapDistrictLamp'),accent=scraps[variant].accent,add=(s,q,at,yaw)=>{for(const g of s.parts){g.rotateY(yaw);g.translate(at.x,at.y,at.z);q.parts.push(g);}s.parts=[];};
+  for(const s of sites){
+   const t=new Batch('SalvageStructure'),u=new Batch('SalvageLight'),H=s.topY-s.y+.09,rail='fieldIron',rust='rust';
+@@ -1271,7 +1272,7 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+   if(s.kind==='waterfrontBay'){
+    // Three abutting bays form a single masonry warehouse frontage, not
+    // three spaced scenery props. Front faces the actual wet loading harbor.
+-   const h=s.row==='receiving'?1.73+.08*(s.bay===1):1.56+.10*(s.bay===0),d=.88;
++   const h=s.row==='repair'?1.94+.13*(s.bay===1):s.row==='receiving'?1.73+.08*(s.bay===1):1.56+.10*(s.bay===0),d=.88;
+    t.box(1.48,H,.94,'stone',0,H/2,0);t.box(1.47,h,d,'rust',0,H+h/2,0);
+    t.box(1.48,.13,.91,'fieldStone',0,H+.15,0);t.box(1.47,.11,.91,'fieldIron',0,H+h-.03,0);
+    for(const x of [-.67,.67])t.box(.09,h,.08,'fieldStone',x,H+h/2,.445);
+@@ -1282,6 +1283,17 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+    t.box(1.46,.09,.92,'fieldRoof',0,H+h+.055,0);t.box(1.40,.17,.78,'fieldIron',0,H+h+.15,-.025);for(let j=0;j<5;j++)t.box(.025,.12,.83,'fieldEnamel',-.59+j*.295,H+h+.19,-.025);
+    t.box(.37,.22,.32,'fieldCharred',.40,H+h+.32,-.10);for(let j=0;j<3;j++)t.box(.35,.035,.023,'fieldIron',.40,H+h+.26+j*.07,.075);
+    t.box(.89,.10,.12,'fieldIron',-.16,H+1.19,.49);u.box(.69,.028,.018,accent,-.16,H+1.21,.555);
++   if(INLET==='joined'&&s.row==='repair'){
++    // Tall dry industrial repair street: salvaged wall conduit, deep
++    // recessed ventilation and a real continuous brick loading frontage.
++    t.box(1.33,.32,.034,'fieldCharred',0,H+h-.37,.463);
++    for(let j=0;j<4;j++)t.box(.25,.19,.037,'fieldIron',-.46+j*.30,H+h-.36,.487);
++    t.beam([-.63,H+.20,.47],[-.63,H+h-.15,.47],.045,'fieldEnamel',true);
++    u.box(.54,.035,.017,'#84c6ca',.39,H+h-.20,.505);
++   }else if(INLET==='joined'&&s.row==='aquarium'){
++    t.box(1.43,.14,.49,'fieldRoof',0,H+h+.19,-.17,-.19);
++    t.box(1.43,.12,.40,'fieldIron',0,H+h+.23,.19,.20);
++   }
+   }else if(s.kind==='waterfrontWall'){
+    // Stepped brick quay frontage on the exact dry far bank, visible from
+    // the natural low repair view even when the water itself is concealed.
+@@ -1300,6 +1312,13 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+     for(let j=0;j<5;j++){const z=j*.47;t.beam([x,H+2.20,z],[x,H+2.60-.34*(j+1)/5,z+.47],.038,'fieldIron');}}
+    t.beam([-.22,H+2.20,2.35],[.22,H+2.20,2.35],.075,'fieldIron');t.beam([0,H+2.19,2.27],[0,H+1.70,2.27],.023,'fieldRubber',true);t.box(.15,.12,.15,'rust',0,H+1.63,2.27);
+    u.box(.18,.05,.026,accent,0,H+2.20,2.385);
++  }else if(s.kind==='harborCargo'){
++   // Actual founded cargo pallet positioned under the quay crane hook;
++   // the near-side visitor lane remains open on the physical pier deck.
++   t.box(.59,H+.06,.48,'fieldOak',0,(H+.06)/2,0);
++   for(const x of [-.15,.15])t.box(.26,.28,.36,x<0?'rust':'fieldEnamel',x,H+.20,0);
++   t.box(.42,.21,.33,'fieldIron',0,H+.43,-.025);
++   for(const x of [-.12,.12])t.box(.028,.23,.35,'fieldBronze',x,H+.43,-.025);
+   }else if(s.kind==='dockframe'){
+    // Grounded reclaimed dry-dock lifting-frame silhouette, not an operational crane.
+    t.box(1.82,H,1.42,'stone',0,H/2,0);
+@@ -1342,7 +1361,7 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+   }
+   add(t,b,s,yaw);add(u,l,s,yaw);
+  }
+- if(WATERFRONT==='docks'&&variant==='harbor'){
++ if(WATERFRONT==='docks'&&variant==='harbor'&&INLET!=='joined'){
+   // Continuous native-founded cap stones along the dry top of each actual
+   // cut. Bank surface and wet interior are physically the native mesh.
+   for(const B of BASINS.docks){const at=(a,r)=>[B.x+r*B.rx*Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**(2/B.p),B.z+r*B.rz*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**(2/B.p)];
+@@ -1351,6 +1370,16 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+    }
+   }
+  }
++ if(INLET==='joined'&&variant==='harbor'){
++  // Straight load-bearing quay coping on the long arm banks. Leave both
++  // berth mouths physically open and expose shared dark harbor beyond.
++  for(const B of INNER_ARMS)for(const sign of [-1,1]){
++   const z=B.z+sign*B.rz,lo=B.x-B.rx*.86,hi=B.x+B.rx*.86;
++   for(let x=lo;x+.28<=hi;x+=.28){const pts=[[x,z+sign*.015],[x+.275,z+sign*.015],[x+.275,z+sign*.13],[x,z+sign*.13]],h=pts.map(p=>firm(...p));if(h.some(v=>!Number.isFinite(v))||Math.max(...h)-Math.min(...h)>.16)continue;
++    const P=pts.flatMap(([xx,zz],j)=>[xx,h[j]+.025,zz]),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();if(g.attributes.normal.getY(0)<0){g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();}b.add(g,'#9b8d77');
++   }
++  }
++ }
+  if(aquarium){
+   // Original miniature homage to the documented iconic glass pyramids and
+   // angular concrete waterfront architecture. Opaque tinted pane geometry
+@@ -1383,10 +1412,12 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+   const proxy=(s,geo,x,y,z,yaw=0)=>{const m=new THREE.Mesh(geo,material),a=s.yaw??Math.PI/2;m.position.set(s.x+Math.cos(a)*x+Math.sin(a)*z,s.y+y,s.z-Math.sin(a)*x+Math.cos(a)*z);m.rotation.y=a+yaw;m.name='WorkshopWaterfrontCameraSolid';m.userData.terrainCameraSolid=true;m.userData.noCollide=true;cameraEnvelope.add(m);};
+   const box=(s,w,h,d,x,y,z)=>proxy(s,new THREE.BoxGeometry(w,h,d),x,y,z);
+   for(const s of sites){const H=s.topY-s.y+.09;
+-   if(s.kind==='waterfrontBay'){const h=s.row==='receiving'?1.73+.08*(s.bay===1):1.56+.10*(s.bay===0);box(s,1.48,H+h+.24,.94,0,(H+h+.24)/2,0);}
++   if(s.kind==='waterfrontBay'){const h=s.row==='repair'?1.94+.13*(s.bay===1):s.row==='receiving'?1.73+.08*(s.bay===1):1.56+.10*(s.bay===0);box(s,1.48,H+h+.24,.94,0,(H+h+.24)/2,0);}
+    else if(s.kind==='waterfrontWall')box(s,.49,H+.76,.24,0,(H+.76)/2,0);
++   else if(s.kind==='harborCargo')box(s,.59,H+.55,.48,0,(H+.55)/2,0);
+    else {box(s,.55,H+2.18,.55,0,(H+2.18)/2,0);box(s,.53,.53,.44,0,H+2.48,.18);box(s,.52,.40,2.35,0,H+2.40,1.18);}
+   }
++  if(INLET==='joined')for(const r of FINGER_PIERS){const s={x:(r.x0+r.x1)/2,z:(r.z0+r.z1)/2,y:r.low,yaw:0};box(s,r.x1-r.x0,r.y-r.low,r.z1-r.z0,0,(r.y-r.low)/2,0);}
+   if(aquarium){const s=aquarium,H=s.topY-s.y+.065;box(s,2.42,H+1.18,2.02,0,(H+1.18)/2,0);proxy(s,new THREE.ConeGeometry(1.01,.95,4,1),-.20,H+1.165+.95/2,-.04,Math.PI/4);proxy(s,new THREE.ConeGeometry(.52,.55,4,1),.64,H+.91+.55/2,.28,Math.PI/4);}
+  }
+  native.geometry.dispose();native.sideGeometry.dispose();native.native.rock.dispose();return {root,sites,aquarium,body,glow,cameraEnvelope};
+diff --git a/assets/world/workshop-spacious.js b/assets/world/workshop-spacious.js
+index 2e9a547f1503e5647096c204575a61b7cc51f4d0..80b952dce283258df23ca1e3906b4b4f6808667d 100644
+--- a/assets/world/workshop-spacious.js
++++ b/assets/world/workshop-spacious.js
+@@ -2,6 +2,7 @@
+ // changes the accepted N control.  Existing real props are translated, not scaled.
+ import * as T from './vendor/three.module.min.js';
+ import {PRECINCTS,precinctXZ,OPEN_SCHOOL} from './workshop-living-precincts.js';
++import {INLET,prepareInnerHarbor,addFingerPiers,buildOpenLipFalls,paintInnerHarborQuay} from './workshop-inner-harbor.js';
+ import {WATERFRONT,cutWaterfront,basinQ,WATER_Y,paintWaterfrontQuay,makeWaterfrontWater} from './workshop-waterfront.js';
+ import {SCRAP_REALM,scraps,paintScrapGround} from './workshop-scrap-realm.js';
+ import {EXCAVATED_FIELD,excavateField} from './workshop-excavation.js';
+@@ -25,11 +26,12 @@ export function spaceShape(a){if(!WS_SPACE)return 1;const d=[Math.cos(a),Math.si
+ export const spaceSpots=()=>WS_SPACE?Object.fromEntries([['roku-takeover','roku'],['owl-os','survey'],['ring-unlock','key'],['cat-finder','atlas']].map(([k,n])=>[k,WS_SPACE.courts[n].point])):null;
+ export function spaceClearings(){if(!WS_SPACE)return [];const out=Object.values(WS_SPACE.courts).map(({point,r})=>[...point,r]);for(const line of spacePaths())for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.65);for(let j=0;j<=n;j++){const t=j/Math.max(1,n);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.12]);}}return out;}
+ const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+-export function spaceMesh(){const D=WS_SPACE;if(!D)throw Error('space not chosen');let pos=dec(D.positions,Float32Array),top=dec(D.topIndices,Uint16Array);const side=dec(D.sideIndices,Uint16Array),rock=dec(D.rockIndices,Uint16Array),R=D.radius*1.04;
++export function spaceMesh(){const D=WS_SPACE;if(!D)throw Error('space not chosen');let pos=dec(D.positions,Float32Array),top=dec(D.topIndices,Uint16Array);let side=dec(D.sideIndices,Uint16Array);const rock=dec(D.rockIndices,Uint16Array),R=D.radius*1.04;
+  const excavation=OPEN_SCHOOL&&EXCAVATED_FIELD?excavateField(pos,top,side,rock,spacePaths(),D.courts,D.arch):null;
+- const waterfront=OPEN_SCHOOL&&SCRAP_REALM==='harbor'&&WATERFRONT?cutWaterfront(pos,top,side,rock,spacePaths(),D,PRECINCTS):null;if(waterfront){pos=waterfront.pos;top=waterfront.top;}
++ const innerHarbor=OPEN_SCHOOL&&SCRAP_REALM==='harbor'&&WATERFRONT==='docks'&&INLET?prepareInnerHarbor(pos,top,side,rock,T):null;if(innerHarbor){pos=innerHarbor.pos;top=innerHarbor.top;side=innerHarbor.side;}
++ const waterfront=OPEN_SCHOOL&&SCRAP_REALM==='harbor'&&WATERFRONT?cutWaterfront(pos,top,side,rock,spacePaths(),D,PRECINCTS,WATERFRONT,innerHarbor?.options):null;if(waterfront){pos=waterfront.pos;top=waterfront.top;if(innerHarbor&&INLET==='joined'){const p=addFingerPiers(pos,top,side,waterfront);pos=p.pos;top=p.top;side=p.side;}if(innerHarbor){waterfront.dark=true;waterfront.openFall=buildOpenLipFalls(pos,side);}}
+  function geom(idx,uv=false,compact=false){const g=new T.BufferGeometry();let pp=pos,ii=idx;if(compact){const seen=new Map(),v=[],f=[];for(const i of idx){if(!seen.has(i)){seen.set(i,v.length/3);v.push(pos[i*3],pos[i*3+1],pos[i*3+2]);}f.push(seen.get(i));}pp=new Float32Array(v);ii=new Uint16Array(f);}g.setAttribute('position',new T.BufferAttribute(pp,3));g.setIndex(new T.BufferAttribute(ii,1));const col=new Float32Array(pp.length),tex=[];for(let i=0;i<pp.length;i+=3){col[i]=col[i+1]=col[i+2]=1;if(uv)tex.push(.5+pp[i]/(2*R),.5+pp[i+2]/(2*R));}g.setAttribute('color',new T.BufferAttribute(col,3));if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(tex,2));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();return g;}
+- const geometry=geom(top,true);if(excavation){const c=geometry.attributes.color;for(let j=0;j<excavation.length;j++){const t=Math.min(1,excavation[j]/.48);c.setXYZ(j,1-.21*t,1-.10*t,1-.36*t);}}const sideGeometry=geom(side),nativeRock=geom(rock,false,true);ridgeUV(sideGeometry,'I');ridgeUV(nativeRock,'I');return {geometry,sideGeometry,excavation,waterfront,native:{rock:nativeRock,rawPos:pos,rawRockIndices:rock},R,triangles:top.length/3,rimTriangles:side.length/3,samples:pos.length/3};}
++ const geometry=geom(top,true);if(excavation){const c=geometry.attributes.color;for(let j=0;j<excavation.length;j++){const t=Math.min(1,excavation[j]/.48);c.setXYZ(j,1-.21*t,1-.10*t,1-.36*t);}}const sideGeometry=geom(side),nativeRock=geom(rock,false,true);ridgeUV(sideGeometry,'I');ridgeUV(nativeRock,'I');return {geometry,sideGeometry,excavation,waterfront,innerHarbor,native:{rock:nativeRock,rawPos:pos,rawRockIndices:rock},R,triangles:top.length/3,rimTriangles:side.length/3,samples:pos.length/3};}
+ // Material-led field study: world-scale weathering, not additional scenery
+ // objects. Existing native cut, true terrain mesh, all support and paths stay
+ // exact. A coherent olive meadow, warm service gravel and blue-gray shale
+@@ -74,7 +76,7 @@ function weatheredTrack(q,paint,U,X,Y,rand){
+ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=spaceMesh();if(!top)throw Error('spacious native top missing');top.geometry.dispose();top.geometry=m.geometry;const R=m.R,S=1536,c=document.createElement('canvas');c.width=c.height=S;const q=c.getContext('2d'),X=x=>S*(x+R)/(2*R),Y=z=>S*(R-z)/(2*R),U=u=>S*u/(2*R);
+  // Subtle continuous land cover, no per-acre foliage allocation.
+  let seed=4387,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};if(OPEN_SCHOOL&&SCRAP_REALM)paintScrapGround(q,S,R,X,Y,U,rand,WS_SPACE.courts,SCRAP_REALM);else if(WEATHERED_FIELD)weatheredGround(q,S,R,X,Y,U,rand,WS_SPACE.courts);else{q.fillStyle='#78896d';q.fillRect(0,0,S,S);for(let i=0;i<48000;i++){q.fillStyle=i%3?'#b3b28c0d':'#324b3b12';q.fillRect(rand()*S,rand()*S,1+rand()*3,1+rand()*2);}}
+- if(m.waterfront)paintWaterfrontQuay(q,X,Y,U,m.waterfront.basins);
++ if(m.waterfront){if(m.innerHarbor)paintInnerHarborQuay(q,X,Y,U,m.waterfront.basins,m.waterfront.fingerPiers);else paintWaterfrontQuay(q,X,Y,U,m.waterfront.basins);}
+  if(!WEATHERED_FIELD)for(const [name,k] of Object.entries(WS_SPACE.courts)){const [x,z]=k.point,g=q.createRadialGradient(X(x),Y(z),U(k.r*.70),X(x),Y(z),U(k.r));g.addColorStop(0,name==='survey'?'#a9a795':'#b8ad8f');g.addColorStop(.86,name==='survey'?'#a5a392':'#b6a98c');g.addColorStop(1,'#78896d00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),U(k.r),0,Math.PI*2);q.fill();}
+  if(CALIBRATION_SHELTER){const [x,z]=WS_SPACE.arch.calibration;q.save();q.translate(X(x+.33),Y(z-.32));q.scale(U(.89),U(.46));const g=q.createRadialGradient(0,0,.04,0,0,1);g.addColorStop(0,'#443b278e');g.addColorStop(.58,'#6d614e77');g.addColorStop(1,'#6d614e00');q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore();}
+  if(LIVING_PRECINCTS)for(const p of PRECINCTS){
+@@ -110,6 +112,6 @@ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.u
+  // the lane and court colors.  Same support thresholds, no invisible green.
+  const a=m.geometry.attributes.position,i=m.geometry.index;for(let k=0;k<i.count;k+=3){const f=[i.getX(k),i.getX(k+1),i.getX(k+2)].map(j=>[a.getX(j),a.getY(j),a.getZ(j)]),[p,b,d]=f,u=[b[0]-p[0],b[1]-p[1],b[2]-p[2]],v=[d[0]-p[0],d[1]-p[1],d[2]-p[2]],det=u[0]*v[2]-u[2]*v[0];if(Math.abs(det)<1e-10)continue;const grade=Math.hypot((u[1]*v[2]-v[1]*u[2])/det,(u[0]*v[1]-v[0]*u[1])/det);if(grade<=.65-1e-6)continue;const p0=f.reduce((acc,r)=>acc.map((v,j)=>v+r[j]/3),[0,0,0]),col=m.waterfront&&m.waterfront.basins.some(b=>basinQ(p0[0],p0[2],b)<1.03)?[134,101,80]:WEATHERED_FIELD?weatheredStone(...p0):ridgeColor(...p0,'I');q.fillStyle=q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();f.forEach(([x,y,z],j)=>j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.closePath();q.fill();q.lineWidth=U(.10);q.stroke();}
+  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=2;top.material=new T.MeshStandardMaterial({map:tx,color:'#fff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';
+- for(const ch of [...base.children])if(ch!==top)base.remove(ch);delete base.userData.underLod;delete base.userData.underFar;if(WEATHERED_FIELD)for(const g of [m.sideGeometry,m.native.rock]){const p=g.attributes.position,c=g.attributes.color,u=g.attributes.uv;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),rgb=weatheredStone(x,y,z),v=new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace);c.setXYZ(j,v.r,v.g,v.b);u.setXY(j,x*.10+z*.08,y*.095);}c.needsUpdate=u.needsUpdate=true;}const side=new T.Mesh(m.sideGeometry,ridgeMaterial('I'));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.add(nativeRidgeMesh(m.native.rock,'I'));if(m.waterfront)base.add(makeWaterfrontWater(m.waterfront,T));}
++ for(const ch of [...base.children])if(ch!==top)base.remove(ch);delete base.userData.underLod;delete base.userData.underFar;if(WEATHERED_FIELD)for(const g of [m.sideGeometry,m.native.rock]){const p=g.attributes.position,c=g.attributes.color,u=g.attributes.uv;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),rgb=m.innerHarbor&&m.waterfront?.fingerPiers?.some(r=>x>=r.x0-.002&&x<=r.x1+.002&&z>=r.z0-.002&&z<=r.z1+.002&&y>=r.low-.002&&y<=r.y+.002)?[136,122,101]:weatheredStone(x,y,z),v=new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace);c.setXYZ(j,v.r,v.g,v.b);u.setXY(j,x*.10+z*.08,y*.095);}c.needsUpdate=u.needsUpdate=true;}const side=new T.Mesh(m.sideGeometry,ridgeMaterial('I'));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.add(nativeRidgeMesh(m.native.rock,'I'));if(m.waterfront)base.add(makeWaterfrontWater(m.waterfront,T));}
+ export function translateSpaceObject(o,name){if(!o||!WS_SPACE)return;const [x,y,z]=WS_SPACE.courts[name].delta;o.position.add(new T.Vector3(x,y,z));}
+ export function archSpaceObject(o){if(!o||!WS_SPACE)return;const {old,new:into,angle,dy}=WS_SPACE.arch,c=Math.cos(angle),s=Math.sin(angle),x=o.position.x-old[0],z=o.position.z-old[1];o.position.set(into[0]+c*x-s*z,o.position.y+dy,into[1]+s*x+c*z);o.rotation.y-=angle;}
+diff --git a/assets/world/workshop-waterfront.js b/assets/world/workshop-waterfront.js
+index 026de54ace6cc73999bb9a1cb2a5915fc272f59c..e0de208d2e5bf25083869ee505bb928146dba791 100644
+--- a/assets/world/workshop-waterfront.js
++++ b/assets/world/workshop-waterfront.js
+@@ -13,8 +13,8 @@ export const basinQ=(x,z,b)=>(Math.abs((x-b.x)/b.rx)**b.p+Math.abs((z-b.z)/b.rz)
+ const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ const dist=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
+ const edge=(a,b)=>a<b?a+','+b:b+','+a;
+-export function cutWaterfront(pos,top,side,rock,paths,W,precincts,scheme=WATERFRONT){
+- const basins=BASINS[scheme];if(!basins)return null;
++export function cutWaterfront(pos,top,side,rock,paths,W,precincts,scheme=WATERFRONT,options={}){
++ const basins=options.basins||BASINS[scheme];if(!basins)return null;
+  const fixed=new Set([...side,...rock]),segs=paths.flatMap(l=>l.slice(1).map((b,i)=>[l[i],b])),dock=[...Object.values(W.docks),...Object.values(W.scenic),W.perch,[12.8,16.88],[14,17]],trees=[];
+  // Same original grove positions / optional court-shelter footprint reserved.
+  for(const [i,c]of Object.values(W.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1;trees.push([c.point[0]+Math.cos(a)*r,c.point[1]+Math.sin(a)*r]);}
+@@ -37,13 +37,13 @@ export function cutWaterfront(pos,top,side,rock,paths,W,precincts,scheme=WATERFR
+   else {if(ab===undefined)out.push(c,ca,bc,ca,a,b,ca,b,bc);else if(bc===undefined)out.push(a,ab,ca,ab,b,c,ab,c,ca);else out.push(b,bc,ab,bc,c,a,bc,a,ab);}
+  }
+  const original=p.slice(),delta=new Float32Array(p.length/3),owner=new Int8Array(p.length/3);owner.fill(-1);
+- for(let j=0;j<p.length/3;j++){if(fixed.has(j))continue;const [x,y,z]=p.slice(j*3,j*3+3);if(!safe(x,y,z))continue;
++ for(let j=0;j<p.length/3;j++){const [x,y,z]=p.slice(j*3,j*3+3);const pre=options.preWet?.(x,y,z)??-1;if(pre>=0)owner[j]=pre;if(fixed.has(j)&&!options.lowerRim?.(j,x,z))continue;if(!safe(x,y,z))continue;
+   let best=1,idx=-1;for(let k=0;k<basins.length;k++){const q=basinQ(x,z,basins[k]);if(q<best){best=q;idx=k;}}
+   if(idx<0)continue;const t=1-smooth(.64,.96,best);if(t<.00001)continue;p[j*3+1]=y+(-.49-y)*t;delta[j]=p[j*3+1]-y;owner[j]=idx;
+  }
+  // Exact intersection with each physically lowered native triangle.
+  // No independent rectangular water plane or clipping against phantom land.
+- const water=[],waterOwner=[],shore=[],stats=basins.map(b=>({id:b.id,area:0,faces:0,shore:0,minFloor:Infinity}));
++ const water=[],waterOwner=[],shore=[],stats=[...basins,...(options.extraOwners||[])].map(b=>({id:b.id,area:0,faces:0,shore:0,minFloor:Infinity}));
+  const addWater=(poly,idx)=>{if(poly.length<3)return;for(let k=1;k<poly.length-1;k++){let [a,b,c]=[poly[0],poly[k],poly[k+1]],area=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);if(Math.abs(area)<1e-8)continue;if(area>0)[b,c]=[c,b];water.push(a[0],WATER_Y+.003,a[2],b[0],WATER_Y+.003,b[2],c[0],WATER_Y+.003,c[2]);waterOwner.push(idx);stats[idx].area+=Math.abs(area)*.5;stats[idx].faces++;}};
+  for(let t=0;t<out.length;t+=3){const ids=out.slice(t,t+3),o=ids.map(i=>owner[i]).filter(k=>k>=0);if(!o.length)continue;const idx=o[0],poly=ids.map(j=>p.slice(j*3,j*3+3));if(!poly.some(v=>v[1]<WATER_Y))continue;
+   const projected=[],cross=[];for(let j=0;j<3;j++){const a=poly[j],b=poly[(j+1)%3],inA=a[1]<WATER_Y,inB=b[1]<WATER_Y;if(inA)projected.push([a[0],WATER_Y,a[2]]);if(inA!==inB){const f=(WATER_Y-a[1])/(b[1]-a[1]),q=[a[0]+f*(b[0]-a[0]),WATER_Y,a[2]+f*(b[2]-a[2])];projected.push(q);cross.push(q);}}
+@@ -67,11 +67,16 @@ export function paintWaterfrontQuay(q,X,Y,U,basins){
+  }
+ }
+ export function makeWaterfrontWater(w,T){
+- const g=new T.BufferGeometry(),p=w.water,c=new Float32Array(p.length);
++ const g=new T.BufferGeometry(),p=w.openFall?new Float32Array([...w.water,...w.openFall.faces]):w.water,c=new Float32Array(p.length);
+  g.setAttribute('position',new T.BufferAttribute(p,3));
+  for(let i=0;i<p.length;i+=3){const x=p[i],z=p[i+2],wave=.5+.5*Math.sin(z*2.9+x*.33+.23*Math.sin(x*1.15)),deep=.5+.5*Math.cos(x*.49+z*.29);
+-  const v=new T.Color().setRGB(.05+.035*wave+.012*deep,.32+.115*wave+.022*deep,.37+.125*wave+.028*deep);c.set([v.r,v.g,v.b],i);}
+- g.setAttribute('color',new T.BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});const mesh=new T.Mesh(g,mat);mesh.name='WorkshopPhysicallyContainedHarborWater';mesh.userData.noCollide=true;return mesh;
++  const v=w.dark?new T.Color().setRGB(.018+.012*wave+.005*deep,.075+.030*wave+.014*deep,.098+.034*wave+.016*deep):new T.Color().setRGB(.05+.035*wave+.012*deep,.32+.115*wave+.022*deep,.37+.125*wave+.028*deep);c.set([v.r,v.g,v.b],i);}
++ if(w.dark){
++  // Exact indexed dedup: keep every triangle / shoreline vertex position,
++  // remove repeated vertex transforms only. Water is all static geometry.
++  const seen=new Map(),P=[],C=[],I=[];for(let j=0;j<p.length;j+=3){const key=p[j]+','+p[j+1]+','+p[j+2];let i=seen.get(key);if(i===undefined){i=P.length/3;seen.set(key,i);P.push(p[j],p[j+1],p[j+2]);C.push(c[j],c[j+1],c[j+2]);}I.push(i);}
++  g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(I);
++ }else g.setAttribute('color',new T.BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});const mesh=new T.Mesh(g,mat);mesh.name='WorkshopPhysicallyContainedHarborWater';mesh.userData.noCollide=true;return mesh;
+ }
+ // Actual structure foundations beside the selected basins. Contiguous
+ // warehouse rows, one stepped industrial bulkhead, one quay-mounted crane.
+diff --git a/scripts/test-workshop-spacious.mjs b/scripts/test-workshop-spacious.mjs
+index 83892c2cc44c26d4dc99e69479bfecba54e38f90..f26351595d5f28c9bcc2c26a94d436efe2271891 100644
+--- a/scripts/test-workshop-spacious.mjs
++++ b/scripts/test-workshop-spacious.mjs
+@@ -1,6 +1,7 @@
+ import assert from 'node:assert/strict';import fs from 'node:fs';import * as T from '../assets/world/vendor/three.module.min.js';
+ import {WS_SPACE,spaceMesh,spaceShape,spaceOffset,spaceSpots,spacePaths,FIELD_CIRCUIT,FIELD_CROSS_LINK,WORKING_CUT,CALIBRATION_SHELTER,LIVING_PRECINCTS} from '../assets/world/workshop-spacious.js';import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';import {makeTrailPlanner} from '../assets/world/archipelago-route.js';import {nativeRidgeMesh} from '../assets/world/workshop-native-ridge.js';import {workshopRockHit} from '../assets/world/workshop-geode.js';
+ import {SURVEY_WALL_COLLIDERS,SURVEY_M_BENCH_COLS,SURVEY_INSTRUMENT} from '../assets/world/workshop-survey-court.js';
++const {INLET,INNER_ARMS,planInnerHarborFrontage,replacedRepairGrove}=await import('../assets/world/workshop-inner-harbor.js');
+ const {WATERFRONT,BASINS,basinQ,planWaterfrontFrontage}=await import('../assets/world/workshop-waterfront.js');
+ const D=WS_SPACE;assert(D);const activePaths=spacePaths();const mesh=spaceMesh(),s=makeHomeTurfSupport(mesh.geometry,{maxSlope:.65}),rock=nativeRidgeMesh(mesh.native.rock,'I');rock.updateMatrixWorld(true);
+ const edges=new Map(),ori=new Map();for(const p of [mesh.geometry.index.array,mesh.sideGeometry.index.array,mesh.native.rawRockIndices])for(let i=0;i<p.length;i+=3)for(let j=0;j<3;j++){const a=p[i+j],b=p[i+(j+1)%3],k=Math.min(a,b)+','+Math.max(a,b);edges.set(k,(edges.get(k)||0)+1);ori.set(k,(ori.get(k)||0)+(a<b?1:-1));}assert([...edges.values()].every(v=>v===2)&&[...ori.values()].every(v=>v===0));assert.equal(mesh.native.rawRockIndices.length/3,542);
+@@ -27,7 +28,7 @@ const groveCols=paths=>{
+  const lane=(x,z)=>paths.some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
+  const out=[];for(const [i,c] of Object.values(D.courts).entries())for(let j=0;j<5;j++){
+   const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=s.surface(x,z);
+-  if((WATERFRONT==='docks'&&BASINS.docks.some(b=>basinQ(x,z,b)<1.08))||y==null||lane(x,z)||Object.values(D.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
++  if((WATERFRONT==='docks'&&((INLET==='joined'&&replacedRepairGrove(x,z))||(INLET==='joined'?INNER_ARMS:BASINS.docks).some(b=>basinQ(x,z,b)<1.08)))||y==null||lane(x,z)||Object.values(D.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
+   if([s.surface(x+.23,z),s.surface(x-.23,z),s.surface(x,z+.23),s.surface(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
+   out.push([x,z,.18]);
+  }return out;
+@@ -41,19 +42,21 @@ if(LIVING_PRECINCTS){const garden=makeTrailPlanner({radius:D.radius,shape:spaceS
+ const {SCRAP_REALM,planScrapRealm,planHarborAquarium}=await import('../assets/world/workshop-scrap-realm.js');
+ let harborDiscovery=null,waterfrontFootingProof=null;
+ if(SCRAP_REALM){
+- const sites=WATERFRONT==='docks'?planWaterfrontFrontage(s.height,D):planScrapRealm(activePaths,D,s.height,SCRAP_REALM);harborDiscovery=planHarborAquarium(s.height,sites,SCRAP_REALM);
++ const sites=INLET==='joined'?planInnerHarborFrontage(s.height):WATERFRONT==='docks'?planWaterfrontFrontage(s.height,D):planScrapRealm(activePaths,D,s.height,SCRAP_REALM);harborDiscovery=planHarborAquarium(s.height,sites,SCRAP_REALM);
+  const originalCollision=[...col,...currentGroves];
+  if(WATERFRONT==='docks'){const old=mesh.geometry.clone();old.attributes.position.array.set(mesh.waterfront.original);const previous=makeHomeTurfSupport(old,{maxSlope:.65});let footing=0,worst=0;
+   for(const [x,z,r]of originalCollision)for(let i=0;i<9;i++){const a=i*Math.PI/4,xx=x+(i===8?0:r*Math.cos(a)),zz=z+(i===8?0:r*Math.sin(a)),h=previous.surface(xx,zz),n=s.surface(xx,zz);assert(Number.isFinite(h)&&Number.isFinite(n),'original footing unsupported');footing++;worst=Math.max(worst,Math.abs(h-n));}
+   assert(worst<1e-5,'original project/collision footing changed '+worst);waterfrontFootingProof={waterfrontOriginalFootingProbes:footing,maxHeightDelta:worst};
+  }
+  for(const p of [...sites,...(harborDiscovery?[harborDiscovery]:[])]){
+-  assert(originalCollision.every(([x,z,r])=>Math.hypot(p.x-x,p.z-z)>p.radius+r),'scrap overlaps original collider '+p.id);
++  assert(originalCollision.every(([x,z,r])=>Math.hypot(p.x-x,p.z-z)>p.radius+r),'scrap overlaps original collider '+p.id+' '+JSON.stringify(originalCollision.filter(([x,z,r])=>Math.hypot(p.x-x,p.z-z)<=p.radius+r)));
+   col.push([p.x,p.z,p.radius]);
+  }
+ }
+ const start=performance.now();const planner=makeTrailPlanner({radius:D.radius,shape:spaceShape,paths:activePaths,colliders:col,terrain:s,maxStep:.045,spacing:.30});const buildMs=performance.now()-start;
+ if(harborDiscovery){assert(planner.clear(...harborDiscovery.view));assert(planner.segmentClear(harborDiscovery.existingDockApproach,harborDiscovery.view));assert(planner.route(D.perch,harborDiscovery.view));}
++let pierWalkProof=null;if(INLET==='joined'){pierWalkProof=[];for(const [id,a,b]of [['receiving',[-7.2,6.71],[-.95,6.71]],['east',[5.65,7.28],[2.25,7.28]]]){assert(planner.clear(...a)&&planner.clear(...b),id+' pier approach/tip not clear');assert(planner.segmentClear(a,b)&&planner.segmentClear(b,a),id+' pier direct support blocked');const path=planner.route(D.perch,a),back=planner.route(b,D.perch);assert(path&&back,id+' no connected pier route');pierWalkProof.push({id,entry:a,tip:b,walkTo:path.length,return:back.length,direct:true});}}
++
+ if(process.env.REPAIR_PATHS){const repaired=[];let repairs=0;
+  const clearSeg=(a,b)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.045);for(let k=0;k<=n;k++){const t=k/Math.max(1,n);if(!planner.clear(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))return false;}return true;};
+  for(const line of activePaths){const out=[line[0]];for(let j=1;j<line.length;j++){let a=out.at(-1),b=line[j];if(!planner.clear(...b)){let best=null;for(let r=.12;r<1.8&&!best;r+=.10)for(let q=0;q<24;q++){const p=[b[0]+r*Math.cos(q*Math.PI/12),b[1]+r*Math.sin(q*Math.PI/12)];if(planner.clear(...p)){best=p;break;}}if(best)b=best;}if(clearSeg(a,b)){out.push(b);continue;}const r=planner.route(a,b);if(!r)throw Error('path repair blocked');out.push(...r);repairs++;}repaired.push(out);}
+@@ -91,5 +94,5 @@ if(FIELD_CIRCUIT){
+  for(let i=0;i<=N;i++){const t=i/N,h=s.height(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);if(h==null){bridgeUnsupported++;run+=dist/N;bridgeSpan=Math.max(bridgeSpan,run);}else run=0;}
+  fieldEvidence={link,oldAuthored,newAuthored,routes,originalGroveCount:originalGroves.length,retainedGroveCount:currentGroves.length,originalPathsRetained:D.paths.length,newCycleRankDelta:1,northernBoardwalkUnsupportedSamples:bridgeUnsupported,northernBoardwalkLongestUnsupportedSpan:bridgeSpan};
+ }
+-console.log(JSON.stringify({id:D.form,waterfrontFootingProof,fieldCircuit:FIELD_CIRCUIT,activePathCount:activePaths.length,fieldEvidence,edges:edges.size,triangles:mesh.triangles,routeRows,courts,routes,centerBlocked,raster:{area,usable},buildMs},null,2));
++console.log(JSON.stringify({id:D.form,waterfrontFootingProof,pierWalkProof,fieldCircuit:FIELD_CIRCUIT,activePathCount:activePaths.length,fieldEvidence,edges:edges.size,triangles:mesh.triangles,routeRows,courts,routes,centerBlocked,raster:{area,usable},buildMs},null,2));
+ assert(routes.every(q=>q.clear&&q.path),'unreachable station');assert(routeRows.every(q=>!q.missing&&!q.rockBlocked),'unsupported lane');assert(courts.every(k=>!k.missing&&k.max<.00001),'court not flat');assert(usable>=1200);assert(centerBlocked.length===0,'solid overlaps painted path');

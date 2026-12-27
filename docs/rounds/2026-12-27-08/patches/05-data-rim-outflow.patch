@@ -1,0 +1,122 @@
+diff --git a/assets/world/data-oxbow-terrain.js b/assets/world/data-oxbow-terrain.js
+index e9a04bebc243b2c1361215842070588a61b4b6d9..35669f517ec8942dad945518e6052d8b5c7cc9e4 100644
+--- a/assets/world/data-oxbow-terrain.js
++++ b/assets/world/data-oxbow-terrain.js
+@@ -10,12 +10,13 @@ import {DATA_OXBOW_PLAN as P} from './data-oxbow-plan.js';
+ import {continuumArt,continuumCharts} from './data-oxbow-continuum-material.js';
+ import {sculptOxbowVertices} from './data-oxbow-scene-sculpt.js';
+ import {realmRelief} from './data-realm-shape.js';
++import {terminalCut,terminalWet,appendTerminalWater} from './data-realm-outflow.js';
+ import {civilSpillway,spillwayRows,appendSpillwayWater,spillwayWet} from './data-civil-spillway.js';
+-const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),I=()=>dec(M.faces,Uint16Array),V=()=>{const v=dec(M.positions,Float32Array);return continuumArt?realmRelief(sculptOxbowVertices(v,I(),M,P)):v;};
++const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),I=()=>dec(M.faces,Uint16Array),V=()=>{const v=dec(M.positions,Float32Array);if(!continuumArt)return v;const ix=I();return terminalCut(realmRelief(sculptOxbowVertices(v,ix,M,P)),ix,M.topCount);};
+ const routes=P.routes.flatMap(r=>r.p.slice(1).map((b,i)=>[r.p[i],b])),channel=P.oxbowChannel.slice(1).map((b,i)=>[P.oxbowChannel[i],b]);
+ function near(x,z,segs){let d=Infinity,h=0;for(const [a,b] of segs){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),r=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);if(r<d){d=r;h=a[2]+t*(b[2]-a[2]);}}return [d,h];}
+ export const oxbowRadius=a=>{const n=P.nativeRadii.length,u=((a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)/(Math.PI*2)*n,j=Math.floor(u),f=u-j;return ((1-f)*P.nativeRadii[j]+f*P.nativeRadii[(j+1)%n])/P.radius;};
+-export function oxbowWet(x,z,y){if(spillwayWet(x,z,y))return true;if(z<.08&&x>1&&x<7)return false;const [d,h]=near(x,z,channel);return d<.78&&y<h+.04;}
++export function oxbowWet(x,z,y){if(spillwayWet(x,z,y)||terminalWet(x,z,y))return true;if(z<.08&&x>1&&x<7)return false;const [d,h]=near(x,z,channel);return d<.78&&y<h+.04;}
+ const light=new T.Vector3(-.6,.88,.50).normalize(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),u=new T.Vector3(),w=new T.Vector3(),n=new T.Vector3(),tmp=new T.Color();
+ // Separate opt-in colour study on native downstream triangles only. No UV
+ // reprojection, geometry or wet-mask change. The protected upstream source
+@@ -89,5 +90,6 @@ export function oxbowWater(parent){
+    if(prev!==null){for(let i=0;i<4;i++)ix.push(prev+i,id+i,id+i+1,prev+i,id+i+1,prev+i+1);}prev=id;
+   }
+  }
+- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setIndex(ix);g.computeBoundingSphere();const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));m.name='DataOxbowStream';m.userData.noCollide=true;m.raycast=()=>{};m.castShadow=false;m.receiveShadow=false;parent.add(m);return {samples,missing,missingSites,triangles:ix.length/3,civilRows};
++ const terminal=appendTerminalWater(oxbowBedAt,ps,cols,ix,prev);
++ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setAttribute('color',new T.Float32BufferAttribute(cols,3));g.setIndex(ix);g.computeBoundingSphere();const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));m.name='DataOxbowStream';m.userData.terminalOutflow=terminal;m.userData.noCollide=true;m.raycast=()=>{};m.castShadow=false;m.receiveShadow=false;parent.add(m);return {samples,missing,missingSites,triangles:ix.length/3,civilRows};
+ }
+diff --git a/assets/world/data-realm-outflow.js b/assets/world/data-realm-outflow.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..137c42aae51cdd67a895c220381cf3196a6bd8c7
+--- /dev/null
++++ b/assets/world/data-realm-outflow.js
+@@ -0,0 +1,46 @@
++// Native terminal spill notch. Existing water surface joins a real cut in the
++// same welded mesh; only Y positions alter. No false walk floor or hidden prop.
++import {realmWatershedOn} from './data-realm-mode.js';
++const q=typeof location!=='undefined'?new URLSearchParams(location.search):null;
++export const realmOutflowOn=realmWatershedOn&&(q?q.get('watershedOutflow')==='on':process.env.WATERSHED_OUTFLOW==='on');
++const L=Math.sqrt(58),d=[-7/L,3/L],n=[-3/L,-7/L],O=[-31,17];
++const coords=(x,z)=>[(x-O[0])*d[0]+(z-O[1])*d[1],(x-O[0])*n[0]+(z-O[1])*n[1]];
++const xy=(t,w)=>[O[0]+d[0]*t+n[0]*w,O[1]+d[1]*t+n[1]*w];
++const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
++let lip=[];
++export function terminalCut(v,ix,topCount){
++ if(!realmOutflowOn)return v;
++ const top=new Set(),edges=new Map();
++ for(let i=0;i<topCount*3;i+=3){const a=ix[i],b=ix[i+1],c=ix[i+2];for(const k of [a,b,c])top.add(k);for(const [u,w] of [[a,b],[b,c],[c,a]]){const key=u<w?u+':'+w:w+':'+u,f=edges.get(key);if(f)f.count++;else edges.set(key,{u,w,count:1});}}
++ for(const i of top){const k=i*3,[t,w]=coords(v[k],v[k+2]);if(t<.25||t>2.65||Math.abs(w)>1.48)continue;
++  const f=smooth((t-.25)/.52)*(1-smooth((Math.abs(w)-.90)/.58));const target=-1.15-.055*t;
++  v[k+1]=Math.min(v[k+1],v[k+1]+f*(target-v[k+1]));
++ }
++ lip=[];
++ for(const e of edges.values()){if(e.count!==1)continue;const a=e.u*3,b=e.w*3,A=coords(v[a],v[a+2]),B=coords(v[b],v[b+2]);if(Math.min(A[0],B[0])<1.65||Math.max(A[0],B[0])>2.7||Math.max(Math.abs(A[1]),Math.abs(B[1]))>2.2)continue;lip.push({A,B,ya:v[a+1],yb:v[b+1]});}
++ if(!lip.length)throw Error('Native outlet rim not found');
++ return v;
++}
++function edgeAt(w){const p=lip.filter(e=>w>=Math.min(e.A[1],e.B[1])&&w<=Math.max(e.A[1],e.B[1])).map(e=>{const k=(w-e.A[1])/(e.B[1]-e.A[1]),t=e.A[0]+k*(e.B[0]-e.A[0]),y=e.ya+k*(e.yb-e.ya);return {t,y}}).sort((a,b)=>b.t-a.t)[0];if(!p)throw Error('Missing exact rim cross section '+w);return p;}
++export function terminalWet(x,z,y){if(!realmOutflowOn)return false;const [t,w]=coords(x,z);return t>=0&&t<2.67&&Math.abs(w)<.86&&y<-1.00;}
++export function appendTerminalWater(bed,ps,cols,ix,prev){
++ if(!realmOutflowOn)return null;
++ if(prev===null)throw Error('Terminal old native stream missing');
++ const old=Array.from({length:5},(_,i)=>ps.slice((prev+i)*3,(prev+i+1)*3));const center=old[2];
++ if(Math.hypot(center[0]-O[0],center[2]-O[1])>.02)throw Error('Terminal water origin moved');
++ const color=cols.slice((prev+2)*3,(prev+3)*3),datum=t=>center[1]-.055*t;
++ let rows=0,min=Infinity,max=-Infinity,near=[];
++ const width=.42;
++ const add=row=>{const id=ps.length/3;for(const p of row){ps.push(...p);cols.push(...color);}for(let k=0;k<4;k++)ix.push(prev+k,id+k,id+k+1,prev+k,id+k+1,prev+k+1);prev=id;rows++;};
++ const ws=old.map(p=>coords(p[0],p[2])[1]);
++ const end=ws.map((w,i)=>width*(i-2)/2).map(w=>({w,...edgeAt(w)}));
++ for(let k=1;k<=40;k++){
++  const f=k/41,row=end.map((e,i)=>{const t=e.t*f,w=ws[i]+(e.w-ws[i])*smooth(f*3),[x,z]=xy(t,w),y=datum(t),h=bed(x,z),gap=h==null?null:y-h;
++   if(gap===null||gap<.006||gap>.22)throw Error('Unsupported outlet flow '+JSON.stringify({t,w,x,z,y,h,gap}));min=Math.min(min,gap);max=Math.max(max,gap);return [x,y,z]});add(row);
++ }
++ const edge=end.map(e=>{const [x,z]=xy(e.t,e.w),y=datum(e.t);if(y-e.y<.006||y-e.y>.22)throw Error('Rim bed discontinuity '+JSON.stringify({e,y}));return [x,y,z]});add(edge);
++ // A real continuation beyond the rock lip: discharge follows the constant
++ // downstream direction and falls, not another hovering water plane.
++ for(const [dx,dy] of [[.07,-.055],[.16,-.35],[.29,-1.15],[.45,-2.5],[.64,-4.5]])add(edge.map(p=>[p[0]+d[0]*dx,p[1]+dy,p[2]+d[1]*dx]));
++ return {rows,min,max,edge,old,fallEnd:ps.slice((prev+2)*3,(prev+3)*3)};
++}
+diff --git a/scripts/test-realm-outflow-runtime.mjs b/scripts/test-realm-outflow-runtime.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..cbe1613ae387d8b39da68ecd78c38c76ab3e3e73
+--- /dev/null
++++ b/scripts/test-realm-outflow-runtime.mjs
+@@ -0,0 +1,36 @@
++// Offline full authored Data build smoke, with a minimal Canvas API stub.
++// It catches initialization/geometry errors, NOT browser performance or art.
++globalThis.location={search:'?nomodels&dataEstuary='+(['F','G'].includes(process.argv[3])?process.argv[3]:'E')+'&dataArt='+(process.argv[2]==='off'?'off':['precinct','waterworks','reservoir','catchment','estuary','bluffs','municipal'].includes(process.argv[2])?process.argv[2]:'on'),href:'http://localhost/world'};if(process.env.DATA_EXPANSION==='oxbow')globalThis.location.search+='&dataExpansion=oxbow';if(['tideline','continuum'].includes(process.env.OXBOW_ART))globalThis.location.search+='&oxbowArt='+process.env.OXBOW_ART;if(['bluff','terrace'].includes(process.env.WATERSHED_SCENE))globalThis.location.search+='&watershedScene='+process.env.WATERSHED_SCENE;globalThis.location.search+='&watershedWorks=spillway&watershedPavilion=on&dataRealm=watershed&watershedOutflow=on';globalThis.matchMedia=()=>({matches:false});
++const noop=()=>{};const grad={addColorStop:(p,c)=>{if(typeof c!=='string'||!/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c)&&!/^rgba?\(/.test(c)&&!['white','black'].includes(c))throw Error('bad gradient color '+c);}};
++const ctx=new Proxy({createRadialGradient:()=>grad,createLinearGradient:()=>grad,measureText:s=>({width:s.length*10}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)})},{get:(o,k)=>k in o?o[k]:noop});
++globalThis.document={createElement:()=>({width:1024,height:1024,getContext:()=>ctx}),createElementNS:()=>({width:1024,height:1024,getContext:()=>ctx})};
++const {DATA_SLICE}=await import('../assets/world/data-slice.js');
++const T=await import('../assets/world/vendor/three.module.min.js');
++const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
++let base=new T.Group();const mesh=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());mesh.userData.ground=true;base.add(mesh);
++console.time('terrain');DATA_SLICE.terrainMaterial(base);console.timeEnd('terrain');const support=makeHomeTurfSupport(mesh.geometry,{maxSlope:.65});
++const dress=new T.Group();console.time('build');DATA_SLICE.build(dress,[],{phone:true,heightAt:support.surface});console.timeEnd('build');
++let n=0,m=0;dress.traverse(o=>{if(o.isMesh){m++;n+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});console.log('built actual authored fallback geometry',m,n);if(!m||!Number.isFinite(n))throw Error('missing authored geometry');
++const {dataEstuary:P}=await import('../assets/world/data-estuary-plan.js');
++const {DATA_CITY_COLLIDERS}=await import('../assets/world/data-layout.js');const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');const {oxbowBedAt}=await import('../assets/world/data-oxbow-terrain.js');
++const M=await import('../assets/world/data-oxbow-mesh.js');const actual=makeHomeTurfSupport(mesh.geometry,{maxSlope:.65,firmNativeTop:true,authoritativeTopCount:mesh.geometry.userData.authoritativeTopCount,nonWalkable:DATA_SLICE.nonWalkableTerrain});
++const cs=dress.getObjectByName('DataSliceColliders').userData.colliders.slice();const {x,z,yaw}=P.cityTransform,c=Math.cos(yaw),s=Math.sin(yaw);for(const [a,b,r] of DATA_CITY_COLLIDERS)cs.push([x+c*a+s*b,z-s*a+c*b,r]);
++const paths=DATA_SLICE.paths(),planner=makeTrailPlanner({radius:DATA_SLICE.radius,shape:DATA_SLICE.shape,paths,colliders:cs,terrain:actual,spacing:.24,maxStep:.08,supportShoulder:.14,supportSpacing:.035});
++let goals=[['arrival',DATA_SLICE.perch],...Object.entries(DATA_SLICE.spots),['park',P.parkRing.slice(0,2)],...Object.entries(DATA_SLICE.docks),...Object.entries(DATA_SLICE.scenicDocks).map(([k,v])=>['scenic-'+k,v])],bad=[],count=0;for(const [a,p]of goals)for(const [b,q]of goals)if(a!==b&&(!process.env.QUICK_OXBOW||a==='arrival'||b==='arrival')){count++;const chain=planner.route(p,q);if(!chain){bad.push([a,b,'no route']);continue;}let last=p;for(const turn of chain){if(!planner.segmentClear(last,turn)){bad.push([a,b,'corridor',last,turn]);break;}last=turn;}}
++if(['bluff','terrace'].includes(process.env.WATERSHED_SCENE)){const q=[-2.8,2.25];if(!planner.clear(...q)||!planner.route(P.perch.slice(0,2),q)||!planner.route(q,P.perch.slice(0,2)))throw Error('new field shelter approach not actually reachable');console.log('new field shelter native approach forward and back clear',q);}
++let blocked=[],ground=0;
++for(let k=0;k<paths.length;k++)for(let j=1;j<paths[k].length;j++){let a=paths[k][j-1],b=paths[k][j],D=Math.hypot(a[0]-b[0],a[1]-b[1]),n=Math.ceil(D/.08);for(let i=0;i<=n;i++){let t=i/n,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;if(actual.height(x,z)!=null)ground++;if(!planner.clear(x,z))blocked.push({route:k,segment:j,x,z,ground:actual.height(x,z),near:cs.map(q=>({q,d:Math.hypot(x-q[0],z-q[1])-q[2]})).sort((a,b)=>a.d-b.d)[0]});}}
++let stream=dress.getObjectByName('DataOxbowStream');let wt=stream?.geometry.index.count/3,ws=stream?.geometry.attributes.position;let wetAir=0,wetFloat=0,wetUnder=0;const pavilion=dress.getObjectByName('DataOxbowStream').userData.rainPavilion;if(!pavilion)throw Error('missing native pavilion');const terminal=stream.userData.terminalOutflow;if(!terminal)throw Error('outlet missing');const oldVertices=pavilion.originalVertices-terminal.rows*5;for(let i=0;i<pavilion.originalVertices-25;i++){const x=ws.getX(i),y=ws.getY(i),z=ws.getZ(i),h=oxbowBedAt(x,z);if(h==null){const exactLip=i>=pavilion.originalVertices-30&&i<pavilion.originalVertices-25,inside=exactLip?oxbowBedAt(x+.0001*7/Math.sqrt(58),z-.0001*3/Math.sqrt(58)):null;if(inside==null||y-inside<.003||y-inside>.22)wetAir++;}else if(z>1.0871&&y-h>.18)wetFloat++;else if(y-h<.003){wetUnder++;console.log('under',x,y,z,h);}}
++console.log(JSON.stringify({radius:DATA_SLICE.radius,goals:goals.map(([id,p])=>({id,p,clear:planner.clear(...p),surface:actual.height(...p)})),count,bad,blocked:blocked.length,blockedFirst:blocked.slice(0,15),ground,colliders:cs.length,waterTriangles:wt,wetAir,wetFloat,wetUnder},null,2));if(bad.length||blocked.length||wetAir||wetFloat||wetUnder)process.exitCode=1;for(let i=pavilion.originalVertices;i<ws.count;i++){const h=oxbowBedAt(ws.getX(i),ws.getZ(i));if(h==null||ws.getY(i)<h+.003)throw Error('new pavilion water below native bed '+i);}
++
++const A=(await import('node:assert/strict')).default, G=stream.geometry, cutFirst=oldVertices, fallFirst=pavilion.originalVertices-25;
++const raw=G.attributes.position,tri=G.index.array,bedCheck={count:0,min:Infinity,max:-Infinity};for(let j=0;j<tri.length;j+=3){const ids=[tri[j],tri[j+1],tri[j+2]];if(!ids.some(i=>i>=cutFirst)||ids.some(i=>i>=fallFirst))continue;for(const b of [[1/3,1/3,1/3],[.5,.5,0],[0,.5,.5],[.5,0,.5]]){const p=[0,1,2].map(k=>ids.reduce((s,i,z)=>s+raw.array[i*3+k]*b[z],0)),h0=oxbowBedAt(p[0],p[2]),exactLip=ids.every((id,i)=>b[i]===0||(id>=fallFirst-5&&id<fallFirst)),h=h0==null&&exactLip?oxbowBedAt(p[0]+.0001*7/Math.sqrt(58),p[2]-.0001*3/Math.sqrt(58)):h0,gap=h==null?null:p[1]-h;A(gap!==null&&gap>.003&&gap<.22,JSON.stringify({p,h,gap}));bedCheck.count++;bedCheck.min=Math.min(bedCheck.min,gap);bedCheck.max=Math.max(bedCheck.max,gap);}}
++mesh.material.side=T.DoubleSide;mesh.updateMatrixWorld(true);const ray=new T.Raycaster(),probes=[];for(let row=0;row<5;row++)for(let col=0;col<5;col++){const i=fallFirst+row*5+col,prev=i-5,a=new T.Vector3().fromBufferAttribute(raw,prev),b=new T.Vector3().fromBufferAttribute(raw,i),dir=b.clone().sub(a),len=dir.length();ray.set(a.clone().addScaledVector(dir.clone().normalize(),.002),dir.normalize());ray.far=len-.004;const h=ray.intersectObject(mesh,false);if(h.length)probes.push({row,col,hit:h[0].point.toArray(),d:h[0].distance});}
++console.log('OPEN_WATER_OUTLET',JSON.stringify({terminal,bedCheck,fallRayProbes:25,intersections:probes}));
++A.equal(probes.length,0,'falling water penetrates native rock');
++// Coincident-coordinate weld is only for connectivity diagnosis, never a
++// mutation of the actual authored stream.
++const parent=Array.from({length:raw.count},(_,i)=>i),seen=new Map(),root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i},join=(a,b)=>{a=root(a);b=root(b);parent[a]=b;};
++for(let i=0;i<raw.count;i++){const k=[raw.getX(i),raw.getY(i),raw.getZ(i)].map(v=>Math.round(v*1e5)).join(',');if(seen.has(k))join(i,seen.get(k));else seen.set(k,i);}
++for(let i=0;i<tri.length;i+=3){join(tri[i],tri[i+1]);join(tri[i+1],tri[i+2]);}
++const roots=new Set([...parent.keys()].map(root));A.equal(roots.size,1,'source, pavilion and terminal water are not joined');console.log('HYDROLOGY_COMPONENTS',JSON.stringify({vertices:raw.count,components:roots.size}));

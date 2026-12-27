@@ -1,0 +1,403 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "04-baltimore-inner-harbor",
+      "base": "a903aa04ff830c487f6badb89a2616576de3d81c",
+      "candidate": "2c0aa6e28e393c85659b2de03e4df421e3e33340",
+      "status": "held-identity-art-pacing",
+      "patch": "patches/04-baltimore-inner-harbor.patch",
+      "sha256": "3aa13cced1142df583d99c1ce593b8ab8c15ed7f73dbcadf102f8df0a9db3bdc",
+      "bytes": 45881,
+      "all_source_changes": {
+        "files": 7,
+        "insertions": 212,
+        "deletions": 21,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 5,
+        "insertions": 162,
+        "deletions": 21,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-inner-harbor.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-waterfront.js",
+        "scripts/test-workshop-spacious.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        },
+        {
+          "path": "docs/workshop-inner-harbor.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-inner-harbor.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "06-oak-rootworks",
+      "base": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+      "candidate": "2cbfcf379f4f408f3778829b31c04fe1dffee5eb",
+      "status": "held-art-identity-pacing",
+      "patch": "patches/06-oak-rootworks.patch",
+      "sha256": "ac1e212ac81df8252eeeac9fab7207bdc666c84eb13496e50e1e5c6dcd7c689b",
+      "bytes": 40182,
+      "all_source_changes": {
+        "files": 9,
+        "insertions": 222,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 8,
+        "insertions": 216,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/oak-rootworks-footings.js",
+        "assets/world/oak-rootworks.js",
+        "assets/world/oak-slice.js",
+        "scripts/test-oak-rootworks-camera.mjs",
+        "scripts/test-oak-rootworks-native.mjs",
+        "scripts/test-oak-rootworks-preservation.mjs",
+        "scripts/test-oak-rootworks-projection.mjs",
+        "scripts/test-oak-rootworks-water.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        },
+        {
+          "path": "docs/oak-rootworks-study.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "01-keeper-structural-village",
+      "base": "9dc6391620881b1685cd53cb7eb1221070312e66",
+      "candidate": "15362a663cd76a926303528fd6fe78cf871401a2",
+      "status": "held-identity-art-pacing",
+      "patch": "patches/01-keeper-structural-village.patch",
+      "sha256": "505556c83261094005fd598c9f2d6898e4c13ec99dc08c0ad4cf151527e8b606",
+      "bytes": 38678,
+      "all_source_changes": {
+        "files": 8,
+        "insertions": 168,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 7,
+        "insertions": 148,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/nautilus-environment.js",
+        "assets/world/signal-keeper-village-grade.js",
+        "assets/world/signal-keeper-work-courts.js",
+        "assets/world/signal-morphology.js",
+        "scripts/test-keeper-village-premises.mjs",
+        "scripts/test-keeper-village-structural.mjs",
+        "scripts/test-lighthouse-spacious.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "docs/studies/keeper-village-structural.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true,
+      "runnable_sha": "744f04e2c37756083aaffe5798e7c578f3112d5d",
+      "bundle_sha256": "dc7c74abbeea604c6cd84eede2ce69db84364e7dffb162c7e889e99f029293f7"
+    },
+    {
+      "id": "05-data-shared-cloud",
+      "base": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+      "candidate": "67be67b850fa70eb58da14f0d9e9a7f7ac64a2c0",
+      "status": "verified-causal-held-integration",
+      "patch": "patches/05-data-shared-cloud.patch",
+      "sha256": "d0a7c5ac1a98edd9586ff71133935b58e329b8fd3ba04f22644ad98ec66d71b2",
+      "bytes": 1428,
+      "all_source_changes": {
+        "files": 1,
+        "insertions": 12,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 1,
+        "insertions": 12,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/world.js"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-data-rim-outflow",
+      "base": "67be67b850fa70eb58da14f0d9e9a7f7ac64a2c0",
+      "candidate": "b2b78a589ef2f1fc804025b9451e5acf5850ec54",
+      "status": "held-dependency",
+      "patch": "patches/05-data-rim-outflow.patch",
+      "sha256": "cefb44910d7970ba584d66f0db5705a938d42cbaf852afd9f1b87d49146367fb",
+      "bytes": 16690,
+      "all_source_changes": {
+        "files": 5,
+        "insertions": 104,
+        "deletions": 3,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 3,
+        "insertions": 87,
+        "deletions": 3,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-realm-outflow.js",
+        "scripts/test-realm-outflow-runtime.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        },
+        {
+          "path": "docs/data-realm-terminal-outflow.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-realm-outflow-shape.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-data-valley",
+      "base": "b2b78a589ef2f1fc804025b9451e5acf5850ec54",
+      "candidate": "d706ef8574f7857ad4a2c9757c571ed4c958a177",
+      "status": "held-art-identity-pacing",
+      "patch": "patches/05-data-valley.patch",
+      "sha256": "48c621f7ebe46a1490cfd968832c39348bb0b198739486898afc52aeca7d261a",
+      "bytes": 1411720,
+      "all_source_changes": {
+        "files": 15,
+        "insertions": 366,
+        "deletions": 2,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 9,
+        "insertions": 111,
+        "deletions": 2,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-valley-atlas.webp",
+        "assets/world/data-rain-pavilion.js",
+        "assets/world/data-slice.js",
+        "assets/world/data-valley-ecology.js",
+        "assets/world/data-valley-mode.js",
+        "assets/world/data-valley-native-data.js",
+        "assets/world/data-valley-native.js"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        },
+        {
+          "path": "docs/data-river-valley-complete-scene.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/data-valley-protected-colliders.json",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/generate-valley-native.mjs",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-valley.py",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-river-valley-runtime.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-valley-native-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "03-safari-terraced-expedition",
+      "base": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+      "candidate": "6f95c994fe05f4f99268701cf533b2318776d848",
+      "status": "failed-boarding-held",
+      "patch": "patches/03-safari-terraced-expedition.patch",
+      "sha256": "abb0f6f8da5737cdd58ec4d8838269d0da1793c1332811e762119c265826b047",
+      "bytes": 49749,
+      "all_source_changes": {
+        "files": 9,
+        "insertions": 304,
+        "deletions": 6,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 8,
+        "insertions": 298,
+        "deletions": 6,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/home-wing-expedition-landscape.js",
+        "assets/world/home-wing-expedition-relief.js",
+        "assets/world/home-wing-terrain.js",
+        "assets/world/home-wing-watershed.js",
+        "assets/world/world.js",
+        "scripts/test-wing-expedition-final.mjs",
+        "scripts/test-wing-expedition-integration.mjs",
+        "scripts/test-wing-expedition-spatial-methods.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        },
+        {
+          "path": "docs/ranger-terraced-expedition.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "03-safari-station-clear",
+      "base": "6f95c994fe05f4f99268701cf533b2318776d848",
+      "candidate": "7ea781f42b0304e8b8891e946450686ad7eb394e",
+      "status": "native-correction-untested-actual-held",
+      "patch": "patches/03-safari-station-clear.patch",
+      "sha256": "d0345b9b2b43c4be71fd251e2b6089e7567b6501d436d674336c08d8a06d1326",
+      "bytes": 2609,
+      "all_source_changes": {
+        "files": 3,
+        "insertions": 31,
+        "deletions": 10,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 1,
+        "insertions": 5,
+        "deletions": 10,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/home-wing-expedition-landscape.js"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        },
+        {
+          "path": "docs/expedition-station-clear-repair.md",
+          "reason": "study report, authoring or diagnostic-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-wing-expedition-station-camera.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ],
+  "prior_archive_dependencies": [
+    {
+      "id": "04-baltimore-waterfront",
+      "candidate": "a903aa04ff830c487f6badb89a2616576de3d81c",
+      "base": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+      "patch": "../2026-12-27-06/patches/04-baltimore-waterfront.patch",
+      "sha256": "72c971f43ad914119ecf711e99adccce96d35c2e547e3f44b72aa214ff3faa04",
+      "status": "source-reused-inert"
+    },
+    {
+      "id": "06-oak-camera-clear",
+      "candidate": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+      "base": "2614993ab24d916e99a1653b057406b9b9b2e798",
+      "patch": "../2026-12-27-06/patches/06-oak-camera-clear.patch",
+      "sha256": "dce69cfdf0be14e2cb56eefb8844da760785b93d13e5b3f19c43e45a5b4e2dac",
+      "status": "source-reused-inert"
+    },
+    {
+      "id": "05-sky-watershed-realm",
+      "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+      "base": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+      "patch": "../2026-12-27-05/patches/05-sky-watershed-realm.patch",
+      "sha256": "813f65984dbd0c103875e73aa2aefca26bb1619115319623fad50a0c19c44ce9",
+      "status": "source-reused-inert"
+    },
+    {
+      "id": "03-ranger-watershed-realm",
+      "candidate": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+      "base": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+      "patch": "../2026-12-27-05/patches/03-ranger-watershed-realm.patch",
+      "sha256": "e5d0aef896fef11fa346089073d9e5d21c66e75291924982aa0ec508ebad27d5",
+      "status": "source-reused-inert"
+    },
+    {
+      "id": "01-keepers-headland",
+      "candidate": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+      "base": "9dc6391620881b1685cd53cb7eb1221070312e66",
+      "patch": "../2026-12-27-05/patches/01-keepers-headland.patch",
+      "sha256": "4e14208d51e60f3ae74fd38d5205566b72db3e25205eea954576a838cb6a2e22",
+      "status": "source-reused-inert"
+    },
+    {
+      "id": "01-weather-commons",
+      "candidate": "9dc6391620881b1685cd53cb7eb1221070312e66",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "patch": "../2026-12-27-03/patches/01-weather-commons.patch",
+      "sha256": "a86feac1c6ebf56f71a6030d8e7b5f13f2ceab4bb698e87a4b4ab5cd9f8eb432",
+      "status": "source-reused-inert"
+    }
+  ]
+}
