@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "01-maze-metric-bake",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "68ee97ebb9c52fbfe56c57da3357010683028c03",
+      "status": "held-native-only",
+      "patch": "patches/01-maze-metric-bake.patch",
+      "sha256": "337ce2f96c011788535ac22b333cb1ec20dd4764ed3c98ca0f475213440d1a94",
+      "bytes": 803274,
+      "all_source_changes": {
+        "files": 28,
+        "insertions": 963,
+        "deletions": 9,
+        "binary_files": 3
+      },
+      "archived_changes": {
+        "files": 17,
+        "insertions": 404,
+        "deletions": 9,
+        "binary_files": 3
+      },
+      "archived_files": [
+        "assets/world/nautilus-environment.js",
+        "assets/world/signal-full-maze-metric-bake.webp",
+        "assets/world/signal-maze-grade.js",
+        "assets/world/signal-maze-layout.js",
+        "assets/world/signal-maze-mask.png",
+        "assets/world/signal-maze-material.js",
+        "assets/world/signal-maze-metric-bake.js",
+        "assets/world/signal-maze-stone.webp",
+        "assets/world/signal-morphology.js",
+        "assets/world/spatial-village-layout.js",
+        "scripts/test-full-maze-metric-bake.mjs",
+        "scripts/test-lighthouse-spacious.mjs",
+        "scripts/test-signal-court-gardens.mjs",
+        "scripts/test-signal-maze-grade.mjs",
+        "scripts/test-signal-maze-mask.py",
+        "scripts/test-signal-maze-material.mjs",
+        "scripts/test-signal-maze.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/emberstone-signal-courts-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/emberstone-village-maze-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/full-maze-metric-bake-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-full-maze-metric-bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-signal-maze-built.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-signal-maze.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-full-maze-metric-bake.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-full-maze-metric-bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-signal-maze.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/survey-signal-maze.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/verify-full-maze-metric-entry.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-civil-spillway",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "0d3d0fa7a4c5e6b1a567a5dd0877f697746b9fd9",
+      "status": "held-native-only",
+      "patch": "patches/05-civil-spillway.patch",
+      "sha256": "5d8ba6bfa8cd7d83b416bd94ac6f3015d30639e50f23200e11c5ea5d831683ad",
+      "bytes": 1498997,
+      "all_source_changes": {
+        "files": 33,
+        "insertions": 1139,
+        "deletions": 16,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 24,
+        "insertions": 804,
+        "deletions": 16,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/data-civil-spillway.js",
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-continuum-atlas.webp",
+        "assets/world/data-oxbow-continuum-bank.js",
+        "assets/world/data-oxbow-continuum-material.js",
+        "assets/world/data-oxbow-scene-canopy.js",
+        "assets/world/data-oxbow-scene-sculpt.js",
+        "assets/world/data-oxbow-scene-shape-data.js",
+        "assets/world/data-oxbow-scene-survey.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-tideline.js",
+        "assets/world/data-slice.js",
+        "assets/world/world.js",
+        "scripts/test-civil-gauge.mjs",
+        "scripts/test-civil-spillway-physical.mjs",
+        "scripts/test-civil-spillway-runtime.mjs",
+        "scripts/test-oxbow-continuum-atlas.py",
+        "scripts/test-oxbow-continuum.mjs",
+        "scripts/test-oxbow-runtime.mjs",
+        "scripts/test-oxbow-scene-landform.mjs",
+        "scripts/test-oxbow-scene-paired.mjs",
+        "scripts/test-oxbow-scene-runtime.mjs",
+        "scripts/test-oxbow-tideline-pair.mjs",
+        "scripts/test-oxbow-tideline.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/data-civil-spillway-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-continuum-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-tideline-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-watershed-authored-scene.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/oxbow-scene-sculpt-generator.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-continuum.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-view-study.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "10-combined-arcade",
+      "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+      "candidate": "73cab734d5a874995da00235e0b2cab952b2f5fc",
+      "status": "held-performance",
+      "patch": "patches/10-combined-arcade.patch",
+      "sha256": "37a93faeff9c5657fb07564793f0f39afac7ea2adf64f12fa5f5eb333c83c3b9",
+      "bytes": 59090,
+      "all_source_changes": {
+        "files": 12,
+        "insertions": 149,
+        "deletions": 45,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 9,
+        "insertions": 135,
+        "deletions": 45,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/after-storm-round.js",
+        "assets/world/after-storm-scene.js",
+        "assets/world/archipelago-route.js",
+        "assets/world/handheld-controls.js",
+        "assets/world/world.css",
+        "assets/world/world.js",
+        "scripts/test-after-storm-manual-reload.mjs",
+        "scripts/test-handheld-controls.mjs",
+        "scripts/test-published-arcade-cache.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.css",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/arcade-cache-reload-joystick-combined.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/arcade-manual-reload.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/published-arcade-cache-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ]
+}

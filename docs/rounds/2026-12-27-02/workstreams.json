@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-02",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "public_parent": "d7c82c73086d680fd09aa6309f1bb39b43733251",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [
+        {
+          "candidate": "68ee97ebb9c52fbfe56c57da3357010683028c03",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 28,
+            "insertions": 963,
+            "deletions": 9,
+            "binary_files": 3
+          },
+          "archive": "patches/01-maze-metric-bake.patch",
+          "status": "held-native-only"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "accepted-baseline"
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [
+        {
+          "candidate": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+          "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+          "source_changes": {
+            "files": 26,
+            "insertions": 604,
+            "deletions": 5,
+            "binary_files": 4
+          },
+          "archive": "../2026-12-27-01/patches/03-safari-hero.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "c381952f5da91c0147de0a2b6eef73b5972a22a4",
+          "status": "private-diagnostic-only",
+          "archive": null,
+          "base": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+          "source_changes": {
+            "files": 5,
+            "insertions": 91,
+            "deletions": 9,
+            "binary_files": 0
+          }
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [
+        {
+          "candidate": "4c28aad98a1b1ea703c51c80c589a5fdbba4f221",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 18,
+            "insertions": 726,
+            "deletions": 34,
+            "binary_files": 0
+          },
+          "archive": "../2026-12-27-01/patches/04-tinker-field-school.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [
+        {
+          "candidate": "0d3d0fa7a4c5e6b1a567a5dd0877f697746b9fd9",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 33,
+            "insertions": 1139,
+            "deletions": 16,
+            "binary_files": 1
+          },
+          "archive": "patches/05-civil-spillway.patch",
+          "status": "held-native-only"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "accepted-baseline"
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [
+        {
+          "candidate": "73cab734d5a874995da00235e0b2cab952b2f5fc",
+          "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+          "source_changes": {
+            "files": 12,
+            "insertions": 149,
+            "deletions": 45,
+            "binary_files": 0
+          },
+          "archive": "patches/10-combined-arcade.patch",
+          "status": "held-performance"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "design-only"
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-01/workstreams.json",
+      "round_02_candidates": [],
+      "status": "held-studies"
+    }
+  ]
+}

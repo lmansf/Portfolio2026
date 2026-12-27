@@ -1,0 +1,335 @@
+diff --git a/assets/world/after-storm-round.js b/assets/world/after-storm-round.js
+index 4913d5c..89dfc6a 100644
+--- a/assets/world/after-storm-round.js
++++ b/assets/world/after-storm-round.js
+@@ -13,3 +13,3 @@ export function arcadeControl(state,action){
+  if(state.mode!=='active')return 'blocked';
+- return ['move','look','roll','arcade-action'].includes(action)&&!state.gliding?'mode':'blocked';
++ return ['move','look','roll','arcade-action','reload'].includes(action)&&!state.gliding?'mode':'blocked';
+ }
+@@ -32,2 +32,3 @@ export function reduceRound(s,event){
+  }
++ if(event.type==='RELOAD'&&!s.gliding&&s.reloading===0&&s.magazine>0&&s.magazine<RULES.magazine)return{...next,reloading:RULES.reloadSeconds,effects:['start-refill']};
+  if(event.type==='ACT'&&!s.gliding&&s.reloading===0&&s.magazine>0){const count=s.magazine-1;return{...next,magazine:count,reloading:count===0?RULES.reloadSeconds:0,effects:count?['show-arcade-light']:['show-arcade-light','start-refill']};}
+diff --git a/assets/world/after-storm-scene.js b/assets/world/after-storm-scene.js
+index d87fa90..74b9109 100644
+--- a/assets/world/after-storm-scene.js
++++ b/assets/world/after-storm-scene.js
+@@ -9,2 +9,3 @@ const SPAWNS=[[7.2,-5.4],[-5.6,-7],[6.2,4.6],[.6,-8.2],[-5,-1],[.8,4.4],[-2,-4.6
+ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
++ const manualReload=typeof location!=='undefined'&&/[?&]arcadeReload=on(?:&|$)/.test(location.search);
+  let s=newRound(),wave=0,nextWave=.65,serial=0,best=0,glideTime=0,lastSafe=null,snapshot=null;
+@@ -24,4 +25,5 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  const style=document.createElement('style');style.textContent=`.tw.arcade-round .tw-top,.tw.arcade-round .tw-keylegend,.tw.arcade-round .tw-dock-prompt,.tw.arcade-round .tw-freeflight,.tw.arcade-round .tw-flight-status,.tw.arcade-round .tw-labels,.tw.arcade-round .tw-ex,.tw.arcade-round .tw-coach{display:none!important}.storm-ui{position:absolute;inset:0;z-index:15;pointer-events:none;color:#f4e7ca;font:700 13px system-ui}.storm-ui [hidden]{display:none!important}.storm-ui button{pointer-events:auto;background:#233a49;color:#f4e7ca;border:1px solid #93aaa8;border-radius:11px;padding:11px;font:700 13px system-ui;min-width:44px;min-height:44px;touch-action:none}.storm-top{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#172c3bea;padding:10px;border-radius:12px;border:1px solid #8ba5a5;width:max-content;max-width:95%}.storm-counter{white-space:nowrap}.storm-caption{font-size:11px;color:#b4d7ce}.storm-prompt{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);width:max-content}.storm-dialog{pointer-events:auto;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90%);background:#162a39ee;border:1px solid #a5c2bb;border-radius:18px;padding:20px;box-shadow:0 12px 50px #0008}.storm-dialog h2{font-size:21px;margin:0 0 10px}.storm-dialog p{line-height:1.5;font-weight:500}.storm-desktop{position:absolute;bottom:16px;right:16px;padding:10px;background:#172c3bdd;border-radius:10px;display:flex;gap:9px;font-size:11px}.storm-mobile{display:none;position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:12px;right:12px;justify-content:space-between;align-items:flex-end}.storm-pad{display:grid;grid-template-columns:repeat(3,47px);grid-template-rows:repeat(2,47px);gap:4px}.storm-pad button:nth-child(1){grid-column:2}.storm-pad button:nth-child(2){grid-column:1;grid-row:2}.storm-pad button:nth-child(3){grid-column:2;grid-row:2}.storm-pad button:nth-child(4){grid-column:3;grid-row:2}.storm-actions{display:flex;gap:8px;align-items:center}.storm-actions button{min-width:59px;min-height:59px;border-radius:50%}.storm-vignette{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 12px #10304a55}@media(max-width:760px),(pointer:coarse){.storm-top{gap:6px;font-size:11px}.storm-desktop{display:none!important}.storm-mobile{display:flex}.storm-top button{min-width:42px;padding:6px}}`;wrap.append(style);
+- const ui=document.createElement('section');ui.className='storm-ui';ui.innerHTML=`<div class="storm-vignette" hidden></div><button class="storm-prompt" type="button" hidden aria-label="Investigate the weather latch">Weather latch · F</button><div class="storm-top" hidden><div><b>AFTER THE STORM</b><div class="storm-caption" data-wave>Wave 1</div></div><span class="storm-counter" data-health aria-label="Health">♥ ♥</span><span class="storm-counter" data-mag aria-label="Magazine">● ● ● ● ●</span><span data-score>0</span><button data-exit>Exit</button></div><div class="storm-desktop" hidden>${ARCADE_DESKTOP_HINT.map(([a,b])=>`<span>${a}<br>${b}</span>`).join('')}</div><div class="storm-dialog" role="dialog" aria-modal="true" hidden><h2 data-title></h2><p data-copy></p><div data-options></div></div>`;wrap.append(ui);
++ const ui=document.createElement('section');ui.className='storm-ui';ui.innerHTML=`<div class="storm-vignette" hidden></div><button class="storm-prompt" type="button" hidden aria-label="Investigate the weather latch">Weather latch · F</button><div class="storm-top" hidden><div><b>AFTER THE STORM</b><div class="storm-caption" data-wave>Wave 1</div></div><span class="storm-counter" data-health aria-label="Health">♥ ♥</span><span class="storm-counter" data-mag aria-label="Magazine">● ● ● ● ●</span><span data-score>0</span><button data-exit>Exit</button></div><div class="storm-desktop" hidden>${(manualReload?[...ARCADE_DESKTOP_HINT.slice(0,-1),['Space','Reload'],ARCADE_DESKTOP_HINT.at(-1)]:ARCADE_DESKTOP_HINT).map(([a,b])=>`<span>${a}<br>${b}</span>`).join('')}</div><div class="storm-dialog" role="dialog" aria-modal="true" hidden><h2 data-title></h2><p data-copy></p><div data-options></div></div>`;wrap.append(ui);
+  const $=sel=>ui.querySelector(sel),dialog=$('.storm-dialog'),prompt=$('.storm-prompt');
++ const HUD_EL=['[data-health]','[data-mag]','[data-score]','[data-wave]'].map($);
+  const set=(e)=>{s=reduceRound(s,e);};
+@@ -32,3 +34,3 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  function closeDialog(){dialog.hidden=true;adapter.focus();}
+- function offer(){if(!near()||s.mode!=='normal')return false;set({type:'OFFER'});modal('After the Storm','The old storm left its strange arcade echoes behind. Explore this whole island on foot, dodge the cartoon echoes and collect points. Optional, local-only challenge. No jump or powered flight.',[['Play',start],['Not now',()=>{set({type:'DECLINE'});closeDialog();}]]);return true;}
++ function offer(){if(!near()||s.mode!=='normal')return false;set({type:'OFFER'});modal('After the Storm','The old storm left its strange arcade echoes behind. Explore this whole island on foot, dodge the cartoon echoes and collect points. Optional, local-only challenge. No jump or powered flight.'+(manualReload?' Reload any partial magazine with Space or the R button.':'') ,[['Play',start],['Not now',()=>{set({type:'DECLINE'});closeDialog();}]]);return true;}
+  function darken(){const saved=[],cache=new Map();island.traverse(o=>{if(!o.isMesh||o.parent===latch||o.parent===G)return;for(let x=o;x;x=x.parent){if(x===G||x===latch)return;}const m=o.material;if(!m)return;const tint=x=>{if(cache.has(x))return cache.get(x);const y=x.clone();y.color?.multiply(new THREE.Color('#a1a9cd'));if(y.emissive)y.emissive.multiplyScalar(.8);cache.set(x,y);return y;};saved.push([o,m]);o.material=Array.isArray(m)?m.map(tint):tint(m);});return()=>{for(const [o,m]of saved)o.material=m;for(const m of cache.values())m.dispose();};}
+@@ -49,3 +51,5 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+   if(target){set({type:'ECHO_HIT',id:target[0]});target[1].flash=.20;}refresh();return true;}
+- function refresh(){for(const [sel,label]of [['[data-health]','♥ '.repeat(s.hearts)+'♡ '.repeat(2-s.hearts)],['[data-mag]',s.reloading>0?'Refilling…':'● '.repeat(s.magazine)+'○ '.repeat(5-s.magazine)],['[data-score]','Score '+s.score],['[data-wave]','Wave '+Math.max(1,wave)]]){const el=$(sel);if(el.textContent!==label)el.textContent=label;}}
++ function reload(){if(!manualReload||s.mode!=='active'||s.gliding||s.reloading>0||s.magazine<=0||s.magazine>=5)return false;set({type:'RELOAD'});refresh();return true;}
++ function refresh(){handheld?.setReloadReady?.(s.mode==='active'&&!s.gliding&&s.reloading===0&&s.magazine>0&&s.magazine<5);const labels=['♥ '.repeat(s.hearts)+'♡ '.repeat(2-s.hearts),s.reloading>0?'Refilling…':'● '.repeat(s.magazine)+'○ '.repeat(5-s.magazine),'Score '+s.score,'Wave '+Math.max(1,wave)];for(let i=0;i<labels.length;i++){const el=HUD_EL[i];if(el.textContent!==labels[i])el.textContent=labels[i];}}
++ function actorCrowding(e,at){for(const a of meshes.values())if(a!==e&&D(at,a.p)<.27&&D(at,a.p)<D(e.p,a.p))return true;return false;}
+  function beginGlide(){if(s.mode!=='active'||s.gliding)return;set({type:'CLIFF_GLIDE'});glideTime=0;}
+@@ -56,3 +60,3 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+     e.recheck-=dt;if(e.recheck<=0){e.route=adapter.direct(e.p,p)?[p]:(adapter.route(e.p,p)||[]);e.recheck=.78+Math.random()*.30;}
+-    const q=e.route[0];if(q){const d=D(e.p,q);if(d<.12)e.route.shift();else{const speed=1.07,step=Math.min(d,speed*dt),dx=(q[0]-e.p[0])/d,dz=(q[1]-e.p[1])/d,at=[e.p[0]+dx*step,e.p[1]+dz*step];if(adapter.direct(e.p,at)&&adapter.clear(...at)&&![...meshes.values()].some(a=>a!==e&&D(at,a.p)<.27&&D(at,a.p)<D(e.p,a.p))){e.p=at;e.g.rotation.y=Math.atan2(dx,dz);}else e.recheck=0;}}
++    const q=e.route[0];if(q){const d=D(e.p,q);if(d<.12)e.route.shift();else{const speed=1.07,step=Math.min(d,speed*dt),dx=(q[0]-e.p[0])/d,dz=(q[1]-e.p[1])/d,at=[e.p[0]+dx*step,e.p[1]+dz*step];if(adapter.direct(e.p,at)&&adapter.clear(...at)&&!actorCrowding(e,at)){e.p=at;e.g.rotation.y=Math.atan2(dx,dz);}else e.recheck=0;}}
+     const y=adapter.height(...e.p)??0;e.g.position.set(e.p[0],y+Math.sin(e.age*8+e.phase)*.018,e.p[1]);for(let j=0;j<2;j++){e.legs[j].rotation.x=Math.sin(e.age*8+j*Math.PI+e.phase)*.4;}
+@@ -65,5 +69,5 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  prompt.onclick=offer;$('[data-exit]').onclick=exit;
+- const heldMoves=new Set();const handheld=mobile?createHandheldControls(wrap,{mode:'arcade',onDirection:(x,y)=>{const want=new Set();if(x<0)want.add('l');if(x>0)want.add('r');if(y>0)want.add('f');if(y<0)want.add('b');for(const k of heldMoves)if(!want.has(k))adapter.input(k,false);for(const k of want)if(!heldMoves.has(k))adapter.input(k,true);heldMoves.clear();for(const k of want)heldMoves.add(k);},onA:on=>{if(on)fire();},onB:on=>adapter.input('roll',on)}):null;
++ const heldMoves=new Set();const handheld=mobile?createHandheldControls(wrap,{mode:'arcade',onDirection:(x,y)=>{if(adapter.direction){adapter.direction(x,y);return;}const want=new Set();if(x<0)want.add('l');if(x>0)want.add('r');if(y>0)want.add('f');if(y<0)want.add('b');for(const k of heldMoves)if(!want.has(k))adapter.input(k,false);for(const k of want)if(!heldMoves.has(k))adapter.input(k,true);heldMoves.clear();for(const k of want)heldMoves.add(k);},onA:on=>{if(on)fire();},onB:on=>adapter.input('roll',on),onReload:manualReload?reload:null}):null;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});window.addEventListener('blur',()=>{if(can()){handheld?.clear();heldMoves.clear();adapter.clearInput();}});
+- return{get handheld(){return handheld?.state||null;},get state(){return {...s,wave,best,positions:[...meshes.values()].map(e=>[...e.p])};},get engaged(){return can();},get modal(){return s.mode==='offered'||s.mode==='paused'||s.mode==='ended';},latch,owns,offer,near,fire,tick,exit,pause,beginGlide};
++ return{get handheld(){return handheld?.state||null;},get state(){return {...s,wave,best,positions:[...meshes.values()].map(e=>[...e.p])};},get engaged(){return can();},get modal(){return s.mode==='offered'||s.mode==='paused'||s.mode==='ended';},latch,owns,offer,near,fire,reload,manualReload,tick,exit,pause,beginGlide};
+ }
+diff --git a/assets/world/archipelago-route.js b/assets/world/archipelago-route.js
+index af6da82..5f9e2ac 100644
+--- a/assets/world/archipelago-route.js
++++ b/assets/world/archipelago-route.js
+@@ -13,3 +13,3 @@ class MinQueue{
+ }
+-export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null,maxStep=null}){
++export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null,maxStep=null,staticCache=false}){
+   // Default to the same .90 safe land contour as ground(). Home may pass
+@@ -20,3 +20,9 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+   const circles=colliders.map(c=>[c[0],c[1],c[2]+.115]);
+-  const clear=(x,z)=>onLand(x,z)&&!circles.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r);
++  // Static circles are immutable snapshots already used by this planner.
++  // Bucket lookup never changes strict radius comparison or native support.
++  const bucketSize=1.25,buckets=staticCache?new Map():null;
++  if(buckets)for(const c of circles){const [x,z,r]=c;for(let a=Math.floor((x-r)/bucketSize);a<=Math.floor((x+r)/bucketSize);a++)for(let b=Math.floor((z-r)/bucketSize);b<=Math.floor((z+r)/bucketSize);b++){let row=buckets.get(a);if(!row)buckets.set(a,row=new Map());let q=row.get(b);if(!q)row.set(b,q=[]);q.push(c);}}
++  const nearby=(x,z)=>buckets?(buckets.get(Math.floor(x/bucketSize))?.get(Math.floor(z/bucketSize))||[]):circles;
++  const clear=(x,z)=>onLand(x,z)&&!nearby(x,z).some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r);
++
+   const segments=paths.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b]));
+@@ -54,2 +60,7 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+   const neighbors=[[-1,-1,Math.SQRT2],[0,-1,1],[1,-1,Math.SQRT2],[-1,0,1],[1,0,1],[-1,1,Math.SQRT2],[0,1,1],[1,1,Math.SQRT2]];
++  // Directed lattice edges always use identical endpoints and immutable
++  // terrain/circle snapshot. Cache only those exact answers, never dynamic
++  // start/goal/escape/smoothed segment checks. 0 unknown, 1 pass, 2 blocked.
++  const edgeMemo=staticCache?new Uint8Array(L*8):null;
++  const scratch=staticCache?{score:new Float32Array(L),previous:new Int32Array(L),closed:new Uint8Array(L)}:null;
+   function route(start,goal){
+@@ -58,3 +69,3 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+     if(a<0||b<0)return segmentClear(start,goal,true)?[goal]:null;
+-    const score=new Float32Array(L).fill(Infinity),previous=new Int32Array(L).fill(-1),closed=new Uint8Array(L),queue=new MinQueue();
++    const score=(scratch?.score||new Float32Array(L)).fill(Infinity),previous=(scratch?.previous||new Int32Array(L)).fill(-1),closed=(scratch?.closed||new Uint8Array(L)).fill(0),queue=new MinQueue();
+     const heuristic=i=>Math.hypot(px(i)-px(b),pz(i)-pz(b))*.58;
+@@ -64,3 +75,3 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+       const x=i%N,z=Math.floor(i/N);
+-      for(const [dx,dz,dist] of neighbors){
++      for(const [k,[dx,dz,dist]] of neighbors.entries()){
+         const X=x+dx,Z=z+dz;if(X<0||X>=N||Z<0||Z>=N)continue;const j=Z*N+X;if(!good[j]||closed[j])continue;
+@@ -69,3 +80,5 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+         if(dx&&dz&&(!good[z*N+X]||!good[Z*N+x]))continue;
+-        if(!segmentClear([px(i),pz(i)],[px(j),pz(j)]))continue;
++        const key=i*8+k;let ok=edgeMemo?.[key];
++        if(!ok){ok=segmentClear([px(i),pz(i)],[px(j),pz(j)])?1:2;if(edgeMemo)edgeMemo[key]=ok;}
++        if(ok!==1)continue;
+         const ng=score[i]+dist*spacing*(weights[i]+weights[j])*.5;
+diff --git a/assets/world/handheld-controls.js b/assets/world/handheld-controls.js
+index e73138e..11b245a 100644
+--- a/assets/world/handheld-controls.js
++++ b/assets/world/handheld-controls.js
+@@ -4,11 +4,12 @@
+ export function directionFromPoint(dx,dy){
+- if(Math.hypot(dx,dy)<.18)return [0,0];const ax=Math.abs(dx),ay=Math.abs(dy),x=ax>=ay*.46?Math.sign(dx):0,y=ay>=ax*.46?-Math.sign(dy):0;return [x,y];
++ const r=Math.hypot(dx,dy),dead=.18,edge=.76;if(r<=dead)return [0,0];const m=Math.min(1,(r-dead)/(edge-dead));return [dx/r*m||0,-dy/r*m||0];
+ }
+ const clamp=(v)=>Math.max(-1,Math.min(1,v));
+-export function createHandheldControls(wrap,{mode='normal',onDirection=()=>{},onA=()=>{},onB=()=>{},onReturn=()=>{}}={}){
+- const el=document.createElement('div');el.className='tw-handheld';el.dataset.handheldMode=mode;el.hidden=true;el.innerHTML=`<div class="tw-handheld__left"><button class="tw-handheld__pad" type="button" data-handheld-pad aria-label="Directional pad: drag or use arrow keys to move"><svg viewBox="0 0 108 108" aria-hidden="true"><path class="tw-handheld__cross-shadow" d="M38 4H70Q76 4 76 10V32H98Q104 32 104 38V70Q104 76 98 76H76V98Q76 104 70 104H38Q32 104 32 98V76H10Q4 76 4 70V38Q4 32 10 32H32V10Q32 4 38 4Z"/><path class="tw-handheld__cross" d="M39 6H69Q73 6 73 10V35H98Q102 35 102 39V69Q102 73 98 73H73V98Q73 102 69 102H39Q35 102 35 98V73H10Q6 73 6 69V39Q6 35 10 35H35V10Q35 6 39 6Z"/><path class="tw-handheld__arrow" data-dir="n" d="M54 13l-9 13h18z"/><path class="tw-handheld__arrow" data-dir="s" d="M54 95l-9-13h18z"/><path class="tw-handheld__arrow" data-dir="w" d="M13 54l13-9v18z"/><path class="tw-handheld__arrow" data-dir="e" d="M95 54l-13-9v18z"/><circle class="tw-handheld__center" cx="54" cy="54" r="12"/><circle class="tw-handheld__center-dot" cx="54" cy="54" r="4"/></svg></button><span class="tw-handheld__caption">MOVE</span></div><div class="tw-handheld__actions"><button class="tw-handheld__button tw-handheld__a" type="button" data-handheld-a><span>A</span><small></small></button><button class="tw-handheld__button tw-handheld__b" type="button" data-handheld-b><span>B</span><small></small></button></div><button class="tw-handheld__return" type="button" data-handheld-return hidden>Return</button>`;
+- wrap.append(el);const pad=el.querySelector('[data-handheld-pad]'),a=el.querySelector('[data-handheld-a]'),b=el.querySelector('[data-handheld-b]'),ret=el.querySelector('[data-handheld-return]');
+- let visible=false,context='',pointer=null,xy=[0,0],keyDirs=new Set(),slots={a:{id:null,held:false,key:false},b:{id:null,held:false,key:false}};
++export function createHandheldControls(wrap,{mode='normal',onDirection=()=>{},onA=()=>{},onB=()=>{},onReturn=()=>{},onReload=null}={}){
++ const reloadEnabled=mode==='arcade'&&typeof onReload==='function';
++ const el=document.createElement('div');el.className='tw-handheld';el.dataset.handheldMode=mode;el.hidden=true;el.innerHTML=`<div class="tw-handheld__left"><button class="tw-handheld__pad" type="button" data-handheld-pad aria-label="Analog joystick: drag to steer; arrow keys also move"><svg viewBox="0 0 108 108" aria-hidden="true"><circle class="tw-handheld__stick-rim" cx="54" cy="54" r="50"/><circle class="tw-handheld__stick-well" cx="54" cy="54" r="43"/><circle class="tw-handheld__stick-guide" cx="54" cy="54" r="31"/><path class="tw-handheld__stick-notches" d="M54 9v6M54 93v6M9 54h6M93 54h6"/><g class="tw-handheld__stick-thumb" data-handheld-thumb><circle cx="54" cy="54" r="21" class="tw-handheld__thumb-edge"/><circle cx="54" cy="54" r="17.5" class="tw-handheld__thumb-face"/><path d="M44 49q10-8 20 0M44 59q10 8 20 0" class="tw-handheld__thumb-grip"/><circle cx="54" cy="54" r="3" class="tw-handheld__thumb-dot"/></g></svg></button><span class="tw-handheld__caption">MOVE</span></div><div class="tw-handheld__actions"><button class="tw-handheld__button tw-handheld__a" type="button" data-handheld-a><span>A</span><small></small></button><button class="tw-handheld__button tw-handheld__b" type="button" data-handheld-b><span>B</span><small></small></button>${reloadEnabled?'<button class="tw-handheld__button tw-handheld__reload" type="button" data-handheld-reload aria-label="R — Reload" disabled><span>R</span><small>Reload</small></button>':''}</div><button class="tw-handheld__return" type="button" data-handheld-return hidden>Return</button>`;
++ wrap.append(el);const pad=el.querySelector('[data-handheld-pad]'),a=el.querySelector('[data-handheld-a]'),b=el.querySelector('[data-handheld-b]'),ret=el.querySelector('[data-handheld-return]'),reload=reloadEnabled?el.querySelector('[data-handheld-reload]'):null;
++ let visible=false,context='',pointer=null,xy=[0,0],keyDirs=new Set(),slots={a:{id:null,held:false,key:false},b:{id:null,held:false,key:false},...(reloadEnabled?{r:{id:null,held:false,key:false}}:{})};
+  if(mode==='arcade'){a.setAttribute('data-fire','');b.setAttribute('data-roll','');}
+- function direction(x,y,notify=true){x=clamp(x);y=clamp(y);if(xy[0]===x&&xy[1]===y)return;xy=[x,y];for(const [name,on]of [['n',y>0],['s',y<0],['w',x<0],['e',x>0]])pad.querySelector(`[data-dir=${name}]`).classList.toggle('active',on);pad.classList.toggle('held',!!(x||y));if(notify)onDirection(x,y);}
++ function direction(x,y,notify=true){x=clamp(x);y=clamp(y);if(xy[0]===x&&xy[1]===y)return;xy=[x,y];const r=Math.max(1,Math.hypot(x,y));pad.querySelector('[data-handheld-thumb]').setAttribute('transform',`translate(${x/r*24} ${-y/r*24})`);pad.classList.toggle('held',!!(x||y));if(notify)onDirection(x,y);}
+  function pointerDirection(e){const r=pad.getBoundingClientRect(),rx=Math.max(1,r.width*.5),ry=Math.max(1,r.height*.5),d=directionFromPoint((e.clientX-r.left-rx)/rx,(e.clientY-r.top-ry)/ry);direction(...d);}
+@@ -16,16 +17,18 @@ export function createHandheldControls(wrap,{mode='normal',onDirection=()=>{},on
+  function releaseCapture(o,id){if(id==null)return;try{if(o.hasPointerCapture(id))o.releasePointerCapture(id);}catch{}}
+- pad.onpointerdown=e=>{if(!visible||pointer!==null)return;stop(e);pointer=e.pointerId;pad.setPointerCapture(pointer);pointerDirection(e);};
++ pad.onpointerdown=e=>{if(!visible||pointer!==null)return;stop(e);pointer=e.pointerId;try{pad.setPointerCapture(pointer);}catch{pointer=null;return;}pointerDirection(e);};
+  pad.onpointermove=e=>{if(e.pointerId===pointer){stop(e);pointerDirection(e);}};
+- const releasePad=e=>{if(e.pointerId!==pointer)return;stop(e);const id=pointer;pointer=null;releaseCapture(pad,id);direction(0,0);};pad.onpointerup=releasePad;pad.onpointercancel=releasePad;pad.onlostpointercapture=releasePad;
++ const releasePad=e=>{if(e.pointerId!==pointer)return;stop(e);const id=pointer;pointer=null;releaseCapture(pad,id);keyVector();};pad.onpointerup=releasePad;pad.onpointercancel=releasePad;pad.onlostpointercapture=releasePad;
++ const buttons={a,b,...(reloadEnabled?{r:reload}:{})},actions={a:onA,b:onB,...(reloadEnabled?{r:on=>{if(on)onReload();}}:{})};
+  const arrows={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+- const keyVector=()=>{let x=0,y=0;for(const k of keyDirs){x+=arrows[k][0];y+=arrows[k][1];}direction(clamp(x),clamp(y));};
++ const keyVector=()=>{let x=0,y=0;for(const k of keyDirs){x+=arrows[k][0];y+=arrows[k][1];}if(pointer===null)direction(clamp(x),clamp(y));};
+  pad.onkeydown=e=>{if(!visible||!arrows[e.key])return;stop(e);keyDirs.add(e.key);keyVector();};pad.onkeyup=e=>{if(!arrows[e.key])return;stop(e);keyDirs.delete(e.key);keyVector();};pad.onblur=()=>{if(keyDirs.size){keyDirs.clear();if(pointer===null)direction(0,0);}};
+- function held(which,on,notify=true){const slot=slots[which],node=which==='a'?a:b;if(slot.held===on)return;slot.held=on;node.classList.toggle('held',on);if(notify)(which==='a'?onA:onB)(on);}
+- function bind(which,node){const slot=slots[which];node.onpointerdown=e=>{if(!visible||node.disabled||slot.id!==null)return;stop(e);slot.id=e.pointerId;node.setPointerCapture(e.pointerId);held(which,true);};const release=e=>{if(e.pointerId!==slot.id)return;stop(e);const id=slot.id;slot.id=null;releaseCapture(node,id);held(which,false);};node.onpointerup=release;node.onpointercancel=release;node.onlostpointercapture=release;node.onkeydown=e=>{if(!visible||node.disabled||![' ','Enter'].includes(e.key))return;stop(e);if(!slot.key){slot.key=true;held(which,true);}};node.onkeyup=e=>{if(![' ','Enter'].includes(e.key))return;stop(e);if(slot.key){slot.key=false;held(which,false);}};node.onblur=()=>{if(slot.key){slot.key=false;held(which,false);}};node.onclick=e=>{if(visible&&!node.disabled&&e.detail===0&&!slot.held){stop(e);held(which,true);held(which,false);}};}
+- bind('a',a);bind('b',b);ret.onclick=e=>{stop(e);if(visible)onReturn();};
+- function clear(notify=true){const id=pointer;pointer=null;keyDirs.clear();releaseCapture(pad,id);direction(0,0,notify);for(const k of ['a','b']){const node=k==='a'?a:b,slot=slots[k],id=slot.id;slot.id=null;slot.key=false;releaseCapture(node,id);held(k,false,notify);}}
++ function held(which,on,notify=true){const slot=slots[which],node=buttons[which];if(slot.held===on)return;slot.held=on;node.classList.toggle('held',on);if(notify)actions[which](on);}
++ function bind(which,node){const slot=slots[which];node.onpointerdown=e=>{if(!visible||node.disabled||slot.id!==null)return;stop(e);slot.id=e.pointerId;node.setPointerCapture(e.pointerId);held(which,true);};const release=e=>{if(e.pointerId!==slot.id)return;stop(e);const id=slot.id;slot.id=null;releaseCapture(node,id);held(which,false);};node.onpointerup=release;node.onpointercancel=release;node.onlostpointercapture=release;node.onkeydown=e=>{if(!visible||node.disabled||![' ','Enter'].includes(e.key)||(which==='r'&&e.repeat))return;stop(e);if(!slot.key){slot.key=true;held(which,true);}};node.onkeyup=e=>{if(![' ','Enter'].includes(e.key))return;stop(e);if(slot.key){slot.key=false;held(which,false);}};node.onblur=()=>{if(slot.key){slot.key=false;held(which,false);}};node.onclick=e=>{if(visible&&!node.disabled&&e.detail===0&&!slot.held){stop(e);held(which,true);held(which,false);}};}
++ bind('a',a);bind('b',b);if(reloadEnabled)bind('r',reload);ret.onclick=e=>{stop(e);if(visible)onReturn();};
++ function clear(notify=true){const id=pointer;pointer=null;keyDirs.clear();releaseCapture(pad,id);direction(0,0,notify);for(const k of Object.keys(buttons)){const node=buttons[k],slot=slots[k],id=slot.id;slot.id=null;slot.key=false;releaseCapture(node,id);held(k,false,notify);}}
+  function setVisible(on){on=!!on;if(on===visible)return;visible=on;el.hidden=!on;wrap.classList.toggle(mode==='arcade'?'tw-handheld-arcade-on':'tw-handheld-normal-on',on);if(!on)clear();}
+  function setContext(next,{dashReady=true}={}){if(next!==context){context=next;const labels=next==='arcade'?['Light','Roll']:next==='flight'?['Flap','Dash']:['Jump','Roll'];a.querySelector('small').textContent=labels[0];b.querySelector('small').textContent=labels[1];a.setAttribute('aria-label',`A — ${labels[0]}${next==='flight'?' (hold to climb or maintain altitude)':''}`);b.setAttribute('aria-label',`B — ${labels[1]}`);ret.hidden=next!=='flight';el.dataset.context=next;}const disabled=next==='flight'&&!dashReady;if(b.disabled!==disabled){b.disabled=disabled;if(disabled&&slots.b.held){const id=slots.b.id;slots.b.id=null;slots.b.key=false;releaseCapture(b,id);held('b',false);}}}
++ function setReloadReady(on){if(!reloadEnabled)return;if(reload.disabled!==!on)reload.disabled=!on;if(!on&&(slots.r.held||slots.r.id!==null||slots.r.key)){const id=slots.r.id;slots.r.id=null;slots.r.key=false;releaseCapture(reload,id);held('r',false);}}
+  setContext(mode==='arcade'?'arcade':'ground');
+- return {el,setVisible,setContext,clear,get state(){return {visible,context,direction:[...xy],a:slots.a.held,b:slots.b.held}}};
++ return {el,setVisible,setContext,clear,setReloadReady,get state(){return {visible,context,direction:[...xy],a:slots.a.held,b:slots.b.held,...(reloadEnabled?{reload:slots.r.held,reloadReady:!reload.disabled}:{})}}};
+ }
+diff --git a/assets/world/world.css b/assets/world/world.css
+index 35e2bbf..5fa472f 100644
+--- a/assets/world/world.css
++++ b/assets/world/world.css
+@@ -443,5 +443,5 @@ body.world{margin:0;overflow:hidden}
+ .tw .tw-handheld__left{position:absolute;left:max(var(--handheld-gutter),env(safe-area-inset-left,0px));bottom:var(--handheld-bottom);width:var(--handheld-size);display:grid;justify-items:center;gap:3px;pointer-events:none}
+-.tw .tw-handheld__pad{pointer-events:auto;touch-action:none;width:var(--handheld-size);height:var(--handheld-size);padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer;filter:drop-shadow(0 3px 4px #0009);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
++.tw .tw-handheld__pad{pointer-events:auto;touch-action:none;width:var(--handheld-size);height:var(--handheld-size);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;contain:paint;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+ .tw .tw-handheld__pad svg{display:block;width:100%;height:100%;pointer-events:none;overflow:visible}
+-.tw-handheld__cross-shadow{fill:#10191e;stroke:#999c83;stroke-width:1.25}.tw-handheld__cross{fill:#30393c;stroke:#69766c;stroke-width:1.35;stroke-linejoin:round}.tw-handheld__arrow{fill:#b5baa4;stroke:#20282b;stroke-width:.8;transition:fill .08s}.tw-handheld__arrow.active{fill:#fff0b9;stroke:#c3ae74}.tw-handheld__pad.held .tw-handheld__cross{fill:#252e30}.tw-handheld__center{fill:#202b2d;stroke:#45514a;stroke-width:1.4}.tw-handheld__center-dot{fill:#6d7969}
++.tw-handheld__stick-rim{fill:#17252a;stroke:#a69f80;stroke-width:1.6}.tw-handheld__stick-well{fill:#263237;stroke:#52625a;stroke-width:1.5}.tw-handheld__stick-guide{fill:none;stroke:#6e766b;stroke-width:1;opacity:.55}.tw-handheld__stick-notches{fill:none;stroke:#c2b99b;stroke-width:1.5;stroke-linecap:round}.tw-handheld__thumb-edge{fill:#18282c;stroke:#b1a27e;stroke-width:1.2}.tw-handheld__thumb-face{fill:#46544c;stroke:#768774;stroke-width:1.3}.tw-handheld__thumb-grip{fill:none;stroke:#a2aa8c;stroke-width:1.3;stroke-linecap:round;opacity:.85}.tw-handheld__thumb-dot{fill:#b5a67f}.tw-handheld__pad.held .tw-handheld__thumb-face{fill:#596756}
+ .tw .tw-handheld__caption{font-size:9px;line-height:1.15;font-weight:800;letter-spacing:.15em;color:#f5e8c9;text-shadow:0 1px 3px #000b;pointer-events:none}
+@@ -459,2 +459,5 @@ body.world{margin:0;overflow:hidden}
+ .tw.tw-handheld-normal-on .tw-ringhud{bottom:calc(clamp(102px,29vw,122px) + 85px + env(safe-area-inset-bottom,0px))}
+-@media (prefers-reduced-motion:reduce){.tw-handheld__arrow{transition:none}}
++
++/* Arcade-only manual reload leaves A fire, B roll, and ordinary jump intact. */
++.tw .tw-handheld__reload{left:0;top:-18px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:12px;background:linear-gradient(145deg,#696b50,#354843 70%)}
++.tw .tw-handheld__reload span{font-size:16px}.tw .tw-handheld__reload small{font-size:8px;letter-spacing:0}
+diff --git a/assets/world/world.js b/assets/world/world.js
+index cf58471..affed8e 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -885,3 +885,3 @@ export async function init(root) {
+     if(!shape||!paths)return null;
+-    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,spacing:(d.id==='data'&&dataEstuary?.nativeExpansion)? .34:.22,maxStep:d._slice?.stepTerrain ? .12 : null});planners.set(i,p);return p;
++    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,spacing:(d.id==='data'&&dataEstuary?.nativeExpansion)? .34:.22,maxStep:d._slice?.stepTerrain ? .12 : null,staticCache:d.id==='oak'&&/[?&]arcadePerf=on(?:&|$)/.test(location.search)});planners.set(i,p);return p;
+   }
+@@ -1159,3 +1159,3 @@ export async function init(root) {
+   addEventListener('keydown', e => {
+-    const arcadeKey=e.key.toLowerCase();if(arcade?.engaged||arcade?.modal){if(arcadeKey==='escape'){e.preventDefault();arcade.exit();return;}if(arcade.modal){if(arcadeKey===' '||WALK[arcadeKey])e.preventDefault();return;}if(!(WALK[arcadeKey]||arcadeKey==='q'||arcadeKey==='e'||arcadeKey==='shift')){e.preventDefault();return;}}
++    const arcadeKey=e.key.toLowerCase();if(arcade?.engaged||arcade?.modal){if(arcadeKey==='escape'){e.preventDefault();arcade.exit();return;}if(arcade.modal){if(arcadeKey===' '||WALK[arcadeKey])e.preventDefault();return;}if(arcadeKey===' '&&arcade.manualReload&&!e.target.closest('button,a,input,textarea,select,[contenteditable]')){e.preventDefault();if(!e.repeat)arcade.reload();return;}if(!(WALK[arcadeKey]||arcadeKey==='q'||arcadeKey==='e'||arcadeKey==='shift')){e.preventDefault();return;}}
+     if (menu.open || e.target.closest('input,textarea,select,[contenteditable],[role=dialog]') || e.metaKey || e.ctrlKey || e.altKey) return;
+@@ -1205,3 +1205,3 @@ export async function init(root) {
+     reducedWalkRaf = 0;
+-    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && touchDirection.lengthSq()<.01 && !touchFlapHeld && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
++    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && touchDirection.lengthSq()<.000001 && !touchFlapHeld && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+     const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
+@@ -2098,3 +2098,3 @@ export async function init(root) {
+     flap();if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}
+-    updateFlightControls();toastSay(phone?'Hold A with centered D-pad to climb; steer while holding A to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
++    updateFlightControls();toastSay(phone?'Hold A with centered joystick to climb; steer while holding A to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
+   }
+@@ -2322,3 +2322,3 @@ export async function init(root) {
+     if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08 || (moveDir.length() < .45 && catAt.i === cur && Math.hypot(target.x - catAt.x, target.z - catAt.z) < .32)) target = null; } // a waypoint the stopped cat sits on counts as reached
+-    if(CRESCENT&&touchDirection.lengthSq()>.01){
++    if(CRESCENT&&touchDirection.lengthSq()>.000001){
+       moveDir.x+=fx*touchDirection.y-fz*touchDirection.x;moveDir.z+=fz*touchDirection.y+fx*touchDirection.x;
+@@ -2326,3 +2326,3 @@ export async function init(root) {
+     if(safari?.boarding){
+-      if(keys.size||target||pendingEx||touchDirection.lengthSq()>.01||menu.open||ex.openEx)safari.cancelBoard();
++      if(keys.size||target||pendingEx||touchDirection.lengthSq()>.000001||menu.open||ex.openEx)safari.cancelBoard();
+       else {safari.boardWorld(safariV);moveDir.set(safariV.x-owl.position.x,0,safariV.z-owl.position.z);if(moveDir.length()<.115)moveDir.set(0,0,0);}
+@@ -2330,2 +2330,3 @@ export async function init(root) {
+     const moving = moveDir.lengthSq() > 0;
++    const stickMagnitude=CRESCENT&&!keys.size&&!target&&!safari?.boarding&&touchDirection.lengthSq()>.000001?Math.min(1,touchDirection.length()):1;
+     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
+@@ -2335,3 +2336,3 @@ export async function init(root) {
+         arcade.beginGlide();vy=Math.min(0,Math.max(-1.7,vy-4.4*dt));owl.position.y+=vy*dt;flapT=0;
+-        if(moving){moveDir.normalize();const x=owl.position.x+moveDir.x*1.7*dt,z=owl.position.z+moveDir.z*1.7*dt,rock=terracedFlightFloor(x,z);if(rock===null||owl.position.y>=rock+.04){owl.position.x=x;owl.position.z=z;}const a=Math.atan2(moveDir.x,moveDir.z);turnTo(owl,a,dt*8);}
++        if(moving){moveDir.normalize();const x=owl.position.x+moveDir.x*1.7*dt*stickMagnitude,z=owl.position.z+moveDir.z*1.7*dt*stickMagnitude,rock=terracedFlightFloor(x,z);if(rock===null||owl.position.y>=rock+.04){owl.position.x=x;owl.position.z=z;}const a=Math.atan2(moveDir.x,moveDir.z);turnTo(owl,a,dt*8);}
+         return;
+@@ -2341,3 +2342,3 @@ export async function init(root) {
+       const manual=!guidance&&!target&&!pendingEx&&!menu.open&&!ex.openEx&&!safari?.boarding&&fly>=1;
+-      const manualMoving=moving&&(keys.size>0||(CRESCENT&&touchDirection.lengthSq()>.01));
++      const manualMoving=moving&&(keys.size>0||(CRESCENT&&touchDirection.lengthSq()>.000001));
+       const hold=levelFlight.step(dt,{held:spaceHeld||touchFlapHeld,moving:manualMoving,eligible:manual,y:oldAirY,vy});
+@@ -2349,3 +2350,3 @@ export async function init(root) {
+       // A fresh Shift press in manual flight is one short, non-teleporting burst.
+-      const canDash = moving && (keys.size || (CRESCENT&&touchDirection.lengthSq()>.01)) && !target && !pendingEx && !menu.open && !ex.openEx;
++      const canDash = moving && (keys.size || (CRESCENT&&touchDirection.lengthSq()>.000001)) && !target && !pendingEx && !menu.open && !ex.openEx;
+       if (!canDash) clearDash();
+@@ -2356,3 +2357,3 @@ export async function init(root) {
+         const bump = canDash && ringBumpT>0 ? ringKickSpeed(ringBumpT,dt) : 0;
+-        const speed = 3.4 + Math.max(activeDash ? DASH_EXTRA*Math.sin(Math.PI*p) : 0,bump);
++        const speed = 3.4*stickMagnitude + Math.max(activeDash ? DASH_EXTRA*Math.sin(Math.PI*p) : 0,bump);
+         if (activeDash || bump>0) {
+@@ -2367,3 +2368,3 @@ export async function init(root) {
+           else if(activeDash) {dashT+=dt;dashPose=Math.sin(Math.PI*Math.min(1,dashT/DASH_DURATION));if(dashT>=DASH_DURATION)clearDash();}
+-        } else {const x=owl.position.x+moveDir.x*3.4*dt,z=owl.position.z+moveDir.z*3.4*dt,gr=ground(x,z),rock=terracedFlightFloor(x,z);if(!wingVolumeAt(x,z,owl.position.y)&&(rock===null||oldAirY>=rock+.04)&&(!CRESCENT||!gr||oldAirY>=gr.y-.03)){owl.position.x=x;owl.position.z=z;}}
++        } else {const x=owl.position.x+moveDir.x*3.4*dt*stickMagnitude,z=owl.position.z+moveDir.z*3.4*dt*stickMagnitude,gr=ground(x,z),rock=terracedFlightFloor(x,z);if(!wingVolumeAt(x,z,owl.position.y)&&(rock===null||oldAirY>=rock+.04)&&(!CRESCENT||!gr||oldAirY>=gr.y-.03)){owl.position.x=x;owl.position.z=z;}}
+ 
+@@ -2395,3 +2396,3 @@ export async function init(root) {
+     const prevY = owl.position.y;
+-    const canRoll = moving && !safari?.riding && (keys.size > 0 || (CRESCENT&&touchDirection.lengthSq()>.01)) && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
++    const canRoll = moving && !safari?.riding && (keys.size > 0 || (CRESCENT&&touchDirection.lengthSq()>.000001)) && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
+     if (!canRoll) { rollRequested = false; stopRoll(); }
+@@ -2410,3 +2411,3 @@ export async function init(root) {
+         const turnK = THREE.MathUtils.clamp(1.25 - Math.abs(dy0) / 1.6, .3, 1);
+-        walkV = Math.min(WALK_SPEED * turnK, walkV + WALK_ACCEL * dt); if (walkV > WALK_SPEED * turnK) walkV = WALK_SPEED * turnK; }
++        walkV = Math.min(WALK_SPEED * turnK * stickMagnitude, walkV + WALK_ACCEL * dt); if (walkV > WALK_SPEED * turnK * stickMagnitude) walkV = WALK_SPEED * turnK * stickMagnitude; }
+       const rolling = rollT >= 0;
+@@ -3089,2 +3090,3 @@ export async function init(root) {
+       safeReturn:(q)=>{clearMoveKeys();airborne=false;vy=0;launchT=-1;flapT=0;const p=world(q.p,q.y);const h=ground(p.x,p.z);if(h?.isle===oakIdx&&!h.blocked)p.y=h.y;owl.position.copy(p);owl.rotation.set(0,q.yaw,0);},
++      direction:(x,y)=>{if(!arcade?.engaged||arcade.modal){if(!x&&!y)touchDirection.set(0,0);return;}touchDirection.set(x,y);if(x||y){target=null;route=[];pendingEx=null;resumeReducedInput();}},
+       input:(k,on)=>{if(!arcade?.engaged||arcade.modal)return;if(k==='roll'){shiftHeld=on;rollRequested=on;}else if(on)keys.add(k);else keys.delete(k);target=null;route=[];pendingEx=null;resumeReducedInput();}
+diff --git a/scripts/test-after-storm-manual-reload.mjs b/scripts/test-after-storm-manual-reload.mjs
+new file mode 100644
+index 0000000..70e84e4
+--- /dev/null
++++ b/scripts/test-after-storm-manual-reload.mjs
+@@ -0,0 +1,15 @@
++import assert from 'node:assert/strict';import fs from 'node:fs';import * as T from '../assets/world/vendor/three.module.min.js';import {newRound,reduceRound,RULES,arcadeControl} from '../assets/world/after-storm-round.js';import {createAfterStormScene} from '../assets/world/after-storm-scene.js';
++let s=newRound();const e=(type,rest={})=>s=reduceRound(s,{type,...rest});e('RELOAD');assert.equal(s.mode,'normal');e('OFFER');e('RELOAD');assert.equal(s.reloading,0);e('START');assert.equal(arcadeControl(s,'reload'),'mode');e('RELOAD');assert.equal(s.reloading,0);
++for(let i=0;i<4;i++)e('ACT');assert.equal(s.magazine,1);e('RELOAD');assert.equal(s.magazine,1);assert.equal(s.reloading,RULES.reloadSeconds);e('TICK',{dt:.1});const remain=s.reloading;e('RELOAD');e('ACT');assert.equal(s.reloading,remain);assert.equal(s.magazine,1);e('PAUSE');e('TICK',{dt:.1});e('RELOAD');assert.equal(s.reloading,remain);e('RESUME');for(let i=0;i<14;i++)e('TICK',{dt:.1});assert.equal(s.magazine,5);assert.equal(s.reloading,0);
++for(let i=0;i<5;i++)e('ACT');assert.equal(s.magazine,0);assert.equal(s.reloading,RULES.reloadSeconds);e('RELOAD');assert.equal(s.reloading,RULES.reloadSeconds);for(let i=0;i<15;i++)e('TICK',{dt:.1});assert.equal(s.magazine,5);
++e('ACT');e('CLIFF_GLIDE');e('RELOAD');assert.equal(s.reloading,0);assert.equal(arcadeControl(s,'reload'),'blocked');e('SAFE_RETURN');e('RELOAD');assert.equal(s.reloading,RULES.reloadSeconds);e('EXIT');e('RESTORED');assert.equal(s.reloading,0);assert.equal(arcadeControl(s,'jump'),'normal');e('OFFER');e('START');assert.equal(s.magazine,5);assert.equal(s.reloading,0);
++class El{constructor(){this.children=[];this.nodes=new Map;this.attrs={};this.hidden=false;this.disabled=false;this.captures=new Set;this.dataset={};this.classList={toggle(){}};this.textContent='';}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}querySelector(sel){if(sel==='button'&&this.children.length)return this.children[0];if(!this.nodes.has(sel))this.nodes.set(sel,new El);return this.nodes.get(sel)}setAttribute(k,v){this.attrs[k]=v}focus(){}setPointerCapture(n){this.captures.add(n)}hasPointerCapture(n){return this.captures.has(n)}releasePointerCapture(n){this.captures.delete(n)}getBoundingClientRect(){return{left:0,top:0,width:100,height:100}}}
++globalThis.document={createElement:()=>new El,addEventListener(){},hidden:false};globalThis.window={addEventListener(){}};globalThis.localStorage={getItem(){},setItem(){}};
++const actor={p:[1.35,-2.05],y:0,yaw:0},inputs=[],wrap=new El;
++const adapter={position:()=>({...actor,p:[...actor.p]}),canOffer:()=>true,height:()=>0,clear:()=>true,direct:()=>true,route:(a,b)=>[b],focus(){},clearInput(){},capture:()=>actor,enter(){},restore(){},safeReturn(){},direction:(x,y)=>inputs.push(['direction',x,y]),input:(k,on)=>inputs.push([k,on])};
++globalThis.location={search:'?arcadeReload=on'};
++const g=createAfterStormScene({THREE:T,island:new T.Group(),wrap,adapter,mobile:true}),ui=wrap.children.find(o=>o.className==='storm-ui'),opts=ui.querySelector('.storm-dialog').querySelector('[data-options]'),hh=wrap.children.find(o=>o.className==='tw-handheld'),R=hh.querySelector('[data-handheld-reload]'),A=hh.querySelector('[data-handheld-a]'),B=hh.querySelector('[data-handheld-b]'),pad=hh.querySelector('[data-handheld-pad]'),event=(id,x=50,y=50)=>({pointerId:id,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
++assert(g.manualReload&&hh.innerHTML.includes('data-handheld-reload'));assert(g.offer());opts.children[0].onclick();assert(R.disabled);pad.onpointerdown(event(1,50,5));B.onpointerdown(event(2));for(let i=0;i<4;i++){A.onpointerdown(event(3));A.onpointerup(event(3));}assert.equal(g.state.magazine,1);assert(!R.disabled);R.onpointerdown(event(4));assert.equal(g.state.reloading,RULES.reloadSeconds);assert(R.disabled);assert.equal(R.captures.size,0);assert(g.handheld.b);assert.deepEqual(g.handheld.direction,[0,1]);pad.onpointermove(event(1,50,28));assert(g.handheld.direction[1]>0&&g.handheld.direction[1]<1);assert.equal(inputs.at(-1)[0],'direction');assert(g.handheld.b);R.onpointercancel(event(4));assert(!g.handheld.reload);assert(!g.reload());A.onpointerdown(event(3));A.onpointerup(event(3));assert.equal(g.state.magazine,1);
++pad.onpointercancel(event(1));B.onpointerup(event(2));assert.deepEqual(inputs.slice(-2),[['direction',0,0],['roll',false]]);for(let i=0;i<15;i++)g.tick(.1);assert.equal(g.state.magazine,5);assert(R.disabled);assert(!g.reload());g.exit();assert.equal(g.state.mode,'normal');assert(!g.handheld.visible);assert(!g.handheld.reload);assert(!g.reload());
++globalThis.location={search:''};const oldWrap=new El,old=createAfterStormScene({THREE:T,island:new T.Group(),wrap:oldWrap,adapter,mobile:true});assert(!old.manualReload);assert(!oldWrap.children.find(o=>o.className==='tw-handheld').innerHTML.includes('data-handheld-reload'));
++const src=fs.readFileSync(new URL('../assets/world/world.js',import.meta.url),'utf8');assert(src.indexOf("arcadeKey===' '&&arcade.manualReload")<src.indexOf("if (k === ' ' && !e.target.closest('button,a'))"));assert(src.includes("if(!e.repeat)arcade.reload();return;"));console.log('PASS manual partial 1/5, repeat ignored, paused timer preserved, blocked action during reload/glide, zero auto, round reset; actual scene analog direction adapter simultaneous R+B+thumbstick, neutral cancel/restore; no flag/normal jump unchanged');
+diff --git a/scripts/test-handheld-controls.mjs b/scripts/test-handheld-controls.mjs
+index db222eb..51e697a 100644
+--- a/scripts/test-handheld-controls.mjs
++++ b/scripts/test-handheld-controls.mjs
+@@ -3,4 +3,4 @@ class El{constructor(){this.children=[];this.nodes=new Map;this.attrs={};this.da
+ globalThis.document={createElement:()=>new El};const wrap=new El,events=[];const e=(id,x=50,y=50,detail=1)=>({pointerId:id,clientX:x,clientY:y,detail,preventDefault(){},stopPropagation(){}});const k=(key)=>({key,preventDefault(){},stopPropagation(){}});
+-assert.deepEqual(directionFromPoint(.05,.05),[0,0]);assert.deepEqual(directionFromPoint(.92,.02),[1,0]);assert.deepEqual(directionFromPoint(-.70,-.60),[-1,1]);assert.deepEqual(directionFromPoint(0,.8),[0,-1]);
+-const h=createHandheldControls(wrap,{onDirection:(x,y)=>events.push(['d',x,y]),onA:x=>events.push(['a',x]),onB:x=>events.push(['b',x]),onReturn:()=>events.push(['return'])});const pad=h.el.querySelector('[data-handheld-pad]'),a=h.el.querySelector('[data-handheld-a]'),b=h.el.querySelector('[data-handheld-b]'),ret=h.el.querySelector('[data-handheld-return]');h.setVisible(true);assert(wrap.classes.has('tw-handheld-normal-on'));pad.onpointerdown(e(11,50,4));b.onpointerdown(e(12));a.onpointerdown(e(13));assert.deepEqual(h.state,{visible:true,context:'ground',direction:[0,1],a:true,b:true});pad.onpointermove(e(11,8,8));assert.deepEqual(h.state.direction,[-1,1]);b.onpointerup(e(12));assert.equal(h.state.b,false);assert(h.state.a);pad.onpointercancel(e(11));assert.deepEqual(h.state.direction,[0,0]);a.onlostpointercapture(e(13));assert.equal(h.state.a,false);
++const near=(x,y)=>assert(Math.abs(x-y)<1e-8);assert.deepEqual(directionFromPoint(.05,.05),[0,0]);near(directionFromPoint(.92,.02)[0],.92/Math.hypot(.92,.02));const diag=directionFromPoint(-.70,-.60);near(Math.hypot(...diag),1);near(diag[0]/diag[1],-.70/.60);assert.deepEqual(directionFromPoint(0,.8),[0,-1]);near(directionFromPoint(.47,0)[0],.5);const arbitrary=directionFromPoint(.31,-.23);near(arbitrary[0]/arbitrary[1],.31/.23);assert(Math.hypot(...arbitrary)<1);
++const h=createHandheldControls(wrap,{onDirection:(x,y)=>events.push(['d',x,y]),onA:x=>events.push(['a',x]),onB:x=>events.push(['b',x]),onReturn:()=>events.push(['return'])});const pad=h.el.querySelector('[data-handheld-pad]'),a=h.el.querySelector('[data-handheld-a]'),b=h.el.querySelector('[data-handheld-b]'),ret=h.el.querySelector('[data-handheld-return]');h.setVisible(true);assert(wrap.classes.has('tw-handheld-normal-on'));pad.onpointerdown(e(11,50,4));b.onpointerdown(e(12));a.onpointerdown(e(13));assert.deepEqual(h.state,{visible:true,context:'ground',direction:[0,1],a:true,b:true});pad.onpointermove(e(11,8,8));near(h.state.direction[0],-Math.SQRT1_2);near(h.state.direction[1],Math.SQRT1_2);b.onpointerup(e(12));assert.equal(h.state.b,false);assert(h.state.a);pad.onpointercancel(e(11));assert.deepEqual(h.state.direction,[0,0]);a.onlostpointercapture(e(13));assert.equal(h.state.a,false);
+ // No duplicate action on the synthetic pointer-generated click.
+@@ -11,2 +11,2 @@ h.setContext('flight',{dashReady:true});a.onpointerdown(e(14));pad.onpointerdown
+ h.setContext('ground');h.setVisible(true);pad.onkeydown(k('ArrowUp'));pad.onkeydown(k('ArrowRight'));assert.deepEqual(h.state.direction,[1,1]);pad.onkeyup(k('ArrowUp'));assert.deepEqual(h.state.direction,[1,0]);pad.onblur();assert.deepEqual(h.state.direction,[0,0]);a.onkeydown(k(' '));assert(h.state.a);a.onkeyup(k(' '));assert(!h.state.a);h.clear(false);assert.equal(ret.hidden,true);
+-const g=createHandheldControls(wrap,{mode:'arcade',onA:x=>events.push(['fire',x]),onB:x=>events.push(['roll',x])});g.setVisible(true);assert.equal(g.state.context,'arcade');assert.equal(g.el.querySelector('[data-handheld-a]').attrs['aria-label'],'A — Light');assert.equal(g.el.querySelector('[data-handheld-b]').attrs['aria-label'],'B — Roll');assert.equal(g.el.querySelector('[data-handheld-return]').hidden,true);g.el.querySelector('[data-handheld-a]').onpointerdown(e(21));g.el.querySelector('[data-handheld-b]').onpointerdown(e(22));assert(g.state.a&&g.state.b);g.clear();assert(!g.state.a&&!g.state.b);console.log('PASS handheld pointer owners, neutral/cardinal/diagonal, simultaneous D-pad+A+B, release/cancel/lost capture, flight dash gating, modal reset, assistive click, keyboard and arcade A/B labels');
++const g=createHandheldControls(wrap,{mode:'arcade',onA:x=>events.push(['fire',x]),onB:x=>events.push(['roll',x])});g.setVisible(true);assert.equal(g.state.context,'arcade');assert.equal(g.el.querySelector('[data-handheld-a]').attrs['aria-label'],'A — Light');assert.equal(g.el.querySelector('[data-handheld-b]').attrs['aria-label'],'B — Roll');assert.equal(g.el.querySelector('[data-handheld-return]').hidden,true);g.el.querySelector('[data-handheld-a]').onpointerdown(e(21));g.el.querySelector('[data-handheld-b]').onpointerdown(e(22));assert(g.state.a&&g.state.b);g.clear();assert(!g.state.a&&!g.state.b);console.log('PASS handheld pointer owners, neutral/cardinal/diagonal, simultaneous thumbstick+A+B, release/cancel/lost capture, flight dash gating, modal reset, assistive click, keyboard and arcade A/B labels');
+diff --git a/scripts/test-published-arcade-cache.mjs b/scripts/test-published-arcade-cache.mjs
+new file mode 100644
+index 0000000..b392672
+--- /dev/null
++++ b/scripts/test-published-arcade-cache.mjs
+@@ -0,0 +1,49 @@
++// Native, bounded parity test from published 78b77c3, no renderer.
++import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&arcadePerf=on'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakShape,OAK_RADIUS,oakRadicalBase,buildOakSlice,oakPaths,buildElderCrown}=await import('../assets/world/oak-slice.js');
++const {oakExpansePoint}=await import('../assets/world/oak-expanse.js');const{attachTerrainSupport}=await import('../assets/world/terrain-integration.js');
++const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');
++const old=execFileSync('git',['show','78b77c3:assets/world/archipelago-route.js'],{encoding:'utf8'}),{makeTrailPlanner:oldPlanner}=await import('data:text/javascript;base64,'+Buffer.from(old).toString('base64'));
++const root=oakRadicalBase(),terrain=attachTerrainSupport(new T.Group(),root,{heightAware:true,minWalkY:-1.2}),angles=[.97377,-.49367],slice=buildOakSlice(angles),tree=new T.Group();tree.position.set(0,0,-.2);buildElderCrown(tree);
++const cs=[...slice.userData.colliders,...(tree.getObjectByName('AncientOakHollowCollar')?.userData.colliders||[]).map(([x,z,r])=>[x,z-.2,r])],legacy=[];
++for(let a=0;a<Math.PI*2;a+=.18)if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>.40)legacy.push([Math.sin(a)*1.53,Math.cos(a)*1.53-.2,.20]);
++const opts={radius:OAK_RADIUS,shape:oakShape,terrain,paths:oakPaths(angles),colliders:[...cs,...legacy]};const clock=()=>performance.now();
++let t=clock();const base=oldPlanner(opts),baseInit=clock()-t;t=clock();const fast=makeTrailPlanner({...opts,staticCache:true}),fastInit=clock()-t;
++let seed=121,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),clearChecks=0,directChecks=0;
++for(let i=0;i<500;i++){const p=[(rand()-.5)*OAK_RADIUS*2,(rand()-.5)*OAK_RADIUS*2];assert.equal(fast.clear(...p),base.clear(...p));clearChecks++;const q=[p[0]+(rand()-.5)*2,p[1]+(rand()-.5)*2];assert.equal(fast.segmentClear(p,q),base.segmentClear(p,q));directChecks++;}
++const spawn=[[7.2,-5.4],[-5.6,-7],[6.2,4.6],[.6,-8.2],[-5,-1],[.8,4.4],[-2,-4.6],[3,-4.4],[-8.4,-3.4]].map(p=>oakExpansePoint(...p)),latch=oakExpansePoint(1.35,-2.05);
++const pairs=[];for(const p of spawn){if(!base.clear(...p)||base.segmentClear(p,latch))continue;const q=[latch[0]+.37,latch[1]-.18];if(base.clear(...q))pairs.push([p,q]);pairs.push([p,latch]);if(pairs.length>=4)break;}
++assert(pairs.length>=2);const rows=[];
++for(let round=0;round<2;round++)for(const [a,b]of pairs){let r1,r2,ms1,ms2;if(round===0){t=clock();r1=base.route(a,b);ms1=clock()-t;t=clock();r2=fast.route(a,b);ms2=clock()-t;}else{t=clock();r2=fast.route(a,b);ms2=clock()-t;t=clock();r1=base.route(a,b);ms1=clock()-t;}assert.deepEqual(r2,r1);assert(r1?.length);rows.push({round,from:a,to:b,points:r1.length,baseMs:ms1,fastMs:ms2});}
++console.log(JSON.stringify({source:'78b77c3',native:true,circles:opts.colliders.length,clearChecks,directChecks,baseInit,fastInit,rows},null,2));
++// Same deterministic actual round adapter with native moving player. All
++// states, positions, timings and fired events must match the published scene.
++const priorScene=execFileSync('git',['show','78b77c3:assets/world/after-storm-scene.js'],{encoding:'utf8'}).replace(/from '\.\/([^']+)'/g,(_,x)=>"from '"+new URL('../assets/world/'+x,import.meta.url).href+"'");
++const {createAfterStormScene:oldScene}=await import('data:text/javascript;base64,'+Buffer.from(priorScene).toString('base64'));
++const {createAfterStormScene:newScene}=await import('../assets/world/after-storm-scene.js');
++class El{constructor(){this.children=[];this.nodes=new Map;this.hidden=false;this.dataset={};this.classList={toggle(){}};this.textContent='';}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}querySelector(sel){if(sel==='button'&&this.children.length)return this.children[0];if(!this.nodes.has(sel))this.nodes.set(sel,new El);return this.nodes.get(sel)}querySelectorAll(){return []}focus(){}setPointerCapture(){}hasPointerCapture(){return false}releasePointerCapture(){}setAttribute(){}getBoundingClientRect(){return{left:0,top:0,width:100,height:100}}}
++globalThis.document={createElement:()=>new El,addEventListener(){},hidden:false};globalThis.window={addEventListener(){}};
++const origRandom=Math.random;
++const drive=(create,plan)=>{
++ let random=5423;Math.random=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
++ const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
++ let a={p:[...latch],y:terrain.height(...latch),yaw:0},enter=0,restore=0,returns=0,routes=0,directs=0;const copy=()=>({...a,p:[...a.p]});
++ const adapter={position:copy,canOffer:()=>true,height:terrain.height,clear:plan.clear,direct:(p,q)=>{directs++;return plan.segmentClear(p,q);},route:(p,q)=>{routes++;return plan.route(p,q);},focus(){},clearInput(){},capture:copy,enter(){enter++;},restore(q){a=q;restore++;},safeReturn(q){a=q;returns++;},input(){}};
++ const wrap=new El(),game=create({THREE:T,island:new T.Group(),wrap,adapter,mobile:false}),picked=wrap.children.find(o=>o.className==='storm-ui').querySelector('.storm-dialog').querySelector('[data-options]');
++ assert(game.offer());picked.children[0].onclick();const states=[];
++ // Native motion without moving enemies. An ordinary grounded short walk
++ // follows a valid direct lane from latch; target yaw updated by movement.
++ let q=[latch[0]+1.5,latch[1]+.2];if(!plan.segmentClear(a.p,q))q=[latch[0]+.37,latch[1]-.18];assert(plan.segmentClear(a.p,q));const start=copy().p;
++ for(let i=0;i<100;i++){const k=Math.min(1,i/65),p=[start[0]+(q[0]-start[0])*k,start[1]+(q[1]-start[1])*k];assert(plan.segmentClear(a.p,p));a={p,y:terrain.height(...p),yaw:Math.atan2(q[0]-start[0],q[1]-start[1])};if(i%13===0)game.fire();game.tick(.05);states.push(game.state);}
++ // Separate exact functional death/replay harness: position visitor beside
++ // an existing naturally spawned echo in this OFFLINE contract only.
++ const e=game.state.positions[0];assert(e);let near=null;for(let k=0;k<24;k++){const t=k*Math.PI/12,p=[e[0]+Math.cos(t)*1.3,e[1]+Math.sin(t)*1.3];if(plan.clear(...p)&&plan.segmentClear(p,e)){near=p;break;}}assert(near);a={p:near,y:terrain.height(...near),yaw:0};
++ for(let i=0;i<30&&game.state.magazine<2;i++)game.tick(.05);
++ const t=game.state.positions[0];assert(game.fire(t));assert(game.fire(t));states.push(game.state);assert.equal(game.state.score,1);
++ const enemy=game.state.positions.find((p,j)=>j>0)||game.state.positions[0];a={p:[...enemy],y:terrain.height(...enemy),yaw:0};
++ for(let i=0;i<65&&game.engaged;i++)game.tick(.05);
++ assert.equal(game.state.mode,'ended');assert.equal(game.state.score,1);assert.equal(storage.get('lm-after-storm-best'),'1');states.push(game.state);picked.children[0].onclick();assert(game.engaged);game.exit();states.push(game.state);assert.equal(game.state.mode,'normal');return{states,enter,restore,returns,routes,directs};
++};
++try{const a=drive(oldScene,base),b=drive(newScene,fast);assert.deepEqual(b,a);console.log(JSON.stringify({sceneParity:true,samples:a.states.length,routeCalls:a.routes,directCalls:a.directs,enter:a.enter,restore:a.restore,scoreSaveReplay:true,movingPlayer:true}));}finally{Math.random=origRandom;}
