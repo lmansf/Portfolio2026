@@ -1,0 +1,704 @@
+diff --git a/assets/world/workshop-calibration-shelter.js b/assets/world/workshop-calibration-shelter.js
+new file mode 100644
+index 0000000..bc21c27
+--- /dev/null
++++ b/assets/world/workshop-calibration-shelter.js
+@@ -0,0 +1,11 @@
++// Authored field niche: an open maintenance shelter integrated with the
++// existing animated calibration dial. All structure is off the visitor lane.
++export const shelterFootings=[[-.18,-.49,.105],[.98,-.49,.105],[.92,-.16,.115],[.40,-.31,.115]];
++export function shelterXZ(center,yaw,x,z){return [center[0]+Math.cos(yaw)*x+Math.sin(yaw)*z,center[1]-Math.sin(yaw)*x+Math.cos(yaw)*z];}
++export function shelterPlan(center,yaw,base,surface){
++ return shelterFootings.map(([x,z,r])=>{
++  const corners=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([u,v])=>shelterXZ(center,yaw,x+u,z+v)),heights=corners.map(p=>surface(...p));
++  if(!heights.every(Number.isFinite)||Math.max(...heights)-Math.min(...heights)>.25)throw Error('field shelter foundation invalid');
++  return {x,z,r,low:Math.min(...heights)-base-.035,high:Math.max(...heights)-base+.045,corners,heights};
++ });
++}
+diff --git a/assets/world/workshop-living-precincts.js b/assets/world/workshop-living-precincts.js
+new file mode 100644
+index 0000000..badaae5
+--- /dev/null
++++ b/assets/world/workshop-living-precincts.js
+@@ -0,0 +1,15 @@
++// Two small, independently discoverable work precincts on existing broad
++// native courts. Local +Z is the open entry toward the main visitor lane.
++export const LEGACY_PRECINCTS=[
++ {id:'repair',center:[-14.8,-9.6],yaw:-Math.PI/2,entry:[-16.4,-9.6],look:[-15.15,-9.6],solid:[[-.65,-.73,.39],[0,-.73,.39],[.65,-.73,.39],[-.91,-.15,.32],[.91,-.05,.32],[.91,.42,.26]]},
++ {id:'atlas',center:[14.4,11.0],yaw:Math.PI/2,entry:[16.05,11.0],look:[14.75,11.0],solid:[[-.51,-.70,.36],[0,-.70,.36],[.51,-.70,.36],[-.89,-.03,.26],[-.89,.43,.26],[.89,-.03,.26],[.89,.43,.26],[.54,-.20,.25]]}
++];
++// The first public field-school concept: approach-side, not behind the
++// scope shed or the Atlas bowl. Only enabled with the full B lived branch.
++const request=typeof location!=='undefined'?new URLSearchParams(location.search):null;
++export const OPEN_SCHOOL=request?request.get('workshopOpenCourt')==='on'&&request.get('workshopSpace')==='B'&&request.get('workshopPrecincts')==='on'&&request.get('workshopShelter')==='on'&&request.get('workshopCut')==='on'&&request.get('workshopFieldArt')==='weathered'&&request.get('workshopCircuit')==='field':typeof process!=='undefined'&&process.env.WORKSHOP_OPEN_COURT==='on'&&process.env.WORKSHOP_SPACE==='B'&&process.env.WORKSHOP_PRECINCTS==='on'&&process.env.WORKSHOP_SHELTER==='on'&&process.env.WORKSHOP_CUT==='on'&&process.env.WORKSHOP_FIELD_ART==='weathered'&&process.env.WORKSHOP_CIRCUIT==='field';
++const openSite=(old,center,yaw)=>{const p={...old,center,yaw};return{...p,entry:precinctXZ(p,0,1.52),look:precinctXZ(p,0,.35)};};
++export const PRECINCTS=OPEN_SCHOOL?[openSite(LEGACY_PRECINCTS[0],[-21.2,-6.8],1.19),openSite(LEGACY_PRECINCTS[1],[14.5,9.6],2.505)]:LEGACY_PRECINCTS;
++export function precinctXZ(p,x,z){return[p.center[0]+Math.cos(p.yaw)*x+Math.sin(p.yaw)*z,p.center[1]-Math.sin(p.yaw)*x+Math.cos(p.yaw)*z];}
++export function precinctColliders(){return PRECINCTS.flatMap(p=>p.solid.map(([x,z,r])=>[...precinctXZ(p,x,z),r]));}
++export function validatePrecinct(p,surface){const base=surface(...p.center);if(!Number.isFinite(base))throw Error('precinct ground missing');let contact=0;for(const [x,z,r]of p.solid)for(let k=0;k<8;k++){const a=k*Math.PI/4,h=surface(...precinctXZ(p,x+Math.cos(a)*r,z+Math.sin(a)*r));if(!Number.isFinite(h)||Math.abs(h-base)>.035)throw Error('precinct footing off flat ground');contact++;}return {base,contact};}
+diff --git a/assets/world/workshop-service-landscape.js b/assets/world/workshop-service-landscape.js
+new file mode 100644
+index 0000000..e3d309c
+--- /dev/null
++++ b/assets/world/workshop-service-landscape.js
+@@ -0,0 +1,37 @@
++// Authored dry infiltration and maintenance ribbon. Existing lane center and
++// support remain native; no invented signal data channel or water movement.
++export const SERVICE_LANDSCAPE=typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopServiceLandscape')==='on':typeof process!=='undefined'&&process.env.WORKSHOP_SERVICE_LANDSCAPE==='on';
++const D=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
++export function serviceRibbonPlan(paths,cross,precincts,courts,surface){
++ const lines=[paths[0].slice(0,12),[...cross,paths[5][0]]],all=paths.flatMap(l=>l.slice(1).map((b,i)=>[l[i],b])),dist=(p)=>Math.min(...all.map(([a,b])=>D(...p,a,b)));
++ const rows=[],plants=[],links=[],retained=[];
++ const courtClear=(p)=>Object.values(courts).every(c=>Math.hypot(p[0]-c.point[0],p[1]-c.point[1])>1.65)&&precincts.every(c=>Math.hypot(p[0]-c.center[0],p[1]-c.center[1])>1.1);
++ const quad=(corners,material,owner)=>{const h=corners.map(p=>surface(...p));if(!h.every(Number.isFinite)||Math.max(...h)-Math.min(...h)>.34)return null;const c=corners.reduce((acc,p)=>[acc[0]+p[0]/4,acc[1]+p[1]/4],[0,0]),cy=surface(...c);if(!Number.isFinite(cy)||Math.abs(cy-h.reduce((s,x)=>s+x,0)/4)>.045)return null;
++  // exact corners + a sampled center, not a fake raised bridge or walkway.
++  return {corners:corners.map((p,i)=>[p[0],h[i]+.014,p[1]]),center:[c[0],cy+.014,c[1]],material,owner};};
++ for(const [which,line] of lines.entries())for(let j=1;j<line.length;j++){
++  const a=line[j-1],b=line[j],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=-dz/L,nz=dx/L,N=Math.ceil(L/.56);
++  // Existing Working Cut already supplies the native retaining/drain chapter.
++  if(which===1&&j>=2&&j<=4){retained.push({which,j,length:L});continue;}
++  for(let k=0;k<N;k++)for(const side of [-1,1]){
++   const at=(t,v)=>[a[0]+dx*t+nx*v*side,a[1]+dz*t+nz*v*side],t0=k/N,t1=(k+1)/N;
++   const c0=at((t0+t1)/2,1.43);
++   if(!courtClear(c0))continue;
++   // Border and meadow follow real terrain. Disallow overlaps with other
++   // existing lanes or project court core. No added collision volume.
++   let count=0;for(const [m,inner,outer]of [['stone',.89,1.16],['soil',1.16,1.78],['meadow',1.78,2.16]]){
++     const corners=[at(t0,inner),at(t1,inner),at(t1,outer),at(t0,outer)];if(corners.some(p=>dist(p)<.75||!courtClear(p)))continue;
++     const q=quad(corners,m,which+':'+j+':'+side);if(q){rows.push(q);count++;}
++   }
++   if(count>=2&&(k+2*j+(side===1?1:0))%5===0){const p=at((t0+t1)/2,1.93),y=surface(...p);if(Number.isFinite(y)&&dist(p)>1.04&&courtClear(p)&&[[-.15,0],[.15,0],[0,-.15],[0,.15]].every(d=>{const h=surface(p[0]+d[0],p[1]+d[1]);return Number.isFinite(h)&&Math.abs(h-y)<.12;}))plants.push({x:p[0],z:p[1],y,phase:j*.47+k*.73,scale:.54+.19*((k+j)%4)});}
++  }
++ }
++ // Two existing precincts physically join the nearest public lane by a
++ // continuous native stone/gravel apron, not a detached prop pad.
++ for(const p of precincts){let nearest=null,min=Infinity;for(const [a,b]of all){const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p.entry[0]-a[0])*dx+(p.entry[1]-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+dx*t,a[1]+dz*t],d=Math.hypot(q[0]-p.entry[0],q[1]-p.entry[1]);if(d<min){nearest=q;min=d;}}if(!nearest||min<.15)continue;
++  const a=p.entry,b=nearest,dx=b[0]-a[0],dz=b[1]-a[1],N=Math.ceil(min/.32),nx=-dz/min,nz=dx/min,at=(t,v)=>[a[0]+dx*t+nx*v,a[1]+dz*t+nz*v];
++  let used=0;for(let i=0;i<N;i++){const q=quad([at(i/N,-.36),at((i+1)/N,-.36),at((i+1)/N,.36),at(i/N,.36)],'apron',p.id);if(q){rows.push(q);used++;}}
++  links.push({id:p.id,from:a,to:b,length:min,parts:used,expected:N});
++ }
++ return {lines,rows,plants,links,retained};
++}
+diff --git a/assets/world/workshop-slice.js b/assets/world/workshop-slice.js
+index 337ad42..925bf0d 100644
+--- a/assets/world/workshop-slice.js
++++ b/assets/world/workshop-slice.js
+@@ -9,3 +9,7 @@ import {workshopFieldMaterial} from './workshop-field-material.js';
+ import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
+-import {WS_SPACE,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject} from './workshop-spacious.js';
++import {WS_SPACE,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject,spacePaths,WEATHERED_FIELD,WORKING_CUT,CALIBRATION_SHELTER,LIVING_PRECINCTS,CONNECTED_FIELD,FIELD_CROSS_LINK} from './workshop-spacious.js';
++import {serviceRibbonPlan} from './workshop-service-landscape.js';
++import {fieldCutPlan} from './workshop-working-cut.js';
++import {shelterPlan} from './workshop-calibration-shelter.js';
++import {PRECINCTS,validatePrecinct,OPEN_SCHOOL} from './workshop-living-precincts.js';
+ import {makeHomeTurfSupport} from './home-turf-support.js';
+@@ -15,3 +19,5 @@ import {SURVEY_WALL_X,SURVEY_WALL_NORTH,SURVEY_WALL_SOUTH,SURVEY_WALL_COLLIDERS,
+ const R=WS_SPACE?.radius??WS_RADIUS;
+-const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c',fieldOak:'#876245',fieldCharred:'#3e4643',fieldRoof:'#466164',fieldPlaster:'#c1b39b',fieldStone:'#858d83',fieldEnamel:'#304d54',fieldIron:'#586468',fieldPCB:'#426a57',fieldRubber:'#233137',fieldPeg:'#655848',fieldCloth:'#52625c',fieldBronze:'#98774f',fieldWhite:'#b7b5a3'};
++// Both spacious layouts share the same optional receiver art study.
++const RECEIVER_CRAFT=WS_FORM==='N'&&!!WS_SPACE&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopCraft')==='receiver':typeof process!=='undefined'&&process.env.WORKSHOP_CRAFT==='receiver');
++const P={stone:'#737a72',lime:'#b4b7a0',slate:'#424f56',shadow:'#38483f',wood:'#8c6046',dark:'#4c382e',gold:'#c9a167',copper:'#b4774c',patina:'#59877d',rust:'#895349',ink:'#243942',cream:'#f6e0af',teal:'#7ac5ba',light:'#ffd296',blue:'#88c9eb',green:'#81986c',fieldOak:'#876245',fieldCharred:'#3e4643',fieldRoof:'#466164',fieldPlaster:'#c1b39b',fieldStone:'#858d83',fieldEnamel:'#304d54',fieldIron:'#586468',fieldPCB:'#426a57',fieldRubber:'#233137',fieldPeg:'#655848',fieldCloth:'#52625c',fieldBronze:'#98774f',fieldWhite:'#b7b5a3',receiverFace:'#aeb9ac',receiverWeather:'#688a86'};
+ const perch=WS_PERCH, spots=WS_SPOTS, centers=WS_CENTERS,shape=WS_SPACE?spaceShape:WS_SHAPE;
+@@ -26,3 +32,3 @@ function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a));}
+ function entryPoint(a){return [Math.cos(a)*R*shape(a)*.93,Math.sin(a)*R*shape(a)*.93];}
+-function paths(){if(WS_SPACE)return WS_SPACE.paths;return WS_PATHS.map(l=>l.map(p=>p.slice(0,2)));}
++function paths(){if(WS_SPACE)return spacePaths();return WS_PATHS.map(l=>l.map(p=>p.slice(0,2)));}
+ function clearings(){if(WS_SPACE)return spaceClearings();const out=WS_PADS.flatMap(q=>[[...q.a,q.r+.16],[...q.b,q.r+.16]]);for(const line of paths())for(let k=1;k<line.length;k++){const a=line[k-1],b=line[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.24);for(let j=0;j<=n;j++){let t=j/n;out.push([a[0]*(1-t)+b[0]*t,a[1]*(1-t)+b[1]*t,.77]);}}if(['M','N'].includes(WS_FORM))out.push([.72,-11.55,.68],[1.43,-11.44,.82],[2.32,-11.43,.75],[1.55,-10.61,.65],[1.43,-12.62,.81],[2.21,-12.62,.72]);return out;}
+@@ -107,3 +113,3 @@ function makeAtlas(){
+ }
+-const fieldFamilies={fieldOak:'wood',fieldCharred:'wood',fieldRoof:'roof',fieldPlaster:'plaster',fieldStone:'stone',fieldEnamel:'enamel',fieldIron:'painted',fieldPCB:'pcb',fieldRubber:'enamel',fieldPeg:'pegboard',fieldCloth:'cloth',fieldBronze:'brass',fieldWhite:'plaster'};
++const fieldFamilies={fieldOak:'wood',fieldCharred:'wood',fieldRoof:'roof',fieldPlaster:'plaster',fieldStone:'stone',fieldEnamel:'enamel',fieldIron:'painted',fieldPCB:'pcb',fieldRubber:'enamel',fieldPeg:'pegboard',fieldCloth:'cloth',fieldBronze:'brass',fieldWhite:'plaster',receiverFace:'enamel',receiverWeather:'roof'};
+ function family(col){
+@@ -350,3 +356,3 @@ function keyGuild(dress){
+ // a real legacy pulsing mast framed by an open air copper dish.
+-function signalGarden(dress){
++export function signalGarden(dress,open=OPEN_SCHOOL){
+  const a=station(dress,'ListeningGarden',centers.mast,spots['cat-finder'],[[-.62,-.48,.17],[.62,-.48,.17],[0,-.17,.18]]);
+@@ -359,3 +365,13 @@ function signalGarden(dress){
+  const prof=[[0,0],[.17,.012],[.39,.08],[.65,.21],[.84,.37],[.86,.405],[.86,.45],[.82,.42],[.61,.26],[.37,.13],[.17,.06],[0,.045]].map(([x,y])=>new THREE.Vector2(x,y));
+- s.add(new THREE.LatheGeometry(prof,24),'patina',0,1.85,-.48,Math.PI*.27,0,0);
++ // The opaque bowl is a giant blocking billboard from ordinary camera
++ // roles. A real open-frame mesh reflector retains instrument profile and
++ // surrounding tower/ring hardware, without a solid visual wall.
++ if(open){
++  const a=Math.PI*.27,C=Math.cos(a),S=Math.sin(a),P=(r,h,t)=>[r*Math.cos(t),1.85+h*C-r*Math.sin(t)*S,-.48+h*S+r*Math.sin(t)*C];
++  const profile=[[.07,.007],[.22,.022],[.39,.08],[.65,.21],[.86,.405]];
++  for(let i=0;i<8;i++){let t=i*Math.PI/4;for(let j=1;j<profile.length;j++)d.beam(P(...profile[j-1],t),P(...profile[j],t),.024,'fieldBronze',true);}
++  // Two open concentric conductors with a fine structural frame, not a
++  // transparent cosmetic overlay or a new actual receiver project.
++  for(const [r,h]of [[.39,.08],[.65,.21]]){const [x,y,z]=P(0,h,0);d.torus(r,.009,'patina',x,y,z,Math.PI/2+a,0,0,Math.PI*2,24,3);}
++ }else s.add(new THREE.LatheGeometry(prof,24),'patina',0,1.85,-.48,Math.PI*.27,0,0);
+  s.torus(.855,.038,'copper',0,2.12,-.21,Math.PI/2+Math.PI*.27,0,0,Math.PI*2,24,5);
+@@ -754,2 +770,58 @@ function fieldSignalInterior(shed,m){
+ }
++// Original miniature passive-observation reflector. A scene sculpture, not
++// an operational radio design: formed enamel petals, rim, collector and braced
++// mount make the purpose legible without adding a duplicate exhibit or toy.
++function receiverPetal(a0,a1,rings,n,depth=.018){
++ const p=[],uv=[],idx=[],R=.445,front=r=>-.118+.235*(r/R)**2;
++ for(const layer of [0,1])for(const r of rings)for(let i=0;i<=n;i++){
++  const a=a0+(a1-a0)*i/n;p.push(r*Math.cos(a),r*Math.sin(a),front(r)-layer*depth);uv.push(i/n,r/R);
++ }
++ const stride=n+1,L=rings.length*stride,f=(a,b,c)=>idx.push(a,b,c);
++ for(let j=0;j<rings.length-1;j++)for(let i=0;i<n;i++){
++  const a=j*stride+i,b=(j+1)*stride+i;f(a,b,b+1);f(a,b+1,a+1);f(a+L,b+L+1,b+L);f(a+L,a+L+1,b+L+1);
++ }
++ for(const i of [0,n])for(let j=0;j<rings.length-1;j++){
++  const a=j*stride+i,b=a+stride;if(i===0){f(a,a+L,b+L);f(a,b+L,b);}else{f(a,b,b+L);f(a,b+L,a+L);}
++ }
++ for(const j of [0,rings.length-1])for(let i=0;i<n;i++){
++  const a=j*stride+i,b=a+1;if(j===0){f(a,b,b+L);f(a,b+L,a+L);}else{f(a,a+L,b+L);f(a,b+L,b);}
++ }
++ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
++}
++function observationReceiver(b,X,Z,far=false){
++ const centerY=2.96,centerZ=.015,tilt=-.28,C=Math.cos(tilt),S=Math.sin(tilt),R=.445;
++ const at=(x,y,z)=>[X+x,centerY+C*y-S*z,Z+centerZ+S*y+C*z];
++ if(far){
++  // Far silhouette is a single shallow curved sheet with formed edge and
++  // three simple identifying parts, rather than all tiny seam/hub geometry.
++  for(let j=0;j<4;j++){const a=j*Math.PI/2;const g=receiverPetal(a+.010,a+Math.PI/2-.010,[.065,.28,R],3);b.add(g,j===1?'receiverWeather':'receiverFace',X,centerY,Z+centerZ,tilt);}
++  b.torus(R,.024,'fieldBronze',...at(0,0,.117),tilt,0,0,Math.PI*2,16,3);
++  b.beam([X,2.48,Z],at(0,-.16,-.13),.12,'fieldIron');
++  b.beam(at(0,0,-.13),at(0,0,.27),.11,'fieldEnamel',true);
++  b.sphere(.049,'fieldWhite',...at(0,0,.288),[1,1,.6],0);
++  return;
++ }
++ const N=8,steps=4,rings=[.065,.165,.305,R];
++ for(let j=0;j<N;j++){const a=j*Math.PI*2/N,edge=.009;const g=receiverPetal(a+edge,a+Math.PI*2/N-edge,rings,steps);b.add(g,j%4===1?'receiverWeather':'receiverFace',X,centerY,Z+centerZ,tilt);}
++ // One rolled rim and a sealed central hub.
++ b.torus(R,.021,'fieldBronze',...at(0,0,.117),tilt,0,0,Math.PI*2,32,5);
++ b.beam(at(0,0,-.15),at(0,0,.047),.137,'fieldEnamel',true);
++ b.torus(.071,.012,'fieldIron',...at(0,0,-.048),tilt,0,0,Math.PI*2,18,4);
++ // Real armature joins tower cap to receiver, terminating on the dish back.
++ for(const dx of [-1,1]){
++  const joint=at(dx*.24,-.13,-.095);
++  b.beam([X+dx*.13,2.48,Z-.06],joint,.061,'fieldIron');
++  b.cyl(.052,.052,.055,'fieldBronze',...joint,12,0,0,Math.PI/2);
++  b.beam(joint,at(dx*.375,0,.055),.033,'fieldIron');
++ }
++ const feed=at(0,0,.245);b.beam(at(0,0,.057),feed,.088,'fieldEnamel',true);
++ for(const a of [Math.PI*.17,Math.PI*.835,Math.PI*1.5])b.beam(at(.36*Math.cos(a),.36*Math.sin(a),.036),feed,.013,'fieldIron');
++ b.torus(.05,.012,'fieldBronze',...at(0,0,.273),tilt,0,0,Math.PI*2,14,4);
++ b.sphere(.043,'fieldWhite',...at(0,0,.288),[1,1,.6],0);
++ // Back ribs express the formed panels. Jacketed cable connects the hub to
++ // the existing truss feedline, with strain relief at its first bend.
++ for(let j=0;j<8;j++){const a=j*Math.PI/4,q=r=>at(r*Math.cos(a),r*Math.sin(a),-.141+.235*(r/R)**2);b.beam(q(.10),q(.265),.018,'fieldIron').beam(q(.265),q(.425),.019,'fieldIron');b.sphere(.013,'fieldBronze',...q(.403),[1,1,.65],0);}
++ const cable=[at(.0,-.06,-.155),[X+.10,2.65,Z-.15],[X+.10,2.46,Z-.08],[X+.10,2.30,Z]];
++ for(let i=1;i<cable.length;i++)b.beam(cable[i-1],cable[i],.023,'fieldRubber',true);
++}
+ // Keep the former annex's exact existing collider envelopes and yard
+@@ -757,3 +829,3 @@ function fieldSignalInterior(shed,m){
+ // of the actual repair house; not a new exhibit or duplicate interaction.
+-function fieldServiceYard(dress){
++export function fieldServiceYard(dress,receiver=RECEIVER_CRAFT){
+  const b=new Batch('WorkshopSliceDetailFoundryBase'),m=workshopFieldMaterial(),X=WS_TOWER[0]-ANNEX_SHIFT[0],Z=WS_TOWER[1]-ANNEX_SHIFT[1];
+@@ -795,11 +867,20 @@ function fieldServiceYard(dress){
+  }
+- b.box(.42,.07,.42,'fieldIron',X,2.45,Z).box(.24,.36,.21,'fieldEnamel',X,2.66,Z);
+- b.box(.18,.27,.019,'fieldIron',X,2.66,Z+.113);b.box(.032,.012,.01,'teal',X+.05,2.73,Z+.124);
++ b.box(.42,.07,.42,'fieldIron',X,2.45,Z);
++ if(receiver){
++  b.box(.23,.16,.20,'fieldEnamel',X,2.53,Z-.065).box(.186,.11,.014,'fieldIron',X,2.53,Z+.042);
++  b.box(.035,.014,.012,'teal',X+.043,2.55,Z+.051);
++ }else{
++  // Same original geometry and insertion order on the control.
++  b.box(.24,.36,.21,'fieldEnamel',X,2.66,Z).box(.18,.27,.019,'fieldIron',X,2.66,Z+.113);b.box(.032,.012,.01,'teal',X+.05,2.73,Z+.124);
++ }
+  b.beam([X+.10,.18,Z],[X+.10,2.50,Z],.028,'fieldRubber',true);
+  for(let j=0;j<4;j++)b.torus(.032,.006,'fieldBronze',X+.10,.45+j*.52,Z,Math.PI/2,0,0,Math.PI*2,10,4);
+- b.cyl(.031,.045,.65,'fieldIron',X,3.10,Z,12);b.box(.67,.035,.043,'fieldIron',X,3.19,Z);b.box(.045,.035,.51,'fieldIron',X,3.36,Z);
+- for(const x of [-.31,.31])b.cyl(.022,.022,.23,'fieldBronze',X+x,3.31,Z,10);
+- for(const z of [-.24,.24])b.cyl(.022,.022,.22,'fieldBronze',X,3.44,Z+z,10);
+- b.cyl(.065,.065,.028,'fieldEnamel',X,3.425,Z,12);b.sphere(.037,'fieldWhite',X,3.482,Z);
+- const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[-1.69,-1.03,.24],[X,Z,.58]];g.position.set(ANNEX_SHIFT[0],0,ANNEX_SHIFT[1]);dress.add(g);b.finish(g,m);
++ if(receiver)observationReceiver(b,X,Z);else{
++  b.cyl(.031,.045,.65,'fieldIron',X,3.10,Z,12);b.box(.67,.035,.043,'fieldIron',X,3.19,Z);b.box(.045,.035,.51,'fieldIron',X,3.36,Z);
++  for(const x of [-.31,.31])b.cyl(.022,.022,.23,'fieldBronze',X+x,3.31,Z,10);
++  for(const z of [-.24,.24])b.cyl(.022,.022,.22,'fieldBronze',X,3.44,Z+z,10);
++  b.cyl(.065,.065,.028,'fieldEnamel',X,3.425,Z,12);b.sphere(.037,'fieldWhite',X,3.482,Z);
++ }
++ const g=new THREE.Group();g.name='WorkshopFoundryAnnex';g.userData.colliders=[[.79,-.98,.27],[-1.65,-.58,.29],[-1.69,-1.03,.24],[X,Z,.58]];g.position.set(ANNEX_SHIFT[0],0,ANNEX_SHIFT[1]);dress.add(g);b.finish(g,m);return g;
++
+ }
+@@ -856,3 +937,3 @@ function farArt(dress,groups,angles,heightAt){
+   for(const y of [.65,1.25,1.9]){const r=.40-(y-.155)/2.265*.235;for(const side of [-1,1])b.beam([X-r,y,Z+side*r],[X+r,y,Z+side*r],.05,'fieldIron').beam([X+side*r,y,Z-r],[X+side*r,y,Z+r],.05,'fieldIron');}
+-  b.box(.42,.07,.42,'fieldIron',X,2.45,Z).box(.24,.36,.21,'fieldEnamel',X,2.66,Z).cyl(.031,.045,.65,'fieldIron',X,3.10,Z,6).box(.67,.035,.043,'fieldIron',X,3.19,Z).box(.045,.035,.51,'fieldIron',X,3.36,Z);
++  b.box(.42,.07,.42,'fieldIron',X,2.45,Z);if(RECEIVER_CRAFT){b.box(.23,.16,.20,'fieldEnamel',X,2.53,Z-.065);observationReceiver(b,X,Z,true);}else b.box(.24,.36,.21,'fieldEnamel',X,2.66,Z).cyl(.031,.045,.65,'fieldIron',X,3.10,Z,6).box(.67,.035,.043,'fieldIron',X,3.19,Z).box(.045,.035,.51,'fieldIron',X,3.36,Z);
+   b.box(.38,.65,.34,'fieldEnamel',.79+ANNEX_SHIFT[0]+(WS_SPACE?.courts.repair.delta[0]??0),.38,-.98+ANNEX_SHIFT[1]+(WS_SPACE?.courts.repair.delta[2]??0));
+@@ -1016,2 +1097,112 @@ function nativeCalibration(dress,heightAt){
+ }
++// Open lean-to at the instrument already on the path. It shelters the real
++// gauge and a work surface, not a new exhibit. Preserve the original needle.
++export function addCalibrationShelter(g,surface){
++ const center=[g.position.x,g.position.z],yaw=g.rotation.y,base=g.position.y;
++ const feet=shelterPlan(center,yaw,base,surface),b=new Batch('WorkshopSliceDetailCalibrationShelter'),l=new Batch('WorkshopSliceDetailCalibrationTaskLight');
++ for(const p of feet){b.box(.15,p.high-p.low,.15,'fieldStone',p.x,(p.low+p.high)/2,p.z);g.userData.colliders.push([p.x,p.z,p.r]);}
++ const f=feet[0],h=feet[1];
++ for(const p of [f,h]){const H=1.47;b.box(.081,H-p.high,.081,'fieldOak',p.x,(H+p.high)/2,p.z);b.box(.12,.031,.12,'fieldIron',p.x,1.43,p.z);}
++ b.beam([-.23,1.46,-.49],[1.02,1.46,-.49],.096,'fieldOak');
++ for(const x of [-.18,.40,.98]){
++  b.beam([x,1.44,-.54],[x,1.26,.04],.064,'fieldCharred');
++  b.beam([x,1.09,-.49],[x,1.37,-.23],.049,'fieldOak');
++ }
++ const pitch=Math.atan2(.18,.58);
++ b.box(1.34,.037,.67,'fieldRoof',.40,1.363,-.25,pitch);
++ for(const x of [-.22,.025,.27,.515,.76,1.00])b.box(.018,.025,.67,'receiverWeather',x,1.39,-.25,pitch);
++ b.beam([-.27,1.277,.073],[1.07,1.277,.073],.035,'fieldBronze',true);
++ b.beam([1.06,1.267,.073],[1.06,.81,.073],.033,'fieldBronze',true);
++ b.beam([1.06,.81,.073],[1.02,.54,-.21],.033,'fieldBronze',true);
++ for(const p of feet.slice(2))b.box(.066,Math.max(.04,.49-p.high),.066,'fieldOak',p.x,(.49+p.high)/2,p.z);
++ b.box(.67,.064,.34,'fieldOak',.65,.51,-.22);b.box(.65,.022,.337,'fieldBronze',.65,.554,-.22);
++ b.box(.60,.18,.27,'fieldEnamel',.65,.385,-.24);
++ for(const x of [.47,.74]){b.box(.24,.076,.023,'fieldIron',x,.412,-.09);b.box(.10,.018,.025,'fieldBronze',x,.425,-.069);}
++ b.box(.56,.32,.045,'fieldPeg',.68,.80,-.43);
++ b.box(.24,.19,.16,'fieldEnamel',.79,.66,-.31);b.box(.18,.10,.022,'fieldRubber',.79,.69,-.218);
++ l.box(.09,.025,.004,'teal',.78,.704,-.205);b.cyl(.026,.026,.024,'fieldBronze',.86,.644,-.206,10,Math.PI/2);
++ b.cyl(.084,.084,.073,'fieldIron',.45,.649,-.25,12,Math.PI/2);b.cyl(.064,.064,.081,'copper',.45,.649,-.25,12,Math.PI/2);
++ b.cyl(.084,.084,.012,'fieldBronze',.45,.649,-.205,12,Math.PI/2);b.cyl(.027,.027,.018,'dark',.45,.649,-.195,10,Math.PI/2);
++ b.beam([.46,.64,-.19],[.59,.59,-.17],.017,'copper',true);b.beam([.59,.59,-.17],[.62,.58,-.31],.017,'copper',true);
++ for(const x of [.46,.57]){b.beam([x,.765,-.398],[x,.88,-.398],.015,'fieldIron',true);b.torus(.022,.006,'fieldBronze',x,.893,-.398,0,0,0,Math.PI*1.65,10,4);}
++ b.beam([.67,1.32,-.48],[.67,1.18,-.19],.034,'fieldCharred',true);
++ b.cyl(.066,.102,.055,'fieldIron',.67,1.175,-.19,12);
++ l.cyl(.077,.077,.018,'light',.67,1.143,-.19,12);
++ const mesh=b.finish(g),lamp=l.finish(g,hot);return {feet,mesh,lamp};
++}
++// The feet of both precincts use the existing flat native courts. An open
++// visitor face and two side gaps preserve meadow and allow approach/return.
++export function buildLivingPrecincts(dress,heightAt){
++ const groups=[];
++ for(const p of PRECINCTS){
++  const audit=validatePrecinct(p,heightAt),g=group(dress,'WorkshopLivingPrecinct'+p.id,p.center,p.yaw,p.solid.map(v=>[...v]));g.position.y=audit.base-.02;
++  const b=new Batch('WorkshopSliceDetailLiving'+p.id),f=new Batch('WorkshopSliceDetailLivingPlants'+p.id);
++  // Miniature but legible stone setts, irregular planted beds; not a generic
++  // lawn scatter or another huge building. Plant profile has tapered leaves.
++  const plant=(x,z,scale,phase)=>{
++   const leaves=new THREE.BufferGeometry(),v=[];
++   for(let j=0;j<7;j++){const a=phase+j*2.39996,dx=Math.cos(a),dz=Math.sin(a),h=scale*(.36+.10*(j%3)),r=scale*(.21+.04*(j%2)),w=scale*.049;
++    const root=[x,.035,z],mid=[x+dx*r*.55,h*.77,z+dz*r*.55],end=[x+dx*r,h,z+dz*r],left=[mid[0]-dz*w,mid[1]-.01,mid[2]+dx*w],right=[mid[0]+dz*w,mid[1]-.01,mid[2]-dx*w];
++    v.push(...root,...left,...mid,...root,...mid,...right,...left,...end,...mid,...mid,...end,...right);
++    v.push(...mid,...left,...root,...right,...mid,...root,...mid,...end,...left,...right,...end,...mid);
++   }leaves.setAttribute('position',new THREE.Float32BufferAttribute(v,3));leaves.computeVertexNormals();f.add(leaves,phase%2>.8?'#879a62':'green');
++  };
++  const planter=(x,z)=>{b.box(.38,.13,.80,'fieldStone',x,.075,z+.19);b.box(.32,.025,.74,'fieldCharred',x,.15,z+.19);
++   for(let i=0;i<6;i++)plant(x+(i%2-.5)*.14,z-.08+Math.floor(i/2)*.24,.75+(i%3)*.13,i*.78);
++  };
++  for(let i=0;i<7;i++){const x=-.91+i*.30;b.box(.25,.028,.22,i%3?'fieldStone':'lime',x,.03,.81+(i%2)*.025);}
++  if(OPEN_SCHOOL){
++    // Broad actual gravel apron linked to arrival, with low worked edging
++    // and an open central entry. It is flush with the existing native court.
++    for(let i=0;i<5;i++)for(let j=0;j<3;j++){const x=(i-2)*.28,z=.99+j*.145;b.box(.26,.016,.125,(i+j)%3?'fieldStone':'lime',x,.023,z);}
++    for(const x of [-.98,.98])for(let i=0;i<3;i++)b.box(.14,.035,.16,i%2?'fieldStone':'lime',x,.035,.63+i*.19);
++  }
++  if(p.id==='repair'){
++   // Back parts rack: exposed frames, replacement cable, clamps, unboxed
++   // sheet sections and two stacked crates describe outdoor repair work.
++   for(const x of [-.91,0,.91]){b.box(.07,.91,.07,'fieldOak',x,.485,-.76);b.box(.17,.10,.18,'fieldStone',x,.06,-.76);}
++   for(const y of [.21,.54,.91])b.box(1.83,.061,.42,'fieldOak',0,y,-.74);
++   for(const x of [-.88,.88])b.beam([x,.26,-.90],[0,.89,-.90],.04,'fieldCharred');
++   for(const x of [-.62,-.29,.07,.40,.71]){b.box(.25,.16,.28,'fieldEnamel',x,.32,-.72);b.box(.094,.035,.015,'fieldBronze',x,.344,-.571);}
++   for(const x of [-.68,-.36]){b.cyl(.113,.113,.10,'copper',x,.68,-.72,12,Math.PI/2);b.cyl(.13,.13,.025,'fieldOak',x,.68,-.65,12,Math.PI/2);}
++   for(const x of [.24,.52])b.box(.18,.27,.035,'fieldIron',x,.71,-.84,-.15);
++   b.box(.41,.30,.34,'fieldOak',-.91,.17,-.16);b.box(.40,.03,.35,'fieldCharred',-.91,.32,-.16);
++   b.box(.30,.23,.29,'fieldOak',-.91,.45,-.16);
++   for(const x of [-1.04,-.79])b.box(.027,.23,.30,'fieldIron',x,.45,-.16);
++   planter(.91,-.05);
++  }else{
++   // Field observation desk: actual Atlas narrative, no invented measurement
++   // data. Empty page shows quiet baseline and a cat crossing as diagrams.
++   b.box(1.50,.13,.46,'fieldStone',0,.075,-.71);
++   for(const x of [-.61,.61])b.box(.08,.47,.10,'fieldOak',x,.305,-.71);
++   b.box(1.48,.07,.49,'fieldOak',0,.55,-.71);
++   b.box(1.25,.30,.065,'fieldCharred',0,.82,-.91);
++   b.box(1.17,.25,.018,'fieldWhite',0,.81,-.87);
++   // Physical chart: small steady RF envelope and crossing silhouette,
++   // not a claim of real measurements or a duplicate interactive screen.
++   for(const [i,ys]of [[0,[.795,.796,.800,.794,.798,.797]],[1,[.795,.802,.84,.76,.816,.797]]]){
++    for(let k=1;k<ys.length;k++){let X=-.52+i*.60;b.beam([X+(k-1)*.095,ys[k-1],-.854],[X+k*.095,ys[k],-.854],.009,'fieldPCB');}
++   }
++   b.box(.32,.027,.22,'fieldWhite',-.32,.601,-.64,0,.08,0);for(let j=0;j<5;j++)b.box(.11,.003,.005,'fieldIron',-.37,.617,-.71+j*.03);
++   b.box(.19,.035,.13,'fieldCloth',.20,.605,-.64);b.beam([.33,.627,-.69],[.49,.627,-.59],.013,'fieldBronze',true);
++   for(const x of [-.89,.89])planter(x,-.03);
++   // A modest stone observation seat faces the working island, not a summit.
++   b.box(.46,.07,.26,'fieldStone',.54,.20,-.20);
++   for(const x of [.40,.68])b.box(.10,.14,.20,'fieldStone',x,.09,-.20);
++
++  }
++  b.finish(g);f.finish(g,groundMat);groups.push({g,audit});
++ }
++ return groups;
++}
++// One landscape-scale maintenance ribbon, no additional disconnected work
++// props. Skin follows exact native surface; existing Working Cut retained.
++export function buildServiceLandscape(dress,surface){
++ const plan=serviceRibbonPlan(spacePaths(),FIELD_CROSS_LINK,PRECINCTS,WS_SPACE.courts,surface),g=new THREE.Group();g.name='WorkshopConnectedServiceLandscape';g.userData.noCollide=true;dress.add(g);
++ const b=new Batch('WorkshopSliceDetailServiceRibbon'),f=new Batch('WorkshopSliceDetailInfiltrationPlants');
++ const palette={stone:['#b6b1a0','#a29f90','#c2b8a0'],soil:['#6e6b50','#766c51','#847356'],meadow:['#6e8751','#87965d','#5d7952'],apron:['#b4a98c','#a79d81','#c2b69b']};
++ for(const [i,r]of plan.rows.entries()){const p=r.corners.flat().concat(r.center),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setIndex([0,4,1,1,4,2,2,4,3,3,4,0]);geo.computeVertexNormals();const n=geo.attributes.normal;if(n.getY(4)<0){geo.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);geo.computeVertexNormals();}b.add(geo,palette[r.material][i%3]);}
++ for(const p of plan.plants){const v=[];for(let i=0;i<5;i++){const a=p.phase+i*2.399,dx=Math.cos(a),dz=Math.sin(a),r=.18*p.scale,h=(.22+.065*(i%3))*p.scale,w=.039*p.scale,root=[p.x,p.y-.013,p.z],mid=[p.x+dx*r*.65,p.y+h*.65,p.z+dz*r*.65],tip=[p.x+dx*r,p.y+h,p.z+dz*r],l=[mid[0]-dz*w,mid[1],mid[2]+dx*w],rgt=[mid[0]+dz*w,mid[1],mid[2]-dx*w];v.push(...root,...l,...mid,...root,...mid,...rgt,...l,...tip,...mid,...mid,...tip,...rgt,...mid,...l,...root,...rgt,...mid,...root,...mid,...tip,...l,...rgt,...tip,...mid);}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.computeVertexNormals();f.add(geo,p.scale>.9?'#a9ad69':'#708a52');}
++ const band=b.finish(g),plants=f.finish(g,groundMat);return {g,band,plants,plan};
++}
+ function nativeRootPlanting(dress,heightAt){
+@@ -1021,11 +1212,40 @@ function nativeRootPlanting(dress,heightAt){
+ }
+-function spaciousPlanting(dress,heightAt){if(!WS_SPACE)return;
++export function spaciousPlanting(dress,heightAt,weathered=WEATHERED_FIELD){if(!WS_SPACE)return;
+  const group=new THREE.Group();group.name='WorkshopSpaceCourtShelter';group.userData.colliders=[];dress.add(group);
+  const b=new Batch('WorkshopSliceDetailSpaceGrove'),f=new Batch('WorkshopSliceFarSpaceGrove');
+- const lane=(x,z)=>WS_SPACE.paths.some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
++ const lane=(x,z)=>spacePaths().some(l=>l.some((a,i)=>{if(!i)return false;const b=l[i-1],dx=a[0]-b[0],dz=a[1]-b[1],t=Math.max(0,Math.min(1,((x-b[0])*dx+(z-b[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-b[0]-dx*t,z-b[1]-dz*t)<1.30;}));
+  for(const [i,c] of Object.values(WS_SPACE.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=heightAt?.(x,z);if(y==null||lane(x,z)||Object.values(WS_SPACE.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
+  const h=.95+.16*Math.sin(i+j);if([heightAt(x+.23,z),heightAt(x-.23,z),heightAt(x,z+.23),heightAt(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
+- group.userData.colliders.push([x,z,.18]);for(const bb of [b,f]){bb.cyl(.06,.12,h*.7,'wood',x,y+h*.35,z,7);bb.sphere(.43,'green',x,y+h*.77,z,[1.15,.92,1.1],0);bb.sphere(.32,'patina',x+.21,y+h*.91,z-.08,[1.13,.93,1.0],0);}
++ group.userData.colliders.push([x,z,.18]);
++ if(weathered){
++   // Existing grove positions and exact trunk colliders. Real asymmetrical
++   // branching crowns break the geometric toy-ball silhouette. Far stand-in
++   // remains a compact silhouette in the existing far batch; no new draws.
++   const turn=a+.35,dx=Math.cos(turn),dz=Math.sin(turn),base=[x,y,z];
++   b.cyl(.042,.11,h*.72,'wood',x,y+h*.36,z,7);
++   for(const sign of [-1,1])b.beam([x,y+h*.41,z],[x+sign*dx*.19,y+h*.74,z+sign*dz*.19],.055,'wood',true);
++   b.sphere(.31,'#65824c',x-dx*.12,y+h*.76,z-dz*.12,[1.16,.83,1.07],1);
++   b.sphere(.32,'#829657',x+dx*.12,y+h*.86,z+dz*.12,[1.16,.83,.97],1);
++   b.sphere(.18,'#a4a66a',x+dx*.02,y+h*1.01,z+dz*.01,[1.14,.74,1.0],0);
++   b.sphere(.18,'#4e734e',x-dz*.16,y+h*.63,z+dx*.16,[1.18,.81,.9],0);
++   f.cyl(.042,.11,h*.72,'wood',x,y+h*.36,z,6);
++   f.sphere(.36,'#6d864e',x-dx*.11,y+h*.77,z-dz*.11,[1.18,.84,1.07],0);f.sphere(.32,'#8f9e5e',x+dx*.12,y+h*.91,z+dz*.12,[1.13,.88,1.0],0);
++ }else for(const bb of [b,f]){bb.cyl(.06,.12,h*.7,'wood',x,y+h*.35,z,7);bb.sphere(.43,'green',x,y+h*.77,z,[1.15,.92,1.1],0);bb.sphere(.32,'patina',x+.21,y+h*.91,z-.08,[1.13,.93,1.0],0);}
+  }b.finish(group,groundMat);f.finish(group,groundMat);
+ }
++// Actual small dry-stone repairs and fitted drainage slab surfaces. One
++// material batch, close-only, no new texture or interactable. Solid retaining
++// stones use conservative ground collision circles; all slab edges physically
++// follow the exact native ground, not a fake bridge or new support.
++export function buildWorkingCut(dress,heightAt){
++ const plan=fieldCutPlan(FIELD_CROSS_LINK,spacePaths(),heightAt),g=new THREE.Group();g.name='WorkshopWorkingCut';g.userData.colliders=plan.walls.map(w=>[w.x,w.z,w.r]);dress.add(g);
++ const b=new Batch('WorkshopSliceDetailWorkingCut');
++ for(const q of plan.walls){
++  const shade=q.site%3===1?'#898c7f':'#6e776c';
++  b.box(q.w,q.h*.68,q.depth,shade,q.x,q.y+q.h*.34,q.z,0,q.yaw);
++  b.box(q.w*.92,q.h*.34,q.depth*.89,q.site%4?'#9c9d8a':'#657761',q.x,q.y+q.h*.83,q.z,0,q.yaw);
++ }
++ const slab=({points,shade})=>{const p=points.flat(),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();b.add(g,shade);};
++ plan.gutter.forEach(slab);plan.apron.forEach(slab);b.finish(g);return {g,plan};
++}
+ function build(dress,angles=[],opts={}){
+@@ -1047,4 +1267,4 @@ function build(dress,angles=[],opts={}){
+  for(const [name,list] of Object.entries({roku:[tv,old.roku],repair:[w.shed,dress.getObjectByName('WorkshopFoundryAnnex')],atlas:[sig,mast,w.cat],key:[key,w.ring],survey:[code,w.desk,...['WorkshopSurveyCourtPaving','WorkshopSurveyCourtWall','WorkshopSummitOutlook','WorkshopSurveyStation'].map(n=>dress.getObjectByName(n))]}))list.forEach(o=>{translateSpaceObject(o,name);if(o)o.userData.spaceCourt=name;});
+- w.ringHome=w.ring.position.clone();w.catOrbit=[...spaceOffset('atlas',centers.cat),.54];archSpaceObject(dress.getObjectByName('WorkshopNativeCalibration'));
+- spaciousPlanting(dress,opts.heightAt);farArt(dress,[tv,code,key,sig],angles,opts.heightAt);
++ w.ringHome=w.ring.position.clone();w.catOrbit=[...spaceOffset('atlas',centers.cat),.54];archSpaceObject(dress.getObjectByName('WorkshopNativeCalibration'));if(CALIBRATION_SHELTER)addCalibrationShelter(dress.getObjectByName('WorkshopNativeCalibration'),opts.heightAt);
++ spaciousPlanting(dress,opts.heightAt);if(WORKING_CUT)buildWorkingCut(dress,opts.heightAt);if(LIVING_PRECINCTS)buildLivingPrecincts(dress,opts.heightAt);if(CONNECTED_FIELD)buildServiceLandscape(dress,opts.heightAt);farArt(dress,[tv,code,key,sig],angles,opts.heightAt);
+  }else{farArt(dress,[tv,code,key,sig],angles,heightAt);nativeRootPlanting(dress,heightAt);}const geology=buildWorkshopGeode(WS_FORM,heightAt);if(geology)dress.add(geology);legacyTextures(ws);legacyTextures(old.roku);
+diff --git a/assets/world/workshop-spacious.js b/assets/world/workshop-spacious.js
+index e01310a..ee90d2c 100644
+--- a/assets/world/workshop-spacious.js
++++ b/assets/world/workshop-spacious.js
+@@ -3,2 +3,4 @@
+ import * as T from './vendor/three.module.min.js';
++import {PRECINCTS,precinctXZ,OPEN_SCHOOL} from './workshop-living-precincts.js';
++import {SERVICE_LANDSCAPE} from './workshop-service-landscape.js';
+ import {nativeRidgeMesh,ridgeUV,ridgeMaterial,ridgeColor} from './workshop-native-ridge.js';
+@@ -8,2 +10,13 @@ const spaceModule=SPACE_ID==='A'?'./workshop-space-A-data.js':SPACE_ID==='B'?'./
+ export const WS_SPACE=spaceModule?(await import(spaceModule)).SPACE_DATA:null;
++// The B working-circuit narrative is independent of the receiver art option.
++// Keep native terrain, existing nine routes, landings and project courts exact.
++export const FIELD_CIRCUIT=SPACE_ID==='B'&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopCircuit')==='field':typeof process!=='undefined'&&process.env.WORKSHOP_CIRCUIT==='field');
++export const WEATHERED_FIELD=FIELD_CIRCUIT&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopFieldArt')==='weathered':typeof process!=='undefined'&&process.env.WORKSHOP_FIELD_ART==='weathered');
++export const WORKING_CUT=WEATHERED_FIELD&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopCut')==='on':typeof process!=='undefined'&&process.env.WORKSHOP_CUT==='on');
++export const CALIBRATION_SHELTER=WORKING_CUT&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopShelter')==='on':typeof process!=='undefined'&&process.env.WORKSHOP_SHELTER==='on');
++export const LIVING_PRECINCTS=CALIBRATION_SHELTER&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('workshopPrecincts')==='on':typeof process!=='undefined'&&process.env.WORKSHOP_PRECINCTS==='on');
++export const CONNECTED_FIELD=OPEN_SCHOOL&&SERVICE_LANDSCAPE;
++export const FIELD_CROSS_LINK=SPACE_ID==='B'?[WS_SPACE.paths[0][11],[-4.73,-3.63],[-2.53,-3.85],[-1.21,-4.58],[.11,-5.06],[1.43,-4.78],[3.19,-2.97],[4.73,-1.43],[6.27,.11],[7.15,.55],[9.35,.55],[10.67,.77],WS_SPACE.paths[5][1]]:[];
++export function spacePaths(){return !WS_SPACE?[]:FIELD_CIRCUIT?[...WS_SPACE.paths,FIELD_CROSS_LINK]:WS_SPACE.paths;}
++
+ export const spaceOffset=(name,p)=>{if(!WS_SPACE)return p;const [dx,dy,dz]=WS_SPACE.courts[name].delta;return [p[0]+dx,p[1]+dz];};
+@@ -11,3 +24,3 @@ export function spaceShape(a){if(!WS_SPACE)return 1;const d=[Math.cos(a),Math.si
+ export const spaceSpots=()=>WS_SPACE?Object.fromEntries([['roku-takeover','roku'],['owl-os','survey'],['ring-unlock','key'],['cat-finder','atlas']].map(([k,n])=>[k,WS_SPACE.courts[n].point])):null;
+-export function spaceClearings(){if(!WS_SPACE)return [];const out=Object.values(WS_SPACE.courts).map(({point,r})=>[...point,r]);for(const line of WS_SPACE.paths)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.65);for(let j=0;j<=n;j++){const t=j/Math.max(1,n);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.12]);}}return out;}
++export function spaceClearings(){if(!WS_SPACE)return [];const out=Object.values(WS_SPACE.courts).map(({point,r})=>[...point,r]);for(const line of spacePaths())for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.65);for(let j=0;j<=n;j++){const t=j/Math.max(1,n);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.12]);}}return out;}
+ const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+@@ -16,12 +29,90 @@ export function spaceMesh(){const D=WS_SPACE;if(!D)throw Error('space not chosen
+  const geometry=geom(top,true),sideGeometry=geom(side),nativeRock=geom(rock,false,true);ridgeUV(sideGeometry,'I');ridgeUV(nativeRock,'I');return {geometry,sideGeometry,native:{rock:nativeRock,rawPos:pos,rawRockIndices:rock},R,triangles:top.length/3,rimTriangles:side.length/3,samples:pos.length/3};}
++// Material-led field study: world-scale weathering, not additional scenery
++// objects. Existing native cut, true terrain mesh, all support and paths stay
++// exact. A coherent olive meadow, warm service gravel and blue-gray shale
++// carry the route's working story; larger irregular patches survive phone
++// texture filtering instead of relying on microscopic white noise.
++export function weatheredStone(x,y,z){
++ const b=.5+.5*Math.sin(y*4.4+.34*x+.65*Math.sin(z*.43)),s=.5+.5*Math.cos(x*.51+z*.34+y*.2),m=Math.max(0,Math.min(.36,(2.1-y)*.13))*(.3+.7*s);
++ return [Math.round((91+35*b+9*s)*(1-m)+82*m),Math.round((103+29*b+9*s)*(1-m)+111*m),Math.round((106+23*b+6*s)*(1-m)+75*m)];
++}
++function weatheredGround(q,S,R,X,Y,U,rand,courts){
++ q.fillStyle='#657d4c';q.fillRect(0,0,S,S);
++ const tones=['#405636','#9b9e63','#6e8849','#45684d','#a8a575','#526b43'];
++ // Macro soil and grass irregular patches follow the working ravine instead
++ // of evenly scattering a grid of identical decorative plants.
++ for(let j=0;j<140;j++){const x=rand()*S,z=rand()*S,rr=U(.9+rand()*4.7),g=q.createRadialGradient(x,z,0,x,z,rr);g.addColorStop(0,tones[j%tones.length]+'be');g.addColorStop(.55,tones[j%tones.length]+'7a');g.addColorStop(1,tones[j%tones.length]+'00');q.fillStyle=g;q.fillRect(x-rr,z-rr,rr*2,rr*2);}
++ // Fine directional grass flecks, bounded to broad clumps. Far scale is
++ // intentionally varied; near pixels describe blades and exposed loam.
++ for(let j=0;j<260;j++){const x=rand()*S,z=rand()*S,rr=U(.25+rand()*.75);q.strokeStyle=j%3===0?'#bcbc7f90':'#314b35a0';q.lineWidth=.85;for(let k=0;k<13;k++){const a=rand()*Math.PI*2,r=Math.sqrt(rand())*rr,xx=x+Math.cos(a)*r,yy=z+Math.sin(a)*r;q.beginPath();q.moveTo(xx,yy);q.lineTo(xx+1.1,yy-2-rand()*3);q.stroke();}}
++ // A natural worn apron under each existing work court. Differentiated
++ // surfaces reflect actual use: packed repair gravel, soft field meadow and
++ // dark survey shale. Irregular boundary is drawn with visible soft transition.
++ const palette={roku:['#938468','#75684f'],repair:['#a49372','#72634d'],atlas:['#87946c','#536e47'],key:['#918e78','#65746a'],survey:['#858f91','#556b70']};
++ for(const [name,k] of Object.entries(courts)){const [x,z]=k.point,[col,edge]=palette[name],r=U(k.r);
++  const g=q.createRadialGradient(X(x),Y(z),r*.20,X(x),Y(z),r*1.03);g.addColorStop(0,col);g.addColorStop(.63,col);g.addColorStop(.85,edge+'bb');g.addColorStop(1,edge+'00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),r*1.03,0,Math.PI*2);q.fill();
++  // Broken packed stones are hand-spaced in random clusters, no identical
++  // tile grid. Keep the ground roughness visible at typical avatar scale.
++  for(let j=0;j<170;j++){const a=rand()*6.283,t=Math.sqrt(rand())*r*.86,xx=X(x)+Math.cos(a)*t,yy=Y(z)+Math.sin(a)*t,sz=U(.045+rand()*.13);q.fillStyle=(name==='atlas'?['#c0b98777','#405b4488']:['#d2ba8b88','#635d5388'])[j%2];q.beginPath();q.ellipse(xx,yy,sz,sz*.52,a,0,6.283);q.fill();}
++ }
++}
++function weatheredTrack(q,paint,U,X,Y,rand){
++ // Weathered compact gravel and scattered edge setts. The exact native
++ // lane center remains a broad continuous readable strip. Each of the
++ // 22u field traverse's segments carries its own material, not an arrow.
++ for(const {line,w,col} of paint)for(let j=1;j<line.length;j++){
++  const a=line[j-1],b=line[j],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<.001)continue;const nx=-dz/L,nz=dx/L,n=Math.ceil(L*16);
++  for(let k=0;k<n;k++){const t=(k+rand())/n,off=(rand()-.5)*w*.78,x=a[0]+dx*t+nx*off,z=a[1]+dz*t+nz*off,rr=U(.025+rand()*.085);q.fillStyle=col==='#b8bba2'?['#f2e2af99','#706c4d88','#9b9d6a99'][k%3]:['#d3c59a99','#74685388','#a69b7899'][k%3];q.beginPath();q.ellipse(X(x),Y(z),rr,rr*.64,rand()*6.28,0,6.28);q.fill();}
++  // A subtle pair of central wear tracks, tapering near intersections. Only
++  // the new field-service path uses the warm channel edge.
++  if(col==='#b8bba2'&&L>.72){for(const sign of [-1,1]){const off=sign*w*.31;q.beginPath();q.moveTo(X(a[0]+dx*.09+nx*off),Y(a[1]+dz*.09+nz*off));q.lineTo(X(b[0]-dx*.09+nx*off),Y(b[1]-dz*.09+nz*off));q.strokeStyle='#777c535e';q.lineWidth=U(.04);q.stroke();}}
++ }
++}
++function connectedFieldGround(q,S,R,X,Y,U,rand,courts){
++ q.fillStyle='#788b57';q.fillRect(0,0,S,S);const tones=['#617944','#9a9c64','#657c4b','#506f4f','#aaa575'];
++ for(let j=0;j<72;j++){const x=rand()*S,z=rand()*S,rr=U(2+rand()*6),g=q.createRadialGradient(x,z,0,x,z,rr);g.addColorStop(0,tones[j%tones.length]+'d1');g.addColorStop(.60,tones[j%tones.length]+'65');g.addColorStop(1,tones[j%tones.length]+'00');q.fillStyle=g;q.fillRect(x-rr,z-rr,rr*2,rr*2);}
++ // The service route is a distinct cultivated edge in a wider native meadow:
++ // darker moisture-retaining strip, crushed stone tread and brighter verge.
++ q.lineCap=q.lineJoin='round';
++ for(const l of [WS_SPACE.paths[0].slice(0,12),[...FIELD_CROSS_LINK,WS_SPACE.paths[5][0]]])for(const [w,col]of [[5.1,'#8d956c'],[3.75,'#646f50'],[2.75,'#a39975'],[1.8,'#8c896c']]){q.beginPath();l.forEach(([x,z],i)=>i?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.lineWidth=U(w);q.strokeStyle=col;q.stroke();}
++ for(const [name,k]of Object.entries(courts)){const [x,z]=k.point,r=U(k.r),g=q.createRadialGradient(X(x),Y(z),r*.15,X(x),Y(z),r*.98);g.addColorStop(0,name==='atlas'?'#a8a580':'#b2a182');g.addColorStop(.68,name==='atlas'?'#989775':'#a59677');g.addColorStop(1,'#788b5700');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),r,0,Math.PI*2);q.fill();}
++}
+ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.userData.ground),m=spaceMesh();if(!top)throw Error('spacious native top missing');top.geometry.dispose();top.geometry=m.geometry;const R=m.R,S=1536,c=document.createElement('canvas');c.width=c.height=S;const q=c.getContext('2d'),X=x=>S*(x+R)/(2*R),Y=z=>S*(R-z)/(2*R),U=u=>S*u/(2*R);
+  // Subtle continuous land cover, no per-acre foliage allocation.
+- q.fillStyle='#78896d';q.fillRect(0,0,S,S);let seed=4387,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<48000;i++){q.fillStyle=i%3?'#b3b28c0d':'#324b3b12';q.fillRect(rand()*S,rand()*S,1+rand()*3,1+rand()*2);}
+- for(const [name,k] of Object.entries(WS_SPACE.courts)){const [x,z]=k.point,g=q.createRadialGradient(X(x),Y(z),U(k.r*.70),X(x),Y(z),U(k.r));g.addColorStop(0,name==='survey'?'#a9a795':'#b8ad8f');g.addColorStop(.86,name==='survey'?'#a5a392':'#b6a98c');g.addColorStop(1,'#78896d00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),U(k.r),0,Math.PI*2);q.fill();}
+- q.lineCap=q.lineJoin='round';for(const pass of [0,1])for(const [i,line] of WS_SPACE.paths.entries()){q.beginPath();for(const [j,[x,z]] of line.entries())j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z));q.lineWidth=U((i===0?1.4:1.06)+(pass?0:.19));q.strokeStyle=pass?(i===0?'#cbbb98':'#b7af90'):'#777666';q.stroke();}
++ let seed=4387,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};if(CONNECTED_FIELD)connectedFieldGround(q,S,R,X,Y,U,rand,WS_SPACE.courts);else if(WEATHERED_FIELD)weatheredGround(q,S,R,X,Y,U,rand,WS_SPACE.courts);else{q.fillStyle='#78896d';q.fillRect(0,0,S,S);for(let i=0;i<48000;i++){q.fillStyle=i%3?'#b3b28c0d':'#324b3b12';q.fillRect(rand()*S,rand()*S,1+rand()*3,1+rand()*2);}}
++ if(!WEATHERED_FIELD)for(const [name,k] of Object.entries(WS_SPACE.courts)){const [x,z]=k.point,g=q.createRadialGradient(X(x),Y(z),U(k.r*.70),X(x),Y(z),U(k.r));g.addColorStop(0,name==='survey'?'#a9a795':'#b8ad8f');g.addColorStop(.86,name==='survey'?'#a5a392':'#b6a98c');g.addColorStop(1,'#78896d00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),U(k.r),0,Math.PI*2);q.fill();}
++ if(CALIBRATION_SHELTER){const [x,z]=WS_SPACE.arch.calibration;q.save();q.translate(X(x+.33),Y(z-.32));q.scale(U(.89),U(.46));const g=q.createRadialGradient(0,0,.04,0,0,1);g.addColorStop(0,'#443b278e');g.addColorStop(.58,'#6d614e77');g.addColorStop(1,'#6d614e00');q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore();}
++ if(LIVING_PRECINCTS)for(const p of PRECINCTS){
++   q.save();q.translate(X(p.center[0]),Y(p.center[1]));q.rotate(p.yaw+Math.PI/2);q.scale(U(.91),U(1.32));
++   const g=q.createRadialGradient(0,0,.12,0,0,1);g.addColorStop(0,'#8b8b6d');g.addColorStop(.65,'#a69c7c');g.addColorStop(1,'#7c896000');q.fillStyle=g;q.fillRect(-1,-1,2,2);q.restore();
++   q.beginPath();q.moveTo(X(p.entry[0]),Y(p.entry[1]));q.lineTo(X(p.center[0]),Y(p.center[1]));q.lineWidth=U(.65);q.strokeStyle='#b4a68a';q.lineCap='round';q.stroke();
++ }
++ // The work circuit is a tool-to-field excursion and return, not a climb to
++ // a trophy. Keep the high survey/terminal loop as an equally accessible
++ // secondary route. Lower service lanes receive a maintained gravel finish;
++ // the high traverse uses naturally weathered shale rather than a grand road.
++ const paint=FIELD_CIRCUIT?[
++  {line:WS_SPACE.paths[0].slice(0,12),w:1.38,col:'#c5b79a',edge:'#777966'},
++  {line:WS_SPACE.paths[0].slice(11,23),w:1.06,col:'#ada99a',edge:'#7c7c70'},
++  {line:WS_SPACE.paths[0].slice(22),w:1.24,col:'#c0b398',edge:'#777966'},
++  ...WS_SPACE.paths.slice(1).map((line,i)=>({line,w:i===4?1.18:1.06,col:i===4?'#bfb79d':'#b7af90',edge:'#777666'})),
++  {line:FIELD_CROSS_LINK,w:1.12,col:'#b8bba2',edge:'#747967'}
++ ]:WS_SPACE.paths.map((line,i)=>({line,w:i===0?1.4:1.06,col:i===0?'#cbbb98':'#b7af90',edge:'#777666'}));
++ q.lineCap=q.lineJoin='round';for(const pass of [0,1])for(const {line,w,col,edge} of paint){q.beginPath();for(const [j,[x,z]] of line.entries())j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z));q.lineWidth=U(w+(pass?0:.19));q.strokeStyle=pass?col:edge;q.stroke();}
++ if(WEATHERED_FIELD&&!CONNECTED_FIELD)weatheredTrack(q,paint,U,X,Y,rand);
++ if(FIELD_CIRCUIT){
++  // Three small laid-stone threshold sets visibly establish the maintained
++  // field trail at both connections and avoid spoiler signage or a UI arrow.
++  const bands=(a,b,first=.37)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx=-dz/L,nz=dx/L;q.lineCap='butt';
++   for(let j=0;j<3;j++){const t=(first+j*.19)/L,x=a[0]+dx*t,z=a[1]+dz*t;for(const side of [-1,1]){
++     q.beginPath();q.moveTo(X(x+side*nx*.10),Y(z+side*nz*.10));q.lineTo(X(x+side*nx*.47),Y(z+side*nz*.47));q.strokeStyle=j===1?'#868b7b':'#999e88';q.lineWidth=U(.074);q.stroke();
++   }}q.lineCap='round';};
++  bands(FIELD_CROSS_LINK[0],FIELD_CROSS_LINK[1]);bands(FIELD_CROSS_LINK.at(-1),FIELD_CROSS_LINK.at(-2));bands(FIELD_CROSS_LINK[6],FIELD_CROSS_LINK[7],.22);
++ }
++
+  // Paint every exact over-steep triangle as visibly exposed native rock after
+  // the lane and court colors.  Same support thresholds, no invisible green.
+- const a=m.geometry.attributes.position,i=m.geometry.index;for(let k=0;k<i.count;k+=3){const f=[i.getX(k),i.getX(k+1),i.getX(k+2)].map(j=>[a.getX(j),a.getY(j),a.getZ(j)]),[p,b,d]=f,u=[b[0]-p[0],b[1]-p[1],b[2]-p[2]],v=[d[0]-p[0],d[1]-p[1],d[2]-p[2]],det=u[0]*v[2]-u[2]*v[0];if(Math.abs(det)<1e-10)continue;const grade=Math.hypot((u[1]*v[2]-v[1]*u[2])/det,(u[0]*v[1]-v[0]*u[1])/det);if(grade<=.65-1e-6)continue;const p0=f.reduce((acc,r)=>acc.map((v,j)=>v+r[j]/3),[0,0,0]),col=ridgeColor(...p0,'I');q.fillStyle=q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();f.forEach(([x,y,z],j)=>j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.closePath();q.fill();q.lineWidth=U(.10);q.stroke();}
+- const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=2;top.material=new T.MeshStandardMaterial({map:tx,color:'#fff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';
+- for(const ch of [...base.children])if(ch!==top)base.remove(ch);delete base.userData.underLod;delete base.userData.underFar;const side=new T.Mesh(m.sideGeometry,ridgeMaterial('I'));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.add(nativeRidgeMesh(m.native.rock,'I'));}
++ const a=m.geometry.attributes.position,i=m.geometry.index;for(let k=0;k<i.count;k+=3){const f=[i.getX(k),i.getX(k+1),i.getX(k+2)].map(j=>[a.getX(j),a.getY(j),a.getZ(j)]),[p,b,d]=f,u=[b[0]-p[0],b[1]-p[1],b[2]-p[2]],v=[d[0]-p[0],d[1]-p[1],d[2]-p[2]],det=u[0]*v[2]-u[2]*v[0];if(Math.abs(det)<1e-10)continue;const grade=Math.hypot((u[1]*v[2]-v[1]*u[2])/det,(u[0]*v[1]-v[0]*u[1])/det);if(grade<=.65-1e-6)continue;const p0=f.reduce((acc,r)=>acc.map((v,j)=>v+r[j]/3),[0,0,0]),col=WEATHERED_FIELD?weatheredStone(...p0):ridgeColor(...p0,'I');q.fillStyle=q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();f.forEach(([x,y,z],j)=>j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.closePath();q.fill();q.lineWidth=U(.10);q.stroke();}
++ const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=2;top.material=new T.MeshStandardMaterial({map:tx,color:'#fff',vertexColors:true,roughness:1,...(CONNECTED_FIELD?{emissiveMap:tx,emissive:'#b6b29b',emissiveIntensity:.22}:{})});top.name='WorkshopSwitchbackTerrain';
++ for(const ch of [...base.children])if(ch!==top)base.remove(ch);delete base.userData.underLod;delete base.userData.underFar;if(WEATHERED_FIELD)for(const g of [m.sideGeometry,m.native.rock]){const p=g.attributes.position,c=g.attributes.color,u=g.attributes.uv;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),rgb=weatheredStone(x,y,z),v=new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace);c.setXYZ(j,v.r,v.g,v.b);u.setXY(j,x*.10+z*.08,y*.095);}c.needsUpdate=u.needsUpdate=true;}const side=new T.Mesh(m.sideGeometry,ridgeMaterial('I'));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.add(nativeRidgeMesh(m.native.rock,'I'));}
+ export function translateSpaceObject(o,name){if(!o||!WS_SPACE)return;const [x,y,z]=WS_SPACE.courts[name].delta;o.position.add(new T.Vector3(x,y,z));}
+diff --git a/assets/world/workshop-working-cut.js b/assets/world/workshop-working-cut.js
+new file mode 100644
+index 0000000..1e59bc1
+--- /dev/null
++++ b/assets/world/workshop-working-cut.js
+@@ -0,0 +1,41 @@
++// A short native hillside chapter after the calibration arch. Workyard
++// stone repair and a small drainage/service gutter follow the field trail,
++// not an invented wire carrying project data. Source terrain is immutable.
++const dist=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
++export function fieldCutPlan(link,paths,surface){
++ const all=paths.flatMap(l=>l.slice(1).map((b,i)=>[l[i],b])),pathDistance=(x,z)=>Math.min(...all.map(([a,b])=>dist(x,z,a,b)));
++ const walls=[],gutter=[],apron=[];
++ // Existing field link segment 2 through 4. First segment is intentionally
++ // vacant: the original high survey branch also leaves the arch there.
++ for(let j=2;j<=4;j++){
++  const a=link[j-1],b=link[j],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),tx=dx/L,tz=dz/L,nx=-tz,nz=tx,N=Math.ceil(L/.30),yaw=Math.atan2(-tz,tx);
++  for(let i=0;i<N;i++){
++   const t=(i+.5)/N,x=a[0]+dx*t,z=a[1]+dz*t,w=L/N-.016;
++   const at=(u,v)=>[x+tx*u+nx*v,z+tz*u+nz*v];
++   const wallP=at(0,-1.31),halfD=.105;
++   const corners=[at(-w/2,-1.31-halfD),at(w/2,-1.31-halfD),at(w/2,-1.31+halfD),at(-w/2,-1.31+halfD)];
++   const hh=corners.map(q=>surface(...q));
++   if(hh.every(Number.isFinite)&&Math.max(...hh)-Math.min(...hh)<.28&&pathDistance(...wallP)>1.20&&!walls.some(w=>Math.hypot(w.x-wallP[0],w.z-wallP[1])<.24)){
++    const y=Math.min(...hh)-.04,h=.21+Math.max(...hh)-Math.min(...hh);
++    walls.push({x:wallP[0],z:wallP[1],y,h,w,depth:.21,yaw,r:Math.hypot(w/2,halfD),corners,site:j*100+i});
++   }
++   // The inset gutter bridges no gap: every surface corner is a native
++   // support sample. It stays inside the architectural shoulder and
++   // below the walking silhouette of the lane.
++   const vs=[-.99,-.82,-.77];
++   for(let k=0;k<2;k++){
++    const cc=[at(-w/2,vs[k]),at(w/2,vs[k]),at(w/2,vs[k+1]),at(-w/2,vs[k+1])];
++    const ys=cc.map(p=>surface(...p));
++    if(ys.every(Number.isFinite)&&Math.max(...ys)-Math.min(...ys)<.21)gutter.push({points:cc.map((p,m)=>[p[0],ys[m]+(k?.026:.013),p[1]]),shade:k?'stone':'dark'});
++   }
++   // A compact, worn stone repair apron at the first ledge segment, not a
++   // new floating deck. It is three rows of narrow individually fitted
++   // slabs on the existing ground just beside the maintenance drain.
++   if(j===2&&i<5)for(let row=0;row<3;row++){
++    const v=-1.05-row*.215,cc=[at(-w*.47,v-.09),at(w*.47,v-.09),at(w*.47,v+.09),at(-w*.47,v+.09)],ys=cc.map(p=>surface(...p));
++    if(ys.every(Number.isFinite)&&Math.max(...ys)-Math.min(...ys)<.21)apron.push({points:cc.map((p,m)=>[p[0],ys[m]+.017,p[1]]),shade:((i+row)%3)?'lime':'stone'});
++   }
++  }
++ }
++ return {walls,gutter,apron};
++}
+diff --git a/scripts/test-workshop-calibration-shelter.mjs b/scripts/test-workshop-calibration-shelter.mjs
+new file mode 100644
+index 0000000..c233568
+--- /dev/null
++++ b/scripts/test-workshop-calibration-shelter.mjs
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on'};globalThis.matchMedia=()=>({matches:false});
++const grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});
++globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
++const{CALIBRATION_SHELTER,WS_SPACE,spaceMesh,spacePaths}=await import('../assets/world/workshop-spacious.js');const{makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');const{nativeRidgeMesh}=await import('../assets/world/workshop-native-ridge.js');const{makeWorkshopSwitchbackGeometry}=await import('../assets/world/workshop-switchback.js');const{addCalibrationShelter}=await import('../assets/world/workshop-slice.js');const{shelterXZ}=await import('../assets/world/workshop-calibration-shelter.js');
++assert(CALIBRATION_SHELTER);const n=spaceMesh(),s=makeHomeTurfSupport(n.geometry,{maxSlope:.65}),rock=nativeRidgeMesh(n.native.rock,'I');rock.updateMatrixWorld(true);
++const g=new T.Group(),center=WS_SPACE.arch.calibration,yaw=Math.PI/2-WS_SPACE.arch.angle,base=makeHomeTurfSupport(makeWorkshopSwitchbackGeometry().geometry).surface(-2.18,-9.48)-.02+WS_SPACE.arch.dy;g.position.set(center[0],base,center[1]);g.rotation.y=yaw;g.userData.colliders=[[0,0,.21]];
++const needle=new T.Group();g.add(needle);const {feet,mesh,lamp}=addCalibrationShelter(g,s.surface);g.updateMatrixWorld(true);assert(g.children.includes(needle));assert.equal(g.userData.colliders.length,5);assert.equal(feet.length,4);
++let margin=Infinity,contact=0;for(const p of feet){for(const h of p.heights){assert(p.low+base<h&&p.high+base>h);contact++;}let [x,z]=shelterXZ(center,yaw,p.x,p.z);for(const l of spacePaths())for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));margin=Math.min(margin,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)-p.r-.115);}}
++assert(margin>.67);
++let tris=0,verts=0,archConflicts=0,belowNative=0;for(const m of [mesh,lamp]){const p=m.geometry.attributes.position;assert(p.array.every(Number.isFinite));assert(m.geometry.attributes.normal.array.every(Number.isFinite));tris+=p.count/3;for(let j=0;j<p.count;j++){const v=new T.Vector3().fromBufferAttribute(p,j).applyMatrix4(m.matrixWorld),ray=new T.Raycaster(new T.Vector3(v.x,6,v.z),new T.Vector3(0,-1,0));const hits=ray.intersectObject(rock,true);if(hits.some(h=>h.point.y>v.y-.025))archConflicts++;const y=s.surface(v.x,v.z);if(y!=null&&v.y<y-.08){const local=v.clone();g.worldToLocal(local);assert(feet.some(f=>Math.abs(local.x-f.x)<=.076&&Math.abs(local.z-f.z)<=.076&&local.y>=f.low-.001&&local.y<=f.high+.001), "unexpected embedded part");belowNative++;}verts++;}}assert.equal(archConflicts,0,'shelter intrudes existing stone arch');assert(belowNative<50,'excessive foundation embedding');assert(tris<2600);console.log({contact,margin,tris,verts,archConflicts,belowNative,newDraws:2,newTextures:0,newLights:0});
+diff --git a/scripts/test-workshop-living-precincts.mjs b/scripts/test-workshop-living-precincts.mjs
+new file mode 100644
+index 0000000..90242cd
+--- /dev/null
++++ b/scripts/test-workshop-living-precincts.mjs
+@@ -0,0 +1,6 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on'+(process.env.WORKSHOP_OPEN_COURT==='on'?'&workshopOpenCourt=on':'')};globalThis.matchMedia=()=>({matches:false});const grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
++const{WS_SPACE,spacePaths,spaceMesh,LIVING_PRECINCTS}=await import('../assets/world/workshop-spacious.js');const{makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');const{buildLivingPrecincts}=await import('../assets/world/workshop-slice.js');const{PRECINCTS,precinctXZ,precinctColliders}=await import('../assets/world/workshop-living-precincts.js');
++assert(LIVING_PRECINCTS);const n=spaceMesh(),s=makeHomeTurfSupport(n.geometry,{maxSlope:.65}),root=new T.Group(),gg=buildLivingPrecincts(root,s.surface);assert.equal(gg.length,2);root.updateMatrixWorld(true);
++let margin=Infinity;for(const [x,z,r]of precinctColliders())for(const l of spacePaths())for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));margin=Math.min(margin,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)-r-.115);}
++assert(margin>.67);const rows=[];for(const {g,audit} of gg){let triangles=0,verts=0,minClear=Infinity;assert.equal(g.children.length,2);for(const m of g.children){const p=m.geometry.attributes.position;assert(p.array.every(Number.isFinite));assert(m.geometry.attributes.normal.array.every(Number.isFinite));triangles+=p.count/3;for(let j=0;j<p.count;j++){const v=new T.Vector3().fromBufferAttribute(p,j).applyMatrix4(m.matrixWorld),y=s.surface(v.x,v.z);assert(Number.isFinite(y));minClear=Math.min(minClear,v.y-y);verts++;}}assert(minClear>-.04);rows.push({name:g.name,triangles,verts,minClear,contact:audit.contact,draws:g.children.length});}assert(rows.reduce((n,r)=>n+r.triangles,0)<3000);console.log({margin,rows,newTextures:0,newLights:0});
+diff --git a/scripts/test-workshop-open-field-school.mjs b/scripts/test-workshop-open-field-school.mjs
+new file mode 100644
+index 0000000..ef6e9cc
+--- /dev/null
++++ b/scripts/test-workshop-open-field-school.mjs
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on'};globalThis.matchMedia=()=>({matches:false});
++const grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
++const {fieldSignalShed,signalGarden}=await import('../assets/world/workshop-slice.js');const {buildShedInterior}=await import('../assets/world/twilight.js');const {WS_CENTERS}=await import('../assets/world/workshop-switchback.js');const{WS_SPACE}=await import('../assets/world/workshop-spacious.js');const{LEGACY_PRECINCTS,PRECINCTS,OPEN_SCHOOL,precinctXZ}=await import('../assets/world/workshop-living-precincts.js');
++assert(OPEN_SCHOOL);const shed=new T.Group(),shell=new T.Group();shell.name='WorkshopShed';shed.add(shell);const door=new T.Mesh(new T.BoxGeometry(.2,.5,.03));door.name='ShedDoorPlanks';shell.add(door);shed.add(buildShedInterior());fieldSignalShed(shed);
++const r=WS_SPACE.courts.repair,a=WS_SPACE.courts.atlas;shed.position.set(WS_CENTERS.shed[0]+r.delta[0],r.h-.02,WS_CENTERS.shed[1]+r.delta[2]);shed.scale.setScalar(1.5);shed.updateMatrixWorld(true);
++const oldDish=signalGarden(new T.Group(),false),newDish=signalGarden(new T.Group(),true);for(const g of [oldDish,newDish]){g.position.x+=a.delta[0];g.position.z+=a.delta[2];g.position.y=a.h-.02;g.updateMatrixWorld(true);}
++const count=g=>{let n=0;g.traverse(m=>{if(m.isMesh)n+=(m.geometry.index?.count??m.geometry.attributes.position.count)/3;});return n;};
++function blocked(precinct,backdrop){let tested=0,blocked=0;const rows=[];const y=WS_SPACE.courts[precinct.id].h;for(const offset of [1.52,.35])for(const cameraDist of [2.5,3.5,4.5])for(const height of [1.75,2.8,3.85])for(const targetX of [-.45,0,.45]){const [cx,cz]=precinctXZ(precinct,0,offset+cameraDist),[tx,tz]=precinctXZ(precinct,targetX,-.65),c=new T.Vector3(cx,y+height,cz),t=new T.Vector3(tx,y+.62,tz),dir=t.clone().sub(c),ray=new T.Raycaster(c,dir.clone().normalize(),.01,dir.length()-.02),hit=ray.intersectObject(backdrop,true).length>0;tested++;if(hit)blocked++;rows.push({offset,cameraDist,height,targetX,hit});}return{tested,blocked,rows};}
++const results=[{id:'repair',old:blocked(LEGACY_PRECINCTS[0],shed),new:blocked(PRECINCTS[0],shed)},{id:'atlas',old:blocked(LEGACY_PRECINCTS[1],oldDish),new:blocked(PRECINCTS[1],newDish)}];for(const r of results){assert(r.old.blocked>0);assert(r.new.blocked<r.old.blocked*.2);assert(r.new.blocked<4);}
++assert.deepEqual(oldDish.userData.colliders,newDish.userData.colliders);console.log(JSON.stringify({rayProxies:results.map(r=>({id:r.id,old:r.old.blocked,new:r.new.blocked,total:r.old.tested})),dishTriangles:[count(oldDish),count(newDish)],sameDishFootingAndColliders:true},null,2));
+diff --git a/scripts/test-workshop-receiver.mjs b/scripts/test-workshop-receiver.mjs
+new file mode 100644
+index 0000000..2947454
+--- /dev/null
++++ b/scripts/test-workshop-receiver.mjs
+@@ -0,0 +1,48 @@
++import assert from 'node:assert/strict';
++import * as T from '../assets/world/vendor/three.module.min.js';
++const variant=process.env.WORKSHOP_SPACE;
++assert(['A','B'].includes(variant));
++const grad={addColorStop(){}};
++const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});
++globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
++globalThis.matchMedia=()=>({matches:false});globalThis.location={search:'?nomodels&workshopSpace='+variant+'&workshopCraft=receiver'};
++const {fieldServiceYard}=await import('../assets/world/workshop-slice.js');
++const {spaceMesh,WS_SPACE,translateSpaceObject}=await import('../assets/world/workshop-spacious.js');
++const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
++const {WS_TOWER}=await import('../assets/world/workshop-switchback.js');
++const terrain=makeHomeTurfSupport(spaceMesh().geometry,{maxSlope:.65});
++const rootA=new T.Group(),rootB=new T.Group(),a=fieldServiceYard(rootA,false),b=fieldServiceYard(rootB,true),def=fieldServiceYard(new T.Group());
++assert.deepEqual(a.userData.colliders,b.userData.colliders);
++assert.deepEqual(a.position.toArray(),b.position.toArray());
++for(const g of [a,b,def]){translateSpaceObject(g,'repair');g.updateMatrixWorld(true);}
++const board=group=>{
++ const meshes=group.children.filter(x=>x.isMesh);assert.equal(meshes.length,1);
++ const mesh=meshes[0],p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal,uv=mesh.geometry.attributes.uv;let min=[Infinity,Infinity,Infinity],max=min.map(()=>-Infinity),minimum=Infinity,deg=0,lower=[];
++ for(let i=0;i<p.count;i++){
++  const pt=[p.getX(i),p.getY(i),p.getZ(i)];assert(pt.every(Number.isFinite));assert([n.getX(i),n.getY(i),n.getZ(i),uv.getX(i),uv.getY(i)].every(Number.isFinite));
++  assert(uv.getX(i)>=0&&uv.getX(i)<=1&&uv.getY(i)>=0&&uv.getY(i)<=1);
++  for(let j=0;j<3;j++){min[j]=Math.min(min[j],pt[j]);max[j]=Math.max(max[j],pt[j]);}
++  if(i%3===2){const u=new T.Vector3().fromBufferAttribute(p,i-2),v=new T.Vector3().fromBufferAttribute(p,i-1),w=new T.Vector3().fromBufferAttribute(p,i),area=v.sub(u).cross(w.sub(u)).length()*.5;minimum=Math.min(minimum,area);if(area<1e-10)deg++;}
++  if(pt[1]<2.25)lower.push(pt.join(','));
++ }
++ assert.equal(deg,0);assert(mesh.material.normalMap&&mesh.material.roughnessMap===mesh.material.metalnessMap);assert(mesh.userData.noCollide);
++ const bounds=new T.Box3().setFromObject(group);
++ return {triangles:p.count/3,min,max,minimum,lower:lower.sort(),bounds:[bounds.min.toArray(),bounds.max.toArray()],mesh};
++};
++const q=board(a),r=board(b),d=board(def);
++assert.equal(r.triangles,d.triangles,'flag must activate same candidate');
++assert.equal(q.mesh.material,r.mesh.material,'reuse all existing textures');
++assert.deepEqual(q.lower,r.lower,'native existing yard and truss below receiver remain exact');
++assert(r.min[0]>=q.min[0]-.0001&&r.max[0]<=q.max[0]+.0001&&r.min[2]>=q.min[2]-.0001&&r.max[2]<=q.max[2]+.0001,'overall footprint must not expand');
++assert(r.max[1]<=q.max[1]+.0001,'original height envelope must not expand');
++assert(r.triangles-q.triangles<=1800);
++const [tx,tz]=WS_TOWER,delta=WS_SPACE.courts.repair.delta,tower=[tx+delta[0],tz+delta[2]];
++const pos=r.mesh.geometry.attributes.position;
++const localTower=[tower[0]-b.position.x,tower[1]-b.position.z];let maxRadial=0;
++for(let i=0;i<pos.count;i++)if(pos.getY(i)>2.25)maxRadial=Math.max(maxRadial,Math.hypot(pos.getX(i)-localTower[0],pos.getZ(i)-localTower[1]));
++assert(maxRadial<.58,'new upper assembly must fit inside original mast collision circle');
++let support=0;
++for(let i=0;i<24;i++){
++ const t=i*Math.PI/12,x=tower[0]+.64*Math.cos(t),z=tower[1]+.64*Math.sin(t),y=terrain.height(x,z);assert(y!=null,'tower foundation unsupported');support++;
++}
++console.log(JSON.stringify({variant,triangles:{control:q.triangles,receiver:r.triangles,delta:r.triangles-q.triangles},draws:1,newTextures:0,corners:{control:q.bounds,candidate:r.bounds},lowerVerticesExactlyRetained:q.lower.length,identicalColliderEnvelopes:4,supportedFoundationSamples:support,minimumTriangleArea:r.minimum,maxUpperRadius:maxRadial},null,2));
+diff --git a/scripts/test-workshop-weathered-field.mjs b/scripts/test-workshop-weathered-field.mjs
+new file mode 100644
+index 0000000..7de8bd5
+--- /dev/null
++++ b/scripts/test-workshop-weathered-field.mjs
+@@ -0,0 +1,17 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered'};globalThis.matchMedia=()=>({matches:false});
++const calls=new Map(),no=()=>{},grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return (...args)=>{calls.set(k,(calls.get(k)||0)+1);return k.includes('Gradient')?grad:undefined;}}});
++globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
++const {spaceMesh,spaceTerrain,WEATHERED_FIELD,weatheredStone}=await import('../assets/world/workshop-spacious.js');
++const {spaciousPlanting}=await import('../assets/world/workshop-slice.js');
++const {makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');
++assert(WEATHERED_FIELD);
++const original=spaceMesh(),terrain=makeHomeTurfSupport(original.geometry,{maxSlope:.65}),groupA=new T.Group(),groupB=new T.Group();
++spaciousPlanting(groupA,terrain.surface,false);spaciousPlanting(groupB,terrain.surface,true);
++const a=groupA.children[0],b=groupB.children[0];assert.deepEqual(a.userData.colliders,b.userData.colliders);
++function counts(g){return g.children.map(m=>{const p=m.geometry.attributes.position,c=m.geometry.attributes.color;assert(p.array.every(Number.isFinite));assert(c.array.every(Number.isFinite));m.geometry.computeBoundingBox();return {triangles:(m.geometry.index?.count??p.count)/3,bounds:[m.geometry.boundingBox.min.toArray(),m.geometry.boundingBox.max.toArray()]};});}
++const old=counts(a),now=counts(b);assert.equal(old.length,2);assert.equal(now.length,2);assert(now[0].triangles-old[0].triangles<=4500);assert(now[1].triangles<=old[1].triangles);for(let i=0;i<2;i++){assert(now[i].bounds[1][1]<=old[i].bounds[1][1]);for(const axis of [0,2]){assert(now[i].bounds[0][axis]>=old[i].bounds[0][axis]-.08);assert(now[i].bounds[1][axis]<=old[i].bounds[1][axis]+.08);}}
++const base=new T.Group(),top=new T.Mesh(original.geometry.clone(),new T.MeshBasicMaterial());top.userData.ground=true;base.add(top);spaceTerrain(base);
++assert.deepEqual(top.geometry.attributes.position.array,original.geometry.attributes.position.array);assert.deepEqual(top.geometry.index.array,original.geometry.index.array);assert.equal(top.material.map.image.width,1536);assert.equal(base.children.length,3);assert(calls.get('ellipse')>1000);assert(calls.get('createRadialGradient')>100);
++const cols=Array.from({length:200},(_,i)=>weatheredStone(i*.17-15,-3+i*.04,i*.11-10));assert(cols.every(c=>c.every(Number.isFinite)));assert(new Set(cols.map(c=>c.join(','))).size>40);
++console.log(JSON.stringify({trees:a.userData.colliders.length,old,now,geometryDeltaNear:now[0].triangles-old[0].triangles,geometryDeltaFar:now[1].triangles-old[1].triangles,topTriangles:top.geometry.index.count/3,materialAtlas:1536,topIdentical:true,terrainPaintCalls:Object.fromEntries(calls),ridgeDistinctPalette:new Set(cols.map(c=>c.join(','))).size},null,2));
+diff --git a/scripts/test-workshop-working-cut.mjs b/scripts/test-workshop-working-cut.mjs
+new file mode 100644
+index 0000000..7d24dd2
+--- /dev/null
++++ b/scripts/test-workshop-working-cut.mjs
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on'};globalThis.matchMedia=()=>({matches:false});
++const grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});
++globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
++const{WORKING_CUT,spaceMesh,spacePaths,FIELD_CROSS_LINK}=await import('../assets/world/workshop-spacious.js');const{makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js');const{buildWorkingCut}=await import('../assets/world/workshop-slice.js');
++assert(WORKING_CUT);const native=spaceMesh(),s=makeHomeTurfSupport(native.geometry,{maxSlope:.65}),root=new T.Group(),{g,plan}=buildWorkingCut(root,s.surface);
++assert(plan.walls.length>=8&&plan.apron.length>=10&&plan.gutter.length>=20);assert.equal(g.children.length,1);assert.equal(g.userData.colliders.length,plan.walls.length);
++let grounded=0,minGap=Infinity;for(const w of plan.walls){for(const p of w.corners){const y=s.surface(...p);assert(Number.isFinite(y));assert(w.y<=y&&w.y+w.h>y);grounded++;}}
++for(const q of [...plan.gutter,...plan.apron])for(const[x,y,z]of q.points){const h=s.surface(x,z);assert(Number.isFinite(h));assert(y-h>.01&&y-h<.031);grounded++;}
++for(const w of plan.walls)for(const l of spacePaths())for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((w.x-a[0])*dx+(w.z-a[1])*dz)/(dx*dx+dz*dz||1)));minGap=Math.min(minGap,Math.hypot(w.x-a[0]-dx*t,w.z-a[1]-dz*t)-w.r-.115);}
++assert(minGap>.67);const m=g.children[0],p=m.geometry.attributes.position;assert(p.array.every(Number.isFinite));assert(m.geometry.attributes.normal.array.every(Number.isFinite));const triangles=p.count/3;assert(triangles<500);m.geometry.computeBoundingBox();console.log(JSON.stringify({walls:plan.walls.length,slabs:plan.apron.length,gutter:plan.gutter.length,grounded,minLaneShoulderClear: minGap,triangles,draws:1,newTextures:0,bounds:[m.geometry.boundingBox.min.toArray(),m.geometry.boundingBox.max.toArray()]},null,2));

@@ -1,0 +1,345 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "01-weather-commons",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "9dc6391620881b1685cd53cb7eb1221070312e66",
+      "status": "held-next-native",
+      "patch": "patches/01-weather-commons.patch",
+      "sha256": "a86feac1c6ebf56f71a6030d8e7b5f13f2ceab4bb698e87a4b4ab5cd9f8eb432",
+      "bytes": 1397110,
+      "all_source_changes": {
+        "files": 38,
+        "insertions": 1148,
+        "deletions": 10,
+        "binary_files": 4
+      },
+      "archived_changes": {
+        "files": 22,
+        "insertions": 508,
+        "deletions": 10,
+        "binary_files": 4
+      },
+      "archived_files": [
+        "assets/world/nautilus-environment.js",
+        "assets/world/signal-full-maze-metric-bake.webp",
+        "assets/world/signal-maze-grade.js",
+        "assets/world/signal-maze-layout.js",
+        "assets/world/signal-maze-mask.png",
+        "assets/world/signal-maze-material.js",
+        "assets/world/signal-maze-metric-bake.js",
+        "assets/world/signal-maze-stone.webp",
+        "assets/world/signal-morphology.js",
+        "assets/world/signal-weather-commons-bake.webp",
+        "assets/world/signal-weather-commons-grade.js",
+        "assets/world/signal-weather-commons.js",
+        "assets/world/spatial-village-layout.js",
+        "scripts/test-full-maze-metric-bake.mjs",
+        "scripts/test-lighthouse-spacious.mjs",
+        "scripts/test-signal-court-gardens.mjs",
+        "scripts/test-signal-maze-grade.mjs",
+        "scripts/test-signal-maze-mask.py",
+        "scripts/test-signal-maze-material.mjs",
+        "scripts/test-signal-maze.mjs",
+        "scripts/test-weather-commons-native.mjs",
+        "scripts/test-weather-commons-view.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/emberstone-signal-courts-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/emberstone-village-maze-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/full-maze-metric-bake-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/weather-commons-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-full-maze-metric-bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-signal-maze-built.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-signal-maze.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-weather-commons.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-full-maze-metric-bake.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-weather-commons-board.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-full-maze-metric-bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-signal-maze.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/survey-signal-maze.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/survey-weather-commons.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/verify-full-maze-metric-entry.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/verify-weather-commons-entry.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "04-service-landscape",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "564df99852195e7b75170323b478459b9a656362",
+      "status": "held-next-native",
+      "patch": "patches/04-service-landscape.patch",
+      "sha256": "7b4b594ac16c3da205528ba6fa1bf21e220823ad93d9b4d40f9ccc90d6fba6e3",
+      "bytes": 75832,
+      "all_source_changes": {
+        "files": 21,
+        "insertions": 827,
+        "deletions": 35,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 12,
+        "insertions": 546,
+        "deletions": 27,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-calibration-shelter.js",
+        "assets/world/workshop-living-precincts.js",
+        "assets/world/workshop-service-landscape.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-working-cut.js",
+        "scripts/test-workshop-calibration-shelter.mjs",
+        "scripts/test-workshop-living-precincts.mjs",
+        "scripts/test-workshop-open-field-school.mjs",
+        "scripts/test-workshop-receiver.mjs",
+        "scripts/test-workshop-weathered-field.mjs",
+        "scripts/test-workshop-working-cut.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/workshop-b-field-circuit-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-calibration-shelter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-living-precincts.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-open-field-school.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-service-landscape.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-weathered-field-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-working-cut-chapter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-service-landscape.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-workshop-spacious.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-headwall-reach",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "4936d202a8c482e508d9d0743cd52b7af2773816",
+      "status": "held-next-native",
+      "patch": "patches/05-headwall-reach.patch",
+      "sha256": "6267ca64ecf2277fcb472fac868e57585066595f5d7eee8d7933e540b35baf1a",
+      "bytes": 1515829,
+      "all_source_changes": {
+        "files": 37,
+        "insertions": 1271,
+        "deletions": 16,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 27,
+        "insertions": 913,
+        "deletions": 16,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/data-civil-spillway.js",
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-continuum-atlas.webp",
+        "assets/world/data-oxbow-continuum-bank.js",
+        "assets/world/data-oxbow-continuum-material.js",
+        "assets/world/data-oxbow-scene-canopy.js",
+        "assets/world/data-oxbow-scene-sculpt.js",
+        "assets/world/data-oxbow-scene-shape-data.js",
+        "assets/world/data-oxbow-scene-survey.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-tideline.js",
+        "assets/world/data-slice.js",
+        "assets/world/world.js",
+        "scripts/test-civil-gauge.mjs",
+        "scripts/test-civil-headwall-gauge.mjs",
+        "scripts/test-civil-headwall-physical.mjs",
+        "scripts/test-civil-headwall-runtime.mjs",
+        "scripts/test-civil-spillway-physical.mjs",
+        "scripts/test-civil-spillway-runtime.mjs",
+        "scripts/test-oxbow-continuum-atlas.py",
+        "scripts/test-oxbow-continuum.mjs",
+        "scripts/test-oxbow-runtime.mjs",
+        "scripts/test-oxbow-scene-landform.mjs",
+        "scripts/test-oxbow-scene-paired.mjs",
+        "scripts/test-oxbow-scene-runtime.mjs",
+        "scripts/test-oxbow-tideline-pair.mjs",
+        "scripts/test-oxbow-tideline.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/data-civil-spillway-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-consolidated-headwall-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-continuum-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-tideline-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-watershed-authored-scene.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/oxbow-scene-sculpt-generator.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-continuum.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-view-study.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "10-reload-only",
+      "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+      "candidate": "08f21ae629e5c2bb7e88f2e489912721fb2c5da2",
+      "status": "held-performance-unverified",
+      "patch": "patches/10-reload-only.patch",
+      "sha256": "53279c1728e02f74b0cef83b8f207c8234abf21da3fa2bdb6d31db7acda23d73",
+      "bytes": 30530,
+      "all_source_changes": {
+        "files": 8,
+        "insertions": 59,
+        "deletions": 16,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 7,
+        "insertions": 54,
+        "deletions": 16,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/after-storm-round.js",
+        "assets/world/after-storm-scene.js",
+        "assets/world/handheld-controls.js",
+        "assets/world/world.css",
+        "assets/world/world.js",
+        "scripts/test-after-storm-manual-reload.mjs",
+        "scripts/test-reload-only-source-invariants.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.css",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/arcade-reload-only-isolation.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ]
+}
