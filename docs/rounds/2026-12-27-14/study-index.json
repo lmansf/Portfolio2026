@@ -1,0 +1,21 @@
+{
+  "base": "2a80b123c0bb12deb9750fb40219eb6c8728f3da",
+  "not_merged": true,
+  "studies": [
+    {
+      "lane": "shared floating underside geology",
+      "candidate": "ecdbedbed9455b47c29e893cd42558f012f8e2a6",
+      "flag": "sharedGeology=faulted&geologyBedding=on",
+      "source_patch_sha256": "6fcc1cdbdccef2cedd9584d0e20b83d5fb3beace267eefdb3beaacd702387abb",
+      "native": "Exact authored tops, native20 route clearance, mesh count same, 4262 fewer triangles. Actual/pacing/quality unverified."
+    },
+    {
+      "lane": "Fieldglass research campus",
+      "candidate": "a56c7dde454fbe8be9e99029c137d8814ca39c8f",
+      "bundle_sha256": "6dfba4efab3463619d040844de7041a3cecb0937c86d0c2c7d4be2d18da793cf",
+      "flag": "fieldglassCampus=on",
+      "source_patch_sha256": "b18bf859265870c855c96a9c27ab624f1099ffd2a428a495611bcc86765a2bef",
+      "native": "Seven station envelope proxies, same support/path/logic, 48,738 vs44,470 triangles (+9.6%). Actual art, method interactions and pacing unverified."
+    }
+  ]
+}

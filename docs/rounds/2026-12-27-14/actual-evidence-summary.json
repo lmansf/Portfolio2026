@@ -1,0 +1,261 @@
+{
+  "candidate": "2a80b123c0bb12deb9750fb40219eb6c8728f3da",
+  "bundle_sha256": "acef43daa945cdd7c66e2bc0f3d3e1f39d6a5acde8479c46c1c245a1dba06614",
+  "release_certificate": false,
+  "no_time_okr": true,
+  "batches": {
+    "realm-art-map": {
+      "manifest_sha256": "5339dd04999e9fcddd88c28fd5dde0f5d3d0b9ad3f062e3d125b803c0e6e0573",
+      "status": "functional-physical-pass-art-review-pending",
+      "elapsed_seconds_neutral_audit": 1016.808,
+      "jobs": [
+        {
+          "id": "floor-data",
+          "status": "PASS",
+          "checks": 14,
+          "issues": [],
+          "report_sha256": "e49d72d2b7994bc5b257479c6c513af2c636476f9eefd91f5dd89ff344eced8b",
+          "elapsed_seconds_neutral_audit": 187.738
+        },
+        {
+          "id": "floor-ai",
+          "status": "PASS",
+          "checks": 13,
+          "issues": [],
+          "report_sha256": "0f0288021209d5c57d3f44d67f6ad4d2c40350d83906c327d30a37a0db03bd25",
+          "elapsed_seconds_neutral_audit": 121.784
+        },
+        {
+          "id": "floor-oak",
+          "status": "PASS",
+          "checks": 7,
+          "issues": [],
+          "report_sha256": "1da520ba9b6c2c708918399300a7e32ea50ed8d47dedae297973989b47836dd7",
+          "elapsed_seconds_neutral_audit": 90.02
+        },
+        {
+          "id": "floor-workshop",
+          "status": "PASS",
+          "checks": 11,
+          "issues": [],
+          "report_sha256": "c71483dfee0c2f175363a59ab40342afa8b795d89f91b147791b80f6d3fe383e",
+          "elapsed_seconds_neutral_audit": 122.613
+        },
+        {
+          "id": "map-map",
+          "status": "PASS",
+          "checks": 90,
+          "issues": [],
+          "report_sha256": "8bd343eaed14e8747496e78894bd8196ac74db393a8a10db81e4ae562b07cd86",
+          "elapsed_seconds_neutral_audit": 233.861
+        },
+        {
+          "id": "map-survey",
+          "status": "PASS",
+          "checks": 8,
+          "issues": [],
+          "report_sha256": "f9123801afdbb071f285e6cfa5dfa196671f899219b6b84d17181ae95203429f",
+          "elapsed_seconds_neutral_audit": 76.338
+        },
+        {
+          "id": "map-underside-player",
+          "status": "PASS",
+          "checks": 19,
+          "issues": [],
+          "report_sha256": "ccd696070928b288d9648bcf4c3356f3182d275eca8f51b7869d7c7692d53b28",
+          "elapsed_seconds_neutral_audit": 107.365
+        },
+        {
+          "id": "map-underside-diagnostic",
+          "status": "PASS",
+          "checks": 13,
+          "issues": [],
+          "report_sha256": "2c17e68c8c766f49e70c79d39bfeb24cec4a98c5fefaca680860bc87cf60412c",
+          "elapsed_seconds_neutral_audit": 77.077
+        }
+      ]
+    },
+    "flight-panel-research-first": {
+      "manifest_sha256": "29a5636beb7a8e5f4cde0a2cb20dabe598e643e3b09dcd3d56265e1c29265322",
+      "status": "hold-preserve-first-divergence",
+      "elapsed_seconds_neutral_audit": 1121.142,
+      "jobs": [
+        {
+          "id": "map-flights",
+          "status": "PASS",
+          "checks": 29,
+          "issues": [],
+          "report_sha256": "5c932e5901adc3275f3d3c5a58569c54513cefcbec0b1c2df3fcec9b6b2dc964",
+          "elapsed_seconds_neutral_audit": 212.463
+        },
+        {
+          "id": "all23-panels-320",
+          "status": "PASS",
+          "checks": 32,
+          "issues": [],
+          "report_sha256": "250b2caadd1ac581066fc7e686b77577b7032c4957c816a4d3b525bfb1a9ca3b",
+          "elapsed_seconds_neutral_audit": 193.405
+        },
+        {
+          "id": "all23-panels-390",
+          "status": "PASS",
+          "checks": 32,
+          "issues": [],
+          "report_sha256": "053e6a465bc0897b8d690e8cdd802fc7c3d9411fcf24de63f846b0996b3c4442",
+          "elapsed_seconds_neutral_audit": 196.442
+        },
+        {
+          "id": "all23-panels-1365",
+          "status": "PASS",
+          "checks": 32,
+          "issues": [],
+          "report_sha256": "48e5cdf4203b021f96964aad33c4df8f7bb5f9f4195432d286eedf9f13d806e9",
+          "elapsed_seconds_neutral_audit": 458.474
+        },
+        {
+          "id": "fieldglass-320",
+          "status": "HOLD",
+          "checks": 1,
+          "issues": [
+            "errors",
+            "failed check",
+            "Fieldglass actual progression incomplete"
+          ],
+          "report_sha256": "0accbce5708209a84dddcd2d3e7717dc9cc7605fbabee8735f372163e72c7795",
+          "elapsed_seconds_neutral_audit": 60.349
+        }
+      ]
+    },
+    "fieldglass-readiness-correction": {
+      "manifest_sha256": "221f7b914fca76e01bbd5178ca8137d342221e3fa7faa58fd442e488cbae08b0",
+      "status": "hold-preserve-first-divergence",
+      "elapsed_seconds_neutral_audit": 146.237,
+      "jobs": [
+        {
+          "id": "fieldglass-320",
+          "status": "HOLD",
+          "checks": 47,
+          "issues": [
+            "errors",
+            "failed check"
+          ],
+          "report_sha256": "b68dd90719098203fd9240e0c1439f892ef30cbb7beec390eece7a890f49167d",
+          "elapsed_seconds_neutral_audit": 146.236
+        }
+      ]
+    },
+    "fieldglass-return-wait-correction": {
+      "manifest_sha256": "d52552908f08a9452df11045b64e9fc9641880b73bf21011cc1b56f4be08b09a",
+      "status": "hold-preserve-first-divergence",
+      "elapsed_seconds_neutral_audit": 150.781,
+      "jobs": [
+        {
+          "id": "fieldglass-320",
+          "status": "HOLD",
+          "checks": 47,
+          "issues": [
+            "errors"
+          ],
+          "report_sha256": "a62bb799546a9e942e47bd031dce1efc09268bc33e0d9c5e15bfd3f130f4f9ae",
+          "elapsed_seconds_neutral_audit": 150.781
+        }
+      ]
+    },
+    "fieldglass-reload-predicate-correction": {
+      "manifest_sha256": "f9d8dc7cc5e0c457f0ff61944ec545ebf59abed8ebfaab5afae4d4cf16501fe1",
+      "status": "functional-physical-pass-art-review-pending",
+      "elapsed_seconds_neutral_audit": 428.506,
+      "jobs": [
+        {
+          "id": "fieldglass-320",
+          "status": "PASS",
+          "checks": 48,
+          "issues": [],
+          "report_sha256": "7c84e6fff8915139646bba5426c9b5e869415f86cc965ba0a102bf1af998d9bb",
+          "elapsed_seconds_neutral_audit": 205.958
+        },
+        {
+          "id": "fieldglass-390",
+          "status": "PASS",
+          "checks": 48,
+          "issues": [],
+          "report_sha256": "a710248dd63ed3ca20bfe142f3dab5d43bf1d7d828c61e30eea13536a8ea128c",
+          "elapsed_seconds_neutral_audit": 222.547
+        }
+      ]
+    }
+  },
+  "fieldglass_corrections": [
+    {
+      "prior": "Raw all-state .tw-stops button selector returned7, while exact map UI has5 visible primary buttons and6 labels. Legacy fixed Home cherry marker intentionally site:null; native+actual physical marker confirmed. Correct authoritative layout and visible count, use proven named primary buttons. No product change.",
+      "result": "Actual all5 core collections and seven stations passed. Original failure retained."
+    },
+    {
+      "prior": "220 simulation frames post-Fieldglass return too short for Fraud normal walking route, straight19.1649u, native14 waypoint27.5173u at1.4u/s requiresexact theoretical minimum589.66 frames; 220 permits10.267u.",
+      "correction": "Standard previous panel protocol 190\u00d730 max with actual pending/route/position/air trace, no pose or state write. Actual Fraud panel reopened at600 frames; original underwait retained."
+    },
+    {
+      "prior": "Reload wait predicate bare undeclared __world global throws ReferenceError before world initialized.",
+      "correction": "Guard window.__world?.fieldglass instead; unchanged actual five persisted specimens check. Both exact320 and390 48/48 final."
+    }
+  ],
+  "five_primary_quality": {
+    "strict_AAA10": true,
+    "views": 33,
+    "independent_reviewers": 2,
+    "exact_mean": {
+      "Home": {
+        "N": "5.575",
+        "C": "5.258333333...",
+        "A": "5.1125",
+        "views": 6
+      },
+      "Lighthouse": {
+        "N": "6.167857142...",
+        "C": "5.539285714...",
+        "A": "74.25/14 = 5.303571428...",
+        "views": 7
+      },
+      "Tinkering": {
+        "N": "5.93125",
+        "C": "5.675",
+        "A": "83.05/16 = 5.190625",
+        "views": 8
+      },
+      "Data": {
+        "N": "6.1",
+        "C": "5.608333333...",
+        "A": "62.8/12 = 5.233333333...",
+        "views": 6
+      },
+      "Hollow Oak": {
+        "N": "6.166666666...",
+        "C": "5.758333333...",
+        "A": "62.7/12 = 5.225",
+        "views": 6
+      }
+    },
+    "all_means_at_least_5": true,
+    "each_view_at_least_5_required": false,
+    "identity_stretch_pass": false,
+    "identity_note": "4/5 strict ordinary realm recognition not demonstrated. Do not claim identity from signs or feature cues alone."
+  },
+  "optional_Fieldglass_quality": {
+    "scope": "8 actual ordinary 320 arrival and all7 station roles; two independent reviewers locked before reveal",
+    "N": "3.8625",
+    "C": "3.56875",
+    "A": "3.509375",
+    "identity": {
+      "recognized": 0,
+      "total": 16
+    },
+    "quality_pass": false,
+    "physical_320_390": "48/48 each, separate from art"
+  },
+  "feedback": {
+    "synthetic_security_tests": 8,
+    "scheduled_safe_polling_verified": true,
+    "real_visitor_or_live_submission_verified": false,
+    "scope": "Security and synthetic delivery only; do not publish private receiver implementation/state or identifiers."
+  }
+}
