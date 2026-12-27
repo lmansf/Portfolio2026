@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-11",
+  "source_base": "9ec42cb047049791b885bc9861edca578966a2cf",
+  "art_reference": "f1974e649d33a10305a83e56014c1439bcf483d4",
+  "exact_candidate": "92936d6758a84659a17d5699a50463b33f2c177f",
+  "candidate_bundle_sha256": "d1d02c55fa26e90f073d7fbd2ad180164f216ab6d67c904bb3f810eb13990cd9",
+  "art_reference_bundle_sha256": "7c2e9262f6623656fbefd4fdf86ee453793f09dfb117820ab04629a9421719fe",
+  "source_flags": {
+    "art_reference": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined",
+    "candidate": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined&oxbowArt=continuum&watershedScene=bluff&watershedWorks=spillway&watershedPavilion=on&dataRealm=watershed&watershedOutflow=on&watershedValley=on&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on&keeperVillage=C&wingRealm=expedition&wingExpeditionCareer=on"
+  },
+  "manifest_sha256": "db60c3ae898e01df92a5b691d21d139415409a0cb792816794b47b512cf5e028",
+  "native": {
+    "samples": [
+      600,
+      792
+    ],
+    "colliders_preserved": 11238,
+    "pools_exact": true
+  },
+  "functional": {
+    "targeted_validator_pass": true,
+    "home_ordinary_checks": [
+      10,
+      10
+    ],
+    "safari_both_laps_checks": [
+      23,
+      23
+    ],
+    "distinct_home_panels_confirmed": 5,
+    "archive_contact_actual_pass": true,
+    "it_panel_actual_pass": true,
+    "actual_errors": 0,
+    "whole_world_exact_regression_run": false
+  },
+  "quality": {
+    "home_score": {
+      "old_raw": [
+        [
+          5.53,
+          5.22,
+          4.72
+        ],
+        [
+          4.95,
+          5.2,
+          4.45
+        ]
+      ],
+      "new_raw": [
+        [
+          5.67,
+          5.28,
+          4.86
+        ],
+        [
+          5.0,
+          5.2,
+          4.5
+        ]
+      ],
+      "matched_raw_delta": [
+        [
+          0.14,
+          0.06,
+          0.14
+        ],
+        [
+          0.05,
+          0,
+          0.0417
+        ]
+      ],
+      "old_raw_mean": [
+        5.24,
+        5.21,
+        4.585
+      ],
+      "new_raw_mean": [
+        5.335,
+        5.24,
+        4.68
+      ],
+      "matched_raw_delta_mean": [
+        0.095,
+        0.03,
+        0.09085
+      ],
+      "absolute_mean_gain": [
+        0.095,
+        0.03,
+        0.095
+      ]
+    },
+    "home_floor_pass": false,
+    "absolute_key": {
+      "A": "candidate",
+      "B": "art_reference"
+    },
+    "pair_key": {
+      "X": "art_reference",
+      "Y": "candidate"
+    },
+    "matched_roles": [
+      6,
+      6
+    ],
+    "strict_identity_views": 10,
+    "strict_recognitions_each": [
+      0,
+      0
+    ],
+    "uncertainty_nonstatistical": [
+      [
+        0.65,
+        0.75
+      ],
+      [
+        0.35,
+        0.5
+      ]
+    ],
+    "practical_tie": true,
+    "meaningful_art_gain_met": false,
+    "major_art_and_narrative_gain_met": false,
+    "all_five_floor_certified": false
+  },
+  "process": {
+    "time_based_objectives_removed": true,
+    "elapsed_wall_sec_audit_only": 208.744,
+    "start_utc": "2026-12-27T17:06:10.039910Z",
+    "end_utc": "2026-12-27T17:09:38.783628Z",
+    "resource_authorized_window_min": 18,
+    "jobs_sec_audit_only": {
+      "home": 87.314,
+      "safari": 121.346
+    },
+    "retests": 0
+  },
+  "phase_B": {
+    "executed": false,
+    "reason": "Home art floor failed; whole integrated release not certified"
+  },
+  "next_target_after_verified_five": "8 on same AAA10 anchor, no deliberate 6 or 7 stopping point, no guarantee",
+  "physical_iphone_verified": false,
+  "release_certificate": false
+}

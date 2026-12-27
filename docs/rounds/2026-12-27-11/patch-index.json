@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "home-dry-return-grade-lock",
+      "base": "9ec42cb047049791b885bc9861edca578966a2cf",
+      "candidate": "92936d6758a84659a17d5699a50463b33f2c177f",
+      "status": "home-functional-pass-art-floor-fail-held",
+      "patch": "patches/home-dry-return-grade-lock.patch",
+      "sha256": "9661383dd5849f69d22ed0e89ab0ea809dc394e7bfe0a27933f6cf33bc15779b",
+      "bytes": 9404,
+      "all_source_changes": {
+        "files": 2,
+        "insertions": 13,
+        "deletions": 2,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 2,
+        "insertions": 13,
+        "deletions": 2,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/home-wing-career-terrain.js",
+        "scripts/test-corrective-expedition-career-native.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true-entry bundle; rebuild"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true,
+      "bundle_sha256": "d1d02c55fa26e90f073d7fbd2ad180164f216ab6d67c904bb3f810eb13990cd9"
+    }
+  ],
+  "prior_archive_dependency": {
+    "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+    "patch": "../2026-12-27-10/patches/integrated-corrective-runtime-sources.patch",
+    "sha256": "aa3ce0a0c2814ea5f14fc1cf0fe1d4afd0a1d7906e29ad59eaf4d102620b16e8"
+  },
+  "art_reference": "f1974e649d33a10305a83e56014c1439bcf483d4"
+}
