@@ -1,0 +1,256 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-09",
+  "public_parent": "0be55d3212dfed202fe7071b0a38d4748ff2510f",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_09_candidates": [
+        {
+          "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+          "archive": "patches/integrated-phase-A-runtime-sources.patch",
+          "status": "physical-pass-integrated-art-gate-failed-held",
+          "score": {
+            "raw": [
+              [
+                6.08,
+                5.46,
+                4.94
+              ],
+              [
+                5.1,
+                4.65,
+                4.6
+              ]
+            ],
+            "mean": [
+              5.59,
+              5.055,
+              4.77
+            ],
+            "floor_pass_by_mean": false
+          }
+        }
+      ],
+      "phase_A_status": "integrated-test-only; no activation or whole-world release"
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "accepted-baseline",
+      "round_09_candidates": [],
+      "phase_A_status": "existing baseline preserved; actual project panel and/or route verified; no new workstream promotion"
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "failed-boarding-held-native-correction-untested",
+      "round_09_candidates": [
+        {
+          "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+          "archive": "patches/integrated-phase-A-runtime-sources.patch",
+          "status": "physical-pass-integrated-art-gate-failed-held",
+          "score": {
+            "raw": [
+              [
+                5.53,
+                5.22,
+                4.72
+              ],
+              [
+                4.95,
+                5.2,
+                4.45
+              ]
+            ],
+            "mean": [
+              5.24,
+              5.21,
+              4.585
+            ],
+            "floor_pass_by_mean": false
+          }
+        }
+      ],
+      "phase_A_status": "integrated-test-only; no activation or whole-world release"
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_09_candidates": [
+        {
+          "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+          "archive": "patches/integrated-phase-A-runtime-sources.patch",
+          "status": "physical-pass-integrated-art-gate-failed-held",
+          "score": {
+            "raw": [
+              [
+                6.79,
+                6.13,
+                5.34
+              ],
+              [
+                5.45,
+                5.9,
+                4.95
+              ]
+            ],
+            "mean": [
+              6.12,
+              6.015,
+              5.145
+            ],
+            "floor_pass_by_mean": true
+          }
+        }
+      ],
+      "phase_A_status": "integrated-test-only; no activation or whole-world release"
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_09_candidates": [
+        {
+          "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+          "archive": "patches/integrated-phase-A-runtime-sources.patch",
+          "status": "physical-pass-integrated-art-gate-failed-held",
+          "score": {
+            "raw": [
+              [
+                6.45,
+                5.81,
+                4.78
+              ],
+              [
+                4.35,
+                4.75,
+                3.75
+              ]
+            ],
+            "mean": [
+              5.4,
+              5.28,
+              4.265
+            ],
+            "floor_pass_by_mean": false
+          }
+        }
+      ],
+      "phase_A_status": "integrated-test-only; no activation or whole-world release"
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_09_candidates": [
+        {
+          "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+          "archive": "patches/integrated-phase-A-runtime-sources.patch",
+          "status": "physical-pass-integrated-art-gate-failed-held",
+          "score": {
+            "raw": [
+              [
+                6.78,
+                6.18,
+                5.39
+              ],
+              [
+                5.8,
+                5.6,
+                4.85
+              ]
+            ],
+            "mean": [
+              6.29,
+              5.89,
+              5.12
+            ],
+            "floor_pass_by_mean": true
+          }
+        }
+      ],
+      "phase_A_status": "integrated-test-only; no activation or whole-world release"
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": []
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": []
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "accepted-baseline",
+      "round_09_candidates": [],
+      "phase_A_status": "existing baseline preserved; actual project panel and/or route verified; no new workstream promotion"
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": [],
+      "phase_A_status": "existing automatic refill and desktop arcade baseline function passed; new manual reload/cache excluded; phase B not run"
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": []
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": []
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": []
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "design-only",
+      "round_09_candidates": []
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-08/workstreams.json",
+      "status": "held-studies",
+      "round_09_candidates": []
+    }
+  ]
+}

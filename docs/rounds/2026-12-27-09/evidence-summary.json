@@ -1,0 +1,197 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-09",
+  "exact_candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+  "control": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "bundle_sha256": "7c2e9262f6623656fbefd4fdf86ee453793f09dfb117820ab04629a9421719fe",
+  "phase_A_manifest_sha256": "9a2976ac6b8cb65308917234686024904ac459e8f3f5cf21e98f73db4de742e4",
+  "physical": {
+    "validator_passed": true,
+    "passed_jobs": 12,
+    "required_jobs": 12,
+    "panel_count_distinct": 23,
+    "walking_poses": 30,
+    "flight_count": 20,
+    "actual_ring_passes": 136,
+    "two_safari_laps": true,
+    "blackbird_complete": true,
+    "joystick_refill_320": true,
+    "joystick_refill_390": true,
+    "desktop_arcade_baseline": true,
+    "issues": []
+  },
+  "process": {
+    "renderer_start_utc": "2026-12-27T16:14:17.784Z",
+    "renderer_end_utc": "2026-12-27T16:30:38.349Z",
+    "renderer_elapsed_sec": 980.565,
+    "lease_hard_min": 70,
+    "job_seconds": {
+      "boot_map": 84.803,
+      "all20_flights": 159.673,
+      "floor_workshop": 77.91,
+      "floor_oak": 53.602,
+      "floor_lighthouse": 81.531,
+      "floor_data": 127.057,
+      "floor_home": 72.714,
+      "safari_two_laps": 103.849,
+      "blackbird": 80.988,
+      "joystick_320": 36.922,
+      "joystick_390": 38.614,
+      "desktop_arcade": 61.965
+    },
+    "accepted_quality_multiplier": null,
+    "gain_per_comparable_total_hour": null
+  },
+  "quality": {
+    "dimension_floor": 5,
+    "islands_passing_mean_floor": 2,
+    "islands_required": 5,
+    "quality_floor_met": false,
+    "scoring_views": 33,
+    "independent_readers": 2,
+    "uncertainty_nonstatistical": [
+      [
+        0.65,
+        0.75
+      ],
+      [
+        0.35,
+        0.5
+      ]
+    ],
+    "scores": {
+      "oak": {
+        "raw": [
+          [
+            6.78,
+            6.18,
+            5.39
+          ],
+          [
+            5.8,
+            5.6,
+            4.85
+          ]
+        ],
+        "mean": [
+          6.29,
+          5.89,
+          5.12
+        ],
+        "floor_pass_by_mean": true
+      },
+      "data": {
+        "raw": [
+          [
+            6.45,
+            5.81,
+            4.78
+          ],
+          [
+            4.35,
+            4.75,
+            3.75
+          ]
+        ],
+        "mean": [
+          5.4,
+          5.28,
+          4.265
+        ],
+        "floor_pass_by_mean": false
+      },
+      "safari": {
+        "raw": [
+          [
+            5.53,
+            5.22,
+            4.72
+          ],
+          [
+            4.95,
+            5.2,
+            4.45
+          ]
+        ],
+        "mean": [
+          5.24,
+          5.21,
+          4.585
+        ],
+        "floor_pass_by_mean": false
+      },
+      "tinkering": {
+        "raw": [
+          [
+            6.79,
+            6.13,
+            5.34
+          ],
+          [
+            5.45,
+            5.9,
+            4.95
+          ]
+        ],
+        "mean": [
+          6.12,
+          6.015,
+          5.145
+        ],
+        "floor_pass_by_mean": true
+      },
+      "lighthouse": {
+        "raw": [
+          [
+            6.08,
+            5.46,
+            4.94
+          ],
+          [
+            5.1,
+            4.65,
+            4.6
+          ]
+        ],
+        "mean": [
+          5.59,
+          5.055,
+          4.77
+        ],
+        "floor_pass_by_mean": false
+      }
+    },
+    "recognition_views": 25,
+    "recognition_reader1_reported_count": 7,
+    "recognition_reader1_reported_ids": [
+      4,
+      6,
+      11,
+      12,
+      13,
+      14,
+      21
+    ],
+    "recognition_reader1_tree_only_ids": [
+      12,
+      21
+    ],
+    "recognition_reader2_broader_cluster_count": 18,
+    "recognition_reader2_contextual_count": 7,
+    "recognition_text_leakage": true,
+    "strict_identity_stretch_met": false,
+    "matched_quality_gain": null
+  },
+  "phase_B": {
+    "executed": false,
+    "reason": "phase A independent all-five art floor failed; no new mobile pacing verdict"
+  },
+  "release_certificate": false,
+  "physical_iphone_verified": false,
+  "accepted_runtime_candidate": false,
+  "source_flags": {
+    "control": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on",
+    "candidate": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined"
+  },
+  "control_bundle_sha256": "22b251dcdfcfce6f932bb96f369d339571d27099e0c3ecb7359cd86c807c6bdc"
+}

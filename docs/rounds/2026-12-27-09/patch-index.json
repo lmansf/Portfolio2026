@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "integrated-phase-A-runtime-sources",
+      "base": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+      "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+      "status": "physical-pass-art-floor-fail-held",
+      "patch": "patches/integrated-phase-A-runtime-sources.patch",
+      "sha256": "988168c2a2793486f491b089b841403cfa696bd5ce47b4566933480c93ac2098",
+      "bytes": 278472,
+      "all_source_changes": {
+        "files": 27,
+        "insertions": 1103,
+        "deletions": 23,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 13,
+        "insertions": 819,
+        "deletions": 17,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/oak-root-rain-realm.js",
+        "assets/world/oak-root-rain-surface.webp",
+        "assets/world/oak-slice.js",
+        "assets/world/workshop-calibration-shelter.js",
+        "assets/world/workshop-excavation.js",
+        "assets/world/workshop-inner-harbor.js",
+        "assets/world/workshop-living-precincts.js",
+        "assets/world/workshop-scrap-realm.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-waterfront.js",
+        "assets/world/workshop-working-cut.js",
+        "assets/world/world.js"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true entry; rebuild"
+        },
+        {
+          "path": "scripts/bake-oak-root-rain.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oak-root-rain-camera.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oak-root-rain.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-calibration-shelter.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-excavation.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-field-signal.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-inner-harbor.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-living-precincts.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-open-field-school.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-scrap-realm.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-spacious.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-waterfront.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-weathered-field.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-workshop-working-cut.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true,
+      "bundle_sha256": "7c2e9262f6623656fbefd4fdf86ee453793f09dfb117820ab04629a9421719fe",
+      "lineage": [
+        "1e0083fae69ad5c336c891bfea91b2b2df490942",
+        "9370457572a2fb3823526dc769f85b0b769ae9ff",
+        "0cd19b0b6180335bb2e473410412796b59c0dfb7",
+        "f1974e649d33a10305a83e56014c1439bcf483d4"
+      ]
+    }
+  ],
+  "source_lineage_reference": [
+    {
+      "source_candidate": "67be67b850fa70eb58da14f0d9e9a7f7ac64a2c0",
+      "incorporated": "shared cloud elevation only"
+    },
+    {
+      "source_candidate": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+      "incorporated": "camera-clear Root Rain realm only; Rootworks excluded"
+    },
+    {
+      "source_candidate": "2c0aa6e28e393c85659b2de03e4df421e3e33340",
+      "incorporated": "conditional open harbor preserving field circuit; source chain harmonized"
+    }
+  ]
+}
