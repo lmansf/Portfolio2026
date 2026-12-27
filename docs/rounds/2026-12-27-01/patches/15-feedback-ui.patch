@@ -1,0 +1,147 @@
+diff --git a/assets/world/visitor-feedback-transport.js b/assets/world/visitor-feedback-transport.js
+new file mode 100644
+index 0000000..b2866ac
+--- /dev/null
++++ b/assets/world/visitor-feedback-transport.js
+@@ -0,0 +1,21 @@
++// Transport contract only; no live URL or credentials. Caller must configure
++// an explicitly approved endpoint after private collector verification.
++import {feedbackDraft,FEEDBACK_ISLANDS,FEEDBACK_TYPES} from './visitor-feedback.js';
++export function makeFeedbackSubmission(input,{consent=false,id}={}){
++  if(consent!==true)throw new Error('Explicit consent required');
++  if(typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))throw new Error('Invalid submission identifier');
++  const d=feedbackDraft(input);if(!d)throw new Error('Add a rating or note');
++  const island=FEEDBACK_ISLANDS.find(([key])=>key===input.island)?.[0]||'world';
++  const type=FEEDBACK_TYPES.find(([key])=>key===input.type)?.[0]||'suggestion';
++  return Object.freeze({schema:1,id,consent:true,island,type,rating:d.rating,note:d.note});
++}
++// UI state must never label a queued note "delivered". Failed attempts can
++// reuse the exact same body/id; changing the draft requires a fresh id.
++export async function submitPreparedFeedback(prepared,transport){
++  if(typeof transport!=='function')return {status:'unavailable'};
++  try{const result=await transport(prepared);if(result?.status==='queued'&&result.id===prepared.id)return {status:'queued',id:result.id};
++    if(result?.status==='rate-limited')return {status:'rate-limited'};
++    if(result?.status==='held')return {status:'held',retained:result.retained===true};
++    return {status:'failed'};
++  }catch{return {status:'failed'};}
++}
+diff --git a/assets/world/visitor-feedback.js b/assets/world/visitor-feedback.js
+new file mode 100644
+index 0000000..ae6df1e
+--- /dev/null
++++ b/assets/world/visitor-feedback.js
+@@ -0,0 +1,51 @@
++// Optional, local-only visitor feedback. No transport, analytics, persistent
++// storage, identity, coordinates or URL collection. Transport requires an
++// explicitly approved private destination and a separate reviewed adapter.
++export const FEEDBACK_ISLANDS=Object.freeze([
++  ['about','Safari / résumé'],['ai','Lighthouse'],['workshop','Tinkering'],
++  ['data','Data'],['oak','Hollow Oak'],['world','Whole world / map']
++]);
++export const FEEDBACK_TYPES=Object.freeze([['moment','Memorable moment'],['suggestion','Suggestion'],['issue','Something went wrong']]);
++const scrub=s=>String(s??'').trim().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').slice(0,700);
++const ratings=new Set(['1','2','3','4','5']);
++export function feedbackDraft(input={}){
++  const island=FEEDBACK_ISLANDS.find(([id])=>id===input.island)?.[1]||'Whole world / map';
++  const type=FEEDBACK_TYPES.find(([id])=>id===input.type)?.[1]||'Suggestion';
++  const score=ratings.has(String(input.rating))?Number(input.rating):null;
++  const note=scrub(input.note);
++  if(!note&&!score)return null;
++  return Object.freeze({schema:1,island,type,rating:score,note});
++}
++export function formatFeedback(d){
++  if(!d)return '';
++  return ['WORLD FIELD NOTE','Place: '+d.island,'Kind: '+d.type,d.rating?'Experience: '+d.rating+'/5':null,d.note?'Note:\n'+d.note:null].filter(Boolean).join('\n\n');
++}
++const option=(id,label)=>'<option value="'+id+'">'+label+'</option>';
++export function mountVisitorFeedback(menu,{currentIsland=()=> 'world'}={}){
++  if(!menu||menu.querySelector('.tw-feedback'))return null;
++  const section=menu.ownerDocument.createElement('section');
++  section.className='tw-menu__group tw-feedback';
++  section.innerHTML=`<details><summary>Field notes <span aria-hidden="true">✎</span></summary>
++   <p>What should this world keep, change or fix?</p>
++   <form novalidate>
++    <label>Where were you?<select name="island">${FEEDBACK_ISLANDS.map(x=>option(...x)).join('')}</select></label>
++    <label>Kind of note<select name="type">${FEEDBACK_TYPES.map(x=>option(...x)).join('')}</select></label>
++    <fieldset><legend>How did it feel? <small>(optional)</small></legend>
++    <div class="tw-feedback__ratings">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rating" value="${n}" aria-label="${n} out of 5"><span>${n}</span></label>`).join('')}</div>
++    <div class="tw-feedback__scale"><span>Frustrating</span><span>Wonderful</span></div></fieldset>
++    <label>What happened, or what would make it better? <small>(optional if rated)</small><textarea name="note" rows="4" maxlength="700" placeholder="A detail you noticed or an idea you had…"></textarea></label>
++    <p class="tw-feedback__privacy">Please don't include names, email addresses, passwords or private details. This preview doesn't send or save your note; you can copy it and share it yourself.</p>
++    <button type="submit" class="tw-feedback__action">Prepare note <span aria-hidden="true">↗</span></button>
++    <p class="tw-feedback__status" role="status" aria-live="polite"></p>
++    <div class="tw-feedback__export" hidden><label>Ready to copy<textarea readonly rows="5" aria-label="Your prepared field note"></textarea></label><button type="button" data-copy>Copy note</button><button type="button" data-reset>Clear note</button></div>
++   </form></details>`;
++  menu.querySelector('.tw-menu__settings')?.before(section);
++  const details=section.querySelector('details'),form=section.querySelector('form'),status=section.querySelector('[role=status]'),output=section.querySelector('.tw-feedback__export'),prepared=output.querySelector('textarea');
++  const resetOutput=()=>{output.hidden=true;prepared.value='';status.textContent='';};
++  details.addEventListener('toggle',()=>{if(details.open&&!form.dataset.edited){const value=currentIsland();form.elements.island.value=FEEDBACK_ISLANDS.some(([id])=>id===value)?value:'world';}});
++  form.addEventListener('input',()=>{form.dataset.edited='true';resetOutput();});
++  form.addEventListener('submit',event=>{event.preventDefault();const data=feedbackDraft({island:form.elements.island.value,type:form.elements.type.value,rating:form.elements.rating.value,note:form.elements.note.value});if(!data){resetOutput();status.textContent='Add a note or choose a rating first.';return;}prepared.value=formatFeedback(data);output.hidden=false;status.textContent='Note prepared. Nothing has been sent.';});
++  output.querySelector('[data-copy]').addEventListener('click',async()=>{try{await menu.ownerDocument.defaultView.navigator.clipboard.writeText(prepared.value);status.textContent='Copied to your clipboard. Nothing has been sent.';}catch{prepared.focus();prepared.select();status.textContent='Select and copy the prepared note manually. Nothing has been sent.';}});
++  output.querySelector('[data-reset]').addEventListener('click',()=>{form.reset();delete form.dataset.edited;resetOutput();form.elements.island.value=FEEDBACK_ISLANDS.some(([id])=>id===currentIsland())?currentIsland():'world';status.textContent='Note cleared.';form.elements.note.focus();});
++  return section;
++}
+diff --git a/assets/world/world.css b/assets/world/world.css
+index 35e2bbf..69b35f6 100644
+--- a/assets/world/world.css
++++ b/assets/world/world.css
+@@ -460 +460,26 @@ body.world{margin:0;overflow:hidden}
+ @media (prefers-reduced-motion:reduce){.tw-handheld__arrow{transition:none}}
++
++/* Local Field Notes: only mounted with the explicit visitorFeedback flag. */
++.tw .tw-feedback summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:8px 10px;color:var(--hud-ink);font:650 15px/1.3 "Schibsted Grotesk",system-ui,sans-serif;cursor:pointer;border-radius:10px}
++.tw .tw-feedback summary:hover{background:#40374f}
++.tw .tw-feedback summary span{color:var(--hud-gold)}
++.tw .tw-feedback details[open] summary{background:#40374f}
++.tw .tw-feedback p,.tw .tw-feedback small{font-size:12px;line-height:1.45}
++.tw .tw-feedback form{display:grid;gap:10px;margin-top:8px;min-width:0}
++.tw .tw-feedback form>label,.tw .tw-feedback__export>label{display:grid;gap:4px;font-size:13px;font-weight:600}
++.tw .tw-feedback select,.tw .tw-feedback textarea{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px;border-radius:8px;border:1px solid var(--hud-edge);background:#211d2c;color:var(--hud-ink);font:400 16px/1.35 system-ui,sans-serif}
++.tw .tw-feedback textarea{resize:vertical;max-height:35vh}
++.tw .tw-feedback fieldset{border:0;padding:0;margin:0;min-width:0}
++.tw .tw-feedback legend{padding:0;margin:0 0 6px;font-size:13px;font-weight:600}
++.tw .tw-feedback__ratings{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:3px}
++.tw .tw-feedback__ratings label{position:relative;min-height:44px;cursor:pointer}
++.tw .tw-feedback__ratings input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
++.tw .tw-feedback__ratings span{display:grid;place-items:center;min-height:44px;border:1px solid var(--hud-edge);border-radius:8px;color:var(--hud-ink)}
++.tw .tw-feedback__ratings input:checked+span{color:#261d13;background:var(--hud-gold)}
++.tw .tw-feedback__ratings input:focus-visible+span,.tw .tw-feedback summary:focus-visible{outline:2px solid var(--hud-gold);outline-offset:2px}
++.tw .tw-feedback__scale{display:flex;justify-content:space-between;font-size:11px;line-height:1.5}
++.tw .tw-feedback__privacy{margin:0;color:#d8c8ae}
++.tw .tw-feedback button.tw-feedback__action{background:#40374f}
++.tw .tw-feedback__status{margin:0;min-height:1em;color:var(--hud-gold)}
++.tw .tw-feedback__export[hidden]{display:none}
++.tw .tw-feedback__export{display:grid;gap:4px}
+diff --git a/assets/world/world.js b/assets/world/world.js
+index cf58471..b182c72 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -4,2 +4,3 @@ import {EXPANSE_ON,EXPANSE_ISLETS,EXPANSE_BOUNDS,EXPANSE_SKY_RADIUS,EXPANSE_TINK
+ import {createHandheldControls} from './handheld-controls.js';
++import {mountVisitorFeedback} from './visitor-feedback.js';
+ import {workshopRockHit} from './workshop-geode.js';
+@@ -514,2 +515,3 @@ export async function init(root) {
+   const menu = wrap.querySelector('.tw-menu'), menuBtn = wrap.querySelector('.tw-menubtn');
++  if(new URLSearchParams(location.search).get('visitorFeedback')==='on')mountVisitorFeedback(menu,{currentIsland:()=>ISLANDS[cur]?.id||'world'});
+   menuBtn.addEventListener('click', () => { clearViewKeys();if(CRESCENT){clearGuidance(true);if(airborne||launchT>=0)returnFromFreeFlight();clearTouchFlight();dockIntent=null;}whereOpen(false); closeGuide(); keys.clear(); target = null; pendingEx = null; route = []; shiftHeld = false; clearRoll(); stopAirActions(); menu.showModal(); });
+diff --git a/scripts/test-visitor-feedback.mjs b/scripts/test-visitor-feedback.mjs
+new file mode 100644
+index 0000000..62f1901
+--- /dev/null
++++ b/scripts/test-visitor-feedback.mjs
+@@ -0,0 +1,14 @@
++import assert from 'node:assert/strict';
++import {feedbackDraft,formatFeedback,FEEDBACK_ISLANDS} from '../assets/world/visitor-feedback.js';
++assert.equal(feedbackDraft({}),null);
++assert.equal(feedbackDraft({note:'   ',rating:99}),null);
++const r=feedbackDraft({island:'ai',type:'issue',rating:'3',note:'  The stones look great.  ',url:'secret',email:'not exported',name:'not exported',coords:[1,2]});
++assert.deepEqual(r,{schema:1,island:'Lighthouse',type:'Something went wrong',rating:3,note:'The stones look great.'});
++assert.equal(formatFeedback(r),'WORLD FIELD NOTE\n\nPlace: Lighthouse\n\nKind: Something went wrong\n\nExperience: 3/5\n\nNote:\nThe stones look great.');
++assert.equal(feedbackDraft({note:'a'.repeat(900)}).note.length,700);
++assert.equal(feedbackDraft({rating:5,island:'<script>'}).island,'Whole world / map');
++assert.equal(feedbackDraft({rating:2,type:'unknown'}).type,'Suggestion');
++assert.equal(feedbackDraft({note:'line1\nline2\u0000'}).note,'line1\nline2');
++assert.equal(FEEDBACK_ISLANDS.length,6);
++assert(Object.isFrozen(r));
++console.log('visitor-feedback: 10 native checks passed; no transport or metadata');

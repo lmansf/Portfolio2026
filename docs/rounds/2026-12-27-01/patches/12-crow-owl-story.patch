@@ -1,0 +1,308 @@
+diff --git a/assets/world/exhibits.js b/assets/world/exhibits.js
+index 1d97f6e..eb34c04 100644
+--- a/assets/world/exhibits.js
++++ b/assets/world/exhibits.js
+@@ -208,2 +208,3 @@ export function createExhibits(opts) {
+     }
++    if(opts.storyDemoAvailable?.(e)){const b=document.createElement('button');b.type='button';b.className='tw-park-visit-demo';b.textContent=e.id==='crow-game'?'Follow the storm trail':'Play miniature visit';b.setAttribute('aria-label',e.id==='crow-game'?'Follow the illustrative Crow Game journey':'Play illustrative Owl Park visit; no purchase');b.addEventListener('click',()=>{close();opts.onStoryDemo?.(e);});box.prepend(b);}
+     panel.querySelector('.tw-ex__close').addEventListener('click', close);
+diff --git a/assets/world/oak-crow-trail.js b/assets/world/oak-crow-trail.js
+new file mode 100644
+index 0000000..cc3af24
+--- /dev/null
++++ b/assets/world/oak-crow-trail.js
+@@ -0,0 +1,33 @@
++// Original local illustrative Crow journey; distinct from the unfinished game.
++import {THREE} from './kit.js';
++import {buildCrow} from './crow-character.js';
++const T=THREE;
++export function createCrowTrail(story,height){
++ const routes=story.layout.routes,road=routes.find(r=>r.kind==='sewer-street-climb').points.map(p=>p.slice(0,2)),home=routes.find(r=>r.kind==='flight-home-return').points.map(p=>p.slice(0,2)),crow=story.layout.stations.find(s=>s.id==='crow-game'),park=story.layout.stations.find(s=>s.id==='owl-park');
++ const path=p=>{const a=[0];for(let i=1;i<p.length;i++)a.push(a[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return{p,a,len:a.at(-1)};};
++ const chapters=[{id:'sewer',label:'Storm drain to street',fly:false,...path([crow.ring,...road.slice(0,3)])},{id:'street',label:'Miami streets',fly:false,...path(road.slice(2,5))},{id:'skyline',label:'Wings return at the skyline',fly:true,...path(road.slice(4))},{id:'homeward',label:'Across the skyline toward home',fly:true,...path(home.slice(0,5))},{id:'home',label:'Home in the grove',fly:true,...path([...home.slice(4),park.ring])}];
++ const g=new T.Group();g.name='OakCrowTrailGuide';g.userData.noCollide=true;g.visible=false;
++ const bird=buildCrow();bird.name='OakCrowTrailBird';bird.scale.setScalar(1.30);bird.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.userData.noCollide=true;o.raycast=()=>{};}});g.add(bird);
++ const ring=new T.Mesh(new T.RingGeometry(.16,.18,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#ddbd82',toneMapped:false,transparent:true,opacity:.72,depthWrite:false}));ring.name='OakCrowTrailWaitingRing';ring.userData.noCollide=true;ring.raycast=()=>{};ring.visible=false;g.add(ring);
++ let chapter=0,distance=0,time=0,phase='idle',moving=false,lastSupport=0,altitude=0;
++ const state=()=>({phase,chapter,distance,label:chapters[chapter]?.label||'',moving,pos:bird.position.toArray()});
++ const lerp=(a,b,t)=>a+(b-a)*t;
++ function groundAt(x,z){const y=height(x,z);if(Number.isFinite(y))lastSupport=y;return lastSupport;}
++ function sample(c,d){let k=1;while(k<c.a.length-1&&c.a[k]<d)k++;const a=c.p[k-1],b=c.p[k],f=T.MathUtils.clamp((d-c.a[k-1])/Math.max(.001,c.a[k]-c.a[k-1]),0,1);return[lerp(a[0],b[0],f),lerp(a[1],b[1],f),Math.atan2(b[0]-a[0],b[1]-a[1])];}
++ function showAt(c,d,air=0,stride=0){const [X,Z,yaw]=sample(c,d),Y=groundAt(X,Z);bird.position.set(X,Y+air+stride,Z);bird.rotation.y=yaw;bird.position.y+=bird.userData.supportOffset?.()||0;ring.position.set(X,Y+.019,Z);}
++ function reset(){g.visible=false;bird.userData.setSpread?.(0);bird.userData.wings?.forEach(w=>w.rotation.z=0);ring.visible=false;chapter=distance=time=altitude=0;phase='idle';moving=false;}
++ function start(reduced=false){reset();g.visible=true;phase='sewer';moving=true;showAt(chapters[0],0);if(reduced){chapter=chapters.length-1;distance=chapters[chapter].len;showAt(chapters[chapter],distance);phase='complete';moving=false;ring.visible=true;}return true;}
++ function tick(dt,allowed,player){
++   if(!allowed){if(phase!=='idle')reset();return state();}
++   if(phase==='idle'||phase==='complete')return state();
++   const h=Math.min(.10,Math.max(0,dt||0)),c=chapters[chapter];time+=h;const near=Math.hypot(player.x-bird.position.x,player.z-bird.position.z);
++   if(!moving){if(near<=1.65){if(chapter===chapters.length-1){phase='complete';return state();}chapter++;distance=0;moving=true;phase=chapters[chapter].id;ring.visible=false;}return state();}
++   if(near>3.8){altitude=Math.max(0,altitude-h*2.8);showAt(c,distance,altitude);bird.userData.setSpread?.(Math.min(1,altitude*2),h);bird.userData.wings?.forEach(w=>w.rotation.z=0);ring.visible=altitude<.02;return state();}
++   distance=Math.min(c.len,distance+h*(c.fly?2.75:1.85));const f=distance/c.len,air=c.fly?Math.sin(Math.PI*f)**.47*.72:0,hop=c.fly?0:.045*Math.abs(Math.sin(distance*9.7));altitude+=T.MathUtils.clamp(air-altitude,-h*2.8,h*2.8);showAt(c,distance,altitude,hop);
++   bird.userData.setSpread?.(c.fly?Math.min(1,Math.sin(Math.PI*f)*3):0,h);const flap=c.fly?Math.sin(time*20)*.64*Math.sin(Math.PI*f):0;
++   if(bird.userData.wings){bird.userData.wings[0].rotation.z=flap;bird.userData.wings[1].rotation.z=-flap;}ring.visible=false;
++   if(distance>=c.len-.0001&&altitude<.02){altitude=0;showAt(c,c.len);bird.userData.setSpread?.(0);bird.userData.wings?.forEach(w=>w.rotation.z=0);ring.visible=true;moving=false;phase='wait-'+c.id;}
++   return state();
++ }
++ g.userData.crowTrail={start,tick,reset,state,chapters};return g;
++}
+diff --git a/assets/world/oak-expanse.js b/assets/world/oak-expanse.js
+index f5ea5c2..c452984 100644
+--- a/assets/world/oak-expanse.js
++++ b/assets/world/oak-expanse.js
+@@ -7,2 +7,3 @@ export const OAK_EXPANSE=['grove','crescent'].includes(request)?request:null;
+ export const OAK_ANCIENT=OAK_EXPANSE==='grove'&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('oakAncient')==='on':typeof process!=='undefined'&&process.env.OAK_ANCIENT==='on');
++export const OAK_STORY_DETAIL=OAK_ANCIENT&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('oakStoryDetail')==='on':typeof process!=='undefined'&&process.env.OAK_STORY_DETAIL==='on');
+ export const oakExpanseMatrix=OAK_EXPANSE==='grove'?[2.65,0,0,2.60]:OAK_EXPANSE==='crescent'?[2.15,.78,0,3.10]:[1,0,0,1];
+@@ -21,2 +22,2 @@ export function expandOakStory(story){if(!OAK_EXPANSE||story?.layout.key!=='root
+ 
+- return {layout:{...s,name:OAK_EXPANSE==='grove'?'Ancient Grove':'Rootbound Crescent',outline:s.outline.map(T),perch:T(s.perch),sky:T(s.sky),stations:s.stations.map(q=>({...q,model:T(q.model),ring:T(q.ring)})),routes,lockedPlacementSites:s.lockedPlacementSites.map(T)},radical:{...story.radical,topV:story.radical.topV.map(v),rockV:story.radical.rockV.map(v)}};}
++ return {layout:{...s,name:OAK_EXPANSE==='grove'?'Ancient Grove':'Rootbound Crescent',outline:s.outline.map(T),perch:T(s.perch),sky:T(s.sky),stations:s.stations.map(q=>{const model=T(q.model),ring=T(q.ring);if(!OAK_STORY_DETAIL)return{...q,model,ring};const dx=ring[0]-model[0],dz=ring[1]-model[1],d=Math.hypot(dx,dz);return{...q,model,ring:[model[0]+dx/d*2.15,model[1]+dz/d*2.15],junction:ring};}),routes,lockedPlacementSites:s.lockedPlacementSites.map(T)},radical:{...story.radical,topV:story.radical.topV.map(v),rockV:story.radical.rockV.map(v)}};}
+diff --git a/assets/world/oak-park-visit.js b/assets/world/oak-park-visit.js
+new file mode 100644
+index 0000000..08c631b
+--- /dev/null
++++ b/assets/world/oak-park-visit.js
+@@ -0,0 +1,63 @@
++// One original, physically situated Owl Park miniature: the existing single
++// project now illustrates a mock ticket → social visit → collectible artwork.
++// The real shop, project panel facts and external link remain untouched.
++import {THREE} from './kit.js';
++const T=THREE;
++const clamp=(x)=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x);};
++export function buildOwlParkVisit(H){
++ const {Batch,stoneCyl,stoneBox,roundedArch,fern,lantern,plaque}=H,B=new Batch('OakSocialPark');
++ stoneCyl(B,.91,.95,.10,'#8d9d8c',0,.045,0,24);stoneCyl(B,.82,.90,.10,'#c9c8af',0,.146,0,24);stoneCyl(B,.79,.82,.036,'#b4bca2',0,.211,0,24);
++ // Pavilion still uses the sanctuary's stone arch/greenery. Interior is now
++ // a welcoming miniature social/gallery room, not an unrelated monument.
++ for(const side of [-1,1]){
++   stoneBox(B,.19,.54,.23,'#bbc2ad',side*.68,.51,-.17);stoneBox(B,.25,.08,.28,'#ddd4b9',side*.68,.79,-.17);
++   fern(B,side*.72,-.29,.43,376+side);lantern(B,side*.64,.83,-.035,.72);
++ }
++ roundedArch(B,{cy:.79,rx:.56,ry:.59,w:.14,z:-.17,d:.17,segments:8,colors:['#b7bfae','#d5d1b5','#a7b4a3']});
++ // The small timber building sits inside the arch. Art walls face the
++ // visitor and the normal approach camera. Original, abstract artwork.
++ B.box(1.03,.54,.10,'#735b42',0,.51,-.53);B.box(1.08,.075,.17,'#bd985c',0,.81,-.53);
++ for(let j=0;j<3;j++){const x=(j-1)*.32,y=.56;
++  B.box(.25,.31,.050,'#a37c49',x,y,-.456);B.box(.205,.265,.048,'#eadcbb',x,y,-.426);
++  B.box(.165,.223,.022,['#527c79','#9c7456','#718c61'][j],x,y,-.395);
++  if(j===0){B.sphere(.040,'warm',x+.03,y+.048,-.374,[1,1,.28],0);for(let i=0;i<3;i++)B.box(.030,.08+i*.019,.009,'#375f5a',x-.049+i*.047,y-.040,-.369);}
++  else if(j===1){for(let i=0;i<4;i++)B.box(.12-i*.016,.023,.008,'#dccda4',x,y-.064+i*.040,-.369,0);}
++  else{for(let i=0;i<3;i++)B.sphere(.037-i*.006,'#cbdaac',x-.035+i*.038,y-.03+i*.024,-.370,[.81,1.3,.18],0);}
++  B.box(.17,.019,.028,'#bfa477',x,.364,-.398);
++ }
++ // Ticket counter and gate on left; kiosk screen, card slot and entrance
++ // hardware read even at toy scale. No real payment or customer data.
++ B.box(.24,.30,.23,'#596f63',-.62,.365,.02);B.box(.28,.045,.27,'#d7c6a0',-.62,.535,.02);
++ B.box(.17,.115,.043,'#324b4c',-.62,.617,.022,.08);B.box(.125,.073,.009,'#80bbb5',-.62,.62,.05,.08);
++ B.box(.14,.022,.025,'#39463f',-.62,.505,.16);B.box(.20,.030,.035,'#c5a875',-.62,.464,.165);
++ for(const x of [-.70,-.32]){B.cyl(.027,.035,.25,'#bd985c',x,.365,.28,8);B.sphere(.035,'gold',x,.50,.28,[1,.65,1],0);}
++ B.box(.35,.017,.11,'#ae946d',-.50,.248,.30);
++ // Quiet conversation nook to the right, not a second exhibit.
++ for(const x of [.39,.57]){B.box(.060,.085,.11,'stone',x,.274,.38);}
++ B.box(.28,.04,.14,'#b38b5d',.48,.326,.38);B.box(.29,.065,.032,'#795637',.48,.379,.445);
++ for(const [x,z] of [[.70,.14],[-.71,-.20]])fern(B,x,z,.31,482+Math.round(x*17));
++ const body=B.finish([[0,0,.84]]);plaque(body,'OWL PARK','TICKETS · ART · FRIENDS',0,1.41,-.05,.88,.19);
++ const moving=new T.Group();moving.name='OakParkVisit';body.add(moving);
++ const gate=new Batch('OakParkTicketGate');gate.box(.31,.035,.035,'#bd985c',.155,.01,0);for(let j=0;j<3;j++)gate.box(.018,.10,.023,'#9b7350',.04+.10*j,-.035,0);const gateMesh=gate.finish();gateMesh.position.set(-.68,.422,.28);moving.add(gateMesh);
++ const owl=(name,accent)=>{const b=new Batch(name);
++   b.sphere(.081,'#997a63',0,.102,0,[.89,1.18,.77],1);b.sphere(.084,'#ceb79a',0,.202,.009,[1,.89,.80],1);
++   for(const side of [-1,1]){b.sphere(.046,'#e2d8be',side*.038,.202,.064,[.87,1,.33],1);b.sphere(.020,'#273631',side*.038,.209,.082,[.9,1,.45],1);b.sphere(.047,accent,side*.065,.108,0,[.52,1.15,.70],1);b.sphere(.019,'gold',side*.039,.015,.025,[1,.67,1],0);}
++   b.geom(new T.ConeGeometry(.020,.044,5),'gold',0,.175,.077,Math.PI/2);
++   return b.finish();};
++ const visitor=owl('OakParkVisitor','#628b83'),friend=owl('OakParkFriend','#b58260');moving.add(visitor,friend);friend.position.set(.51,.24,.19);friend.rotation.y=-.72;
++ const stubB=new Batch('OakParkPassStub');stubB.box(.092,.008,.059,'cream',0,0,0);stubB.box(.069,.009,.010,'#bd985c',0,.008,.01);const stub=stubB.finish();moving.add(stub);
++ const collectibleB=new Batch('OakParkCollectible');collectibleB.box(.081,.099,.013,'gold',0,0,0);collectibleB.box(.063,.081,.009,'#74a295',0,0,.009);collectibleB.sphere(.015,'cream',.012,.017,.015,[1,1,.18],0);const collectible=collectibleB.finish();moving.add(collectible);
++ let phase='idle',time=0,active=false;const pos=new T.Vector3();const light=new T.Mesh(new T.BoxGeometry(.060,.030,.018),new T.MeshBasicMaterial({color:'#d7a866'}));light.position.set(-.62,.57,.162);light.userData.noCollide=true;moving.add(light);
++ function place(x,z,y=.232){visitor.position.set(x,y,z);}
++ function reset(){active=false;phase='idle';time=0;place(-.33,.63);visitor.rotation.set(0,Math.PI,0);gateMesh.rotation.y=0;stub.visible=true;stub.position.set(-.62,.512,.16);collectible.visible=false;friend.rotation.y=-.72;light.material.color.set('#d7a866');}
++ function finish(){active=false;phase='complete';place(.28,.05);visitor.rotation.y=.75;gateMesh.rotation.y=0;stub.visible=false;collectible.visible=true;collectible.position.copy(visitor.position).add(pos.set(.066,.16,.06));friend.rotation.y=-.75;light.material.color.set('#8bd6b8');}
++ function start(reduced=false){reset();if(reduced){finish();return true;}active=true;phase='ticket';return true;}
++ function step(t){if(t<.9){phase='ticket';const a=ease(t/.9);stub.position.set(-.62+.29*a,.512-.14*a,.16+.47*a);place(-.33,.63);visitor.rotation.y=Math.PI;}
++ else if(t<1.9){phase='admit';stub.visible=false;light.material.color.set('#8bd6b8');gateMesh.rotation.y=-Math.PI/2*ease((t-.9)/.32);const a=ease((t-1.22)/.68);place(-.33-.13*a,.63-.47*a,.232+.014*Math.sin(a*Math.PI));}
++ else if(t<3.2){phase='gallery';gateMesh.rotation.y=-Math.PI/2*(1-ease((t-1.9)/.28));const a=ease((t-1.9)/1.3);place(-.46+.46*a,.16-.41*a,.232+.013*Math.abs(Math.sin(a*Math.PI*4)));visitor.rotation.y=Math.atan2(.46,-.41);}
++ else if(t<4.6){phase='collect';const a=ease((t-3.2)/1.4);collectible.visible=true;place(.28*a,-.25+.30*a,.232+.011*Math.abs(Math.sin(a*4*Math.PI)));visitor.rotation.y=Math.atan2(.28,.30);collectible.position.copy(visitor.position).add(pos.set(.066,.16,.06));friend.rotation.y=-.75+.14*Math.sin(a*6.28);}
++ else finish();}
++ function tick(dt,on=true){if(!on){if(phase!=='idle')reset();return phase;}if(active){time+=Math.min(.10,Math.max(0,dt||0));step(time);}return phase;}
++ reset();moving.userData.parkVisit={start,tick,reset,get state(){return{phase,active,time,gate:gateMesh.rotation.y,ticket:stub.visible,collectible:collectible.visible,visitor:visitor.position.toArray()};}};
++ return body;
++}
+diff --git a/assets/world/oak-slice.js b/assets/world/oak-slice.js
+index 3fc3c01..39cd528 100644
+--- a/assets/world/oak-slice.js
++++ b/assets/world/oak-slice.js
+@@ -1,2 +1,4 @@
+-import {OAK_EXPANSE,OAK_ANCIENT,oakExpansePoint,oakExpanseInverse} from './oak-expanse.js';
++import {OAK_EXPANSE,OAK_ANCIENT,OAK_STORY_DETAIL,oakExpansePoint,oakExpanseInverse} from './oak-expanse.js';
++import {buildOwlParkVisit} from './oak-park-visit.js';
++import {createCrowTrail} from './oak-crow-trail.js';
+ // Hollow Oak vertical slice: branching natural woodland trails. All additions
+@@ -130,3 +132,3 @@ function guardian(b,low=false){
+ }
+-function owlPark(){const b=new Batch('OakSanctuary');
++function owlPark(){if(OAK_STORY_DETAIL)return buildOwlParkVisit({Batch,stoneCyl,stoneBox,roundedArch,fern,lantern,plaque});const b=new Batch('OakSanctuary');
+  // THE OWL SANCTUARY. Instead of another roofed kiosk, enter a limestone
+@@ -662,3 +664,3 @@ function treeArchive(){const b=new Batch('OakArchiveDetail');const cs=[];
+  const g=b.finish(cs);return g;}
+-function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);b.cyl(.82,.88,.14,'slate',0,.07,0,8);if(i===0){b.cyl(.80,.85,.11,'stone',0,.21,0,8);for(const side of [-1,1])b.box(.30,.50,.36,'stone',side*.72,.49,0);roundedArch(b,{cy:.75,rx:.61,ry:.87,w:.18,z:0,d:.22,segments:1,low:true});b.cyl(.31,.34,.17,'stone',0,.34,-.09,9);guardian(b,true);b.sphere(.10,'gold',0,1.74,.14,[1,1,.7],0);}else if(i===1){for(const side of [-1,1])b.box(.32,.64,.70,'#60776e',side*.68,.48,-.12);roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.20,z:-.12,d:.30,segments:1,low:true,colors:['#647a73']});b.box(1.0,.51,.06,'soot',0,.50,-.48);b.box(.5,.10,.31,'stone',.08,1.52,-.08);crowSculpt(b,true);b.cyl(.086,.086,.8,'rust',-.75,.69,-.25,6);}else{b.cyl(.60,.70,.11,'stone',0,.20,0,10);b.geom(bevelPanel(.94,1.10,.17,.15,true),'#789283',0,.95,-.12);b.box(.75,.83,.045,'#223e3d',0,.95,.018);for(let j=0;j<4;j++)b.box(.43,.045,.023,j===2?'warm':'teal',-.05,.73+j*.15,.059,0,0,0,true);b.cyl(.06,.09,.42,'gold',0,1.61,-.14,6);b.geom(new THREE.TorusGeometry(.34,.032,3,8),'gold',0,1.94,-.12);b.geom(new THREE.OctahedronGeometry(.09),'warm',0,1.94,-.08,0,0,0,[.70,1.3,.70],true);}return b.finish();}
++function lowStation(i){const b=new Batch('OakLandmarkLOD'+i);if(OAK_STORY_DETAIL&&i===0){b.cyl(.83,.90,.14,'#a0aa95',0,.09,0,12);for(const x of [-.68,.68])b.box(.19,.62,.23,'#b9c2af',x,.51,-.17);roundedArch(b,{cy:.79,rx:.56,ry:.59,w:.14,z:-.17,d:.17,segments:1,low:true,colors:['#b9c1ad']});b.box(1.02,.58,.13,'#795c43',0,.49,-.50);for(let j=0;j<3;j++){b.box(.24,.28,.04,'#d3c29e',(j-1)*.32,.56,-.42);b.box(.16,.21,.02,j%2?'#9c7456':'#608881',(j-1)*.32,.56,-.39);}b.box(.25,.32,.24,'#596f63',-.62,.36,.02);b.box(.28,.045,.27,'#d7c6a0',-.62,.535,.02);b.box(.28,.08,.14,'#b38b5d',.48,.32,.38);return b.finish();}b.cyl(.82,.88,.14,'slate',0,.07,0,8);if(i===0){b.cyl(.80,.85,.11,'stone',0,.21,0,8);for(const side of [-1,1])b.box(.30,.50,.36,'stone',side*.72,.49,0);roundedArch(b,{cy:.75,rx:.61,ry:.87,w:.18,z:0,d:.22,segments:1,low:true});b.cyl(.31,.34,.17,'stone',0,.34,-.09,9);guardian(b,true);b.sphere(.10,'gold',0,1.74,.14,[1,1,.7],0);}else if(i===1){for(const side of [-1,1])b.box(.32,.64,.70,'#60776e',side*.68,.48,-.12);roundedArch(b,{cy:.75,rx:.51,ry:.55,w:.20,z:-.12,d:.30,segments:1,low:true,colors:['#647a73']});b.box(1.0,.51,.06,'soot',0,.50,-.48);b.box(.5,.10,.31,'stone',.08,1.52,-.08);crowSculpt(b,true);b.cyl(.086,.086,.8,'rust',-.75,.69,-.25,6);}else{b.cyl(.60,.70,.11,'stone',0,.20,0,10);b.geom(bevelPanel(.94,1.10,.17,.15,true),'#789283',0,.95,-.12);b.box(.75,.83,.045,'#223e3d',0,.95,.018);for(let j=0;j<4;j++)b.box(.43,.045,.023,j===2?'warm':'teal',-.05,.73+j*.15,.059,0,0,0,true);b.cyl(.06,.09,.42,'gold',0,1.61,-.14,6);b.geom(new THREE.TorusGeometry(.34,.032,3,8),'gold',0,1.94,-.12);b.geom(new THREE.OctahedronGeometry(.09),'warm',0,1.94,-.08,0,0,0,[.70,1.3,.70],true);}return b.finish();}
+ function lodGroup(high,low,dist){const g=new THREE.LOD();g.name=high.name+'LOD';g.userData.colliders=high.userData.colliders;g.addLevel(high,0);g.addLevel(low,dist,.12);return g;}
+@@ -827,2 +829,31 @@ function buildOakStorySlice(angle){
+  (storm?[[-2.8,4.15,0,'EVERGLADES','STORM THRESHOLD'],[2.1,1.65,-.7,'MIAMI','THE UNDERPASS'],[1.25,-3.4,1.5,'CITY STREETS','FIND THE SKY'],[-1.25,-8.2,0,'SKYLINE','FLIGHT HOME'],[-3.1,2.75,0,'OWL PARK','THE SANCTUARY']]:updraft?[[-3.1,3.85,0,'EVERGLADES','STORM THRESHOLD'],[1.85,.6,-.7,'MIAMI','THE UNDERPASS'],[1.30,-4.55,1.5,'CITY STREETS','FIND THE SKY'],[-.6,-9.7,0,'SKYLINE','FLIGHT HOME'],[-2.8,3.25,0,'OWL PARK','THE SANCTUARY']]:isA?[[-2.9,2.8,.1,'EVERGLADES','STORM THRESHOLD'],[1.7,1.1,-.7,'MIAMI','THE UNDERPASS'],[1.0,-3.3,1.5,'CITY STREETS','FIND THE SKY'],[-.8,-6.5,0,'SKYLINE','FLIGHT HOME'],[-3.1,1.45,0,'OWL PARK','THE SANCTUARY']]:[[-3.45,4.8,.1,'EVERGLADES','STORM THRESHOLD'],[1.7,-2.2,0,'MIAMI','THE UNDERPASS'],[5.2,.9,0,'SKYLINE','FLIGHT HOME'],[-3.5,.5,0,'OWL PARK','THE SANCTUARY']]).forEach(q=>marker(...q));
++ // Story detail follows the verified original grade. The new ring is
++ // on the same model-facing bearing; the old junction and all arcade
++ // routes/colliders stay untouched. Surface ribbons are decoration only.
++ if(OAK_STORY_DETAIL){
++  const all=[];for(const s of OAK_STORY.layout.stations){const r=trailRibbon([s.junction,s.ring],false,1.04,0),col=r.attributes.color,c=new THREE.Color(s.id==='crow-game'?'#a0aaa3':'#c8b98a');for(let i=0;i<col.count;i++){const f=.92+.08*Math.cos(i*.63);col.setXYZ(i,c.r*f,c.g*f,c.b*f);}all.push(r);}
++  const geo=mergeGeometries(all);all.forEach(x=>x.dispose());geo.computeBoundingSphere();const m=new THREE.Mesh(geo,solidMat);m.name='OakStoryProjectApproaches';m.userData.noCollide=true;m.raycast=()=>{};group.add(m);
++  const paint=new Batch('OakStorySurfaceMarkings');
++  // The flood line is a subtle pale wrack ribbon at the marsh shoulder:
++  // it points downhill toward the actual underpass, not across the trail.
++  const marsh=OAK_STORY.layout.routes.find(r=>r.kind==='marsh-threshold').points;
++  for(let i=1;i<4;i++){const a=marsh[i],b=marsh[i+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),n=Math.floor(L/.38);
++    for(let j=0;j<n;j++){let t=(j+.5)/n,x=THREE.MathUtils.lerp(a[0],b[0],t)-dz/L*.96,z=THREE.MathUtils.lerp(a[1],b[1],t)+dx/L*.96;paint.box(.084,.013,.24,j%3?'#b4ad7d':'#857e58',x,.028,z,0,Math.atan2(dx,dz)+.52*Math.sin(j*2.4));}
++  }
++  // The walking surface becomes recognizably urban as the road rises.
++  // Low surface markings, following native exact terrain, cannot collide
++  // with the player or arcade enemies. Crosswalk provides a physical seam
++  // between the sewer approach and the climbing city blocks.
++  const road=OAK_STORY.layout.routes.find(r=>r.kind==='sewer-street-climb').points;
++  for(let i=2;i<road.length-1;i++){const a=road[i],b=road[i+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),n=Math.floor(L/.74),yaw=Math.atan2(dx,dz);
++    for(let j=0;j<n;j++){const t=(j+.5)/n,x=a[0]+dx*t,z=a[1]+dz*t;paint.box(.058,.011,.39,'#cab578',x,.029,z,0,yaw);}
++  }
++  const junction=road[4];for(let j=-3;j<=3;j++)paint.box(.14,.011,.40,'#d1d0ba',junction[0]+j*.23,.032,junction[1]+.35,0,.20);
++  // The first clear view of the old tree gets a wing-shaped paving inlay:
++  // the upward journey ends here and turns home toward Owl Park.
++  const top=road.at(-1),turn=OAK_STORY.layout.routes.find(r=>r.kind==='flight-home-return').points[1],yaw=Math.atan2(turn[0]-top[0],turn[1]-top[1]);
++  const sh=new THREE.Shape();sh.moveTo(0,-.40);sh.lineTo(.45,.18);sh.lineTo(.16,.12);sh.lineTo(0,.38);sh.lineTo(-.16,.12);sh.lineTo(-.45,.18);sh.closePath();
++  paint.geom(new THREE.ShapeGeometry(sh),'#cbb17a',top[0],.035,top[1],-Math.PI/2,yaw,0);
++  const p=paint.finish();p.userData.noCollide=true;p.traverse(o=>{if(o.isMesh){o.userData.noCollide=true;o.raycast=()=>{};}});group.add(p);
++ }
+  group.add(treeArchive());
+@@ -858,3 +889,3 @@ function buildOakStorySlice(angle){
+  group.userData.colliders=cs;group.userData.storyPlaced=placed;group.userData.storyRejected=rejected;
+- conformOakNarrative(group);return group;
++ conformOakNarrative(group);if(OAK_STORY_DETAIL)group.add(createCrowTrail(OAK_STORY,(x,z)=>narrativeSupport?.height(x,z)??narrativeSupport?.surface(x,z)));return group;
+ }
+diff --git a/assets/world/world.css b/assets/world/world.css
+index 35e2bbf..740e8af 100644
+--- a/assets/world/world.css
++++ b/assets/world/world.css
+@@ -460 +460,3 @@ body.world{margin:0;overflow:hidden}
+ @media (prefers-reduced-motion:reduce){.tw-handheld__arrow{transition:none}}
++
++.tw-ex__links .tw-park-visit-demo{min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border:1px solid #f0d4a0;border-radius:12px;font:inherit;font-weight:700;color:#292b30;background:#ffe2a3;cursor:pointer;touch-action:manipulation}.tw-ex__links .tw-park-visit-demo:focus-visible{outline:2px solid #fff;outline-offset:2px}
+diff --git a/assets/world/world.js b/assets/world/world.js
+index 0bca205..36e70a8 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -629,3 +629,3 @@ export async function init(root) {
+   const islets = [], bridges = [];
+-  const isles = [];let robotYard=null, yardFocus=false, attendancePark=null, attendanceFocus=false, quackSluice=null, quackFocus=false, atlasBench=null, atlasFocus=false, ticketStory=null, ticketFocus=false,wingRuntime=null;
++  const isles = [];let robotYard=null, yardFocus=false, attendancePark=null, attendanceFocus=false, quackSluice=null, quackFocus=false, atlasBench=null, atlasFocus=false, ticketStory=null, ticketFocus=false,wingRuntime=null,oakParkVisit=null,oakParkVisitRoot=null,oakVisitFocus=false,oakVisitLast='idle',oakCrowTrail=null,oakCrowLast='idle';
+   for (const [i, def] of ISLANDS.entries()) {
+@@ -743,3 +743,3 @@ export async function init(root) {
+     });
+-    dress.add(buildOakSlice(entranceAngle,oakConfig?.heightAware?{heightAt:grp.userData.turfSupport.surface}:{}));if(oakConfig?.heightAware)anchorTerrainRoot(hero,grp);grp.add(base,grass,dress);
++    dress.add(buildOakSlice(entranceAngle,oakConfig?.heightAware?{heightAt:grp.userData.turfSupport.surface}:{}));oakParkVisitRoot=dress.getObjectByName('OakParkVisit');oakParkVisit=oakParkVisitRoot?.userData.parkVisit??null;oakCrowTrail=dress.getObjectByName('OakCrowTrailGuide')?.userData.crowTrail??null;if(oakConfig?.heightAware)anchorTerrainRoot(hero,grp);grp.add(base,grass,dress);
+     grp.userData.perch.set(OAK_PERCH[0],oakConfig?.heightAware?(grp.userData.turfSupport.height(...OAK_PERCH)??.02)+.005:0,OAK_PERCH[1]);
+@@ -997,2 +997,4 @@ export async function init(root) {
+     hideTag: e => e.id==='quack-query'&&!!quackSluice?.near || !!(dataHeadwaterArt&&e.isle==='data'&&attendancePark?.atApproach(owl.position)),
++    storyDemoAvailable:e=>e.id==='owl-park'&&!!oakParkVisit||e.id==='crow-game'&&!!oakCrowTrail,
++    onStoryDemo:e=>{if(e.id==='crow-game'&&oakCrowTrail){oakVisitFocus=false;oakParkVisit?.reset();oakCrowTrail.start(reduce.matches);oakCrowLast=oakCrowTrail.state().phase;emit('crow-story-start',{mode:'illustrative'});emit('crow-story-phase',{phase:oakCrowLast});if(!reduce.matches)toastSay('Follow the crow along the real storm trail.');else{toastSay('Storm drain → Miami streets → skyline → home. Walk the route at your own pace.');requestAnimationFrame(()=>draw());}return;}if(e.id!=='owl-park'||!oakParkVisit)return;oakCrowTrail?.reset();oakParkVisit.start(reduce.matches);oakVisitFocus=true;oakVisitLast=oakParkVisit.state.phase;authoredStationFraming=null;authoredArrivalFraming=null;emit('owl-park-visit-start',{mode:'illustrative'});emit('owl-park-visit-phase',{phase:oakVisitLast});if(reduce.matches)requestAnimationFrame(()=>draw());},
+     onClose:()=>{if(reduce.matches)requestAnimationFrame(()=>draw());},
+@@ -1240,3 +1242,3 @@ export async function init(root) {
+       ${d.body ? `<p>${d.body}</p>` : ''}
+-      ${OAK_SLICE&&d.id==='oak'?'<div class="oak-trail-guide"><p>Follow the lantern trail</p><button type="button" data-oak-stop="owl-park">01 · Owl Park</button><button type="button" data-oak-stop="crow-game">02 · Crow Game</button>'+(dataEstuary?'':'<button type="button" data-oak-stop="patch-board">03 · Patch Board</button>')+'</div>':''}
++      ${OAK_SLICE&&d.id==='oak'?'<div class="oak-trail-guide"><p>Follow the lantern trail</p>'+(oakParkVisit?'<button type="button" data-oak-stop="crow-game">01 · Crow Game</button><button type="button" data-oak-stop="owl-park">02 · Owl Park</button>':'<button type="button" data-oak-stop="owl-park">01 · Owl Park</button><button type="button" data-oak-stop="crow-game">02 · Crow Game</button>')+(dataEstuary?'':'<button type="button" data-oak-stop="patch-board">03 · Patch Board</button>')+'</div>':''}
+       <div class="tw-links">${d.links.map(l => `<a href="${LINKS[l] || '/'}"${/^http/.test(LINKS[l] || '') ? ' rel="noopener"' : ''}>${l}</a>`).join('')}</div></div>`;
+@@ -1484,4 +1486,7 @@ export async function init(root) {
+       if(quackClose){const a=Math.atan2(owl.position.x-quackCenter.x,owl.position.z-quackCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
+-      const d = baseD * (1 + arrEase * .46) * camZoom * push * (yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?(innerWidth<760?.86:.78):1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
+-      const eyeY = oakShot?.eyeY??(authoredReveal?authoredReveal.eyeY:aiReveal?2.1:parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45);
++      let oakVisitCenter=null,oakVisitClose=false;
++      if(oakVisitFocus&&oakParkVisitRoot){if(!oakView||airborne||fly<1||dragNow||keys.size||viewKeys.size||orbitActive()||pendingEx||ex.openEx||arcade?.engaged||arcade?.modal)oakVisitFocus=false;else{oakVisitCenter=oakParkVisitRoot.getWorldPosition(new THREE.Vector3());const qd=Math.hypot(owl.position.x-oakVisitCenter.x,owl.position.z-oakVisitCenter.z);if(qd>3.1)oakVisitFocus=false;oakVisitClose=oakVisitFocus&&!target&&!route.length;}}
++      if(oakVisitClose){const a=Math.atan2(owl.position.x-oakVisitCenter.x,owl.position.z-oakVisitCenter.z);camYaw+=Math.atan2(Math.sin(a-camYaw),Math.cos(a-camYaw))*Math.min(1,reduce.matches?1:dt*7);camSwing=null;}
++      const d = baseD * (1 + arrEase * .46) * camZoom * push * (oakVisitClose?.70:yardClose?.57:parkClose?.66:atlasClose?(innerWidth<760?(atlasWide?.67:.54):(atlasWide?.69:.58)):quackClose?.65:ticketClose?(innerWidth<760?.86:.78):1), k = reduce.matches ? 1 : 1 - Math.pow(.0005, dt);
++      const eyeY = oakShot?.eyeY??(authoredReveal?authoredReveal.eyeY:aiReveal?2.1:oakVisitClose?.78:parkClose?.56:yardClose?.56:atlasClose?(atlasWide?.35:.56):quackClose?.42:ticketClose?.61: inShed ? .38 : inOak ? .45 : atPerch?(dataView?1.6:1.1):nearStation?.72:inOuterData?.72:dataView ? 1.04 : aiView ? .80 : oakView ? (oakArrive?2.3:.94) : .45);
+       const effYaw = camYaw - arrEase * .34;
+@@ -1500,3 +1505,3 @@ export async function init(root) {
+       if (!inRoom) fadeCanopies(dt);
+-      const P = oakShot?.pitch??(authoredReveal?authoredReveal.pitch:aiReveal?.21:parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0)));
++      const P = oakShot?.pitch??(authoredReveal?authoredReveal.pitch:aiReveal?.21:oakVisitClose?.54:parkClose?.70:quackClose?.73:ticketClose?.56:inShed ? .72 : inOak ? .78 : Math.min(1.25, camPitch + camLift + arrEase * .22 + (atPerch?.10:0)));
+       camGoal.set(owl.position.x + Math.sin(effYaw) * Math.cos(P) * d, owl.position.y + .3 + Math.sin(P) * d, owl.position.z + Math.cos(effYaw) * Math.cos(P) * d);
+@@ -1505,4 +1510,4 @@ export async function init(root) {
+       const snap = snapCam > 0;
+-      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(authoredReveal){camAt.x+=authoredReveal.aimX;camAt.z+=authoredReveal.aimZ;}else if(aiReveal){camAt.x+=1.15;camAt.z-=1.02;}else if(oakShot){camAt.x+=oakShot.aimOffset[0];camAt.z+=oakShot.aimOffset[1];}else if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
+-      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(authoredReveal){at.x+=authoredReveal.aimX;at.z+=authoredReveal.aimZ;}else if(aiReveal){at.x+=1.15;at.z-=1.02;}else if(oakShot){at.x+=oakShot.aimOffset[0];at.z+=oakShot.aimOffset[1];}else if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}camAt.lerp(at, k); }
++      if (snap) { snapCam--; camPos.copy(camGoal); camAt.copy(owl.position).setY(owl.position.y + eyeY); if(authoredReveal){camAt.x+=authoredReveal.aimX;camAt.z+=authoredReveal.aimZ;}else if(aiReveal){camAt.x+=1.15;camAt.z-=1.02;}else if(oakShot){camAt.x+=oakShot.aimOffset[0];camAt.z+=oakShot.aimOffset[1];}else if(framed||atPerch){camAt.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);camAt.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){camAt.x+=(parkCenter.x-owl.position.x)*.82;camAt.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){camAt.copy(atlasShot.aim);}if(quackClose){camAt.x+=(quackCenter.x-owl.position.x)*.78;camAt.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){camAt.x+=(ticketCenter.x-owl.position.x)*.84;camAt.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){camAt.x+=(yardCenter.x-owl.position.x)*.43;camAt.z+=(yardCenter.z-owl.position.z)*.43;}if(oakVisitClose){camAt.x+=(oakVisitCenter.x-owl.position.x)*.78;camAt.z+=(oakVisitCenter.z-owl.position.z)*.78;} } // debug look(): settle at once, as a person waits for the view to stop before tapping
++      else { camPos.lerp(camGoal, k); const at=v.copy(owl.position).setY(owl.position.y + eyeY);if(authoredReveal){at.x+=authoredReveal.aimX;at.z+=authoredReveal.aimZ;}else if(aiReveal){at.x+=1.15;at.z-=1.02;}else if(oakShot){at.x+=oakShot.aimOffset[0];at.z+=oakShot.aimOffset[1];}else if(framed||atPerch){at.x+=(isles[cur].position.x-owl.position.x)*(atPerch?.22:.17);at.z+=(isles[cur].position.z-owl.position.z)*(atPerch?.22:.17);}if(parkClose){at.x+=(parkCenter.x-owl.position.x)*.82;at.z+=(parkCenter.z-owl.position.z)*.82;}if(atlasClose){at.copy(atlasShot.aim);}if(quackClose){at.x+=(quackCenter.x-owl.position.x)*.78;at.z+=(quackCenter.z-owl.position.z)*.78;}if(ticketClose){at.x+=(ticketCenter.x-owl.position.x)*.84;at.z+=(ticketCenter.z-owl.position.z)*.84;}if(yardClose){at.x+=(yardCenter.x-owl.position.x)*.43;at.z+=(yardCenter.z-owl.position.z)*.43;}if(oakVisitClose){at.x+=(oakVisitCenter.x-owl.position.x)*.78;at.z+=(oakVisitCenter.z-owl.position.z)*.78;}camAt.lerp(at, k); }
+       updateCutaway(dt, inOak, camPos, snap);
+@@ -2843,2 +2848,5 @@ export async function init(root) {
+     if(robotYard)robotYard.tick(dt,mode==='walk'&&cur>=0&&ISLANDS[cur].id==='ai'&&fly>=1&&!airborne,reduce.matches);
++    if(oakParkVisit){const on=mode==='walk'&&cur>=0&&ISLANDS[cur].id==='oak'&&fly>=1&&!airborne&&!arcade?.engaged&&!arcade?.modal;if(reduce.matches&&on&&oakParkVisit.state.active)oakParkVisit.start(true);const p=oakParkVisit.tick(dt,on);if(p!==oakVisitLast){oakVisitLast=p;emit('owl-park-visit-phase',{phase:p});}if(!on)oakVisitFocus=false;}
++
++    if(oakCrowTrail&&oakCrowLast!=='idle'){const on=mode==='walk'&&cur>=0&&ISLANDS[cur].id==='oak'&&!arcade?.engaged&&!arcade?.modal;if(on){const q=isles[cur].worldToLocal(owl.position.clone()),s=oakCrowTrail.tick(dt,true,q);if(s.phase!==oakCrowLast){oakCrowLast=s.phase;emit('crow-story-phase',{phase:s.phase});if(s.phase==='complete')toastSay('Flight home complete.');else if(!s.phase.startsWith('wait-')&&s.phase!=='idle')toastSay(s.label);}}else if(oakCrowLast!=='idle'){oakCrowTrail.reset();oakCrowLast='idle';}}
+     tickProps(t, reduce.matches); // courier drone round the data plaza (C&P 09:45 ask, needs.md)
+diff --git a/scripts/test-oak-expanse.mjs b/scripts/test-oak-expanse.mjs
+index 4983125..5dff14a 100644
+--- a/scripts/test-oak-expanse.mjs
++++ b/scripts/test-oak-expanse.mjs
+@@ -1,3 +1,3 @@
+ import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
+-globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse='+process.env.OAK_EXPANSE+(process.env.OAK_ANCIENT?'&oakAncient=on':'')};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse='+process.env.OAK_EXPANSE+(process.env.OAK_ANCIENT?'&oakAncient=on':'')+(process.env.OAK_STORY_DETAIL?'&oakStoryDetail=on':'')};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+ const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
+diff --git a/scripts/test-oak-story-detail.mjs b/scripts/test-oak-story-detail.mjs
+new file mode 100644
+index 0000000..7880c43
+--- /dev/null
++++ b/scripts/test-oak-story-detail.mjs
+@@ -0,0 +1,48 @@
++// Native mesh, physical support and local state test; no renderer/browser.
++import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
++import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&oakStoryDetail=on&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const{oakShape,OAK_RADIUS,oakRadicalBase,buildOakSlice,oakPaths,OAK_PERCH,buildElderCrown}=await import('../assets/world/oak-slice.js');const{OAK_STORY}=await import('../assets/world/oak-narrative-layout.js');const{attachTerrainSupport}=await import('../assets/world/terrain-integration.js');const{makeTrailPlanner}=await import('../assets/world/archipelago-route.js');const{EXHIBITS}=await import('../assets/world/exhibits.js');
++const base=oakRadicalBase(),g=new T.Group(),terrain=attachTerrainSupport(g,base,{heightAware:true,minWalkY:-1.2}),slice=buildOakSlice([.97377,-.49367]),hero=new T.Group();hero.position.set(0,0,-.2);buildElderCrown(hero);
++const cs=[...slice.userData.colliders,...(hero.getObjectByName('AncientOakHollowCollar')?.userData.colliders||[]).map(([x,z,r])=>[x,z-.2,r])];for(let a=0;a<Math.PI*2;a+=.18)if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>.40)cs.push([Math.sin(a)*1.53,Math.cos(a)*1.53-.2,.20]);const planner=makeTrailPlanner({radius:OAK_RADIUS,shape:oakShape,terrain,paths:oakPaths([.97377,-.49367]),colliders:cs});
++const stops=[];
++for(const s of OAK_STORY.layout.stations){
++ const R=Math.hypot(s.ring[0]-s.model[0],s.ring[1]-s.model[1]),old=Math.hypot(s.junction[0]-s.model[0],s.junction[1]-s.model[1]),yaw=Math.atan2(s.ring[0]-s.model[0],s.ring[1]-s.model[1]),oldYaw=Math.atan2(s.junction[0]-s.model[0],s.junction[1]-s.model[1]);
++ assert(Math.abs(R-2.15)<1e-6&&Math.abs(yaw-oldYaw)<1e-6);
++ assert(planner.clear(...s.ring)&&planner.segmentClear(s.junction,s.ring)&&planner.route(OAK_PERCH,s.ring));
++ const [a,b]=s.junction,[x,z]=s.ring,L=Math.hypot(x-a,z-b),n=Math.ceil(L/.06);
++ let min=Infinity,max=0,checked=0;for(let k=0;k<=n;k++)for(const w of [-.40,0,.40]){let X=a+(x-a)*k/n-(z-b)*w/L,Z=b+(z-b)*k/n+(x-a)*w/L,y=terrain.height(X,Z);assert(y!=null,'approach unsupported '+s.id);min=Math.min(min,y);max=Math.max(max,y);checked++;}
++ stops.push({id:s.id,old,R,ring:s.ring,yaw,grade:[min,max],supportProbes:checked});
++}
++const marks=slice.getObjectByName('OakStorySurfaceMarkings'),ribbon=slice.getObjectByName('OakStoryProjectApproaches');assert(ribbon&&marks);
++let marked=0,offset=[Infinity,-Infinity];for(const root of [marks,ribbon])root.traverse(o=>{if(!o.isMesh)return;assert(o.userData.noCollide);const p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){const y=terrain.surface(p.getX(i),p.getZ(i));assert(y!=null,'story surface out of native support');const d=p.getY(i)-y;assert(d>-.02&&d<.075,'nonconforming story mark '+d);offset[0]=Math.min(offset[0],d);offset[1]=Math.max(offset[1],d);marked++;}});
++const root=slice.getObjectByName('OakParkVisit'),visit=root.userData.parkVisit,visitor=root.getObjectByName('OakParkVisitor'),friend=root.getObjectByName('OakParkFriend'),gate=root.getObjectByName('OakParkTicketGate');
++assert(visit&&visitor&&friend&&gate);assert.equal(visit.state.phase,'idle');
++let phases=[],contacts=[],samples=0,maxR=0,firstTicketGone=false,collectible=false;visit.start(false);
++for(let i=0;i<100;i++){
++ const prev=phases.at(-1),phase=visit.tick(.05,true),s=visit.state;if(phase!==prev)phases.push(phase);
++ root.updateWorldMatrix(true,true);const vbox=new T.Box3().setFromObject(visitor,true),gbox=new T.Box3().setFromObject(gate,true),fbox=new T.Box3().setFromObject(friend,true);
++ if(vbox.intersectsBox(gbox))contacts.push(['gate',i,s.visitor,s.gate]);if(vbox.intersectsBox(fbox))contacts.push(['friend',i,s.visitor]);
++ maxR=Math.max(Math.hypot(s.visitor[0],s.visitor[2]),maxR);assert(maxR<.78&&s.visitor[1]>=.232);if(!s.ticket)firstTicketGone=true;if(s.collectible){assert(firstTicketGone&&['collect','complete'].includes(s.phase));collectible=true;}samples++;
++}
++assert.deepEqual(phases,['ticket','admit','gallery','collect','complete']);assert(collectible&&visit.state.collectible&&!visit.state.ticket&&visit.state.gate===0);
++assert(!contacts.length,JSON.stringify(contacts));
++visit.tick(.05,false);assert.equal(visit.state.phase,'idle');visit.start(true);assert.equal(visit.state.phase,'complete');assert(visit.state.collectible);visit.reset();assert.equal(visit.state.phase,'idle');
++// The real route-follow controller uses only native, connected support.
++const guide=slice.getObjectByName('OakCrowTrailGuide'),trail=guide.userData.crowTrail;let routeProbes=0;
++for(const c of trail.chapters)for(let j=1;j<c.p.length;j++){const a=c.p[j-1],b=c.p[j],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.05);assert(planner.segmentClear(a,b));for(let i=0;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n;assert(terrain.height(x,z)!=null);routeProbes++;}}
++trail.start();let p=trail.state().pos;const pauseBefore=trail.state().distance;for(let i=0;i<20;i++)trail.tick(.05,true,{x:p[0]+12,z:p[2]+12});assert.equal(trail.state().distance,pauseBefore);
++let trailPhases=[],trailSamples=0,trailGroundGap=[Infinity,-Infinity],flightSeen=false;
++for(let i=0;i<2000;i++){const prev=trail.state(),st=trail.tick(.05,true,{x:prev.pos[0],z:prev.pos[2]});if(st.phase!==trailPhases.at(-1))trailPhases.push(st.phase);const [x,y,z]=st.pos,Y=terrain.height(x,z);assert(Y!=null&&planner.clear(x,z));const d=y-Y;assert(d>-.08&&d<.90);trailGroundGap[0]=Math.min(trailGroundGap[0],d);trailGroundGap[1]=Math.max(trailGroundGap[1],d);if(d>.40)flightSeen=true;trailSamples++;if(st.phase==='complete')break;}
++assert.equal(trail.state().phase,'complete');assert.deepEqual(trailPhases,['sewer','wait-sewer','street','wait-street','skyline','wait-skyline','homeward','wait-homeward','home','wait-home','complete']);assert(flightSeen);trail.tick(.05,false,{x:0,z:0});assert.equal(trail.state().phase,'idle');assert(!guide.visible);trail.start(true);assert.equal(trail.state().phase,'complete');trail.reset();
++const exFacts=EXHIBITS.map(({id,title,tag,text,links})=>({id,title,tag,text,links}));const hash=createHash('sha256').update(JSON.stringify(exFacts)).digest('hex');
++let triangles=0,draws=0;const visitMesh=o=>{if(o.isLOD){visitMesh(o.levels[0].object);return;}if(o.isMesh){triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;draws++;}o.children.forEach(visitMesh);};visitMesh(slice);
++let board=null;if(process.env.OAK_STORY_DIAGRAM){
++ const model=root.parent,view=[];
++ function snap(label){model.updateWorldMatrix(true,true);const inv=model.matrixWorld.clone().invert(),pos=[],color=[];
++  model.traverse(o=>{if(!o.isMesh||!o.visible)return;let q=o;while(q!==model){if(!q.visible)return;q=q.parent;}const g=o.geometry,a=g.attributes.position,c=g.attributes.color,ii=g.index,mat=inv.clone().multiply(o.matrixWorld),v=new T.Vector3(),rgb=new T.Color();
++   for(let i=0;i<(ii?.count??a.count);i++){const k=ii?ii.getX(i):i;v.fromBufferAttribute(a,k).applyMatrix4(mat);pos.push(...v.toArray());if(c)rgb.setRGB(c.getX(k),c.getY(k),c.getZ(k));else rgb.copy(o.material.color||new T.Color('#d4bea2'));color.push(...rgb.toArray());}
++  });view.push({label,pos,color,state:visit.state});}
++ visit.start(false);snap('01 · Mock ticket');for(let i=0;i<29;i++)visit.tick(.05,true);snap('02 · Gate opens');for(let i=0;i<65;i++)visit.tick(.05,true);snap('03 · Collectible + friends');visit.reset();board=view;}
++ console.log(JSON.stringify({stops,marked,offset,phases,samples,maxR,contacts,triangles,draws,projectFactsHash:hash,trailPhases,routeProbes,trailSamples,trailGroundGap,...(board?{board}:{})}));

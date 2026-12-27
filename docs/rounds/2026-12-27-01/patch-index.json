@@ -1,0 +1,830 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "01-fan-garden",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "8057934be918de2d31d9e0505d34791a3865a351",
+      "status": "held",
+      "patch": "patches/01-fan-garden.patch",
+      "sha256": "e443c7650e21986d6c3c04ca39e6ccb374b4e87fd3886f9c1d72ed42f9eed5e7",
+      "bytes": 985227,
+      "all_source_changes": {
+        "files": 20,
+        "insertions": 563,
+        "deletions": 6,
+        "binary_files": 2
+      },
+      "archived_changes": {
+        "files": 10,
+        "insertions": 318,
+        "deletions": 6,
+        "binary_files": 2
+      },
+      "archived_files": [
+        "assets/world/nautilus-environment.js",
+        "assets/world/signal-fan-exchange-bake.js",
+        "assets/world/signal-fan-exchange-bake.webp",
+        "assets/world/signal-fan-living-exchange-bake.webp",
+        "assets/world/signal-fan-living-precinct.js",
+        "assets/world/signal-morphology.js",
+        "scripts/test-fan-exchange-bake.mjs",
+        "scripts/test-fan-living-precinct.mjs",
+        "scripts/test-lighthouse-spacious.mjs",
+        "scripts/test-signal-court-gardens.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/emberstone-signal-courts-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/fan-exchange-bake-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/fan-living-precinct-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-fan-exchange-bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-fan-living-precinct.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-fan-exchange-bake.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-fan-living-precinct.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-fan-exchange-bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/survey-fan-living-precinct.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/verify-fan-living-entry.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "01-maze",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "92a21cf4f27d6a040366e9c093ca8aaa385ca556",
+      "status": "held",
+      "patch": "patches/01-maze.patch",
+      "sha256": "39970f5addbf902cfcd77da7286770aebee9696dcf4d716cde8f51c361078e03",
+      "bytes": 221685,
+      "all_source_changes": {
+        "files": 20,
+        "insertions": 702,
+        "deletions": 9,
+        "binary_files": 2
+      },
+      "archived_changes": {
+        "files": 14,
+        "insertions": 363,
+        "deletions": 9,
+        "binary_files": 2
+      },
+      "archived_files": [
+        "assets/world/nautilus-environment.js",
+        "assets/world/signal-maze-grade.js",
+        "assets/world/signal-maze-layout.js",
+        "assets/world/signal-maze-mask.png",
+        "assets/world/signal-maze-material.js",
+        "assets/world/signal-maze-stone.webp",
+        "assets/world/signal-morphology.js",
+        "assets/world/spatial-village-layout.js",
+        "scripts/test-lighthouse-spacious.mjs",
+        "scripts/test-signal-court-gardens.mjs",
+        "scripts/test-signal-maze-grade.mjs",
+        "scripts/test-signal-maze-mask.py",
+        "scripts/test-signal-maze-material.mjs",
+        "scripts/test-signal-maze.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/emberstone-signal-courts-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/emberstone-village-maze-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-signal-maze-built.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-signal-maze.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-signal-maze.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/survey-signal-maze.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "03-safari-hero",
+      "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+      "candidate": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+      "status": "held",
+      "patch": "patches/03-safari-hero.patch",
+      "sha256": "f56a52ac9974696a73c144ce571d689aed39a0de155cfac17e949fde3de2d111",
+      "bytes": 358782,
+      "all_source_changes": {
+        "files": 26,
+        "insertions": 604,
+        "deletions": 5,
+        "binary_files": 4
+      },
+      "archived_changes": {
+        "files": 19,
+        "insertions": 428,
+        "deletions": 5,
+        "binary_files": 4
+      },
+      "archived_files": [
+        "assets/world/home-wing-botany-light.js",
+        "assets/world/home-wing-config.js",
+        "assets/world/home-wing-hero-habitats.js",
+        "assets/world/home-wing-hero-mesh.js",
+        "assets/world/home-wing-okapi-hero.js",
+        "assets/world/home-wing-shoebill-hero.js",
+        "assets/world/home-wing-terrain.js",
+        "assets/world/okapi-hero-albedo.png",
+        "assets/world/okapi-hero-normal.png",
+        "assets/world/shoebill-hero-albedo.png",
+        "assets/world/shoebill-hero-normal.png",
+        "assets/world/world.js",
+        "scripts/test-wing-baked-botany.mjs",
+        "scripts/test-wing-hero-habitats.mjs",
+        "scripts/test-wing-hero-pacing-lod.mjs",
+        "scripts/test-wing-hero-reveal.mjs",
+        "scripts/test-wing-hero-species.mjs",
+        "scripts/test-wing-hero-world-integration.mjs",
+        "scripts/test-wing-marsh-reveal.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "scripts/build-world-preview.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/BAKED-BOTANY.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/HABITAT.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/PACING-LOD.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/REFERENCE.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/bake.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/wing-hero-materials/report.json",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "04-tinker-lived",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "d71c65539be6bb1b7fd196dc25bdac8948a3f769",
+      "status": "held",
+      "patch": "patches/04-tinker-lived.patch",
+      "sha256": "772420f90df89a3e29f9b586c9c3e3af67f035a2e31c021c0a4bdeda3584c23b",
+      "bytes": 61436,
+      "all_source_changes": {
+        "files": 16,
+        "insertions": 677,
+        "deletions": 32,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 10,
+        "insertions": 451,
+        "deletions": 24,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-calibration-shelter.js",
+        "assets/world/workshop-living-precincts.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-working-cut.js",
+        "scripts/test-workshop-calibration-shelter.mjs",
+        "scripts/test-workshop-living-precincts.mjs",
+        "scripts/test-workshop-receiver.mjs",
+        "scripts/test-workshop-weathered-field.mjs",
+        "scripts/test-workshop-working-cut.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/workshop-b-field-circuit-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-calibration-shelter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-living-precincts.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-weathered-field-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-working-cut-chapter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-spacious.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-data-continuum",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "d21f854c6d9a40fc30c7942f6e511bab95a76eea",
+      "status": "held",
+      "patch": "patches/05-data-continuum.patch",
+      "sha256": "c5307cdc0e90a1a01b21a69b2f723de06bb7066ef7b6d220b655ed33e5099e7c",
+      "bytes": 1434818,
+      "all_source_changes": {
+        "files": 16,
+        "insertions": 637,
+        "deletions": 8,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 12,
+        "insertions": 450,
+        "deletions": 8,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-continuum-atlas.webp",
+        "assets/world/data-oxbow-continuum-bank.js",
+        "assets/world/data-oxbow-continuum-material.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-tideline.js",
+        "assets/world/data-slice.js",
+        "scripts/test-oxbow-continuum-atlas.py",
+        "scripts/test-oxbow-continuum.mjs",
+        "scripts/test-oxbow-runtime.mjs",
+        "scripts/test-oxbow-tideline-pair.mjs",
+        "scripts/test-oxbow-tideline.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/data-oxbow-continuum-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-tideline-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-continuum.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-data-bluff",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "12473b144bd1e254a7b84c66edd8afc2abd598d3",
+      "status": "held",
+      "patch": "patches/05-data-bluff.patch",
+      "sha256": "98fa33c966099691ad67cdd2d3aab1ab914bf1b8035ac00821beb1e501841d9f",
+      "bytes": 1467210,
+      "all_source_changes": {
+        "files": 27,
+        "insertions": 949,
+        "deletions": 9,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 19,
+        "insertions": 631,
+        "deletions": 9,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-continuum-atlas.webp",
+        "assets/world/data-oxbow-continuum-bank.js",
+        "assets/world/data-oxbow-continuum-material.js",
+        "assets/world/data-oxbow-scene-canopy.js",
+        "assets/world/data-oxbow-scene-sculpt.js",
+        "assets/world/data-oxbow-scene-shape-data.js",
+        "assets/world/data-oxbow-scene-survey.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-tideline.js",
+        "assets/world/data-slice.js",
+        "scripts/test-oxbow-continuum-atlas.py",
+        "scripts/test-oxbow-continuum.mjs",
+        "scripts/test-oxbow-runtime.mjs",
+        "scripts/test-oxbow-scene-landform.mjs",
+        "scripts/test-oxbow-scene-paired.mjs",
+        "scripts/test-oxbow-scene-runtime.mjs",
+        "scripts/test-oxbow-tideline-pair.mjs",
+        "scripts/test-oxbow-tideline.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/data-oxbow-continuum-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-tideline-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-watershed-authored-scene.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/oxbow-scene-sculpt-generator.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-continuum.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-flight.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-view-study.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "06-oak-sculpt",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "02ebe82e31e61fe54113ea95e6ff5920f47f85f4",
+      "status": "held",
+      "patch": "patches/06-oak-sculpt.patch",
+      "sha256": "7c81cf8fdd2c4fba3f4cfb029e9967320f9137f206458be5e4a64b6fda6848c4",
+      "bytes": 20159,
+      "all_source_changes": {
+        "files": 5,
+        "insertions": 171,
+        "deletions": 3,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 4,
+        "insertions": 127,
+        "deletions": 3,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/oak-continuous-sculpt.js",
+        "assets/world/oak-slice.js",
+        "scripts/test-oak-continuous.mjs",
+        "scripts/test-oak-expanse.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "scripts/study-oak-continuous-board.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "07-08-research-cherry",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "2093704164cb07bb21e4cd6b9f0e5d49bd8a88c4",
+      "status": "held",
+      "patch": "patches/07-08-research-cherry.patch",
+      "sha256": "065dd3d21fc4bbdac89c4035d3aefea00091caf2670c6cd2f34d71800851c702",
+      "bytes": 53233,
+      "all_source_changes": {
+        "files": 16,
+        "insertions": 724,
+        "deletions": 0,
+        "binary_files": 3
+      },
+      "archived_changes": {
+        "files": 8,
+        "insertions": 489,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/research/cherry-evidence.js",
+        "assets/world/research/field-methods.js",
+        "assets/world/research/research-site-plan.js",
+        "docs/studies/research-methods-demo.html",
+        "docs/studies/research-methods-demo.js",
+        "scripts/test-cherry-evidence.mjs",
+        "scripts/test-research-demo-dom.mjs",
+        "scripts/test-research-site-plan.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "docs/cherry-mystery-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/data-oxbow-okr-continuation.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/fieldglass-research-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/studies/cherry-evidence-schematic.png",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/studies/fieldglass-native-schematic.png",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/studies/fieldglass-shape-comparison.png",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/draw-research-study.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-research-board.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "10-marsh-crows",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "50054b7ad161400c9e778df2f246747b57daa4cf",
+      "status": "held",
+      "patch": "patches/10-marsh-crows.patch",
+      "sha256": "c9413e8984cb82afd90715808c3fb959d30cfd100b9ade14ebc9a15b1fe33281",
+      "bytes": 49303,
+      "all_source_changes": {
+        "files": 7,
+        "insertions": 416,
+        "deletions": 11,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 5,
+        "insertions": 299,
+        "deletions": 11,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/after-storm-pacing.js",
+        "assets/world/after-storm-scene.js",
+        "assets/world/zombie-crow-character.js",
+        "scripts/test-expanded-marsh-wraith.mjs",
+        "scripts/test-zombie-crow-character.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/expanded-marsh-pacing-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/expanded-marsh-wraith-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "10-arcade-cache",
+      "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+      "candidate": "3b591b088137065176a930461d8af217ec94d482",
+      "status": "held",
+      "patch": "patches/10-arcade-cache.patch",
+      "sha256": "3d14f885e3b9b7779e133bd8b228f25a94ff1438736e63d80bfc24c71af78c9b",
+      "bytes": 15250,
+      "all_source_changes": {
+        "files": 5,
+        "insertions": 81,
+        "deletions": 8,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 4,
+        "insertions": 72,
+        "deletions": 8,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/after-storm-scene.js",
+        "assets/world/archipelago-route.js",
+        "assets/world/world.js",
+        "scripts/test-published-arcade-cache.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/published-arcade-cache-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "11-lights-out",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "4a269571c60a9ccb9e1d38aeb4be2b381134845c",
+      "status": "held",
+      "patch": "patches/11-lights-out.patch",
+      "sha256": "c5e7952644592581e5aba37400ed907cf57cffd9227494b2af1bce94813f0ced",
+      "bytes": 75787,
+      "all_source_changes": {
+        "files": 17,
+        "insertions": 603,
+        "deletions": 15,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 12,
+        "insertions": 469,
+        "deletions": 15,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/ai-slice.js",
+        "assets/world/lights-out-scene.js",
+        "assets/world/lights-out-state.js",
+        "assets/world/lights-out-stations.js",
+        "assets/world/signal-maze-grade.js",
+        "assets/world/signal-morphology.js",
+        "assets/world/world.js",
+        "scripts/test-lighthouse-spacious.mjs",
+        "scripts/test-lights-out-native.mjs",
+        "scripts/test-lights-out-scene.mjs",
+        "scripts/test-lights-out-state.mjs",
+        "scripts/test-watch-replay-grade.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/lights-out-keeper-watch.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/board-lights-out-native.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/export-lights-out-native.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/survey-lights-out.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/verify-watch-entry.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "12-crow-owl-story",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "6f909373c7ce1b6b0b68db896216572bd48b78c1",
+      "status": "held",
+      "patch": "patches/12-crow-owl-story.patch",
+      "sha256": "69e37c0abb131c4bab231765473206439c500aec9bdcf73574b7f44484440242",
+      "bytes": 44869,
+      "all_source_changes": {
+        "files": 10,
+        "insertions": 255,
+        "deletions": 14,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 9,
+        "insertions": 201,
+        "deletions": 14,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/exhibits.js",
+        "assets/world/oak-crow-trail.js",
+        "assets/world/oak-expanse.js",
+        "assets/world/oak-park-visit.js",
+        "assets/world/oak-slice.js",
+        "assets/world/world.css",
+        "assets/world/world.js",
+        "scripts/test-oak-expanse.mjs",
+        "scripts/test-oak-story-detail.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.css",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "scripts/study-oak-story-board.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "13-character-continuity",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "94fafbdd949a45492453fca70cb42472fba2e5ef",
+      "status": "held",
+      "patch": "patches/13-character-continuity.patch",
+      "sha256": "caa3a80648a408b0d897912fa78db078f5700b64c8c0ac421d140609faf5c4a7",
+      "bytes": 1823,
+      "all_source_changes": {
+        "files": 1,
+        "insertions": 1,
+        "deletions": 1,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 1,
+        "insertions": 1,
+        "deletions": 1,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/world.js"
+      ],
+      "omissions": [],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "15-feedback-ui",
+      "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+      "candidate": "d2f9fbc7b071c538ffa506493b3e2be359ffcb7f",
+      "status": "held",
+      "patch": "patches/15-feedback-ui.patch",
+      "sha256": "26a9a63a7edfaa497a277928d24aa37a14675a41b2c78c6885f22a0456c5fd97",
+      "bytes": 12034,
+      "all_source_changes": {
+        "files": 11,
+        "insertions": 492,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 5,
+        "insertions": 113,
+        "deletions": 0,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/visitor-feedback-transport.js",
+        "assets/world/visitor-feedback.js",
+        "assets/world/world.css",
+        "assets/world/world.js",
+        "scripts/test-visitor-feedback.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.css",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/studies/visitor-feedback-collector.mjs",
+          "reason": "private classifier/collector or operational review; not deployment source"
+        },
+        {
+          "path": "docs/studies/visitor-feedback-delivery.md",
+          "reason": "private classifier/collector or operational review; not deployment source"
+        },
+        {
+          "path": "docs/studies/visitor-feedback-prescreen.mjs",
+          "reason": "private classifier/collector or operational review; not deployment source"
+        },
+        {
+          "path": "scripts/test-visitor-feedback-dom.mjs",
+          "reason": "private classifier/collector or operational review; not deployment source"
+        },
+        {
+          "path": "scripts/test-visitor-feedback-prescreen.mjs",
+          "reason": "private classifier/collector or operational review; not deployment source"
+        },
+        {
+          "path": "scripts/test-visitor-feedback-transport.mjs",
+          "reason": "private classifier/collector or operational review; not deployment source"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ]
+}

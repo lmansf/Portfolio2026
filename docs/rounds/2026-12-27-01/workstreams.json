@@ -1,0 +1,438 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-01",
+  "published_baseline": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+  "playable_control": {
+    "candidate": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+    "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+    "source_changes": {
+      "files": 5,
+      "insertions": 25,
+      "deletions": 24,
+      "binary_files": 0
+    },
+    "status": "accepted-review"
+  },
+  "fast_batch": {
+    "wall_sec": 1228.437,
+    "jobs": 7,
+    "target_min": 45,
+    "prior_broad_round_min": 85,
+    "comparable_scope": false
+  },
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "candidates": [
+        {
+          "candidate": "8057934be918de2d31d9e0505d34791a3865a351",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 20,
+            "insertions": 563,
+            "deletions": 6,
+            "binary_files": 2
+          },
+          "archive": "patches/01-fan-garden.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "92a21cf4f27d6a040366e9c093ca8aaa385ca556",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 20,
+            "insertions": 702,
+            "deletions": 9,
+            "binary_files": 2
+          },
+          "archive": "patches/01-maze.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "73533072a7f2863d71fb4496b6a8d17532b4b90e",
+          "base": "92a21cf4f27d6a040366e9c093ca8aaa385ca556",
+          "source_changes": {
+            "files": 7,
+            "insertions": 53,
+            "deletions": 7,
+            "binary_files": 0
+          },
+          "status": "held",
+          "archive": null,
+          "reason": "diagnostic-only source excluded"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "candidates": [
+        {
+          "candidate": "2b7afdbe281f3f10981349ff982d6bd5f167818a",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 13,
+            "insertions": 230,
+            "deletions": 13,
+            "binary_files": 0
+          },
+          "status": "accepted-baseline",
+          "archive": null,
+          "reason": "Integrated in cd365508 and 78b77c3"
+        }
+      ],
+      "status": "accepted-baseline"
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "candidates": [
+        {
+          "candidate": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+          "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+          "source_changes": {
+            "files": 26,
+            "insertions": 604,
+            "deletions": 5,
+            "binary_files": 4
+          },
+          "archive": "patches/03-safari-hero.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "d5ecd44f1d5140ecbb6e38b5315e8b24fc19d6f5",
+          "status": "held",
+          "archive": null,
+          "reason": "diagnostic-only source excluded",
+          "base": "b01168e37fa664cc3bb51b9db83d952a79fdbe3b",
+          "source_changes": {
+            "files": 7,
+            "insertions": 89,
+            "deletions": 8,
+            "binary_files": 0
+          }
+        },
+        {
+          "candidate": "db93f61a43f6dd39724f3f5493f94907ae2c8761",
+          "base": "8056ca75663c68e92f10f10b72cd0e3ad9074cf7",
+          "source_changes": {
+            "files": 20,
+            "insertions": 485,
+            "deletions": 5,
+            "binary_files": 4
+          },
+          "status": "rejected-perf",
+          "archive": null,
+          "reason": "Earlier hero candidate fails performance; replacement branch study archived"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "candidates": [
+        {
+          "candidate": "82bb4e12952678d6701e0a9f9928f4d680de3cf2",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 5,
+            "insertions": 265,
+            "deletions": 23,
+            "binary_files": 0
+          },
+          "status": "accepted-baseline",
+          "archive": null,
+          "reason": "Integrated in cd365508 and 78b77c3"
+        },
+        {
+          "candidate": "f78e09c8af8df9ed9e5fad7e47c454c80686b419",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 10,
+            "insertions": 515,
+            "deletions": 31,
+            "binary_files": 0
+          },
+          "status": "held",
+          "archive": null,
+          "reason": "Included as ancestor of lived candidate patch"
+        },
+        {
+          "candidate": "d71c65539be6bb1b7fd196dc25bdac8948a3f769",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 16,
+            "insertions": 677,
+            "deletions": 32,
+            "binary_files": 0
+          },
+          "archive": "patches/04-tinker-lived.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "candidates": [
+        {
+          "candidate": "d21f854c6d9a40fc30c7942f6e511bab95a76eea",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 16,
+            "insertions": 637,
+            "deletions": 8,
+            "binary_files": 1
+          },
+          "archive": "patches/05-data-continuum.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "12473b144bd1e254a7b84c66edd8afc2abd598d3",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 27,
+            "insertions": 949,
+            "deletions": 9,
+            "binary_files": 1
+          },
+          "archive": "patches/05-data-bluff.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "candidates": [
+        {
+          "candidate": "02ebe82e31e61fe54113ea95e6ff5920f47f85f4",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 5,
+            "insertions": 171,
+            "deletions": 3,
+            "binary_files": 0
+          },
+          "archive": "patches/06-oak-sculpt.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "candidates": [
+        {
+          "candidate": "2093704164cb07bb21e4cd6b9f0e5d49bd8a88c4",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 16,
+            "insertions": 724,
+            "deletions": 0,
+            "binary_files": 3
+          },
+          "archive": "patches/07-08-research-cherry.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "candidates": [
+        {
+          "candidate": "2093704164cb07bb21e4cd6b9f0e5d49bd8a88c4",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 16,
+            "insertions": 724,
+            "deletions": 0,
+            "binary_files": 3
+          },
+          "archive": "patches/07-08-research-cherry.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "candidates": [
+        {
+          "candidate": "607e3319e1555bf53da848626d7c322477aa32f4",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 4,
+            "insertions": 291,
+            "deletions": 25,
+            "binary_files": 0
+          },
+          "status": "accepted-baseline",
+          "archive": null,
+          "reason": "Integrated in 78b77c3"
+        }
+      ],
+      "status": "accepted-baseline"
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "candidates": [
+        {
+          "candidate": "50054b7ad161400c9e778df2f246747b57daa4cf",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 7,
+            "insertions": 416,
+            "deletions": 11,
+            "binary_files": 0
+          },
+          "archive": "patches/10-marsh-crows.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "638d006eb733fcba948d1fc0ff2e87b97216611c",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 11,
+            "insertions": 568,
+            "deletions": 21,
+            "binary_files": 0
+          },
+          "status": "held",
+          "archive": null,
+          "reason": "Diagnostic-only source excluded; earlier non-diagnostic Marsh patch archived"
+        },
+        {
+          "candidate": "3b591b088137065176a930461d8af217ec94d482",
+          "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+          "source_changes": {
+            "files": 5,
+            "insertions": 81,
+            "deletions": 8,
+            "binary_files": 0
+          },
+          "archive": "patches/10-arcade-cache.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "candidates": [
+        {
+          "candidate": "4a269571c60a9ccb9e1d38aeb4be2b381134845c",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 17,
+            "insertions": 603,
+            "deletions": 15,
+            "binary_files": 0
+          },
+          "archive": "patches/11-lights-out.patch",
+          "status": "held"
+        },
+        {
+          "candidate": "757cb233f3f01744d1444ef2d542097e879261e1",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 19,
+            "insertions": 669,
+            "deletions": 15,
+            "binary_files": 0
+          },
+          "status": "held",
+          "archive": null,
+          "reason": "Debug-only modes excluded; replay-grade source archived"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "candidates": [
+        {
+          "candidate": "6f909373c7ce1b6b0b68db896216572bd48b78c1",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 10,
+            "insertions": 255,
+            "deletions": 14,
+            "binary_files": 0
+          },
+          "archive": "patches/12-crow-owl-story.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "candidates": [
+        {
+          "candidate": "94fafbdd949a45492453fca70cb42472fba2e5ef",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 1,
+            "insertions": 1,
+            "deletions": 1,
+            "binary_files": 0
+          },
+          "archive": "patches/13-character-continuity.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "candidates": [],
+      "status": "design-only"
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "candidates": [
+        {
+          "candidate": "d2f9fbc7b071c538ffa506493b3e2be359ffcb7f",
+          "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+          "source_changes": {
+            "files": 11,
+            "insertions": 492,
+            "deletions": 0,
+            "binary_files": 0
+          },
+          "archive": "patches/15-feedback-ui.patch",
+          "status": "held"
+        }
+      ],
+      "status": "held-studies"
+    }
+  ],
+  "prior_rejected_joystick": {
+    "candidate": "9e01cc2370d70cc2920ef888d4f7e324eb3da35f",
+    "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+    "source_changes": {
+      "files": 5,
+      "insertions": 24,
+      "deletions": 23,
+      "binary_files": 0
+    },
+    "status": "rejected",
+    "reason": "Matched compact mean +17.7% before lean compositor correction; ancestor preserved in Git history"
+  }
+}

@@ -1,0 +1,128 @@
+diff --git a/assets/world/after-storm-scene.js b/assets/world/after-storm-scene.js
+index d87fa90..99c4009 100644
+--- a/assets/world/after-storm-scene.js
++++ b/assets/world/after-storm-scene.js
+@@ -26,2 +26,3 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  const $=sel=>ui.querySelector(sel),dialog=$('.storm-dialog'),prompt=$('.storm-prompt');
++ const HUD_EL=['[data-health]','[data-mag]','[data-score]','[data-wave]'].map($);
+  const set=(e)=>{s=reduceRound(s,e);};
+@@ -49,3 +50,4 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+   if(target){set({type:'ECHO_HIT',id:target[0]});target[1].flash=.20;}refresh();return true;}
+- function refresh(){for(const [sel,label]of [['[data-health]','♥ '.repeat(s.hearts)+'♡ '.repeat(2-s.hearts)],['[data-mag]',s.reloading>0?'Refilling…':'● '.repeat(s.magazine)+'○ '.repeat(5-s.magazine)],['[data-score]','Score '+s.score],['[data-wave]','Wave '+Math.max(1,wave)]]){const el=$(sel);if(el.textContent!==label)el.textContent=label;}}
++ function refresh(){const labels=['♥ '.repeat(s.hearts)+'♡ '.repeat(2-s.hearts),s.reloading>0?'Refilling…':'● '.repeat(s.magazine)+'○ '.repeat(5-s.magazine),'Score '+s.score,'Wave '+Math.max(1,wave)];for(let i=0;i<labels.length;i++){const el=HUD_EL[i];if(el.textContent!==labels[i])el.textContent=labels[i];}}
++ function actorCrowding(e,at){for(const a of meshes.values())if(a!==e&&D(at,a.p)<.27&&D(at,a.p)<D(e.p,a.p))return true;return false;}
+  function beginGlide(){if(s.mode!=='active'||s.gliding)return;set({type:'CLIFF_GLIDE'});glideTime=0;}
+@@ -56,3 +58,3 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+     e.recheck-=dt;if(e.recheck<=0){e.route=adapter.direct(e.p,p)?[p]:(adapter.route(e.p,p)||[]);e.recheck=.78+Math.random()*.30;}
+-    const q=e.route[0];if(q){const d=D(e.p,q);if(d<.12)e.route.shift();else{const speed=1.07,step=Math.min(d,speed*dt),dx=(q[0]-e.p[0])/d,dz=(q[1]-e.p[1])/d,at=[e.p[0]+dx*step,e.p[1]+dz*step];if(adapter.direct(e.p,at)&&adapter.clear(...at)&&![...meshes.values()].some(a=>a!==e&&D(at,a.p)<.27&&D(at,a.p)<D(e.p,a.p))){e.p=at;e.g.rotation.y=Math.atan2(dx,dz);}else e.recheck=0;}}
++    const q=e.route[0];if(q){const d=D(e.p,q);if(d<.12)e.route.shift();else{const speed=1.07,step=Math.min(d,speed*dt),dx=(q[0]-e.p[0])/d,dz=(q[1]-e.p[1])/d,at=[e.p[0]+dx*step,e.p[1]+dz*step];if(adapter.direct(e.p,at)&&adapter.clear(...at)&&!actorCrowding(e,at)){e.p=at;e.g.rotation.y=Math.atan2(dx,dz);}else e.recheck=0;}}
+     const y=adapter.height(...e.p)??0;e.g.position.set(e.p[0],y+Math.sin(e.age*8+e.phase)*.018,e.p[1]);for(let j=0;j<2;j++){e.legs[j].rotation.x=Math.sin(e.age*8+j*Math.PI+e.phase)*.4;}
+diff --git a/assets/world/archipelago-route.js b/assets/world/archipelago-route.js
+index af6da82..5f9e2ac 100644
+--- a/assets/world/archipelago-route.js
++++ b/assets/world/archipelago-route.js
+@@ -13,3 +13,3 @@ class MinQueue{
+ }
+-export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null,maxStep=null}){
++export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terrain=null,maxStep=null,staticCache=false}){
+   // Default to the same .90 safe land contour as ground(). Home may pass
+@@ -20,3 +20,9 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+   const circles=colliders.map(c=>[c[0],c[1],c[2]+.115]);
+-  const clear=(x,z)=>onLand(x,z)&&!circles.some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r);
++  // Static circles are immutable snapshots already used by this planner.
++  // Bucket lookup never changes strict radius comparison or native support.
++  const bucketSize=1.25,buckets=staticCache?new Map():null;
++  if(buckets)for(const c of circles){const [x,z,r]=c;for(let a=Math.floor((x-r)/bucketSize);a<=Math.floor((x+r)/bucketSize);a++)for(let b=Math.floor((z-r)/bucketSize);b<=Math.floor((z+r)/bucketSize);b++){let row=buckets.get(a);if(!row)buckets.set(a,row=new Map());let q=row.get(b);if(!q)row.set(b,q=[]);q.push(c);}}
++  const nearby=(x,z)=>buckets?(buckets.get(Math.floor(x/bucketSize))?.get(Math.floor(z/bucketSize))||[]):circles;
++  const clear=(x,z)=>onLand(x,z)&&!nearby(x,z).some(([cx,cz,r])=>(x-cx)**2+(z-cz)**2<r*r);
++
+   const segments=paths.flatMap(line=>line.slice(1).map((b,i)=>[line[i],b]));
+@@ -54,2 +60,7 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+   const neighbors=[[-1,-1,Math.SQRT2],[0,-1,1],[1,-1,Math.SQRT2],[-1,0,1],[1,0,1],[-1,1,Math.SQRT2],[0,1,1],[1,1,Math.SQRT2]];
++  // Directed lattice edges always use identical endpoints and immutable
++  // terrain/circle snapshot. Cache only those exact answers, never dynamic
++  // start/goal/escape/smoothed segment checks. 0 unknown, 1 pass, 2 blocked.
++  const edgeMemo=staticCache?new Uint8Array(L*8):null;
++  const scratch=staticCache?{score:new Float32Array(L),previous:new Int32Array(L),closed:new Uint8Array(L)}:null;
+   function route(start,goal){
+@@ -58,3 +69,3 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+     if(a<0||b<0)return segmentClear(start,goal,true)?[goal]:null;
+-    const score=new Float32Array(L).fill(Infinity),previous=new Int32Array(L).fill(-1),closed=new Uint8Array(L),queue=new MinQueue();
++    const score=(scratch?.score||new Float32Array(L)).fill(Infinity),previous=(scratch?.previous||new Int32Array(L)).fill(-1),closed=(scratch?.closed||new Uint8Array(L)).fill(0),queue=new MinQueue();
+     const heuristic=i=>Math.hypot(px(i)-px(b),pz(i)-pz(b))*.58;
+@@ -64,3 +75,3 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+       const x=i%N,z=Math.floor(i/N);
+-      for(const [dx,dz,dist] of neighbors){
++      for(const [k,[dx,dz,dist]] of neighbors.entries()){
+         const X=x+dx,Z=z+dz;if(X<0||X>=N||Z<0||Z>=N)continue;const j=Z*N+X;if(!good[j]||closed[j])continue;
+@@ -69,3 +80,5 @@ export function makeTrailPlanner({radius,shape,paths,colliders,spacing=.22,terra
+         if(dx&&dz&&(!good[z*N+X]||!good[Z*N+x]))continue;
+-        if(!segmentClear([px(i),pz(i)],[px(j),pz(j)]))continue;
++        const key=i*8+k;let ok=edgeMemo?.[key];
++        if(!ok){ok=segmentClear([px(i),pz(i)],[px(j),pz(j)])?1:2;if(edgeMemo)edgeMemo[key]=ok;}
++        if(ok!==1)continue;
+         const ng=score[i]+dist*spacing*(weights[i]+weights[j])*.5;
+diff --git a/assets/world/world.js b/assets/world/world.js
+index cf58471..2662dc5 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -885,3 +885,3 @@ export async function init(root) {
+     if(!shape||!paths)return null;
+-    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,spacing:(d.id==='data'&&dataEstuary?.nativeExpansion)? .34:.22,maxStep:d._slice?.stepTerrain ? .12 : null});planners.set(i,p);return p;
++    const p=makeTrailPlanner({radius:d.r,shape,paths,colliders:colliders[i],terrain:isles[i].userData.turfSupport??null,spacing:(d.id==='data'&&dataEstuary?.nativeExpansion)? .34:.22,maxStep:d._slice?.stepTerrain ? .12 : null,staticCache:d.id==='oak'&&/[?&]arcadePerf=on(?:&|$)/.test(location.search)});planners.set(i,p);return p;
+   }
+diff --git a/scripts/test-published-arcade-cache.mjs b/scripts/test-published-arcade-cache.mjs
+new file mode 100644
+index 0000000..b392672
+--- /dev/null
++++ b/scripts/test-published-arcade-cache.mjs
+@@ -0,0 +1,49 @@
++// Native, bounded parity test from published 78b77c3, no renderer.
++import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import * as T from '../assets/world/vendor/three.module.min.js';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&arcadePerf=on'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakShape,OAK_RADIUS,oakRadicalBase,buildOakSlice,oakPaths,buildElderCrown}=await import('../assets/world/oak-slice.js');
++const {oakExpansePoint}=await import('../assets/world/oak-expanse.js');const{attachTerrainSupport}=await import('../assets/world/terrain-integration.js');
++const {makeTrailPlanner}=await import('../assets/world/archipelago-route.js');
++const old=execFileSync('git',['show','78b77c3:assets/world/archipelago-route.js'],{encoding:'utf8'}),{makeTrailPlanner:oldPlanner}=await import('data:text/javascript;base64,'+Buffer.from(old).toString('base64'));
++const root=oakRadicalBase(),terrain=attachTerrainSupport(new T.Group(),root,{heightAware:true,minWalkY:-1.2}),angles=[.97377,-.49367],slice=buildOakSlice(angles),tree=new T.Group();tree.position.set(0,0,-.2);buildElderCrown(tree);
++const cs=[...slice.userData.colliders,...(tree.getObjectByName('AncientOakHollowCollar')?.userData.colliders||[]).map(([x,z,r])=>[x,z-.2,r])],legacy=[];
++for(let a=0;a<Math.PI*2;a+=.18)if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>.40)legacy.push([Math.sin(a)*1.53,Math.cos(a)*1.53-.2,.20]);
++const opts={radius:OAK_RADIUS,shape:oakShape,terrain,paths:oakPaths(angles),colliders:[...cs,...legacy]};const clock=()=>performance.now();
++let t=clock();const base=oldPlanner(opts),baseInit=clock()-t;t=clock();const fast=makeTrailPlanner({...opts,staticCache:true}),fastInit=clock()-t;
++let seed=121,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),clearChecks=0,directChecks=0;
++for(let i=0;i<500;i++){const p=[(rand()-.5)*OAK_RADIUS*2,(rand()-.5)*OAK_RADIUS*2];assert.equal(fast.clear(...p),base.clear(...p));clearChecks++;const q=[p[0]+(rand()-.5)*2,p[1]+(rand()-.5)*2];assert.equal(fast.segmentClear(p,q),base.segmentClear(p,q));directChecks++;}
++const spawn=[[7.2,-5.4],[-5.6,-7],[6.2,4.6],[.6,-8.2],[-5,-1],[.8,4.4],[-2,-4.6],[3,-4.4],[-8.4,-3.4]].map(p=>oakExpansePoint(...p)),latch=oakExpansePoint(1.35,-2.05);
++const pairs=[];for(const p of spawn){if(!base.clear(...p)||base.segmentClear(p,latch))continue;const q=[latch[0]+.37,latch[1]-.18];if(base.clear(...q))pairs.push([p,q]);pairs.push([p,latch]);if(pairs.length>=4)break;}
++assert(pairs.length>=2);const rows=[];
++for(let round=0;round<2;round++)for(const [a,b]of pairs){let r1,r2,ms1,ms2;if(round===0){t=clock();r1=base.route(a,b);ms1=clock()-t;t=clock();r2=fast.route(a,b);ms2=clock()-t;}else{t=clock();r2=fast.route(a,b);ms2=clock()-t;t=clock();r1=base.route(a,b);ms1=clock()-t;}assert.deepEqual(r2,r1);assert(r1?.length);rows.push({round,from:a,to:b,points:r1.length,baseMs:ms1,fastMs:ms2});}
++console.log(JSON.stringify({source:'78b77c3',native:true,circles:opts.colliders.length,clearChecks,directChecks,baseInit,fastInit,rows},null,2));
++// Same deterministic actual round adapter with native moving player. All
++// states, positions, timings and fired events must match the published scene.
++const priorScene=execFileSync('git',['show','78b77c3:assets/world/after-storm-scene.js'],{encoding:'utf8'}).replace(/from '\.\/([^']+)'/g,(_,x)=>"from '"+new URL('../assets/world/'+x,import.meta.url).href+"'");
++const {createAfterStormScene:oldScene}=await import('data:text/javascript;base64,'+Buffer.from(priorScene).toString('base64'));
++const {createAfterStormScene:newScene}=await import('../assets/world/after-storm-scene.js');
++class El{constructor(){this.children=[];this.nodes=new Map;this.hidden=false;this.dataset={};this.classList={toggle(){}};this.textContent='';}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}querySelector(sel){if(sel==='button'&&this.children.length)return this.children[0];if(!this.nodes.has(sel))this.nodes.set(sel,new El);return this.nodes.get(sel)}querySelectorAll(){return []}focus(){}setPointerCapture(){}hasPointerCapture(){return false}releasePointerCapture(){}setAttribute(){}getBoundingClientRect(){return{left:0,top:0,width:100,height:100}}}
++globalThis.document={createElement:()=>new El,addEventListener(){},hidden:false};globalThis.window={addEventListener(){}};
++const origRandom=Math.random;
++const drive=(create,plan)=>{
++ let random=5423;Math.random=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/4294967296);
++ const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
++ let a={p:[...latch],y:terrain.height(...latch),yaw:0},enter=0,restore=0,returns=0,routes=0,directs=0;const copy=()=>({...a,p:[...a.p]});
++ const adapter={position:copy,canOffer:()=>true,height:terrain.height,clear:plan.clear,direct:(p,q)=>{directs++;return plan.segmentClear(p,q);},route:(p,q)=>{routes++;return plan.route(p,q);},focus(){},clearInput(){},capture:copy,enter(){enter++;},restore(q){a=q;restore++;},safeReturn(q){a=q;returns++;},input(){}};
++ const wrap=new El(),game=create({THREE:T,island:new T.Group(),wrap,adapter,mobile:false}),picked=wrap.children.find(o=>o.className==='storm-ui').querySelector('.storm-dialog').querySelector('[data-options]');
++ assert(game.offer());picked.children[0].onclick();const states=[];
++ // Native motion without moving enemies. An ordinary grounded short walk
++ // follows a valid direct lane from latch; target yaw updated by movement.
++ let q=[latch[0]+1.5,latch[1]+.2];if(!plan.segmentClear(a.p,q))q=[latch[0]+.37,latch[1]-.18];assert(plan.segmentClear(a.p,q));const start=copy().p;
++ for(let i=0;i<100;i++){const k=Math.min(1,i/65),p=[start[0]+(q[0]-start[0])*k,start[1]+(q[1]-start[1])*k];assert(plan.segmentClear(a.p,p));a={p,y:terrain.height(...p),yaw:Math.atan2(q[0]-start[0],q[1]-start[1])};if(i%13===0)game.fire();game.tick(.05);states.push(game.state);}
++ // Separate exact functional death/replay harness: position visitor beside
++ // an existing naturally spawned echo in this OFFLINE contract only.
++ const e=game.state.positions[0];assert(e);let near=null;for(let k=0;k<24;k++){const t=k*Math.PI/12,p=[e[0]+Math.cos(t)*1.3,e[1]+Math.sin(t)*1.3];if(plan.clear(...p)&&plan.segmentClear(p,e)){near=p;break;}}assert(near);a={p:near,y:terrain.height(...near),yaw:0};
++ for(let i=0;i<30&&game.state.magazine<2;i++)game.tick(.05);
++ const t=game.state.positions[0];assert(game.fire(t));assert(game.fire(t));states.push(game.state);assert.equal(game.state.score,1);
++ const enemy=game.state.positions.find((p,j)=>j>0)||game.state.positions[0];a={p:[...enemy],y:terrain.height(...enemy),yaw:0};
++ for(let i=0;i<65&&game.engaged;i++)game.tick(.05);
++ assert.equal(game.state.mode,'ended');assert.equal(game.state.score,1);assert.equal(storage.get('lm-after-storm-best'),'1');states.push(game.state);picked.children[0].onclick();assert(game.engaged);game.exit();states.push(game.state);assert.equal(game.state.mode,'normal');return{states,enter,restore,returns,routes,directs};
++};
++try{const a=drive(oldScene,base),b=drive(newScene,fast);assert.deepEqual(b,a);console.log(JSON.stringify({sceneParity:true,samples:a.states.length,routeCalls:a.routes,directCalls:a.directs,enter:a.enter,restore:a.restore,scoreSaveReplay:true,movingPlayer:true}));}finally{Math.random=origRandom;}

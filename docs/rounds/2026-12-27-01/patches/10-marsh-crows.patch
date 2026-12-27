@@ -1,0 +1,363 @@
+diff --git a/assets/world/after-storm-pacing.js b/assets/world/after-storm-pacing.js
+new file mode 100644
+index 0000000..c9e980a
+--- /dev/null
++++ b/assets/world/after-storm-pacing.js
+@@ -0,0 +1,47 @@
++// Fictional optional opening-wave pacing. No change to enemy/player speed,
++// health, reload, score, upper wave counts or underlying native coordinates.
++const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
++const unit=(a,b)=>{const L=dist(a,b)||1;return[(b[0]-a[0])/L,(b[1]-a[1])/L];};
++const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
++const minDistance=5.5,nearCap=13.5;
++// A useful encounter is within two units, well before the .39 contact
++// threshold. Spawn lead-in 0.65s and grow duration .55s remain unchanged.
++const estimate=d=>1.20+Math.max(0,d-2)/1.07;
++export function openingPlan(points,p,adapter,count=2){
++ const raw=points.filter(q=>dist(p,q)>minDistance&&adapter.clear(...q)).map(q=>({q,d:dist(p,q),dir:unit(p,q)}));
++ // A spawn never touches a wall or a cliff lip merely because its center is
++ // technically supported. The existing native collision/clearance is final.
++ const safe=raw.filter(({q})=>[[-.42,0],[.42,0],[0,-.42],[0,.42]].every(([x,z])=>adapter.clear(q[0]+x,q[1]+z)));
++ const direct=safe.filter(({q})=>adapter.direct(q,p));
++ const escape=[];
++ for(let i=0;i<12;i++){const theta=i*Math.PI/6,dir=[Math.cos(theta),Math.sin(theta)],q=[p[0]+2.2*dir[0],p[1]+2.2*dir[1]];
++  if(adapter.clear(...q)&&adapter.direct(p,q))escape.push({q,dir});
++ }
++ // No trap pair: require a clear way away from both approach directions.
++ // Both enemies remain at safe distance even if the player starts moving
++ // during the unchanged spawn/grow interval.
++ function pairs(rows){
++  let best=null;for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
++   const a=rows[i],b=rows[j];if(dist(a.q,b.q)<2.4)continue;
++   const exit=escape.find(e=>dot(e.dir,a.dir)<.12&&dot(e.dir,b.dir)<.12);
++   if(!exit)continue;
++   const ordered=[a,b].sort((x,y)=>x.d-y.d),times=ordered.map(x=>estimate(x.d));
++   const cost=Math.abs(times[0]-6.7)+Math.abs(times[1]-9.0);
++   if(!best||cost<best.cost)best={cost,points:ordered.map(x=>x.q),times,escape:exit.q};
++  }return best;
++ }
++ if(count===2){
++  const near=pairs(direct.filter(x=>x.d<=nearCap));if(near)return {...near,mode:'direct-opening'};
++  const wider=pairs(direct);if(wider)return {...wider,mode:'wider-opening'};
++ }
++ // A moving player may arrive at a pocket without two nearby clear
++ // approaches. Use the older distant opening rather than forcing an
++ // ambush; still check native reachability for non-direct spawn sites.
++ // This fallback is bounded to the existing candidate array, never new land.
++ const fallback=[];
++ for(const row of [...safe].sort((a,b)=>b.d-a.d)){
++  if(adapter.direct(row.q,p)||adapter.route(row.q,p))fallback.push(row.q);
++  if(fallback.length>=count)break;
++ }
++ return {mode:fallback.length>=count?'distant-fallback':'wait-for-safe-spawns',points:fallback.length>=count?fallback:[],times:[],escape:null};
++}
+diff --git a/assets/world/after-storm-scene.js b/assets/world/after-storm-scene.js
+index d87fa90..1499c67 100644
+--- a/assets/world/after-storm-scene.js
++++ b/assets/world/after-storm-scene.js
+@@ -1,2 +1,3 @@
+-import {oakExpansePoint} from './oak-expanse.js';
++import {oakExpansePoint,OAK_ANCIENT} from './oak-expanse.js';
++import {openingPlan} from './after-storm-pacing.js';
+ import {createHandheldControls} from './handheld-controls.js';
+@@ -6,2 +7,7 @@ import {newRound,reduceRound,ARCADE_DESKTOP_HINT} from './after-storm-round.js';
+ import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
++// Opt-in art/animation only. Preserve current arcade reducer, spawn/navigation,
++ // native grove coordinates, handheld controls and local score behavior.
++const MARSH_CROWS=typeof location!=='undefined'?new URLSearchParams(location.search).get('afterStormCrows')==='marsh':typeof process!=='undefined'&&process.env.AFTER_STORM_CROWS==='marsh';
++const marshArt=MARSH_CROWS?await import('./zombie-crow-character.js'):null;
++const FAIR_OPENING=OAK_ANCIENT&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('arcadePacing')==='field':typeof process!=='undefined'&&process.env.ARCADE_PACING==='field');
+ const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+@@ -17,3 +23,16 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  const bodyMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88});
+- const echoBodyGeo=(()=>{const bits=[add(geo.body,cloth,0,.35,0,.20,.25,.16),add(geo.head,jade,0,.69,0,.225,.205,.19),add(geo.foot,dark,0,.64,.162,.13,.04,.03)];for(const a of [-1,1]){bits.push(add(geo.body,jade,a*.24,.37,.045,.055,.17,.055),add(geo.orb,eye,a*.085,.73,.168,.045,.053,.021));}const gs=bits.map(o=>{o.updateMatrix();const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();q.applyMatrix4(o.matrix);const c=o.material.color,arr=new Float32Array(q.attributes.position.count*3);for(let i=0;i<arr.length;i+=3){arr[i]=c.r;arr[i+1]=c.g;arr[i+2]=c.b;}q.setAttribute('color',new THREE.BufferAttribute(arr,3));return q;});const g=mergeGeometries(gs);gs.forEach(x=>x.dispose());return g;})();
++ const echoBodyGeo=marshArt?null:(()=>{const bits=[add(geo.body,cloth,0,.35,0,.20,.25,.16),add(geo.head,jade,0,.69,0,.225,.205,.19),add(geo.foot,dark,0,.64,.162,.13,.04,.03)];for(const a of [-1,1]){bits.push(add(geo.body,jade,a*.24,.37,.045,.055,.17,.055),add(geo.orb,eye,a*.085,.73,.168,.045,.053,.021));}const gs=bits.map(o=>{o.updateMatrix();const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();q.applyMatrix4(o.matrix);const c=o.material.color,arr=new Float32Array(q.attributes.position.count*3);for(let i=0;i<arr.length;i+=3){arr[i]=c.r;arr[i+1]=c.g;arr[i+2]=c.b;}q.setAttribute('color',new THREE.BufferAttribute(arr,3));return q;});const g=mergeGeometries(gs);gs.forEach(x=>x.dispose());return g;})();
++ // One shared tiny instanced pool from the proven cartoon crow study; no
++ // new projection, textures, or particles in ordinary-world mode/control.
++ let featherMesh=null,featherPool=[],featherIndex=0,featherObj=null,featherSeed=9377;
++ const aestheticRandom=()=>{featherSeed=(Math.imul(featherSeed,1664525)+1013904223)>>>0;return featherSeed/4294967296;};
++ if(marshArt){
++  const f=new THREE.Shape();f.moveTo(0,-.084);f.quadraticCurveTo(-.047,-.016,-.018,.055);f.lineTo(0,.092);f.quadraticCurveTo(.045,.033,.026,-.020);f.lineTo(0,-.084);
++  featherMesh=new THREE.InstancedMesh(new THREE.ShapeGeometry(f,5),new THREE.MeshBasicMaterial({color:'#a4ba90',side:THREE.DoubleSide,transparent:true,opacity:.85}),12);
++  featherMesh.name='DriftingCartoonFeathers';featherMesh.frustumCulled=false;featherMesh.raycast=()=>{};G.add(featherMesh);
++  featherPool=Array.from({length:12},()=>({age:10,life:1}));featherObj=new THREE.Object3D();
++ }
++ function looseFeather(e,burst=false){if(!featherMesh)return;const f=featherPool[featherIndex++%12],a=aestheticRandom()*Math.PI*2;f.x=e.p[0]+Math.cos(a)*.15;f.z=e.p[1]+Math.sin(a)*.15;f.y=(adapter.height(...e.p)??0)+.30;f.vx=Math.cos(a)*(burst?.30:.15);f.vz=Math.sin(a)*(burst?.30:.15);f.a=a;f.age=0;f.life=.60+aestheticRandom()*.55;}
++ function updateFeathers(dt){if(!featherMesh)return;let active=false;for(let i=0;i<featherPool.length;i++){const f=featherPool[i];f.age+=dt;if(f.age>f.life){featherObj.position.set(0,-99,0);featherObj.scale.setScalar(.001);}else{active=true;f.x+=f.vx*dt;f.z+=f.vz*dt;f.y-=dt*.12;featherObj.position.set(f.x,f.y,f.z);featherObj.rotation.set(f.a+f.age*2.1,f.a*.7+f.age*2.5,f.age*3);featherObj.scale.setScalar(Math.max(.02,1-f.age/f.life*.70));}featherObj.updateMatrix();featherMesh.setMatrixAt(i,featherObj.matrix);}featherMesh.instanceMatrix.needsUpdate=true;featherMesh.visible=active;}
++ updateFeathers(0);
+  const can=()=>s.mode==='active'||s.mode==='paused';
+@@ -32,5 +51,6 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  function closeDialog(){dialog.hidden=true;adapter.focus();}
+- function offer(){if(!near()||s.mode!=='normal')return false;set({type:'OFFER'});modal('After the Storm','The old storm left its strange arcade echoes behind. Explore this whole island on foot, dodge the cartoon echoes and collect points. Optional, local-only challenge. No jump or powered flight.',[['Play',start],['Not now',()=>{set({type:'DECLINE'});closeDialog();}]]);return true;}
++ function offer(){if(!near()||s.mode!=='normal')return false;set({type:'OFFER'});modal('After the Storm','The old storm left its strange arcade echoes behind. Explore this whole island on foot, dodge the '+(marshArt?'ragged zombie crows':'cartoon echoes')+' and collect points. Optional, local-only challenge. No jump or powered flight.',[['Play',start],['Not now',()=>{set({type:'DECLINE'});closeDialog();}]]);return true;}
+  function darken(){const saved=[],cache=new Map();island.traverse(o=>{if(!o.isMesh||o.parent===latch||o.parent===G)return;for(let x=o;x;x=x.parent){if(x===G||x===latch)return;}const m=o.material;if(!m)return;const tint=x=>{if(cache.has(x))return cache.get(x);const y=x.clone();y.color?.multiply(new THREE.Color('#a1a9cd'));if(y.emissive)y.emissive.multiplyScalar(.8);cache.set(x,y);return y;};saved.push([o,m]);o.material=Array.isArray(m)?m.map(tint):tint(m);});return()=>{for(const [o,m]of saved)o.material=m;for(const m of cache.values())m.dispose();};}
+- function clearActors(){for(const {g}of meshes.values())G.remove(g);meshes.clear();for(const fx of effects)G.remove(fx.o);effects.length=0;G.visible=false;}
++ function removeActor(g){G.remove(g);if(marshArt)g.userData.body.material.dispose();}
++ function clearActors(){for(const {g}of meshes.values())removeActor(g);meshes.clear();for(const fx of effects)G.remove(fx.o);effects.length=0;featherPool.forEach(f=>f.age=10);featherIndex=0;featherSeed=9377;updateFeathers(0);G.visible=false;}
+  function showRound(on){wrap.classList.toggle('arcade-round',on);$('.storm-top').hidden=!on;$('.storm-desktop').hidden=!on;handheld?.setVisible(on);$('.storm-vignette').hidden=!on;prompt.hidden=true;latch.visible=!on;}
+@@ -41,4 +61,14 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+  function pause(){if(s.mode!=='active')return;handheld?.clear();heldMoves.clear();set({type:'PAUSE'});adapter.clearInput();modal('Paused','Take a breath. Your round is held here.',[['Resume',()=>{set({type:'RESUME'});closeDialog();}],['Exit',exit]]);}
+- function spawn(p,id){const g=new THREE.Group();g.name='CartoonStormEcho';const body=new THREE.Mesh(echoBodyGeo,bodyMat);const legs=[-1,1].map(a=>add(geo.foot,dark,a*.10,.08,0,.13,.16,.19));g.add(body,...legs);g.position.set(p[0],adapter.height(...p)??0,p[1]);G.add(g);meshes.set(id,{g,p:[...p],legs,age:0,flash:0,route:[],recheck:Math.random()*.45,phase:Math.random()*7});set({type:'ADD_ECHO',id});}
+- function beginWave(){const p=current().p,n=Math.min(6,2+wave),c=SPAWNS.filter(z=>D(z,p)>2.5&&adapter.clear(...z)).sort((a,b)=>D(b,p)-D(a,p));if(!c.length){nextWave=.8;return;}wave++;for(let k=0;k<Math.min(n,c.length);k++)spawn(c[k],String(++serial));nextWave=1.2;refresh();}
++ function spawn(p,id){let g,legs;
++  if(marshArt){
++   // Only the previously accepted strongest hero. Two weaker palettes are
++   // not reinstated. Every crow shares its original high/low body and feet.
++   g=marshArt.buildZombieCrow(2);legs=g.userData.feet;
++   // Deterministic phase variation avoids an identically synchronized flock.
++   g.userData.distTravel=Number(id)*.071;
++   marshArt.updateZombieCrow(g,0,false,mobile?8:D(p,current().p),0);
++  }else{g=new THREE.Group();g.name='CartoonStormEcho';const body=new THREE.Mesh(echoBodyGeo,bodyMat);legs=[-1,1].map(a=>add(geo.foot,dark,a*.10,.08,0,.13,.16,.19));g.add(body,...legs);}
++  g.position.set(p[0],adapter.height(...p)??0,p[1]);G.add(g);
++  meshes.set(id,{g,p:[...p],legs,age:0,flash:0,route:[],recheck:Math.random()*.45,phase:Math.random()*7,nextFeather:1.2+(Number(id)%4)*.4});set({type:'ADD_ECHO',id});}
++ function beginWave(){const p=current().p,n=Math.min(6,2+wave),c=FAIR_OPENING&&wave===0?openingPlan(SPAWNS,p,adapter,n).points:SPAWNS.filter(z=>D(z,p)>2.5&&adapter.clear(...z)).sort((a,b)=>D(b,p)-D(a,p));if(!c.length){nextWave=.8;return;}wave++;for(let k=0;k<Math.min(n,c.length);k++)spawn(c[k],String(++serial));nextWave=1.2;refresh();}
+  function fire(aim=null){if(s.mode!=='active'||s.gliding)return false;set({type:'ACT'});if(!s.effects.includes('show-arcade-light'))return false;const actor=current(),p=actor.p,heading=aim&&D(p,aim)>.12?Math.atan2(aim[0]-p[0],aim[1]-p[1]):actor.yaw;
+@@ -48,3 +78,3 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+   for(let j=-2;j<=2;j++){const t=heading+j*.17,o=add(geo.orb,dot,p[0],actor.y+.42,p[1],.10,.10,.10);G.add(o);effects.push({o,t:0,dx:Math.sin(t)*3.1,dz:Math.cos(t)*3.1,life:.30});}
+-  if(target){set({type:'ECHO_HIT',id:target[0]});target[1].flash=.20;}refresh();return true;}
++  if(target){set({type:'ECHO_HIT',id:target[0]});target[1].flash=.20;looseFeather(target[1],true);if(s.echoes[target[0]]===0)looseFeather(target[1],true);}refresh();return true;}
+  function refresh(){for(const [sel,label]of [['[data-health]','♥ '.repeat(s.hearts)+'♡ '.repeat(2-s.hearts)],['[data-mag]',s.reloading>0?'Refilling…':'● '.repeat(s.magazine)+'○ '.repeat(5-s.magazine)],['[data-score]','Score '+s.score],['[data-wave]','Wave '+Math.max(1,wave)]]){const el=$(sel);if(el.textContent!==label)el.textContent=label;}}
+@@ -54,6 +84,15 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+   if(adapter.clear(...p)&&[[.26,0],[-.26,0],[0,.26],[0,-.26]].every(a=>adapter.clear(p[0]+a[0],p[1]+a[1])))lastSafe=actor;
+-  let living=0;for(const [id,e]of meshes){if(s.echoes[id]<=0){e.flash-=dt;e.g.scale.setScalar(Math.max(.01,e.flash/.20));if(e.flash<=0){G.remove(e.g);meshes.delete(id);}continue;}living++;e.age+=dt;e.flash=Math.max(0,e.flash-dt);e.g.visible=true;if(e.age<.55){e.g.scale.setScalar(Math.min(1,e.age/.55));continue;}e.g.scale.setScalar(1+e.flash*.30);
++  // The hero's original 5.9/6.8 distance hysteresis is preserved. On
++ // phones no more than two living enemies can request close geometry at
++ // once; the shared low silhouette retains its pink patch and limp.
++ const closeHeroes=marshArt&&mobile?new Set([...meshes.entries()].filter(([id])=>s.echoes[id]>0).sort((a,b)=>D(a[1].p,p)-D(b[1].p,p)).slice(0,2).map(([id])=>id)):null;
++ let living=0;for(const [id,e]of meshes){if(s.echoes[id]<=0){e.flash-=dt;if(marshArt&&mobile&&e.g.userData.lod==='high')marshArt.updateZombieCrow(e.g,0,false,8,e.flash);e.g.scale.setScalar(Math.max(.01,e.flash/.20));if(e.flash<=0){removeActor(e.g);meshes.delete(id);}continue;}living++;e.age+=dt;e.flash=Math.max(0,e.flash-dt);e.g.visible=true;if(e.age<.55){e.g.scale.setScalar(Math.min(1,e.age/.55));continue;}e.g.scale.setScalar(1+e.flash*.30);
+     e.recheck-=dt;if(e.recheck<=0){e.route=adapter.direct(e.p,p)?[p]:(adapter.route(e.p,p)||[]);e.recheck=.78+Math.random()*.30;}
+-    const q=e.route[0];if(q){const d=D(e.p,q);if(d<.12)e.route.shift();else{const speed=1.07,step=Math.min(d,speed*dt),dx=(q[0]-e.p[0])/d,dz=(q[1]-e.p[1])/d,at=[e.p[0]+dx*step,e.p[1]+dz*step];if(adapter.direct(e.p,at)&&adapter.clear(...at)&&![...meshes.values()].some(a=>a!==e&&D(at,a.p)<.27&&D(at,a.p)<D(e.p,a.p))){e.p=at;e.g.rotation.y=Math.atan2(dx,dz);}else e.recheck=0;}}
+-    const y=adapter.height(...e.p)??0;e.g.position.set(e.p[0],y+Math.sin(e.age*8+e.phase)*.018,e.p[1]);for(let j=0;j<2;j++){e.legs[j].rotation.x=Math.sin(e.age*8+j*Math.PI+e.phase)*.4;}
++    let moved=false;const q=e.route[0];if(q){const d=D(e.p,q);if(d<.12)e.route.shift();else{const speed=1.07,step=Math.min(d,speed*dt),dx=(q[0]-e.p[0])/d,dz=(q[1]-e.p[1])/d,at=[e.p[0]+dx*step,e.p[1]+dz*step];if(adapter.direct(e.p,at)&&adapter.clear(...at)&&![...meshes.values()].some(a=>a!==e&&D(at,a.p)<.27&&D(at,a.p)<D(e.p,a.p))){e.p=at;moved=true;e.g.rotation.y=Math.atan2(dx,dz);}else e.recheck=0;}}
++    const y=adapter.height(...e.p)??0;
++    if(marshArt){
++      e.g.position.set(e.p[0],y,e.p[1]);const dist=D(e.p,p);
++      marshArt.updateZombieCrow(e.g,dt,moved,closeHeroes&&!closeHeroes.has(id)?Math.max(dist,7.2):dist,e.flash);
++      e.nextFeather-=dt;if(e.nextFeather<=0&&moved){looseFeather(e);e.nextFeather=2.5+(Number(id)%4)*.35;}
++    }else{e.g.position.set(e.p[0],y+Math.sin(e.age*8+e.phase)*.018,e.p[1]);for(let j=0;j<2;j++){e.legs[j].rotation.x=Math.sin(e.age*8+j*Math.PI+e.phase)*.4;}}
+     if(D(e.p,p)<.39){set({type:'OWL_CONTACT'});if(s.mode==='ended'){refresh();end();return;}}
+@@ -62,3 +101,3 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
+   for(let i=effects.length-1;i>=0;i--){const f=effects[i];f.t+=dt;if(f.t>=f.life){G.remove(f.o);effects.splice(i,1);}else{f.o.position.x+=f.dx*dt;f.o.position.z+=f.dz*dt;f.o.scale.setScalar(Math.max(.01,.10*(1-f.t/f.life)));}}
+-  refresh();
++  updateFeathers(dt);refresh();
+  }
+diff --git a/assets/world/zombie-crow-character.js b/assets/world/zombie-crow-character.js
+new file mode 100644
+index 0000000..0b382cf
+--- /dev/null
++++ b/assets/world/zombie-crow-character.js
+@@ -0,0 +1,127 @@
++// Original cartoon corvid enemies, in the same authored continuous-volume
++// character workflow as Crow. Comically haunted rather than violent: no
++// wounds or gore, just mossy plumage, sleepy eyes and untidy feathers.
++import * as T from './vendor/three.module.min.js';
++import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
++const PALETTES=[
++ ['#52745f','#759277','#344e48','#91a58a','#b9c49c'],
++ ['#6b7952','#8b986d','#424f3c','#9ba27b','#c8cc9a'],
++ ['#466c67','#6e8e7d','#304c50','#91aca1','#b8cbb2']
++];
++const C={bill:'#4c5d59',billTip:'#283a39',eye:'#e6dfac',iris:'#bab676',pupil:'#333a33',lid:'#637963',leg:'#817959',toe:'#4d5042',glint:'#fff3c8'};
++const clamp=x=>Math.max(0,Math.min(1,x));
++const color=c=>new T.Color(C[c]||c);
++function mesh(P,I){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;}
++function part(out,g,c,x=0,y=0,z=0,s=[1,1,1],r=[0,0,0],shade=null){g.scale(...s);g.rotateX(r[0]);g.rotateY(r[1]);g.rotateZ(r[2]);g.translate(x,y,z);const q=g.index?g.toNonIndexed():g;if(q!==g)g.dispose();const p=q.attributes.position,n=q.attributes.normal,arr=new Float32Array(p.count*3),base=color(c),v=new T.Color();for(let i=0;i<p.count;i++){v.copy(base);if(shade)shade(v,p.getX(i),p.getY(i),p.getZ(i));v.multiplyScalar(.89+.11*Math.max(0,n.getY(i))).toArray(arr,i*3);}q.setAttribute('color',new T.BufferAttribute(arr,3));for(const k of Object.keys(q.attributes))if(!/^(position|normal|color)$/.test(k))q.deleteAttribute(k);out.push(q);}
++function ell(out,c,p,s,n=0,r=[0,0,0]){part(out,new T.IcosahedronGeometry(1,n),c,...p,s,r);}
++function tube(out,a,b,r,rr,c,n=6){const x=new T.Vector3(...a),y=new T.Vector3(...b),v=y.clone().sub(x),g=new T.CylinderGeometry(rr,r,v.length(),n,1);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()));g.translate(...x.add(y).multiplyScalar(.5).toArray());part(out,g,c);}
++function merge(a){const g=mergeGeometries(a);a.forEach(x=>x.dispose());g.computeBoundingSphere();g.computeBoundingBox();return g;}
++// Closed ring profile: rounded rump, a soft hunched shoulder, narrowed
++// neck and heavy drooping single head. This is one connected skin, not
++// a stack of spheres. x-center shifts into the character's lazy tilt.
++function bodySkin(low){const N=low?12:20,profile=[[-.245,.221,.015,.025,-.006],[-.218,.242,.065,.064,-.009],[-.168,.264,.104,.105,-.009],[-.105,.294,.128,.136,-.012],[-.026,.317,.134,.147,-.016],[.050,.349,.112,.137,-.022],[.115,.396,.087,.105,-.032],[.171,.432,.076,.080,-.040],[.214,.423,.083,.084,-.045],[.258,.405,.070,.065,-.047],[.295,.385,.044,.041,-.046],[.309,.374,.008,.009,-.046]],P=[],I=[];for(const [z,y,rx,ry,cx]of profile)for(let k=0;k<N;k++){const a=k*Math.PI*2/N;P.push(cx+Math.sin(a)*rx,y+Math.cos(a)*ry,z);}
++ for(let i=0;i<profile.length-1;i++)for(let k=0;k<N;k++){const a=i*N+k,b=i*N+(k+1)%N,c=a+N,d=b+N;I.push(a,c,b,b,c,d);}for(let k=1;k<N-1;k++){I.push(0,k,k+1);const b=(profile.length-1)*N;I.push(b,b+k+1,b+k);}return mesh(P,I);}
++// Feather with a real folded surface, narrow tip and subtly irregular
++// edge: never a paper-thin, detached or severed wing.
++function feather(out,root,tip,width,depth,c){const a=new T.Vector3(...root),b=new T.Vector3(...tip),d=b.clone().sub(a),along=d.clone().normalize(),side=new T.Vector3(0,1,0).cross(along).normalize();if(side.lengthSq()<.1)side.set(1,0,0);const up=along.clone().cross(side).normalize();const p=[];for(const [t,w,h]of [[0,.36,0],[.35,1,0],[.72,.73,-.004],[.93,.24,-.008],[1,.025,-.012]]){const m=a.clone().addScaledVector(d,t).addScaledVector(up,h);p.push(m.clone().addScaledVector(side,-width*w).toArray(),m.clone().addScaledVector(up,depth*(1-t*.7)).toArray(),m.clone().addScaledVector(side,width*w).toArray(),m.clone().addScaledVector(up,-depth*.4).toArray());}const I=[];for(let i=0;i<4;i++)for(let j=0;j<4;j++){const u=i*4+j,v=i*4+(j+1)%4,w=u+4,z=v+4;I.push(u,w,v,v,w,z);}I.push(0,1,2,0,2,3,16,18,17,16,19,18);part(out,mesh(p.flat(),I),c);}
++function wing(out,side,pal,low,variant){const droop=variant===2?side===-1:side===1;const base=[side*.102,.318,-.030],tip=[side*(droop?(variant===1?.225:.207):.164),droop?(variant===2?.102:.151):.231,-.265];ell(out,pal[2],[side*.091,.314,-.036],[.070,.089,.177],low?0:1,[side*.13,0,side*.19]);const n=low?4:6;for(let k=0;k<n;k++){const t=k/(n-1),root=[side*(.106+t*.021),.337-t*.098,-.015+t*.016],x=tip[0]+side*(.028*Math.sin(t*Math.PI)),y=tip[1]+.10*(1-t),z=tip[2]+.087*(1-t)+((k%2)*.015);feather(out,root,[x,y,z],.032,.013,k%2?pal[0]:pal[2]);}
++ for(let k=0;k<(low?2:4);k++)feather(out,[side*.104,.374-k*.026,.01-k*.010],[side*(.163+(.02*(k%2))),.293-k*.024,-.105-k*.020],.026,.012,k%2?pal[3]:pal[1]);}
++// A deliberately toy-like pink missing-feather patch. All forms are
++// rounded gummy colors/no actual exposed tissue anatomy. Bold shapes
++// remain legible on a small phone; variant layout changes the silhouette.
++const PINK={edge:'#ad6686',base:'#d77ba7',light:'#f6b2cd',seam:'#a75883',stitch:'#4d4a51'};
++function stitch(out,p,dir,side,len=.018){const a=new T.Vector3(...p),u=new T.Vector3(...dir).normalize().multiplyScalar(len),v=new T.Vector3(...side).normalize().multiplyScalar(len*.53);tube(out,a.clone().sub(u).sub(v).toArray(),a.clone().add(u).add(v).toArray(),.0032,.0032,PINK.stitch,5);tube(out,a.clone().sub(u).add(v).toArray(),a.clone().add(u).sub(v).toArray(),.0032,.0032,PINK.stitch,5);}
++function undeadPatch(a,variant,low){
++ if(variant===0||variant===2){
++  // Bubblegum tuft attached to the high shoulder of the head, not a
++  // detached prop. Two rounded candy-pink lobes and a candy-color seam
++  // are graphic shorthand for a goofy zombie, not an anatomical brain.
++  const sx=variant===0?-.049:-.083,sz=variant===0?.193:.218;
++  ell(a,PINK.edge,[sx,.493,sz],[.052,.020,.058],(low||variant===2)?0:1,[.04,0,variant===2?.20:0]);
++  ell(a,PINK.base,[sx-.019,.513,sz-.012],[.040,.025,.050],(low||variant===2)?0:1,[.16,0,0]);
++  ell(a,PINK.light,[sx+.024,.512,sz+.009],[.037,.023,.044],(low||variant===2)?0:1,[0,0,-.08]);
++  ell(a,PINK.base,[sx-.031,.482,sz+.034],[.028,.022,.030],0,[.12,0,.22]);
++  if(!low){ell(a,PINK.base,[sx-.008,.526,sz+.031],[.029,.015,.024],0);const seam=[[-.038,.539,-.035],[-.014,.541,-.024],[-.020,.542,-.006],[.008,.540,.012],[.006,.538,.028]];for(let j=1;j<seam.length;j++){const U=seam[j-1],V=seam[j];tube(a,[sx+U[0],U[1],sz+U[2]],[sx+V[0],V[1],sz+V[2]],.0034,.0034,PINK.seam,5);}}
++
++  stitch(a,[sx-.045,.496,sz+.032],[.55,0,.83],[0,1,0],.014);
++  if(variant===2)stitch(a,[sx+.040,.499,sz-.038],[.82,0,.57],[0,1,0],.014);
++ }
++ if(variant===1||variant===2){
++  // A missing-plumage wing patch is a playful pink fabric-like mark,
++  // outlined by torn green feathers, with one chunky cartoon stitch.
++  const side=variant===1?1:-1,x=side*.151,z=variant===1?-.057:-.020;
++  ell(a,PINK.edge,[x,.341,z],[.018,.053,.068],(low||variant===2)?0:1,[.08,0,-side*.18]);
++  ell(a,PINK.base,[x+side*.010,.345,z],[.018,.045,.057],(low||variant===2)?0:1,[.08,0,-side*.18]);
++  ell(a,PINK.light,[x+side*.021,.361,z+.011],[.010,.023,.030],0,[0,0,-side*.18]);
++  stitch(a,[x+side*.025,.339,z-.035],[0,.74,.67],[0,-.67,.74],.015);
++  if(!low)stitch(a,[x+side*.020,.314,z+.015],[0,.65,.76],[0,-.76,.65],.012);
++ }
++ // Ragged pink streak on only one brow, very legible at camera distance.
++ if(variant===1){ell(a,PINK.edge,[-.055,.493,.149],[.039,.015,.035],0);ell(a,PINK.light,[-.047,.511,.147],[.033,.020,.028],0);}
++ const side=variant===1?-1:1,x=-.045+side*.069;
++ ell(a,PINK.base,[x,.465,.232],[.022,.008,.027],0,[0,side*.6,side*.18]);
++}
++function makeBody(variant,low){const a=[],pal=PALETTES[variant],base=color(pal[1]),shadow=color(pal[2]),patch=color(pal[3]);part(a,bodySkin(low),pal[0],0,0,0,[1,1,1],[0,0,0],(v,x,y,z)=>{v.lerp(base,.40*clamp((y-.23)/.20));v.lerp(shadow,.36*clamp((-.04-z)/.21));v.lerp(patch,.37*clamp((z+.04)/.14)*clamp((.43-y)/.18));const moss=.11*Math.sin(x*37+y*19+variant)*Math.cos(z*30-y*12);v.multiplyScalar(1+moss);});
++ // Bill's overlapping upper and lower mandibles have strong corvid wedge
++ // silhouette, downward lazy angle and seam; no cartoon duck beak.
++ const B=[[-.089,.377,.282],[-.004,.377,.282],[-.084,.410,.283],[-.011,.410,.283],[-.078,.390,.336],[-.020,.390,.336],[-.065,.362,.391],[-.034,.362,.391],[-.050,.343,.433],[-.050,.338,.429],[-.082,.365,.282],[-.012,.365,.282]];part(a,mesh(B.flat(),[0,2,4,0,4,6,2,3,5,2,5,4,3,1,5,1,7,5,4,5,7,4,7,6,6,7,8,0,6,10,6,8,9,6,9,10,1,11,7,7,11,9,7,9,8,10,9,11,0,10,11,0,11,1]),'bill',0,0,0,[1,1,1],[0,0,0],(v,x,y,z)=>v.lerp(color('billTip'),.5*clamp((z-.30)/.14)));
++ tube(a,[-.077,.369,.294],[-.055,.350,.394],.006,.003,'billTip');tube(a,[-.016,.369,.294],[-.045,.350,.394],.006,.003,'billTip');
++ // Eyes are on the lateral face, with small pupils, upper eyelid and a
++ // slightly asymmetrical expression rather than large floating eyeballs.
++ for(const side of [-1,1]){const lazy=side===(variant===1?-1:1),x=-.045+side*.075,y=.432-(lazy?.008:0),z=.230,yaw=side*1.03;ell(a,pal[2],[x,y,z],[.035,.027,.012],low?0:1,[0,yaw,0]);ell(a,variant===2?(lazy?'#efd6d6':'#f5edc9'):(lazy?'#f3b4c9':'eye'),[x+side*.010,y-.004,z+.005],[.029,lazy?.013:.019,.009],low?0:1,[0,yaw,0]);ell(a,'pupil',[x+side*.018,y-(lazy?.010:.004),z+.013],[variant===2?.006:.008,lazy?.007:.010,.005],0,[0,yaw,0]);ell(a,'glint',[x+side*.020,y+(lazy?-.006:.002),z+.015],[.003,.003,.003],0);ell(a,pal[0],[x+side*.010,y+(lazy?.007:.015),z+.007],[.033,lazy?.013:.010,.013],0,[0,yaw,side*(lazy?.27:.07)]);}
++ if(variant===2){
++   // A small slack lower jaw, separated by a cartoon dark mouth slit;
++   // softened wedge, not anatomy or a wound. Slightly sideways point.
++   const jaw=[[-.078,.350,.287],[-.010,.350,.287],[-.072,.328,.342],[-.014,.328,.342],[-.056,.303,.408],[-.034,.301,.409],[-.065,.312,.343],[-.021,.311,.343]];
++   part(a,mesh(jaw.flat(),[0,1,3,0,3,2,2,3,5,2,5,4,2,4,6,3,7,5,0,2,6,0,6,1,1,6,7,1,7,3,4,5,7,4,7,6]),'bill');
++   tube(a,[-.070,.352,.298],[-.048,.329,.380],.007,.003,'billTip',5);
++ }
++ // Crooked folded wings, overlapping feather fans and squared crow tail.
++ wing(a,-1,pal,low,variant);wing(a,1,pal,low,variant);for(let k=0;k<(low?4:6);k++){const t=(k-2.5),root=[t*.015,.217,-.194],tip=[t*.032+(variant===1?.015:0),.135+Math.abs(t)*.006,-.375+(k%2?-.017:.018)+(variant===2&&k===4?.035:0)];feather(a,root,tip,.030,.013,k%2?pal[0]:pal[2]);}
++ // The feathered thighs actually join the continuous belly and overlap
++ // the leg hinge, removing the stick-on-leg silhouette in close views.
++ for(const side of [-1,1]){ell(a,pal[2],[side*.067,.178,-.025],[.043,.067,.059],low?0:1,[.10,0,side*.16]);feather(a,[side*.083,.212,-.028],[side*.076,.128,-.060],.025,.010,pal[0]);}
++ // A few little wind-tossed crest and chest feather tufts remain connected
++ // to the silhouette; nothing is torn off or exposes anatomy.
++ for(let k=0;k<(low?1:2+variant%2);k++)feather(a,[-.054+k*.021,.475,.166],[-.082+k*.026,.522+(variant===1?.018:0),.091-k*.017],.017,.008,k%2?pal[3]:pal[0]);
++ for(let k=0;k<(low?2:3);k++)feather(a,[-.079+k*.054,.327,.086],[-.093+k*.065,.238,.132+(k%2)*.017],.026,.009,pal[k%2?3:1]);
++ undeadPatch(a,variant,low);const g=merge(a);if(variant===2)buildWraithMorph(g);return g;}
++// A continuous vertex-weighted head/wing morph (pose only, no gameplay
++// collider). Every head detail follows the same neck transform, creating
++// real crooked, slack movement without detachable bobbling parts.
++function buildWraithMorph(g){
++ const p=g.attributes.position,n=g.attributes.normal,fromP=Float32Array.from(p.array),fromN=Float32Array.from(n.array),mp=new Float32Array(p.array.length),mn=new Float32Array(n.array.length),A=new T.Vector3(),B=new T.Vector3(),N=new T.Vector3(),pivot=new T.Vector3(-.026,.395,.110),wingPivot=new T.Vector3(-.108,.320,-.030),q=new T.Quaternion(),eu=new T.Euler();
++ const sm=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
++ function transform(outP,outN,morph){for(let i=0;i<p.count;i++){A.fromArray(fromP,i*3);N.fromArray(fromN,i*3);const wh=sm(.085,.205,A.z)*sm(.25,.37,A.y),ww=sm(.112,.195,-A.x)*(1-sm(-.10,.06,A.z));
++   if(wh>0){eu.set((.135+.26*morph)*wh,(-.06+.16*morph)*wh,(.09+.22*morph)*wh,'XYZ');q.setFromEuler(eu);A.sub(pivot).applyQuaternion(q).add(pivot);N.applyQuaternion(q);}
++   if(ww>0){eu.set((-.02+.11*morph)*ww,(-.04+.02*morph)*ww,(.13+.32*morph)*ww,'XYZ');q.setFromEuler(eu);A.sub(wingPivot).applyQuaternion(q).add(wingPivot);N.applyQuaternion(q);}
++   A.toArray(outP,i*3);N.normalize().toArray(outN,i*3);}}
++ transform(p.array,n.array,0);transform(mp,mn,1);p.needsUpdate=n.needsUpdate=true;g.morphAttributes.position=[new T.BufferAttribute(mp,3)];g.morphAttributes.normal=[new T.BufferAttribute(mn,3)];g.morphTargetsRelative=false;g.computeBoundingBox();g.computeBoundingSphere();}
++function makeFoot(side){const a=[];tube(a,[0,.211,-.019],[0,.139,-.035],.023,.019,'leg',7);tube(a,[0,.139,-.035],[0,.070,.014],.019,.015,'leg',7);tube(a,[0,.070,.014],[0,.023,.027],.015,.018,'leg',6);for(let j=-1;j<=1;j++){const x=j*.025;const toe=[x,.014,.070-Math.abs(j)*.010];tube(a,[0,.027,.026],toe,.012,.008,'leg',5);tube(a,toe,[x+j*.006,.007,.085-Math.abs(j)*.012],.008,.003,'toe',5);}tube(a,[0,.021,.018],[side*.019,.009,-.028],.010,.005,'toe',5);const g=merge(a);g.translate(0,-g.boundingBox.min.y,0);g.computeBoundingBox();return g;}
++let library=null;function assets(){if(library)return library;library={b:PALETTES.map((_,i)=>({high:makeBody(i,false),low:makeBody(i,true)})),feet:[makeFoot(-1),makeFoot(1)]};return library;}
++const sharedMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0});
++export function buildZombieCrow(variant=0){variant=((variant%3)+3)%3;const a=assets(),g=new T.Group();g.name='CartoonZombieCrow';const b=new T.Mesh(a.b[variant].high,sharedMat.clone());b.name='ZombieCrowConnectedPlumage';b.userData.noCollide=true;g.add(b);const feet=a.feet.map((geo,i)=>{const m=new T.Mesh(geo,sharedMat);m.name=i?'ZombieCrowFootR':'ZombieCrowFootL';m.position.x=i?.066:-.064;g.add(m);return m;});g.userData={...g.userData,body:b,feet,variant,lod:'high',phase:variant*.87,distTravel:0,assets:a.b[variant]};for(const f of feet){const p=f.geometry.attributes.position;f.userData.toe=[];for(let j=0;j<p.count;j++)if(p.getY(j)<.095)f.userData.toe.push([p.getY(j),p.getZ(j)]);}return g;}
++export function updateZombieCrow(g,dt,walking,distance=0,hit=0){const u=g.userData,body=u.body,feet=u.feet;const phase=u.phase+=Math.max(0,dt)*(walking?7.0:1.2),w=walking?1:0;const old=u.lod,detail=distance>6.8?'low':distance<5.9?'high':old;if(detail!==old){body.geometry=u.assets[detail];body.updateMorphTargets();u.lod=detail;}
++ const roll=Math.sin(phase*.94)*.115*w,limp=.023*Math.sin(phase*1.8+u.variant)*w;body.position.set(.017*Math.sin(phase)*w,.009+limp,.012*Math.sin(phase)*w);body.rotation.set(.065+Math.sin(phase*2)*.065*w,-.045*Math.sin(phase)*w,-.052+roll);body.material.emissive.set(hit>0?'#e6e8b0':'#496a58');body.material.emissiveIntensity=Math.min(.48,.11+hit*1.9);
++ if(u.variant===2){
++   // The visual stagger is linked to existing distance/step cadence, not
++   // a movement speed modifier. Two unequal foot stances lock to ground,
++   // a dragging left wing and irregular head nod create comic imbalance.
++   const travel=walking?dt*1.07:0;u.distTravel+=travel;const cycle=u.distTravel/.355,beat=cycle%1,scar=Math.pow(Math.max(0,Math.sin(cycle*Math.PI*2*.50-.8)),3),stumble=walking?(.20+.68*scar):.28;
++   body.position.set(walking?.014*Math.sin(cycle*6.28):0,.010+(walking?.018*Math.sin(cycle*6.28*2+.8):0),walking?.014*Math.sin(cycle*6.28):0);
++   body.rotation.set(.07+.055*scar,-.035+.045*Math.sin(cycle*6.28*.5),-.10+(walking?.14*Math.sin(cycle*6.28-.40):0));if(body.morphTargetInfluences)body.morphTargetInfluences[0]=clamp(stumble+hit*.9);
++   for(let i=0;i<2;i++){const f=feet[i],phase=((cycle+(i?.53:0))%1+1)%1,duty=i?.77:.62,stance=phase<duty,alpha=stance?phase/duty:(phase-duty)/(1-duty),span=.355*duty,footZ=walking?(stance?span*(.5-alpha):span*(-.5+alpha)):0;const lift=walking&&!stance?Math.sin(Math.PI*alpha)*(i?.018:.042):0;
++    // Bent leg rotates around an approximately fixed feathered hip. Then
++    // solve its actual rotated toe floor so stance never sinks or floats.
++    const angle=Math.asin(clamp((footZ/.215+1)/2)*2-1)*-1;f.rotation.x=angle;f.position.x=i?.066:-.064;f.position.z=footZ;let y=Infinity;const c=Math.cos(angle),sn=Math.sin(angle);for(const [Y,Z]of f.userData.toe)y=Math.min(y,Y*c-Z*sn);f.position.y=-y+lift;f.userData.contact=lift;}
++   return;
++ }
++ // Alternating stance is deliberately asymmetric. One toe remains on
++ // the actual support plane throughout every phase; the delayed right
++ // swing is short and uneven (limp), never floating during a stride.
++ for(let i=0;i<2;i++){const f=feet[i],t=((phase/(Math.PI*2)+(i?.51:0))%1+1)%1;const duty=i?.73:.65,stance=t<duty;const u0=stance?t/duty:(t-duty)/(1-duty);const stride=i?.054:.109;f.position.x=i?.066:-.064;f.position.y=w*(stance?0:Math.sin(Math.PI*u0)*(i?.025:.043));f.position.z=w*(stance?stride*(.5-u0):stride*(-.5+u0));f.rotation.x=0;}
++ // A tiny settling correction prevents an arbitrary floating double swing
++ // when the stride phase changes abruptly at a collision or stop.
++ if(feet.every(f=>f.position.y>.001))feet[phase%2<1?0:1].position.y=0;
++}
++export function zombieCrowStats(){const a=assets();return{variants:a.b.map(x=>({high:x.high.attributes.position.count/3,low:x.low.attributes.position.count/3})),feet:a.feet.map(x=>x.attributes.position.count/3),draws:3};}
+diff --git a/scripts/test-expanded-marsh-wraith.mjs b/scripts/test-expanded-marsh-wraith.mjs
+new file mode 100644
+index 0000000..ceb8c62
+--- /dev/null
++++ b/scripts/test-expanded-marsh-wraith.mjs
+@@ -0,0 +1,70 @@
++// Offline mechanical audit of the real native expanded Oak and actual scene
++// adapter, independent of browser, artwork judging or physical-phone pacing.
++import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
++const hero=process.env.AFTER_STORM_CROWS==='marsh',mobile=process.env.DESKTOP!=='1',pacing=process.env.ARCADE_PACING==='field';
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on'+(hero?'&afterStormCrows=marsh':'')+(pacing?'&arcadePacing=field':'')};
++globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});
++globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const {oakShape,OAK_RADIUS,oakRadicalBase,buildOakSlice,oakPaths,OAK_PERCH,buildElderCrown}=await import('../assets/world/oak-slice.js');
++const{oakExpansePoint}=await import('../assets/world/oak-expanse.js');
++const{attachTerrainSupport}=await import('../assets/world/terrain-integration.js');
++const{makeTrailPlanner}=await import('../assets/world/archipelago-route.js');
++const root=oakRadicalBase(),terrain=attachTerrainSupport(new T.Group(),root,{heightAware:true,minWalkY:-1.2}),angles=[.97377,-.49367],slice=buildOakSlice(angles),tree=new T.Group();
++tree.position.set(0,0,-.2);buildElderCrown(tree);tree.updateMatrixWorld(true);slice.updateMatrixWorld(true);root.add(slice,tree);
++const cs=[...slice.userData.colliders,...(tree.getObjectByName('AncientOakHollowCollar')?.userData.colliders||[]).map(([x,z,r])=>[x,z-.2,r])],legacy=[];
++for(let a=0;a<Math.PI*2;a+=.18)if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))>.40)legacy.push([Math.sin(a)*1.53,Math.cos(a)*1.53-.2,.20]);
++const planner=makeTrailPlanner({radius:OAK_RADIUS,shape:oakShape,terrain,paths:oakPaths(angles),colliders:[...cs,...legacy]});
++const height=(x,z)=>terrain.height(x,z),latch=oakExpansePoint(1.35,-2.05),spawnPoints=[[7.2,-5.4],[-5.6,-7],[6.2,4.6],[.6,-8.2],[-5,-1],[.8,4.4],[-2,-4.6],[3,-4.4],[-8.4,-3.4]].map(p=>oakExpansePoint(...p));
++assert(planner.clear(...latch));const spawnAudit=spawnPoints.map(p=>{const r=planner.route(p,latch);return {p,clear:planner.clear(...p),reachable:!!r,distance:Math.hypot(p[0]-latch[0],p[1]-latch[1])}});assert(spawnAudit.filter(q=>q.clear&&q.reachable).length>=3);
++class El{constructor(){this.children=[];this.nodes=new Map;this.hidden=false;this.dataset={};this.classList={toggle(){}};this.textContent='';}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}querySelector(sel){if(sel==='button'&&this.children.length)return this.children[0];if(!this.nodes.has(sel))this.nodes.set(sel,new El);return this.nodes.get(sel)}querySelectorAll(){return []}focus(){}setPointerCapture(){}hasPointerCapture(){return false}releasePointerCapture(){}setAttribute(){}getBoundingClientRect(){return{left:0,top:0,width:100,height:100}} }
++const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};globalThis.document={createElement:()=>new El,addEventListener(){},hidden:false};globalThis.window={addEventListener(){}};
++let actor={p:[...latch],y:height(...latch),yaw:0},restores=0,returns=0,enters=0;const copy=()=>({...actor,p:[...actor.p]});
++const inputs=[];const adapter={position:copy,canOffer:()=>true,height,clear:planner.clear,direct:planner.segmentClear,route:planner.route,focus(){},clearInput(){},capture:copy,enter(){enters++},restore(q){actor=q;restores++},safeReturn(q){actor=q;returns++},input(k,on){inputs.push([k,on])}};
++// Opening selection audit at center and positions within/even beyond the
++// allowed activation radius, allowing some player movement before spawn.
++const {openingPlan}=await import('../assets/world/after-storm-pacing.js');let openingAudit=null;
++if(pacing){
++ const pts=[latch];for(const r of [1.0,2.2])for(let i=0;i<12;i++){const a=i*Math.PI/6,q=[latch[0]+r*Math.cos(a),latch[1]+r*Math.sin(a)];if(planner.clear(...q))pts.push(q);}
++ const rows=pts.map(p=>{const q=openingPlan(spawnPoints,p,adapter);assert(q.points.length===2);assert(q.points.every(z=>planner.clear(...z)&&Math.hypot(z[0]-p[0],z[1]-p[1])>5.5));if(q.mode==='direct-opening'||q.mode==='wider-opening'){assert(q.points.every(z=>planner.segmentClear(z,p)));assert(q.escape&&planner.segmentClear(p,q.escape));}return{mode:q.mode,times:q.times,escape:!!q.escape};});
++ assert.equal(rows[0].mode,'direct-opening');assert(rows[0].times[0]>5&&rows[0].times[0]<10);openingAudit={sampleCount:rows.length,direct:rows.filter(q=>q.mode==='direct-opening').length,wider:rows.filter(q=>q.mode==='wider-opening').length,fallback:rows.filter(q=>q.mode==='distant-fallback').length,center:rows[0],allSafe:true};
++}
++const wrap=new El;const {createAfterStormScene}=await import('../assets/world/after-storm-scene.js');const game=createAfterStormScene({THREE:T,island:root,wrap,adapter,mobile}),ui=wrap.children.find(o=>o.className==='storm-ui'),opts=ui.querySelector('.storm-dialog').querySelector('[data-options]');
++const transient=root.getObjectByName('AfterStormTransient'),actors=()=>transient.children.filter(x=>x.name==='CartoonZombieCrow'||x.name==='CartoonStormEcho');
++const stats={samples:0,unsupported:0,rootError:0,contactMin:Infinity,contactMax:-Infinity,contactBothAir:0,maxHeroHigh:0,maxTriangles:0,sharedLOD:true,sharedDraws:true};const v=new T.Vector3();
++function tick(dt){game.tick(dt);if(!game.engaged)return;const groups=actors();let high=0,total=0;for(const g of groups){const p=g.position,h=height(p.x,p.z);if(h==null||!planner.clear(p.x,p.z))stats.unsupported++;else stats.rootError=Math.max(stats.rootError,Math.abs(p.y-h));stats.samples++;
++ if(!hero)continue;assert.equal(g.userData.variant,2);high+=g.userData.lod==='high';total+=g.children.reduce((n,o)=>n+(o.geometry.index?.count??o.geometry.attributes.position.count)/3,0);assert.equal(g.children.length,3);
++ if(g.scale.x<.99||g.scale.x>1.01)continue;
++ g.updateMatrixWorld(true);const support=g.userData.feet.map(f=>{const q=f.geometry.attributes.position;let min=Infinity;for(let i=0;i<q.count;i++){if(q.getY(i)>.095)continue;v.fromBufferAttribute(q,i).applyMatrix4(f.matrixWorld);const y=height(v.x,v.z);if(y!=null)min=Math.min(min,v.y-y);}return min;});
++ if(support.every(Number.isFinite)){const m=Math.min(...support);stats.contactMin=Math.min(stats.contactMin,m);stats.contactMax=Math.max(stats.contactMax,m);if(m>.035)stats.contactBothAir++;}
++ }
++ stats.maxHeroHigh=Math.max(stats.maxHeroHigh,high);stats.maxTriangles=Math.max(stats.maxTriangles,total);
++ if(hero&&groups.length>1){for(const g of groups.slice(1)){stats.sharedLOD&&=g.userData.assets===groups[0].userData.assets&&g.userData.feet.every((f,i)=>f.geometry===groups[0].userData.feet[i].geometry);}}
++}
++assert(game.near());assert(game.offer());opts.children[0].onclick();assert.equal(game.state.mode,'active');assert.equal(enters,1);assert(game.engaged);
++if(mobile){const hh=wrap.children.find(o=>o.className==='tw-handheld'),pad=hh.querySelector('[data-handheld-pad]'),A=hh.querySelector('[data-handheld-a]'),B=hh.querySelector('[data-handheld-b]'),event=(id,x=50,y=50)=>({pointerId:id,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});pad.onpointerdown(event(11,50,5));B.onpointerdown(event(12));assert.deepEqual(inputs.slice(-2),[['f',true],['roll',true]]);for(let i=0;i<5;i++){A.onpointerdown(event(13));A.onpointerup(event(13));}assert(game.handheld.b);assert.deepEqual(game.handheld.direction,[0,1]);B.onpointerup(event(12));pad.onpointerup(event(11));assert.deepEqual(inputs.slice(-2),[['roll',false],['f',false]]);}else{for(let i=0;i<5;i++)assert(game.fire());}
++assert.equal(game.state.magazine,0);assert(!game.fire());for(let i=0;i<18;i++)tick(.1);assert.equal(game.state.magazine,5);assert(game.state.positions.length>=2);assert(game.state.positions.every(p=>planner.clear(...p)));const initial=game.state.positions.map(p=>[...p]);
++// Use the same actual scene adapter and terrain on a short natural chase.
++// Reposition actor only in this offline harness, never as a visual proof.
++let stationaryEncounter=null;
++if(pacing){
++ // Do not move or teleport the visitor for this bounded approach timing
++ // check: run the actual wave tick until a crow approaches the 2u threshold.
++ let near=Infinity,closest=null;
++ for(let i=0;i<100;i++){const p=actor.p;for(const q of game.state.positions){const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<near){near=d;closest=q;}}if(near<=2)break;tick(.10);}
++ assert(closest&&near<=2);assert(game.state.time>=5&&game.state.time<=10.5,'real scene tick should provide a timely stationary opening');assert.equal(game.state.hearts,2);assert(planner.segmentClear(actor.p,closest));stationaryEncounter={time:game.state.time,nearestDistance:near,hearts:game.state.hearts};
++ assert(game.fire(closest));assert.equal(game.state.score,0);assert(game.fire(closest));assert.equal(game.state.score,1);
++}else{
++const target=game.state.positions[0];let candidate=null;
++for(let i=0;i<24;i++){const a=i*Math.PI/12,p=[target[0]+Math.cos(a)*1.8,target[1]+Math.sin(a)*1.8];if(planner.clear(...p)&&planner.segmentClear(p,target)){candidate=p;break;}}
++assert(candidate);actor={p:candidate,y:height(...candidate),yaw:0};for(let i=0;i<8;i++)tick(.1);
++const updated=game.state.positions[0];assert(game.fire(updated));assert.equal(game.state.score,0);assert(game.fire(updated));assert.equal(game.state.score,1);
++}
++tick(.1);game.beginGlide();assert(game.state.gliding);assert(!game.fire());for(let i=0;i<15;i++)tick(.1);assert.equal(returns,1);assert(!game.state.gliding);
++game.pause();assert.equal(game.state.mode,'paused');const score=game.state.score;tick(.1);assert.equal(game.state.score,score);opts.children[0].onclick();assert.equal(game.state.mode,'active');
++const enemy=game.state.positions[0];assert(enemy&&planner.clear(...enemy));actor={p:[...enemy],y:height(...enemy),yaw:0};
++for(let i=0;i<35&&game.engaged;i++)tick(.1);
++assert.equal(game.state.mode,'ended');assert.equal(game.state.hearts,0);assert.equal(game.state.score,1);assert.equal(Number(storage.get('lm-after-storm-best')),1);assert.equal(restores,1);assert.deepEqual(actor.p,latch);assert(!game.engaged);assert(!transient.visible);assert.equal(actors().length,0);
++opts.children[0].onclick();assert.equal(game.state.mode,'active');assert.equal(game.state.score,0);assert.equal(game.state.best,1);assert.equal(enters,2);assert.equal(game.state.magazine,5);game.exit();assert.equal(game.state.mode,'normal');assert.equal(restores,2);assert.deepEqual(actor.p,latch);assert(game.latch.visible);assert.equal(actors().length,0);assert(!game.fire());
++assert.equal(stats.unsupported,0);assert(stats.samples>0);if(hero){assert(stats.rootError<1e-6);assert(stats.sharedLOD);assert(!mobile||stats.maxHeroHigh<=2);}
++console.log(JSON.stringify({hero,mobile,pacing,openingAudit,stationaryEncounter,spawnAudit,initial,stats,restores,enters,returns,best:Number(storage.get('lm-after-storm-best')),complete:true}));
+diff --git a/scripts/test-zombie-crow-character.mjs b/scripts/test-zombie-crow-character.mjs
+new file mode 100644
+index 0000000..0a372bb
+--- /dev/null
++++ b/scripts/test-zombie-crow-character.mjs
+@@ -0,0 +1,5 @@
++import fs from 'node:fs';import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';import {buildZombieCrow,updateZombieCrow,zombieCrowStats} from '../assets/world/zombie-crow-character.js';
++const stats=zombieCrowStats(),proof=[];
++for(let id=0;id<3;id++){const g=buildZombieCrow(id);assert.equal(g.children.length,3);let deepest=1e9,maxLift=0,two=0;for(let i=0;i<120;i++){updateZombieCrow(g,1/30,true,0,0);g.updateMatrixWorld(true);const supports=g.userData.feet.map(f=>{let y=Infinity;const p=f.geometry.attributes.position,v=new T.Vector3();for(let j=0;j<p.count;j++){v.fromBufferAttribute(p,j).applyMatrix4(f.matrixWorld);y=Math.min(y,v.y);}return y;});const y=Math.min(...supports);deepest=Math.min(deepest,y);maxLift=Math.max(maxLift,...supports);if(supports.every(v=>v>.001))two++;}assert(Math.abs(deepest)<1e-6);assert.equal(two,0);assert(maxLift>.02);updateZombieCrow(g,.1,true,8,0);assert.equal(g.userData.lod,'low');updateZombieCrow(g,.1,true,3,.2);assert.equal(g.userData.lod,'high');assert(g.userData.body.material.emissiveIntensity>0);updateZombieCrow(g,0,false,0,0);g.updateMatrixWorld(true);const bb=new T.Box3().setFromObject(g);assert(bb.max.y>.48&&bb.max.y<.72);assert(bb.min.y>=-.018);if(id===2){assert.equal(g.userData.body.geometry.morphAttributes.position.length,1);assert(g.userData.body.morphTargetInfluences[0]>0);}for(const o of g.children){for(const k of ['position','normal','color'])assert(Array.from(o.geometry.attributes[k].array).every(Number.isFinite),k+' nonfinite');}proof.push({id,draws:g.children.length,footFloor:deepest,maxLift,twoSwingFrames:two,bounds:[bb.min.toArray(),bb.max.toArray()]});}
++console.log(JSON.stringify({stats,proof},null,2));
++if(process.env.CROW_EXPORT){const rows=[];for(let id=0;id<3;id++){const g=buildZombieCrow(id);for(const pose of ['idle','limp','stumble']){for(let k=0;k<(pose==='idle'?0:pose==='limp'?9:15);k++)updateZombieCrow(g,.055,true,0,pose==='stumble'?.18:0);if(pose==='idle')updateZombieCrow(g,0,false,0,0);g.updateMatrixWorld(true);const parts=[];for(const o of g.children){const q=o.geometry,p=q.attributes.position,col=q.attributes.color,normal=q.attributes.normal;const P=[],N=[];const v=new T.Vector3(),n=new T.Vector3(),m=new T.Matrix3().getNormalMatrix(o.matrixWorld);for(let j=0;j<p.count;j++){v.fromBufferAttribute(p,j);n.fromBufferAttribute(normal,j);const k=o.morphTargetInfluences?.[0]||0,mp=q.morphAttributes.position?.[0],mn=q.morphAttributes.normal?.[0];if(k&&mp){v.lerp(new T.Vector3().fromBufferAttribute(mp,j),k);if(mn)n.lerp(new T.Vector3().fromBufferAttribute(mn,j),k);}v.applyMatrix4(o.matrixWorld);n.applyMatrix3(m).normalize();P.push(...v.toArray());N.push(...n.toArray());}parts.push({v:P,n:N,c:Array.from(col.array)});}rows.push({id,pose,parts});}}fs.writeFileSync(process.env.CROW_EXPORT,JSON.stringify(rows));}

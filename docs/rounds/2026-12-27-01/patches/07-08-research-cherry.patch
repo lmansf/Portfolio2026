@@ -1,0 +1,537 @@
+diff --git a/assets/world/research/cherry-evidence.js b/assets/world/research/cherry-evidence.js
+new file mode 100644
+index 0000000..4b70556
+--- /dev/null
++++ b/assets/world/research/cherry-evidence.js
+@@ -0,0 +1,98 @@
++// Original fictional educational evidence. No real research observations,
++// personal records, GPS, or network requests; no world placement implied.
++export const SURVEY_YEAR=2026;
++export const HEIGHT_YEARS=Object.freeze([1,2]); // explicitly fictional local calibration
++export const CORE_IDS=Object.freeze(['home-cherry','tinkering-cherry','data-cherry','lighthouse-cherry','hollow-oak-cherry']);
++const make=(id,island,label,rings,pith,context)=>Object.freeze({id,island,label,rings,pith:Object.freeze(pith),height:HEIGHT_YEARS,context});
++export const SPECIMENS=Object.freeze([
++ make(CORE_IDS[0],'about','Home / Zoo',21,[1,2],'Retired ornamental garden specimen; old nursery beds nearby.'),
++ make(CORE_IDS[1],'workshop','Tinkering',15,[0,1],'Sunny shelf beside an older thicket.'),
++ make(CORE_IDS[2],'data','Data',12,[2,3],'Moist channel margin; the pith was missed by the corer.'),
++ make(CORE_IDS[3],'ai','Lighthouse',8,[1,2],'Protected stone terrace, below the ridge.'),
++ make(CORE_IDS[4],'oak','Hollow Oak',5,[0,1],'Young forest-edge specimen.'),
++]);
++const byId=new Map(SPECIMENS.map(s=>[s.id,s]));
++export const specimen=id=>byId.get(id)||null;
++const LEGACY_KEY='lm-field-cores-v1',LEGACY_ID='rosestone-cherry';
++export const QUEST_KEY='lm-cherry-evidence-v2';
++export const createQuest=()=>({version:2,collected:[]});
++export function normalizeQuest(raw){
++ const ids=new Set(Array.isArray(raw?.collected)?raw.collected:[]);
++ return {version:2,collected:CORE_IDS.filter(id=>ids.has(id))};
++}
++export function collectCore(state,id){
++ const next=normalizeQuest(state);
++ if(!byId.has(id))return {ok:false,reason:'unknown specimen',state:next};
++ const first=!next.collected.includes(id);
++ return {ok:true,first,state:normalizeQuest({collected:[...next.collected,id]})};
++}
++export function loadQuest(store){
++ let state=createQuest();
++ try{const raw=JSON.parse(store?.getItem(QUEST_KEY)||'null');if(raw?.version===2)state=normalizeQuest(raw);}catch{}
++ // The existing playable Safari marker is an initiating clue only. Reading
++ // it is backward-compatible and never writes or removes the original key.
++ try{const old=JSON.parse(store?.getItem(LEGACY_KEY)||'null')?.[LEGACY_ID];if(old?.specimen==='fictional-cherry'&&old.island==='about'&&old.sample===true)state=collectCore(state,CORE_IDS[0]).state;}catch{}
++ return state;
++}
++export function saveQuest(store,state){
++ try{store?.setItem(QUEST_KEY,JSON.stringify(normalizeQuest(state)));return !!store;}catch{return false;}
++}
++export function blankSheet(){
++ return SPECIMENS.map(({id})=>({id,rings:'',pithMin:'',pithMax:''}));
++}
++const integer=v=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:typeof v==='string'&&/^\d+$/.test(v.trim())&&Number.isSafeInteger(Number(v))?Number(v):null;
++export function ageInterval(rings,pithMin,pithMax,height=HEIGHT_YEARS){
++ if(![rings,pithMin,pithMax,...height].every(v=>Number.isSafeInteger(v)&&v>=0)||rings<1||pithMin>pithMax||height.length!==2||height[0]>height[1])throw Error('Invalid interval');
++ const age=[rings+pithMin+height[0],rings+pithMax+height[1]];
++ // Demonstration convention: establishment season ≈ survey year minus
++ // total estimated age. Not dendrochronological crossdating.
++ return {age,establishment:[SURVEY_YEAR-age[1],SURVEY_YEAR-age[0]]};
++}
++export function validateSheet(rows,state){
++ const got=new Set(normalizeQuest(state).collected),report={},seen=new Set(),global=[];
++ if(!Array.isArray(rows))return {ok:false,report,global:['Data sheet must contain five rows.'],complete:false};
++ for(const row of rows){
++   const id=row?.id,s=byId.get(id);
++   if(!s){global.push('Unknown specimen row.');continue;}
++   if(seen.has(id)){global.push('Duplicate specimen: '+s.label);continue;}seen.add(id);
++   if(!got.has(id)){report[id]={ok:false,reason:'Collect its specimen packet first.'};continue;}
++   const n=integer(row.rings),p0=integer(row.pithMin),p1=integer(row.pithMax);
++   if(n===null||p0===null||p1===null){report[id]={ok:false,reason:'Enter complete ring count and both pith estimates.'};continue;}
++   if(n<1||p0>p1){report[id]={ok:false,reason:'Counts must be nonnegative whole years, with minimum no greater than maximum.'};continue;}
++   if(n!==s.rings){report[id]={ok:false,reason:'Recount complete annual bands on the packet.'};continue;}
++   if(p0!==s.pith[0]||p1!==s.pith[1]){report[id]={ok:false,reason:'Check the packet’s estimated missing-pith interval.'};continue;}
++   report[id]={ok:true,...ageInterval(n,p0,p1,s.height)};
++ }
++ for(const id of CORE_IDS)if(!report[id])report[id]={ok:false,reason:'Specimen row missing.'};
++ const complete=CORE_IDS.every(id=>got.has(id)),ok=complete&&global.length===0&&CORE_IDS.every(id=>report[id].ok);
++ return {ok,complete,report,global};
++}
++// All arrows are explicitly hypotheses; timing alone cannot identify a seed
++// parent. Adjacency is a PROVISIONAL concept, not current world navigation.
++const hypotheses=Object.freeze([
++ [CORE_IDS[0],CORE_IDS[1]],[CORE_IDS[0],CORE_IDS[2]],
++ [CORE_IDS[1],CORE_IDS[2]],[CORE_IDS[1],CORE_IDS[3]],
++ [CORE_IDS[2],CORE_IDS[3]],[CORE_IDS[2],CORE_IDS[4]],[CORE_IDS[3],CORE_IDS[4]]
++].map(a=>Object.freeze(a)));
++export function temporalRelation(a,b){
++ if(a[1]<b[0])return 'earlier';
++ if(b[1]<a[0])return 'later';
++ return 'overlapping';
++}
++export function inferSpread(rows,state){
++ const v=validateSheet(rows,state);if(!v.ok)return {ok:false,validation:v};
++ const sites=SPECIMENS.map(s=>({id:s.id,label:s.label,...v.report[s.id]}));
++ // A sample could be oldest if nobody else's entire establishment range
++ // is earlier than its entire range. Overlap remains unresolved.
++ const candidates=sites.filter(s=>!sites.some(other=>other.id!==s.id&&temporalRelation(other.establishment,s.establishment)==='earlier')).map(s=>s.id);
++ const edges=hypotheses.map(([from,to])=>({from,to,temporal:temporalRelation(v.report[from].establishment,v.report[to].establishment),status:'hypothesis only'}));
++ return {ok:true,sites,candidates,edges,
++  archive:{kind:'fictional garden log',location:'Home / Zoo',years:[2000,2002],note:'Toy archive entry: an ornamental cherry was planted in the old garden. The observed Home age interval overlaps the entry.'},
++  finding:'Home is the strongest current source candidate: oldest sampled tree, plus a fictional garden entry. Tinkering and Data overlap in age, so their ordering is unresolved.',
++  limits:'These are fictional samples with estimated ages. The oldest sampled tree need not be the original introduction. Fruit-feeding birds make seed transport plausible, not proven. Timing, habitat, or adjacency alone do not prove ancestry, exact routes, spread rate, or causation.',
++  reward:'Field notebook · Evidence map unlocked'};
++}
++export function timelineAt(inference,year){
++ if(!inference?.ok||!Number.isSafeInteger(year))return [];
++ return inference.sites.map(s=>({id:s.id,label:s.label,range:s.establishment,state:year<s.establishment[0]?'not-estimated-yet':year>=s.establishment[1]?'established-by':'uncertain-window'}));
++}
+diff --git a/assets/world/research/field-methods.js b/assets/world/research/field-methods.js
+new file mode 100644
+index 0000000..08e205b
+--- /dev/null
++++ b/assets/world/research/field-methods.js
+@@ -0,0 +1,47 @@
++// Deterministic fictional sampling teaching examples; no user or real data.
++function rng(seed){let n=Number(seed)>>>0;return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
++function drawWithoutReplacement(rows,count,seed){
++ const random=rng(seed),a=rows.slice();
++ for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
++ return a.slice(0,Math.min(count,a.length));
++}
++const strata=Object.freeze(Array.from({length:20},(_,i)=>Object.freeze({id:String.fromCharCode(65+i%5)+(1+Math.floor(i/5)),col:i%5,row:Math.floor(i/5)})));
++export const TRANSECT_GRID=strata;
++export function drawTransects(seed=2718,count=4){
++ if(!Number.isInteger(count)||count<1||count>strata.length)throw Error('Invalid transect count');
++ const picked=drawWithoutReplacement(strata,count,seed),random=rng(seed^0xa321d245);
++ return picked.map(c=>({...c,bearing:Math.floor(random()*180)})); // axes, 0..179 degrees
++}
++export const TRAP_EVENTS=Object.freeze([
++ ['E01','05:30','bird','no fruit seen'],['E02','06:15','bird','fruit handled'],
++ ['E03','06:40','unknown','occluded'],['E04','07:10','bird','fruit handled'],
++ ['E05','08:05','no animal','wind'],['E06','09:20','bird','no fruit seen'],
++ ['E07','10:10','squirrel','no fruit seen'],['E08','11:00','unknown','occluded'],
++ ['E09','15:15','bird','fruit handled'],['E10','16:20','bird','no fruit seen']
++].map(([id,time,classification,observation])=>Object.freeze({id,time,classification,observation})));
++export function sampleTrapEvents(seed=2718,count=5){
++ if(!Number.isInteger(count)||count<1||count>TRAP_EVENTS.length)throw Error('Invalid event count');
++ return drawWithoutReplacement(TRAP_EVENTS,count,seed^0x194df55c).sort((a,b)=>a.id.localeCompare(b.id));
++}
++export const TRAP_OBSERVATIONS=Object.freeze(['fruit handled','no fruit seen','occluded','wind']);
++export function validateTrapObservations(events,choices){
++ if(!Array.isArray(events)||!choices||new Set(events.map(r=>r.id)).size!==events.length)return {ok:false,reason:'Distinct events are required.'};
++ const known=new Map(TRAP_EVENTS.map(r=>[r.id,r])),wrong=[];
++ for(const e of events){const actual=known.get(e.id);if(!actual||choices[e.id]!==actual.observation)wrong.push(e.id);}
++ if(!events.length||wrong.length)return {ok:false,wrong,reason:'Review the selected event illustrations; keep obscured frames unknown.'};
++ return {ok:true,...summarizeTrapEvents(events)};
++}
++export function summarizeTrapEvents(rows){
++ const known=new Map(TRAP_EVENTS.map(e=>[e.id,e])),used=[...new Set(rows.map(r=>r.id))].map(id=>known.get(id)).filter(Boolean);
++ return {events:used.length,fruitHandling:used.filter(e=>e.observation==='fruit handled').length,unclear:used.filter(e=>e.classification==='unknown').length,note:'A sample of distinct events is not a census of individual birds, proof of movement, or seed dispersal rate.'};
++}
++export const LIGHT_PAIRS=Object.freeze([
++ Object.freeze({location:'Open field',readings:Object.freeze([[13000,12350],[12800,12160],[13200,12320]].map(Object.freeze))}),
++ Object.freeze({location:'Forest edge',readings:Object.freeze([[14000,5600],[13600,5300],[13800,6100]].map(Object.freeze))}),
++ Object.freeze({location:'Dense canopy',readings:Object.freeze([[14200,1060],[13800,1120],[14100,990]].map(Object.freeze))})
++]);
++export function summarizeLight(pairs){
++ if(!Array.isArray(pairs)||pairs.length===0||pairs.some(q=>!Array.isArray(q)||q.length!==2||!q.every(Number.isFinite)||q[0]<=0||q[1]<0))throw Error('Invalid light pair');
++ const f=pairs.map(([reference,under])=>100*under/reference);
++ return {mean:Math.round(f.reduce((a,b)=>a+b,0)/f.length*10)/10,range:[Math.min(...f),Math.max(...f)].map(v=>Math.round(v*10)/10),samples:f.length,note:'Paired relative light readings are a toy proxy, not a calibrated canopy-transmittance measurement or causal evidence.'};
++}
+diff --git a/assets/world/research/research-site-plan.js b/assets/world/research/research-site-plan.js
+new file mode 100644
+index 0000000..4f00f4f
+--- /dev/null
++++ b/assets/world/research/research-site-plan.js
+@@ -0,0 +1,74 @@
++// Fieldglass Basin — provisional LOCAL native study coordinates. No insertion
++// into ISLANDS, route graph, map, keyboard system, or existing terrain.
++import * as T from '../vendor/three.module.min.js';
++export const researchStages=Object.freeze([
++ {id:'question',label:'Field shelter',approach:[0,-16],prop:[-2.7,-18.0],r:1.2,chapter:'Find the question in the old garden clue.'},
++ {id:'transects',label:'Random transect meadow',approach:[-11,-8],prop:[-15.4,-8],r:2.1,chapter:'Draw plot locations before looking for cherries.'},
++ {id:'camera',label:'Camera-trap hide',approach:[-12,5],prop:[-15.2,5],r:1.2,chapter:'Sample unique events at the fruit corridor; keep unknowns.'},
++ {id:'light',label:'Canopy-light gap',approach:[-7,10],prop:[-7,12.2],r:1.0,chapter:'Compare paired light readings at gap, edge and shade.'},
++ {id:'cores',label:'Core preparation bench',approach:[6,12],prop:[5,14.2],r:1.1,chapter:'Read borrowed toy cores and estimate missing years.'},
++ {id:'archive',label:'Watershed archive',approach:[12,12],prop:[11,8.8],r:1.8,chapter:'Enter the evidence, compare intervals, map possible movement.'},
++ {id:'overlook',label:'Fieldglass overlook',approach:[12,17],prop:[10.1,18.9],r:.8,chapter:'See the landscape as an inquiry, not a solved certainty.'}
++].map(Object.freeze));
++export const expeditionPaths=Object.freeze([
++ [[0,-21],[0,-16],[-5,-13],[-11,-8],[-13,-1],[-12,5],[-7,10],[1,12],[6,12],[12,12],[12,17]],
++ [[12,17],[16,13],[18,5],[16,-4],[10,-12],[0,-16]]
++].map(a=>Object.freeze(a.map(Object.freeze))));
++const TAU=Math.PI*2,clamp=v=>Math.max(0,Math.min(1,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
++const angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
++const contour=(a,variant)=>{const plain=1+.065*Math.cos(3*a+.6)+.048*Math.cos(5*a-1.1)+.036*Math.sin(2*a);if(variant==='A')return plain;
++ // B: a naturally eroded, split northern crest with genuine open ravine
++ // margin and two forest/ridge lobes. Its saddle lies off the public trail.
++ return plain-.34*Math.exp(-((angle(a,Math.PI/2)/.24)**2))+.13*Math.exp(-((angle(a,2.52)/.45)**2))+.10*Math.exp(-((angle(a,.72)/.45)**2))-.06*Math.exp(-((angle(a,-.9)/.4)**2));
++};
++export function researchGround(x,z,variant='B'){
++ // Broad forest basin rising into a natural upland, not an artificial ring
++ // sculpture. Near terrain is gently graded even through the forest.
++ const base=.22+.047*(z+21)+1.75*smooth((z+1)/17)+.38*Math.exp(-((x+13)**2+(z-5)**2)/83);
++ if(variant==='A')return base;
++ return base+.48*Math.exp(-((x+12)**2+(z-8)**2)/92)+.48*Math.exp(-((x-11)**2+(z-14)**2)/88)-.40*Math.exp(-((x+1)**2+(z-2)**2)/94);
++}
++// C: a physical, asymmetrical forest rift. The hole is actual absent
++// native terrain (not a decorative black decal), with a closed annular
++// underside. It leaves west/east forest shoulders and a north archive
++// ridge over the central sky-opening; no public route crosses a void.
++function buildRift(){
++ const N=80,R=18,v=[],ix=[],index=(r,k)=>r*N+(k%N+N)%N;
++ const inside=a=>{const q=1+.13*Math.cos(3*a-.3)+.08*Math.sin(a*5+.7);return [1.0+8.7*q*Math.cos(a),1.7+6.3*q*Math.sin(a)];};
++ const outside=a=>{const q=contour(a,'B');return [26*q*Math.cos(a),23.4*q*Math.sin(a)];};
++ for(let r=0;r<=R;r++)for(let i=0;i<N;i++){
++   const a=i*Math.PI*2/N,t=r/R,A=inside(a),B=outside(a),x=A[0]+(B[0]-A[0])*t,z=A[1]+(B[1]-A[1])*t;
++   v.push(x,researchGround(x,z,'B'),z);
++ }
++ for(let r=0;r<R;r++)for(let i=0;i<N;i++){const a=index(r,i),b=index(r+1,i),c=index(r+1,i+1),d=index(r,i+1);ix.push(a,c,b,a,d,c);}
++ const topCount=ix.length/3,outerLower=v.length/3;
++ for(let i=0;i<N;i++){const a=i*Math.PI*2/N,[x,z]=outside(a);v.push(x*.76,-3.5+.28*Math.sin(3*a),z*.76);}
++ const innerLower=v.length/3;
++ for(let i=0;i<N;i++){const a=i*Math.PI*2/N,[x,z]=inside(a);v.push(1+(x-1)*1.17,-3.5+.28*Math.sin(3*a),1.7+(z-1.7)*1.17);}
++ for(let i=0;i<N;i++){
++  const j=(i+1)%N,a=index(R,i),b=index(R,j),c=outerLower+i,d=outerLower+j,
++    e=index(0,i),f=index(0,j),h=innerLower+i,k=innerLower+j;
++  ix.push(a,b,d,a,d,c,e,k,f,e,h,k,c,d,k,c,k,h);
++ }
++ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();g.userData.authoritativeTopCount=topCount;g.userData.outlineStart=R*N;g.userData.innerOutlineStart=0;return g;
++}
++export function buildResearchGreybox(variant='C'){
++ if(variant==='C')return buildRift();
++ if(!['A','B'].includes(variant))throw Error('unknown native study');
++ const N=80,R=18,v=[0,researchGround(0,0,variant),0],ix=[],p= (r,k)=>1+(r-1)*N+(k%N+N)%N;
++ for(let r=1;r<=R;r++)for(let i=0;i<N;i++){
++  const a=i*TAU/N,q=r/R*contour(a,variant),x=26*q*Math.cos(a),z=23.4*q*Math.sin(a);v.push(x,researchGround(x,z,variant),z);
++ }
++ for(let i=0;i<N;i++)ix.push(0,p(1,i+1),p(1,i));
++ for(let r=1;r<R;r++)for(let i=0;i<N;i++){
++  const a=p(r,i),b=p(r+1,i),c=p(r+1,i+1),d=p(r,i+1);ix.push(a,c,b,a,d,c);
++ }
++ const topCount=ix.length/3,lowerStart=v.length/3;
++ // Closed rocky underside for local silhouette analysis; all land support
++ // remains the actual top triangles. No invisible planes.
++ for(let i=0;i<N;i++){const a=i*TAU/N,q=contour(a,variant)*.72;v.push(26*q*Math.cos(a),-3.2+.32*Math.sin(a*3),23.4*q*Math.sin(a));}
++ const bottom=v.length/3;v.push(0,-6.7,0);
++ for(let i=0;i<N;i++){const j=(i+1)%N,a=p(R,i),b=p(R,j),c=lowerStart+i,d=lowerStart+j;ix.push(a,b,d,a,d,c,c,d,bottom);}
++ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();g.userData.authoritativeTopCount=topCount;g.userData.outlineStart=1+(R-1)*N;
++ return g;
++}
+diff --git a/docs/studies/research-methods-demo.html b/docs/studies/research-methods-demo.html
+new file mode 100644
+index 0000000..78d33e9
+--- /dev/null
++++ b/docs/studies/research-methods-demo.html
+@@ -0,0 +1,30 @@
++<!doctype html>
++<html lang="en">
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fieldglass Basin — fictional field notebook</title>
++<style>
++:root{color-scheme:light;--ink:#273c37;--muted:#526960;--cream:#f4f0e6;--paper:#fffdf6;--moss:#4f7160;--line:#bfcac0;--rust:#995b49}
++*{box-sizing:border-box}body{margin:0;background:#e2e8de;color:var(--ink);font:16px/1.45 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:18px clamp(14px,3vw,36px) 42px}
++header{border:1px solid #aebeb1;border-radius:20px;padding:clamp(18px,4vw,36px);background:linear-gradient(135deg,#f8f6ed,#e9efdf);box-shadow:0 8px 24px #294c3d13}h1{font-family:Georgia,serif;font-size:clamp(32px,6vw,56px);line-height:1;margin:.18em 0 .35em}h2{font-family:Georgia,serif;font-size:clamp(25px,4vw,35px);margin:0 0 .55em}h3{font-size:18px;margin:.45em 0}.kicker{text-transform:uppercase;letter-spacing:.13em;font-size:12px;font-weight:700;color:var(--moss)}p{margin:.35em 0 .8em}.notice{border-left:4px solid var(--rust);padding:.5em .75em;background:#f2e6d7;font-size:14px}.section{margin-top:22px;border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:clamp(14px,3vw,26px)}button,input,select{font:inherit}button{border:1px solid #496c59;border-radius:10px;background:#496c59;color:#fff;padding:10px 14px;min-height:44px;cursor:pointer}button.secondary{background:transparent;color:var(--ink)}button[aria-pressed=true]{border-color:#985c48;background:#985c48}button:focus-visible,input:focus-visible{outline:3px solid #9d592e;outline-offset:3px}button:hover{filter:brightness(1.07)}input{width:100%;max-width:120px;min-height:44px;padding:.45em;border:1px solid #829487;border-radius:8px;background:#fff;color:var(--ink)}select{width:100%;min-height:44px;border:1px solid #829487;border-radius:8px;background:#fff;color:var(--ink);padding:7px}input:disabled{background:#e8ebe5}.methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}.method{border-radius:12px;background:var(--cream);padding:14px}.method output{display:block;font-size:14px;margin-top:.6em}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px}.cell{text-align:center;background:#d9dfc8;border:1px solid #b8c4af;border-radius:4px;padding:6px 2px;font-size:12px}.cell.selected{background:#a4c0a6;border-color:#507761;font-weight:700}.packet-picker{display:flex;flex-wrap:wrap;gap:7px}.packet{margin-top:12px;min-height:145px;padding:14px;background:#ede6d6;border-radius:11px}.ringstrip{display:block;width:100%;max-width:650px;height:auto;margin:12px 0}.contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;margin:10px 0}.trap-card{padding:7px;border:1px solid var(--line);border-radius:8px;background:#fffdf6}.trap-card svg{display:block;width:100%;height:auto;margin:4px 0}.trap-card label{display:block;font-size:13px}.light-table{margin:8px 0;font-size:13px}.light-table ul{margin:4px 0;padding-left:20px}.rows{display:grid;gap:8px;margin:12px 0}.sheet-row{display:grid;grid-template-columns:minmax(122px,1.4fr) repeat(3,minmax(80px,.75fr)) minmax(150px,1.5fr);align-items:center;gap:9px;border-bottom:1px solid var(--line);padding:9px 2px}.sheet-row label{display:block;font-size:12px;color:var(--muted);font-weight:700}.status{font-size:14px}.status[data-good=true]{color:#2b614b;font-weight:700}.status[data-good=false]{color:#8b403a}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.result{background:#e6ede0;border-radius:12px;padding:16px;margin-top:14px}.legend{font-size:13px;color:var(--muted)}.map{display:block;width:100%;max-width:740px;height:auto;margin:auto}.map-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}.site-card{border:1px solid #9daf9d;padding:9px;border-radius:9px;background:#f7f8ee}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(1px,1px,1px,1px)}[hidden]{display:none!important}#year{max-width:100%;padding:0}footer{font-size:13px;color:var(--muted);margin-top:16px}
++@media(max-width:650px){.sheet-row{grid-template-columns:repeat(3,1fr);padding:12px;border:1px solid var(--line);border-radius:10px}.sheet-row strong,.sheet-row .status{grid-column:1/-1}.packet-picker button{flex:1 1 130px}.sheet-row input{max-width:none}}
++</style></head>
++<body><main>
++<header><div class="kicker">Fieldglass Basin · provisional research station</div><h1>Follow the cherry seed.</h1>
++<p>Five fictional trees appeared on different islands. Use field methods to make an evidence-based origin hypothesis, not a guaranteed answer.</p>
++<p class="notice"><strong>Practice notebook only.</strong> These are original fictional measurements, not Logan’s real research records. This local demonstration simulates specimen packet discoveries and does not modify the playable map or game save.</p></header>
++<section class="section" aria-labelledby="methods-title"><div class="kicker">The field expedition</div><h2 id="methods-title">Observe before you infer.</h2>
++<p>Choose samples before searching the forest. Compare independent kinds of evidence. Their strengths differ.</p>
++<div class="methods"><article class="method"><h3>Random transects</h3><p>Draw four unique sites and random transect bearings from the predefined grid, without looking at cherry counts.</p><label for="seed">Sampling seed</label><br><input type="number" id="seed" min="0" max="4294967295" step="1" value="2718"> <button type="button" id="transects">Draw transects</button><div id="grid" class="grid" aria-label="Predefined transect grid"></div><output id="transect-note" aria-live="polite"></output></article>
++<article class="method"><h3>Camera-trap events</h3><p>Sample five distinct events, not five consecutive photographs of the same animal. Keep unclear frames unknown.</p><button type="button" id="camera">Sample events</button><div id="camera-grid" class="contact-grid"></div><button type="button" id="record-events" class="secondary" hidden>Record observed events</button><output id="camera-note" aria-live="polite"></output></article>
++<article class="method"><h3>Canopy light</h3><p>Compare repeated paired reference / under-canopy readings. Conditions vary, so the reference matters.</p><button type="button" id="light">Read light pairs</button><div id="light-pairs" class="light-table"></div><output id="light-note" aria-live="polite"></output></article></div><p id="field-context" class="notice" aria-live="polite">Your expedition notes are independent observations. Age estimates alone can constrain timing, not the dispersal mechanism.</p></section>
++<section class="section" aria-labelledby="packet-title"><div class="kicker">Core preparation bench</div><h2 id="packet-title">Open a practice specimen.</h2>
++<p>Count complete annual bands and read the missing-pith estimate. We use a toy height correction of 1–2 years for every core. In real dendrochronology, corrections and crossdating need actual validation.</p>
++<div class="packet-picker" id="packet-picker"></div><p id="packet-progress" aria-live="polite">No specimen packets opened.</p>
++<div id="packet" class="packet">Choose an envelope. The evidence sheet will remain blank until you enter observations.</div></section>
++<section class="section" aria-labelledby="sheet-title"><div class="kicker">The field archive</div><h2 id="sheet-title">Build the evidence sheet.</h2>
++<p>Enter ring count and both missing-pith estimates. Establishment windows will be calculated from the 2026 fictional survey season. Intervals, not exact dates, matter.</p>
++<form id="sheet" novalidate><div id="rows" class="rows"></div><div class="actions"><button type="submit" id="analyse">Validate &amp; reveal evidence map</button><button type="button" class="secondary" id="reset">Clear notebook</button><span id="form-message" role="status" aria-live="polite"></span></div></form>
++<div id="result" class="result" hidden tabindex="-1"><h3>Field notebook · evidence map unlocked</h3><p id="finding"></p><p id="archive-note"></p><p id="field-summary"></p><p id="limits" class="notice"></p>
++<label for="year"><strong>Explore estimated establishment windows:</strong> <output id="year-label"></output></label><input id="year" type="range" min="1999" max="2026" step="1" value="2026" aria-label="Fictional year on the evidence map">
++<div id="map" aria-label="Provisional evidence map"></div><div id="map-list" class="map-list"></div><p class="legend">Filled circles: established by the chosen year under the interval model. Amber: possible window. Gray: not yet estimated. Dashed links: temporal hypotheses only, not proven bird routes. Positions schematic, not approved island placements.</p></div></section>
++<footer>Original local educational prototype. No personal data, external API, server, real biological specimens, or claim of scientific causation.</footer>
++</main><script type="module" src="./research-methods-demo.js"></script></body></html>
+diff --git a/docs/studies/research-methods-demo.js b/docs/studies/research-methods-demo.js
+new file mode 100644
+index 0000000..6f12f5d
+--- /dev/null
++++ b/docs/studies/research-methods-demo.js
+@@ -0,0 +1,126 @@
++import {SPECIMENS,createQuest,collectCore,blankSheet,validateSheet,inferSpread,timelineAt,HEIGHT_YEARS} from '../../assets/world/research/cherry-evidence.js';
++import {TRANSECT_GRID,drawTransects,sampleTrapEvents,validateTrapObservations,TRAP_OBSERVATIONS,LIGHT_PAIRS,summarizeLight} from '../../assets/world/research/field-methods.js';
++const $=id=>document.getElementById(id),text=(id,v)=>{$(id).textContent=v;};
++let quest=createQuest(),inference=null,notes={},sampledEvents=[];
++const buttonMap=new Map(),rowMap=new Map();
++const el=(name,c,t)=>{const e=document.createElement(name);if(c)e.className=c;if(t!==undefined)e.textContent=t;return e;};
++function grid(selection=[]){
++ const found=new Set(selection.map(s=>s.id));$('grid').replaceChildren();
++ for(const c of TRANSECT_GRID)$('grid').append(el('div','cell'+(found.has(c.id)?' selected':''),c.id));
++}
++function fieldNote(){
++ const a=[];
++ if(notes.transects)a.push('Transect sites were chosen before searching, avoiding cherry-targeted convenience sampling.');
++ if(notes.camera)a.push('The selected distinct trap events showed '+notes.camera.fruitHandling+' fruit-handling event(s); '+notes.camera.unclear+' unknown. Possible mechanism, not movement proof.');
++ if(notes.light)a.push('Your paired light comparison reveals a gradient of open-to-shaded conditions, not proof of cherry habitat preference.');
++ if(!a.length)a.push('Your age evidence constrains timing; collect supplementary field observations if you want to investigate mechanisms.');
++ text('field-context',a.join(' '));if(inference?.ok)text('field-summary',a.join(' '));
++}
++function seed(){const n=Number($('seed').value);return Number.isInteger(n)&&n>=0&&n<=4294967295?n:2718;}
++$('transects').addEventListener('click',()=>{const selected=drawTransects(seed());notes.transects=selected;grid(selected);fieldNote();text('transect-note',selected.map(c=>c.id+' · '+c.bearing+'°').join(' | ')+'. Selection precedes observations.');});
++function trapFrame(e){
++ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 160 100');svg.setAttribute('role','img');
++ const alt=e.observation==='fruit handled'?'Illustration: bird at a branch with a red fruit at its bill.':e.observation==='occluded'?'Illustration: dense leaves obscure any subject.':e.observation==='wind'?'Illustration: empty branches and moving leaves.':'Illustration: visible animal, no fruit shown.';
++ svg.setAttribute('aria-label',alt);
++ const m=(tag,attrs)=>{let a=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))a.setAttribute(k,v);svg.append(a);return a;};
++ m('rect',{width:160,height:100,fill:'#697e69'});m('rect',{y:69,width:160,height:32,fill:'#3d5e49'});m('path',{d:'M0 80 L160 31',stroke:'#4f4d39','stroke-width':8});
++ for(let i=0;i<7;i++)m('ellipse',{cx:15+i*24,cy:12+(i%3)*6,rx:20,ry:9,fill:'#8c9b77'});
++ if(e.classification==='bird'){
++   m('ellipse',{cx:86,cy:51,rx:19,ry:11,fill:'#243c36'});m('circle',{cx:101,cy:44,r:9,fill:'#243c36'});m('path',{d:'M107 44 L122 47 L108 49Z',fill:'#d4bb77'});m('path',{d:'M70 51 L48 60 L71 57Z',fill:'#243c36'});
++   if(e.observation==='fruit handled')m('circle',{cx:124,cy:48,r:5,fill:'#e09a7f',stroke:'#523b31','stroke-width':1.3});
++ }else if(e.classification==='squirrel'){
++   m('ellipse',{cx:87,cy:54,rx:18,ry:10,fill:'#695242'});m('circle',{cx:103,cy:47,r:8,fill:'#695242'});m('path',{d:'M72 57 Q43 54 50 29 Q66 17 68 47Z',fill:'#695242'});
++ }else if(e.classification==='unknown'){
++   for(let i=0;i<10;i++)m('ellipse',{cx:20+i*16,cy:32+(i%3)*19,rx:24,ry:23,fill:i%2?'#51674d':'#8d9b6b'});
++ }
++ return {svg,alt};
++}
++$('camera').addEventListener('click',()=>{
++ sampledEvents=sampleTrapEvents(seed());delete notes.camera;fieldNote();$('camera-grid').replaceChildren();
++ for(const e of sampledEvents){
++   const card=el('article','trap-card'),{svg,alt}=trapFrame(e),label=el('label','',e.id+' · '+e.time),choice=el('select');
++   choice.id='camera-'+e.id;label.htmlFor=choice.id;choice.setAttribute('aria-label','Observation '+e.id);const empty=el('option','','Choose observation');empty.value='';choice.append(empty);
++   for(const v of TRAP_OBSERVATIONS){const o=el('option','',v==='occluded'?'Unknown / occluded':v==='wind'?'No animal / wind':v);o.value=v;choice.append(o);}
++   const altNote=el('details');altNote.append(el('summary','','Illustration note'),el('p','',alt));
++   choice.addEventListener('change',()=>{if(notes.camera){delete notes.camera;fieldNote();text('camera-note','Observation edited. Record again to validate.');}});card.append(label,svg,altNote,choice);$('camera-grid').append(card);
++ }
++ $('record-events').hidden=false;text('camera-note','Five fictional event illustrations sampled. Classify what is observable, not an assumed species or route.');
++});
++$('record-events').addEventListener('click',()=>{
++ const choices=Object.fromEntries(sampledEvents.map(e=>[e.id,$('camera-'+e.id).value])),result=validateTrapObservations(sampledEvents,choices);
++ if(!result.ok){delete notes.camera;fieldNote();text('camera-note',result.reason+' Review: '+(result.wrong||[]).join(', '));return;}
++ notes.camera=result;fieldNote();text('camera-note',result.fruitHandling+' fruit-handling event(s), '+result.unclear+' unknown. '+result.note);
++});
++$('light').addEventListener('click',()=>{
++ notes.light=true;fieldNote();$('light-pairs').replaceChildren();
++ for(const q of LIGHT_PAIRS){
++   const section=el('section'),list=el('ul');section.append(el('strong','',q.location));
++   for(const [reference,under] of q.readings)list.append(el('li','',reference+' reference lux / '+under+' under lux'));section.append(list);$('light-pairs').append(section);
++ }
++ text('light-note',LIGHT_PAIRS.map(p=>{const d=summarizeLight(p.readings);return p.location+' '+d.mean+'% of reference (three pairs)';}).join(' · ')+'. Relative light is a toy proxy, not proof of a habitat preference.');
++});
++function ringStrip(s){
++ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 610 86');svg.classList.add('ringstrip');svg.setAttribute('role','img');svg.setAttribute('aria-label','Schematic annual bands on a fictional partial tree core. Open the measurement note for a text alternative.');
++ const bg=document.createElementNS(ns,'rect');bg.setAttribute('x',10);bg.setAttribute('y',17);bg.setAttribute('width',590);bg.setAttribute('height',52);bg.setAttribute('rx',20);bg.setAttribute('fill','#dfbc8a');bg.setAttribute('stroke','#896d4d');svg.append(bg);
++ for(let i=0;i<s.rings;i++){const x=32+550*(i+.5)/s.rings;const bar=document.createElementNS(ns,'path');bar.setAttribute('d','M '+x+' 20 Q '+(x+2*Math.sin(i*2))+' 43 '+(x-1)+' 66');bar.setAttribute('stroke','#7e563a');bar.setAttribute('stroke-width',1.9+.4*(i%3));bar.setAttribute('fill','none');svg.append(bar);}
++ const labels=[['Inner core',12],['Bark end',540]];
++ for(const [label,x] of labels){const q=document.createElementNS(ns,'text');q.setAttribute('x',x);q.setAttribute('y',81);q.setAttribute('font-size',11);q.setAttribute('fill','#433c2c');q.textContent=label;svg.append(q);}
++ return svg;
++}
++function openPacket(s){
++ quest=collectCore(quest,s.id).state;for(const [id,b] of buttonMap)b.setAttribute('aria-pressed',String(id===s.id));const packet=$('packet');packet.replaceChildren(el('h3','',s.label+' · fictional core packet'),el('p','',s.context),ringStrip(s),el('p','','Missing pith: estimated '+s.pith[0]+'–'+s.pith[1]+' years. Height correction: +'+HEIGHT_YEARS.join('–')+' years.'));
++ const detail=el('details'),summary=el('summary','','Measurement note / text alternative');detail.append(summary,el('p','',s.rings+' complete annual bands, from the fictional recorded strip.'));packet.append(detail);
++ text('packet-progress',quest.collected.length+' of 5 practice specimen packets opened. No real-world collection recorded.');
++ for(const input of rowMap.get(s.id).inputs)input.disabled=false;
++}
++function clearResult(){
++ inference=null;$('result').hidden=true;for(const id of ['finding','archive-note','field-summary','limits','year-label'])text(id,'');$('map').replaceChildren();$('map-list').replaceChildren();
++}
++function setup(){
++ grid();$('packet-picker').replaceChildren();$('rows').replaceChildren();
++ for(const s of SPECIMENS){
++  const b=el('button','secondary',s.label);b.type='button';b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>openPacket(s));$('packet-picker').append(b);buttonMap.set(s.id,b);
++  const row=el('div','sheet-row'),name=el('strong','',s.label);row.append(name);
++  const inputs=[];
++  for(const [key,label] of [['rings','Complete rings'],['pithMin','Pith minimum'],['pithMax','Pith maximum']]){
++   const box=el('div'),input=el('input'),l=el('label','',label);
++   input.type='number';input.min='0';input.max='100';input.step='1';input.inputMode='numeric';input.disabled=true;input.id=s.id+'-'+key;input.setAttribute('aria-label',s.label+' '+label.toLowerCase());
++   l.htmlFor=input.id;input.addEventListener('input',()=>{clearResult();rowMap.get(s.id).status.textContent='Edited — revalidate.';rowMap.get(s.id).status.removeAttribute('data-good');});
++   box.append(l,input);row.append(box);inputs.push(input);
++  }
++  const status=el('div','status','Packet not opened.');status.id=s.id+'-status';row.append(status);$('rows').append(row);rowMap.set(s.id,{inputs,status});
++ }
++}
++function readRows(){
++ return blankSheet().map(r=>{const [a,b,c]=rowMap.get(r.id).inputs;return {...r,rings:a.value,pithMin:b.value,pithMax:c.value};});
++}
++const mapXY={'home-cherry':[462,184],'tinkering-cherry':[447,80],'data-cherry':[227,151],'lighthouse-cherry':[274,46],'hollow-oak-cherry':[84,50]};
++function paintMap(){
++ if(!inference?.ok)return;
++ const yr=Number($('year').value),phases=timelineAt(inference,yr),ns='http://www.w3.org/2000/svg';
++ const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 540 255');svg.setAttribute('class','map');svg.setAttribute('role','img');svg.setAttribute('aria-label','Schematic fictional cherry establishment windows and possible temporal edges. Text equivalent below.');
++ function mark(tag,attrs){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);svg.append(e);return e;}
++ mark('rect',{x:4,y:4,width:532,height:242,rx:16,fill:'#dce8df',stroke:'#9cad9e'});
++ for(const e of inference.edges){const a=mapXY[e.from],b=mapXY[e.to],ra=phases.find(s=>s.id===e.from),rb=phases.find(s=>s.id===e.to);if(ra.state==='not-estimated-yet'||rb.state==='not-estimated-yet')continue;mark('path',{d:'M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1],stroke:e.temporal==='overlapping'?'#b47b45':'#647c69','stroke-width':2.5,'stroke-dasharray':'6 5',fill:'none'});}
++ $('map-list').replaceChildren();
++ for(const p of phases){
++  const [x,y]=mapXY[p.id],fill=p.state==='established-by'?'#547e63':p.state==='uncertain-window'?'#d59d52':'#afb7ac';mark('circle',{cx:x,cy:y,r:17,fill,stroke:'#526a5a','stroke-width':1.5});if(inference.candidates.includes(p.id))mark('circle',{cx:x,cy:y,r:22,fill:'none',stroke:'#985c48','stroke-width':2.7});
++  const q=mark('text',{x,y:y+30,'text-anchor':'middle','font-size':12,'font-weight':650,fill:'#263b36'});q.textContent=p.label;
++  const site=el('article','site-card');site.append(el('strong','',p.label+(inference.candidates.includes(p.id)?' · source candidate':'')),el('div','',p.range.join('–')),el('div','legend',p.state.replaceAll('-',' ')));$('map-list').append(site);
++ }
++ $('map').replaceChildren(svg);text('year-label',yr);
++}
++$('sheet').addEventListener('submit',e=>{
++ e.preventDefault();const rows=readRows(),v=validateSheet(rows,quest);
++ for(const [id,{status}] of rowMap){const r=v.report[id];status.dataset.good=String(r.ok);status.textContent=r.ok?'Est. '+r.establishment.join('–')+' · age '+r.age.join('–'):r.reason;}
++ if(!v.ok){clearResult();text('form-message',v.global.join(' ')||'Check the unfinished rows.');return;}
++ inference=inferSpread(rows,quest);$('result').hidden=false;text('form-message','Evidence validated.');text('finding',inference.finding);text('archive-note',inference.archive.note+' (Fictional garden log, '+inference.archive.years.join('–')+'.)');text('limits',inference.limits);fieldNote();paintMap();$('result').focus();
++});
++$('year').addEventListener('input',paintMap);
++$('reset').addEventListener('click',()=>{
++ quest=createQuest();notes={};sampledEvents=[];$('camera-grid').replaceChildren();$('record-events').hidden=true;$('light-pairs').replaceChildren();clearResult();grid();for(const id of ['transect-note','camera-note','light-note'])text(id,'');fieldNote();
++ for(const [id,{inputs,status}] of rowMap){for(const i of inputs){i.value='';i.disabled=true;}status.removeAttribute('data-good');status.textContent='Packet not opened.';buttonMap.get(id).setAttribute('aria-pressed','false');}
++ $('packet').replaceChildren(el('p','','Choose another envelope to start a fresh notebook.'));
++ text('packet-progress','No specimen packets opened.');text('form-message','Notebook cleared.');$('map').replaceChildren();$('map-list').replaceChildren();
++});
++setup();
+diff --git a/scripts/test-cherry-evidence.mjs b/scripts/test-cherry-evidence.mjs
+new file mode 100644
+index 0000000..b777ec6
+--- /dev/null
++++ b/scripts/test-cherry-evidence.mjs
+@@ -0,0 +1,44 @@
++import assert from 'node:assert/strict';
++import {CORE_IDS,SPECIMENS,QUEST_KEY,createQuest,collectCore,normalizeQuest,loadQuest,saveQuest,blankSheet,validateSheet,ageInterval,inferSpread,temporalRelation,timelineAt} from '../assets/world/research/cherry-evidence.js';
++import {drawTransects,sampleTrapEvents,summarizeTrapEvents,validateTrapObservations,LIGHT_PAIRS,summarizeLight,TRAP_EVENTS} from '../assets/world/research/field-methods.js';
++const legacy='lm-field-cores-v1',oldValue=JSON.stringify({'rosestone-cherry':{specimen:'fictional-cherry',island:'about',sample:true}});
++const mem=new Map([[legacy,oldValue]]),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)};
++assert.deepEqual(loadQuest(store).collected,['home-cherry']);assert.equal(mem.get(legacy),oldValue);assert.equal(mem.has(QUEST_KEY),false);
++let state=loadQuest(store);
++assert.equal(collectCore(state,'bad').ok,false);assert.equal(collectCore(state,'home-cherry').first,false);
++for(const id of CORE_IDS){const a=collectCore(state,id);assert.ok(a.ok);state=a.state;}
++assert.equal(state.collected.length,5);assert.ok(saveQuest(store,state));assert.equal(mem.get(legacy),oldValue);assert.deepEqual(loadQuest(store),state);
++assert.deepEqual(normalizeQuest({collected:['bad','home-cherry','home-cherry']}),{version:2,collected:['home-cherry']});
++assert.deepEqual(loadQuest({getItem:()=>'{invalid'}),createQuest());
++assert.deepEqual(loadQuest({getItem:()=>{throw Error('absent storage');}}),createQuest());
++assert.equal(saveQuest({setItem:()=>{throw Error('blocked');}},state),false);
++const blanks=blankSheet();assert.ok(blanks.every(r=>r.rings===''&&r.pithMin===''&&r.pithMax===''));
++assert.equal(validateSheet(blanks,createQuest()).ok,false);assert.equal(inferSpread(blanks,state).ok,false);
++const rows=SPECIMENS.map(s=>({id:s.id,rings:String(s.rings),pithMin:String(s.pith[0]),pithMax:String(s.pith[1])}));
++const missing=inferSpread(rows,createQuest());assert.equal(missing.ok,false);for(const key of ['sites','candidates','archive','finding','edges','reward'])assert.equal(key in missing,false);
++for(let k=0;k<5;k++)for(const bad of [{rings:'abc'},{rings:'1e3'},{pithMin:'-1'},{pithMax:''},{rings:0},{pithMin:99},{rings:999},{pithMax:1.5}]){
++ const copy=rows.map(r=>({...r}));Object.assign(copy[k],bad);assert.equal(validateSheet(copy,state).ok,false);
++}
++assert.equal(validateSheet([...rows,rows[0]],state).ok,false);assert.equal(validateSheet(rows.slice(1),state).ok,false);assert.equal(validateSheet([...rows,{id:'unknown'}],state).ok,false);
++assert.deepEqual(ageInterval(21,1,2),{age:[23,25],establishment:[2001,2003]});
++assert.throws(()=>ageInterval(1,2,1));assert.throws(()=>ageInterval(1,0,1,[2,1]));
++const result=inferSpread(rows,state);assert.ok(result.ok);assert.deepEqual(result.candidates,['home-cherry']);
++const a=result.sites.find(x=>x.id==='data-cherry'),b=result.sites.find(x=>x.id==='tinkering-cherry');
++assert.equal(temporalRelation(a.establishment,b.establishment),'overlapping');
++ // The alternative strict chronological card-sort is not a sound result:
++ // its midpoint sort invents an order even though admissible ages overlap.
++ const midpoint=s=>(s.establishment[0]+s.establishment[1])/2;assert.notEqual(midpoint(a),midpoint(b));assert.equal(temporalRelation(a.establishment,b.establishment),'overlapping');assert.ok(result.edges.every(e=>e.status==='hypothesis only'));
++const reversed=inferSpread(rows.slice().reverse(),state);assert.deepEqual(reversed,result);
++for(let i=0;i<100;i++){
++ const shuffled=CORE_IDS.slice(i%5).concat(CORE_IDS.slice(0,i%5)).reduce((s,id)=>collectCore(s,id).state,createQuest());
++ assert.deepEqual(inferSpread(rows,shuffled),result);
++ const transects=drawTransects(i),events=sampleTrapEvents(i);
++ assert.deepEqual(transects,drawTransects(i));assert.equal(new Set(transects.map(x=>x.id)).size,4);assert.ok(transects.every(c=>c.bearing>=0&&c.bearing<180));
++ assert.deepEqual(events,sampleTrapEvents(i));assert.equal(new Set(events.map(x=>x.id)).size,5);assert.equal(summarizeTrapEvents([...events,...events]).events,5);const responses=Object.fromEntries(events.map(e=>[e.id,e.observation]));assert.ok(validateTrapObservations(events,responses).ok);assert.equal(validateTrapObservations(events,{}).ok,false);assert.equal(validateTrapObservations([...events,events[0]],responses).ok,false);
++}
++const t0=timelineAt(result,1999),t1=timelineAt(result,2002),t2=timelineAt(result,2026);
++assert.ok(t0.every(s=>s.state==='not-estimated-yet'));assert.equal(t1.find(s=>s.id==='home-cherry').state,'uncertain-window');assert.ok(t2.every(s=>s.state==='established-by'));
++assert.deepEqual(timelineAt(missing,2026),[]);
++assert.ok(summarizeTrapEvents(TRAP_EVENTS).unclear>0);
++const light=LIGHT_PAIRS.map(r=>summarizeLight(r.readings));assert.ok(light[0].mean>light[1].mean&&light[1].mean>light[2].mean);assert.throws(()=>summarizeLight([]));assert.throws(()=>summarizeLight([[0,3]]));
++console.log(JSON.stringify({fictional:true,uniqueSpecimens:SPECIMENS.length,originCandidate:result.candidates,establishment:result.sites.map(s=>[s.id,s.establishment]),temporalOverlap:['data-cherry','tinkering-cherry'],unprovenhypotheses:result.edges.length,invalidCellVariants:40,malformedRowCases:3,deterministicReplays:100,legacyMarkerUnchanged:true,sampleMethods:'100 seeds; no duplicate transects/events; unknown retained; paired light',gatedInference:true},null,2));
+diff --git a/scripts/test-research-demo-dom.mjs b/scripts/test-research-demo-dom.mjs
+new file mode 100644
+index 0000000..2eaa290
+--- /dev/null
++++ b/scripts/test-research-demo-dom.mjs
+@@ -0,0 +1,34 @@
++// DOM/semantic event simulation, no Chromium or browser rendering. Full
++// mobile keyboard/touch and visual behavior still require actual playtest.
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {createRequire} from 'node:module';
++import {sampleTrapEvents} from '../assets/world/research/field-methods.js';
++import {SPECIMENS} from '../assets/world/research/cherry-evidence.js';
++const require=createRequire(import.meta.url);
++let jsdom;try{jsdom=require('jsdom');}catch{jsdom=require('/usr/lib/node_modules/n8n/node_modules/jsdom');}
++const {JSDOM}=jsdom;
++const dom=new JSDOM(readFileSync(new URL('../docs/studies/research-methods-demo.html',import.meta.url),'utf8'),{url:'http://localhost/research-methods-demo'});
++globalThis.document=dom.window.document;globalThis.window=dom.window;
++await import('../docs/studies/research-methods-demo.js');
++const $=id=>document.getElementById(id),submit=()=>$('sheet').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));
++assert.equal(document.querySelectorAll('.sheet-row input').length,15);
++assert.ok([...document.querySelectorAll('.sheet-row input')].every(i=>i.disabled&&i.value===''));
++assert.ok($('result').hidden);submit();assert.ok($('result').hidden);assert.equal($('finding').textContent,'');
++$('transects').click();assert.equal(document.querySelectorAll('.cell.selected').length,4);
++$('camera').click();assert.equal(document.querySelectorAll('.trap-card svg').length,5);$('record-events').click();assert.match($('camera-note').textContent,/Review/);for(const e of sampleTrapEvents(2718))$('camera-'+e.id).value=e.observation;$('record-events').click();assert.match($('camera-note').textContent,/fruit-handling/);
++$('light').click();assert.equal(document.querySelectorAll('#light-pairs li').length,9);assert.match($('light-note').textContent,/three pairs/);
++const packets=[...document.querySelectorAll('#packet-picker button')];assert.equal(packets.length,5);
++for(let i=0;i<packets.length;i++){
++ packets[i].click();const s=SPECIMENS[i];assert.equal($('packet').querySelectorAll('path').length,s.rings);
++ assert.equal(document.querySelectorAll('#packet-picker button[aria-pressed=true]').length,1);
++ for(const [k,v] of [['rings',s.rings],['pithMin',s.pith[0]],['pithMax',s.pith[1]]]){$(s.id+'-'+k).value=String(v);}
++ if(i<4){submit();assert.ok($('result').hidden);}
++}
++submit();assert.equal($('result').hidden,false);assert.match($('finding').textContent,/oldest sampled/);assert.equal($('map-list').children.length,5);assert.match($('field-summary').textContent,/fruit-handling/);assert.match($('field-summary').textContent,/light comparison/);assert.equal(document.querySelectorAll('.status[data-good=true]').length,5);assert.equal(document.activeElement,$('result'));
++$('year').value='2002';$('year').dispatchEvent(new dom.window.Event('input',{bubbles:true}));assert.match($('map-list').textContent,/uncertain window/);
++const input=$('home-cherry-rings');input.value='999';input.dispatchEvent(new dom.window.Event('input',{bubbles:true}));assert.ok($('result').hidden);assert.equal($('finding').textContent,'');assert.equal($('map').children.length,0);submit();assert.ok($('result').hidden);
++$('reset').click();assert.ok($('result').hidden);assert.ok([...document.querySelectorAll('.sheet-row input')].every(i=>i.disabled&&i.value===''));assert.equal($('map-list').children.length,0);assert.equal($('field-summary').textContent,'');
++assert.equal(dom.window.localStorage.length,0); // isolated demo doesn't modify any game save
++console.log('DOM event proof: 5 independent packet discoveries, blank/invalid/missing evidence hard-gated, 15 valid manual entries reveal map, timeline updates, edit revokes reveal, reset clears, no storage accesses.');
++dom.window.close();
+diff --git a/scripts/test-research-site-plan.mjs b/scripts/test-research-site-plan.mjs
+new file mode 100644
+index 0000000..cbbf082
+--- /dev/null
++++ b/scripts/test-research-site-plan.mjs
+@@ -0,0 +1,36 @@
++// Native offline topology and access proof for study only, no game inclusion.
++import assert from 'node:assert/strict';
++import {buildResearchGreybox,expeditionPaths,researchStages} from '../assets/world/research/research-site-plan.js';
++import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
++const variant=process.argv.includes('--A')?'A':process.argv.includes('--B')?'B':'C',g=buildResearchGreybox(variant),p=g.attributes.position,f=g.index.array,T=g.userData.authoritativeTopCount;
++const terrain=makeHomeTurfSupport(g,{firmNativeTop:true,authoritativeTopCount:T,maxSlope:.65});
++const edges=new Map();let area=0,maxSlope=0;
++for(let i=0;i<f.length;i+=3){
++ const a=[f[i],f[i+1],f[i+2]];
++ for(let j=0;j<3;j++){const x=a[j],y=a[(j+1)%3],key=Math.min(x,y)+':'+Math.max(x,y);edges.set(key,(edges.get(key)||0)+1);}
++ if(i/3<T){const [A,B,C]=a.map(k=>[p.getX(k),p.getY(k),p.getZ(k)]);
++  const dx=B[0]-A[0],dz=B[2]-A[2],dy=B[1]-A[1],ex=C[0]-A[0],ez=C[2]-A[2],ey=C[1]-A[1],twice=dx*ez-dz*ex;
++  assert.ok(twice<0,'upward-facing native triangle');
++  const slope=Math.hypot((dy*ez-dz*ey)/twice,(dx*ey-dy*ex)/twice);maxSlope=Math.max(maxSlope,slope);area+=Math.abs(twice)*.5;
++ }
++}
++const nonmanifold=[...edges.values()].filter(x=>x!==2).length;assert.equal(nonmanifold,0);
++const dist=(x,z,a,b)=>{let dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
++let missing=0,samples=0,clearance=Infinity,walkGrade=0,length=0,rimClearance=Infinity;const rim=variant==='C'?Array.from({length:80},(_,i)=>[p.getX(i),p.getZ(i)]):[];
++for(const path of expeditionPaths)for(let i=1;i<path.length;i++){
++ const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),n=Math.ceil(l/.10);length+=l;
++ for(let j=0;j<=n;j++)for(const offset of [-.5,0,.5]){
++  const x=a[0]+dx*j/n-dz*offset/l,z=a[1]+dz*j/n+dx*offset/l;
++  const h=terrain.height(x,z);samples++;if(h==null)missing++;if(rim.length)for(let k=0;k<rim.length;k++)rimClearance=Math.min(rimClearance,dist(x,z,rim[k],rim[(k+1)%rim.length]));
++  for(const s of researchStages)clearance=Math.min(clearance,Math.hypot(x-s.prop[0],z-s.prop[1])-s.r);
++  if(j<n){const hh=terrain.height(x+dx/n,z+dz/n);if(h!=null&&hh!=null)walkGrade=Math.max(walkGrade,Math.abs(hh-h)/(l/n));}
++ }
++}
++const foundations=researchStages.map(s=>{
++ let holes=0,low=Infinity,high=-Infinity;
++ for(let i=0;i<16;i++){const a=i*Math.PI/8,x=s.prop[0]+Math.cos(a)*s.r,z=s.prop[1]+Math.sin(a)*s.r,h=terrain.surface(x,z);if(h==null)holes++;else{low=Math.min(low,h);high=Math.max(high,h);}}
++ const approach=terrain.height(...s.approach);return {id:s.id,holes,levelRange:high-low,approach};
++});
++let voidSamples=0,ghost=0;if(variant==='C')for(let x=-3;x<=4;x+=.4)for(let z=-1;z<=5;z+=.4){voidSamples++;if(terrain.height(x,z)!=null)ghost++;}assert.equal(ghost,0);if(variant==='C')assert.ok(rimClearance>=.9);
++assert.equal(missing,0);assert.ok(walkGrade<.32);assert.ok(maxSlope<.4);assert.ok(clearance>=.1);assert.ok(foundations.every(x=>x.holes===0&&x.approach!=null));
++console.log(JSON.stringify({localOnly:true,variant,nativeArea:Math.round(area),topTriangles:T,totalTriangles:f.length/3,closedNonmanifoldEdges:nonmanifold,routeLength:length,routeSamples:samples,unsupported:missing,maxWalkGrade:walkGrade,maxTerrainGrade:maxSlope,minimumConceptFootprintClearance:clearance,voidSamples,ghost,rimClearance:variant==='C'?rimClearance:null,foundations},null,2));

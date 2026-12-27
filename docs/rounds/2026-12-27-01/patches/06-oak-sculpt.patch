@@ -1,0 +1,168 @@
+diff --git a/assets/world/oak-continuous-sculpt.js b/assets/world/oak-continuous-sculpt.js
+new file mode 100644
+index 0000000..8a896d5
+--- /dev/null
++++ b/assets/world/oak-continuous-sculpt.js
+@@ -0,0 +1,80 @@
++// Ancient Grove silhouette study. The tree is one mathematically continuous
++// exterior; split only into the established cutaway pieces and height-band
++// LOD batches. The real hollow interior, entrance and collision proxies stay.
++import {THREE as T} from './kit.js';
++import {OAK_ANCIENT} from './oak-expanse.js';
++export const OAK_SCULPT=OAK_ANCIENT&&(typeof location!=='undefined'?new URLSearchParams(location.search).get('oakSculpt')==='on':typeof process!=='undefined'&&process.env.OAK_SCULPT==='on');
++const TAU=Math.PI*2,START=Math.PI/2,N=12,K=6,SEAM=3.5;
++const R=[
++ [-.16,2.84,0,0],[.32,2.73,-.02,.01],[.87,2.59,-.045,.022],[1.32,2.48,-.07,.034],[1.84,2.37,-.09,.035],[2.35,2.29,-.10,.035],[2.86,2.235,-.10,.032],[3.5,2.18,-.10,.03],
++ [4.45,2.15,-.02,-.03],[5.35,2.105,.03,-.10],[6.45,2.08,.08,-.16],[7.5,2.05,.12,-.21],
++ [9.7,1.78,.16,-.22],[12.2,1.52,-.02,-.09],[15.1,1.20,-.31,.08],[18.3,.94,-.41,.04],[21.3,.75,-.14,-.12],[24.3,.48,.18,-.04],[27.2,.26,.28,.14],[30.3,.08,.31,.15]
++];
++const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
++function smooth(t){t=clamp(t);return t*t*(3-2*t);}
++function at(y){let j=0;while(j<R.length-2&&y>R[j+1][0])j++;const a=R[j],b=R[j+1],t=clamp((y-a[0])/(b[0]-a[0])),L=b[0]-a[0];
++ // Shared cubic derivative eliminates a crease at a ring or split boundary.
++ const value=k=>{const p=R[Math.max(0,j-1)],q=R[Math.min(R.length-1,j+2)],da=(b[k]-p[k])/(b[0]-p[0]),db=(q[k]-a[k])/(q[0]-a[0]);return(2*t**3-3*t*t+1)*a[k]+(t**3-2*t*t+t)*L*da+(-2*t**3+3*t*t)*b[k]+(t**3-t*t)*L*db;};
++ return[value(1),value(2),value(3)];
++}
++function oldPhase(y){const Y=[1.64,2.45,3.5,5.35,7.5,9.7,12.2,15.1,18.3,21.3,24.3,27.2,30.3];let j=0;while(j<Y.length-2&&y>Y[j+1])j++;return j+clamp((y-Y[j])/(Y[j+1]-Y[j]));}
++function angleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
++export function sculptRadius(y,a){const[r]=at(y),p=oldPhase(y),old=.10*Math.sin(a*11+.20*p)+.06*Math.cos(a*5-.19*p)+.032*Math.sin(a*19+.6*p);
++ // Broad buttress lobes align to the actual radial root directions rather
++ // than a row of thin straight separate rods. Long flutes become slender
++ // bark furrows above; original crown branch geometry is not moved.
++ let lobe=0;for(const b of [.10,.74,2.50,3.08,3.85,4.55,5.20,5.85])lobe=Math.max(lobe,Math.exp(-((angleDelta(a,b)/.19)**2)));
++ const base=.060*Math.sin(a*5+.25*Math.sin(y*.8))+.034*Math.sin(a*11+.31*y)+.062*lobe*Math.exp(-Math.max(0,y)/1.65)-.040*Math.pow(.5+.5*Math.cos(a*9-.20*y+.35*Math.sin(a*3)),3);
++ const f=smooth((y-3.5)/(7.5-3.5)),rad=r*(1+mix(base,old,f));
++ return y<.3?Math.min(rad,3.075):rad;
++}
++export function sculptPoint(y,a){const [,x,z]=at(y),r=sculptRadius(y,a);return new T.Vector3(x+Math.cos(a)*r,y,z+Math.sin(a)*r);}
++export function sculptNormal(y,a){const dY=sculptPoint(Math.min(30.3,y+.012),a).sub(sculptPoint(Math.max(-.16,y-.012),a)),dA=sculptPoint(y,a+.001).sub(sculptPoint(y,a-.001));return dY.cross(dA).normalize();}
++export function aperture(y){
++ // Wide original door clearance below 1.65, continuous tapered arch above
++ // with no overhanging cylindrical skirt. Full ring closes at 2.94.
++ if(y<=1.65)return .52;
++ return .52*(1-smooth((y-1.65)/(2.94-1.65)));
++}
++function geom(P,I,U,Nm){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();if(Nm){const n=g.attributes.normal;for(const [i,v] of Nm)n.setXYZ(i,v.x,v.y,v.z);n.needsUpdate=true;}g.computeBoundingSphere();return g;}
++export function sculptUpperGeometry(near){
++ // Shared join starts at exactly the same 73 points on the lower wedges,
++ // even for the far version. Then low LOD stitches to an 18-sided shell.
++ const levels=near?R.filter(r=>r[0]>=SEAM).map(r=>r[0]):R.filter(r=>r[0]>=SEAM&&r[0]!==4.45&&r[0]!==6.45).map(r=>r[0]);
++ const P=[],I=[],U=[],Nm=[],rows=[];for(const [j,y] of levels.entries()){const n=near||j===0?N*K:18,idx=P.length/3;rows.push({n,idx});
++  for(let k=0;k<=n;k++){const a=START+TAU*k/n,i=P.length/3,p=sculptPoint(y,a);P.push(...p.toArray());U.push(y*.14,a/Math.PI);Nm.push([i,sculptNormal(y,a)]);}
++ }
++ for(let j=0;j<rows.length-1;j++){const a=rows[j],b=rows[j+1];if(a.n===b.n){for(let k=0;k<a.n;k++){const i=a.idx+k,l=b.idx+k;I.push(i,l,i+1,i+1,l,l+1);}}else{
++   const ratio=a.n/b.n;for(let k=0;k<b.n;k++){const u=b.idx+k;for(let m=0;m<ratio;m++){const l=a.idx+k*ratio+m;I.push(l,u,l+1);}I.push(a.idx+(k+1)*ratio,u,u+1);}
++ }}
++ return geom(P,I,U,Nm);
++}
++export function sculptLowerWedge(j){
++ const P=[],I=[],U=[],Nm=[],ys=[-.16,.13,.32,.60,.87,1.10,1.32,1.65,1.84,2.10,2.35,2.60,2.86,2.94,3.17,3.50],H=ys.length;
++ const theta=(y,k)=>{const gap=aperture(y),shift=.11*Math.sin(Math.PI*clamp((y-1.65)/(SEAM-1.65)));return START+shift+gap+(TAU-2*gap)*(j*K+k)/(N*K);};
++ const push=(p,y,a,n)=>{const i=P.length/3;P.push(...p.toArray());U.push(y*.14,a/Math.PI);if(n)Nm.push([i,n]);return i;};
++ const q=(a,b,c,d,flip=false)=>{if(!flip)I.push(a,b,c,c,b,d);else I.push(a,c,b,c,d,b);};
++ // Outermost continuous sculpted surface with analytically consistent
++ // normals, including every boundary vertex shared between two sectors.
++ for(let h=0;h<H;h++)for(let k=0;k<=K;k++){const y=ys[h],a=theta(y,k);push(sculptPoint(y,a),y,a,sculptNormal(y,a));}
++ const m=K+1;for(let h=0;h<H-1;h++)for(let k=0;k<K;k++){const i=h*m+k;q(i,i+m,i+1,i+m+1);}
++ const inner=(y,a)=>new T.Vector3(Math.cos(a)*1.32,y,Math.sin(a)*1.32);
++ const off=P.length/3;for(let h=0;h<H;h++)for(let k=0;k<=K;k++){const y=ys[h],a=theta(y,k);push(inner(y,a),y,a);}
++ for(let h=0;h<H-1;h++)for(let k=0;k<K;k++){const i=off+h*m+k;q(i,i+m,i+1,i+m+1,true);}
++ // Wedge caps separate from outer normals: real cutaway thickness on each
++ // sector, with no exterior top cap/shelf to interrupt the continuous trunk.
++ for(const k of [0,K])for(let h=0;h<H-1;h++){const a=theta(ys[h],k),b=theta(ys[h+1],k),u=push(sculptPoint(ys[h],a),ys[h],a),v=push(inner(ys[h],a),ys[h],a),w=push(sculptPoint(ys[h+1],b),ys[h+1],b),z=push(inner(ys[h+1],b),ys[h+1],b);q(u,v,w,z,k===K);}
++ return geom(P,I,U,Nm);
++}
++// Broad low roots with buried side edges and a tapered ridge. They use the
++// same radial admitted centre lines and original discrete collision proxies.
++export function sculptButtress(a,L){
++ const P=[],I=[],U=[],x=Math.cos(a),z=Math.sin(a),side=[-z,x],cross=[-1,-.72,-.40,-.10,.20,.53,.81,1],profiles=[[1.4,2.18,.56],[2.0,1.60,.60],[2.65,.92,.46],[3.3,.43,.24],[3.9,.18,.15],[L,-.055,.035]],n=23;
++ function profile(r){let j=0;while(j<profiles.length-2&&r>profiles[j+1][0])j++;const p=profiles[j],q=profiles[j+1],f=smooth((r-p[0])/(q[0]-p[0]));return[mix(p[1],q[1],f),mix(p[2],q[2],f)];}
++ for(let i=0;i<=n;i++){const r=1.4+(L-1.4)*i/n,[h,w]=profile(r),bend=.075*Math.sin(i/n*2.6+a)*(i/n);
++  for(const f of cross){const u=(f*w+bend),ridge=Math.pow(Math.max(0,1-Math.abs(f)),.58),Y=-.06+(h+.06)*ridge;P.push(x*r+side[0]*u,Y,z*r-.2+side[1]*u);U.push(r*.20,(f+1)*.42);}
++ }
++ for(let i=0;i<n;i++)for(let k=0;k<cross.length-1;k++){const a=i*cross.length+k,b=a+cross.length;I.push(a,a+1,b,a+1,b+1,b);}
++ const g=geom(P,I,U,null);if(g.attributes.normal.getY(Math.floor(cross.length/2))<0){for(let i=0;i<I.length;i+=3)[I[i+1],I[i+2]]=[I[i+2],I[i+1]];g.setIndex(I);g.computeVertexNormals();}return g;
++}
++export const sculptContract=Object.freeze({seam:SEAM,segments:N,perWedge:K,topAngles:N*K});
+diff --git a/assets/world/oak-slice.js b/assets/world/oak-slice.js
+index 3fc3c01..a5fa04c 100644
+--- a/assets/world/oak-slice.js
++++ b/assets/world/oak-slice.js
+@@ -1,2 +1,3 @@
+ import {OAK_EXPANSE,OAK_ANCIENT,oakExpansePoint,oakExpanseInverse} from './oak-expanse.js';
++import {OAK_SCULPT,sculptUpperGeometry,sculptLowerWedge,sculptButtress} from './oak-continuous-sculpt.js';
+ // Hollow Oak vertical slice: branching natural woodland trails. All additions
+@@ -346,3 +347,3 @@ function ancientCrownLOD(hero){
+  const forks=[[[.25,6.1,.12],[1.6,10.1,.3],[4.9,13.4,.9],[7.1,16.8,1.8],1.12], [[-.35,8.8,.0],[-2.4,12.2,.45],[-5.6,15.7,1.6],[-8.1,18.4,2.0],1.04], [[.15,11.2,-.55],[.7,14.8,-2.6],[2.0,18.7,-5.2],[2.7,21.2,-7.1],.98], [[-.15,13.1,.35],[-1.1,17.4,2.7],[-2.6,20.2,5.2],[-3.9,23.6,6.9],.88], [[.3,16.2,-.2],[2.4,20.1,-1.5],[5.1,23.2,-2.3],[6.1,26.1,-3.0],.75], [[-.2,18.6,-.3],[-1.6,22.3,-2.2],[-4.1,25.0,-3.0],[-5.4,27.0,-4.1],.66]];
+- function trunk(b,near){const n=near?60:18,P=[],I=[],U=[];for(let j=0;j<rings.length;j++){const[y,r,dx,dz]=rings[j];for(let k=0;k<=n;k++){const a=k/n*Math.PI*2,furrow=.10*Math.sin(a*11+.20*j)+.06*Math.cos(a*5-.19*j)+.032*Math.sin(a*19+.6*j),rad=r*(1+furrow);P.push(dx+Math.cos(a)*rad,y,dz+Math.sin(a)*rad);U.push(y*.14,k/n*2.0);}}
++ function trunk(b,near){if(OAK_SCULPT){b.geom(sculptUpperGeometry(near),'#71583f',0,0,0,0,0,0,[1,1,1],false,near?'bark':false);return;}const n=near?60:18,P=[],I=[],U=[];for(let j=0;j<rings.length;j++){const[y,r,dx,dz]=rings[j];for(let k=0;k<=n;k++){const a=k/n*Math.PI*2,furrow=.10*Math.sin(a*11+.20*j)+.06*Math.cos(a*5-.19*j)+.032*Math.sin(a*19+.6*j),rad=r*(1+furrow);P.push(dx+Math.cos(a)*rad,y,dz+Math.sin(a)*rad);U.push(y*.14,k/n*2.0);}}
+  const m=n+1;for(let j=0;j<rings.length-1;j++)for(let k=0;k<n;k++){let i=j*m+k;I.push(i,i+m,i+1,i+1,i+m,i+m+1);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();if(g.attributes.normal.getX(0)<0){for(let i=0;i<I.length;i+=3)[I[i+1],I[i+2]]=[I[i+2],I[i+1]];g.setIndex(I);g.computeVertexNormals();}b.geom(g,'#715b45',0,0,0,0,0,0,[1,1,1],false,near?'bark':false);
+@@ -380,2 +381,7 @@ function ancientCrownLOD(hero){
+  for(let j=0;j<N;j++){const A=begin+(end-begin)*j/N,B=begin+(end-begin)*(j+1)/N,n=6,P=[],I=[],U=[];
++  if(OAK_SCULPT){
++    const near=new Batch('AncientOakCollar'+j);near.geom(sculptLowerWedge(j),'#71583f',0,0,0,0,0,0,[1,1,1],false,'bark');
++    const block=near.finish();for(const o of [...block.children]){o.name='AncientOakHollowCollar'+j;o.userData.terrainCameraSolid=true;collar.add(o);hero.userData.cutaway.push(o);}
++  }else{
++
+   for(let h=0;h<4;h++){const[y,r]=[[-.16,2.85],[.5,2.72],[1.32,2.51],[2.45,2.48]][h];for(let k=0;k<=n;k++){const a=A+(B-A)*k/n,rr=r*(h===3?1+.10*Math.sin(a*11+.20)+.06*Math.cos(a*5-.19)+.032*Math.sin(a*19+.6):1+.07*Math.sin(a*8+h*.24)+.035*Math.cos(a*15));P.push(Math.cos(a)*rr+(h===3?-.06:0),y,Math.sin(a)*rr+(h===3?.02:0));U.push(y*.35,a/Math.PI);}}
+@@ -386,2 +392,3 @@ function ancientCrownLOD(hero){
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();const near=new Batch('AncientOakCollar'+j);near.geom(g,'#71583f',0,0,0,0,0,0,[1,1,1],false,'bark');const block=near.finish();for(const o of [...block.children]){o.name='AncientOakHollowCollar'+j;o.userData.terrainCameraSolid=true;collar.add(o);hero.userData.cutaway.push(o);}
++  }
+   // Circles match the lower exterior surface, preserve the real opening.
+@@ -828,3 +835,3 @@ function buildOakStorySlice(angle){
+  group.add(treeArchive());
+- if(OAK_EXPANSE){const b=new Batch('AncientOakGroundRoots'),cs=[];for(const [a,L] of [[.10,5.6],[.74,4.7],[2.50,4.4],[3.08,5.2],[3.85,5.7],[4.55,4.8],[5.20,5.6],[5.85,4.9]]){const ux=Math.cos(a),uz=Math.sin(a),pts=[[ux*.7,2.3,-.2+uz*.7],[ux*1.4,1.35,-.2+uz*1.4],[ux*2.4,.62,-.2+uz*2.4],[ux*3.6,.28,-.2+uz*3.6],[ux*L,-.09,-.2+uz*L]];const clear=pts.slice(1).every(([x,y,z])=>{const q=oakStorySurface(x,z);return !q||q.d>q.r.width*.5+.65;});if(!clear)continue;tapered(b,pts,.66,.075,'#73563f',18,11);for(const [r,rr] of [[1.4,.54],[2,.48],[2.65,.38],[3.3,.27],[3.9,.17]]){if(r>L-.4)continue;cs.push([ux*r,-.2+uz*r,rr]);}}const g=b.finish(cs);g.traverse(o=>{if(o.isMesh)o.userData.terrainCameraSolid=true;});group.add(g);}
++ if(OAK_EXPANSE){const b=new Batch('AncientOakGroundRoots'),cs=[];for(const [a,L] of [[.10,5.6],[.74,4.7],[2.50,4.4],[3.08,5.2],[3.85,5.7],[4.55,4.8],[5.20,5.6],[5.85,4.9]]){const ux=Math.cos(a),uz=Math.sin(a),pts=[[ux*.7,2.3,-.2+uz*.7],[ux*1.4,1.35,-.2+uz*1.4],[ux*2.4,.62,-.2+uz*2.4],[ux*3.6,.28,-.2+uz*3.6],[ux*L,-.09,-.2+uz*L]];const clear=pts.slice(1).every(([x,y,z])=>{const q=oakStorySurface(x,z);return !q||q.d>q.r.width*.5+.65;});if(!clear)continue;if(OAK_SCULPT)b.geom(sculptButtress(a,L),'#71583f',0,0,0,0,0,0,[1,1,1],false,'bark');else tapered(b,pts,.66,.075,'#73563f',18,11);for(const [r,rr] of [[1.4,.54],[2,.48],[2.65,.38],[3.3,.27],[3.9,.17]]){if(r>L-.4)continue;cs.push([ux*r,-.2+uz*r,rr]);}}const g=b.finish(cs);g.traverse(o=>{if(o.isMesh)o.userData.terrainCameraSolid=true;});group.add(g);}
+ 
+diff --git a/scripts/test-oak-continuous.mjs b/scripts/test-oak-continuous.mjs
+new file mode 100644
+index 0000000..75a71ec
+--- /dev/null
++++ b/scripts/test-oak-continuous.mjs
+@@ -0,0 +1,37 @@
++// Native geometry only, never starts the gameplay renderer.
++import assert from 'node:assert/strict';
++import {pathToFileURL} from 'node:url';
++import {resolve} from 'node:path';
++const root=process.env.OAK_REVIEW_ROOT||process.cwd(),on=!!process.env.OAK_SCULPT,imp=p=>import(pathToFileURL(resolve(root,p)).href);
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on'+(on?'&oakSculpt=on':'')};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};
++const T=await imp('assets/world/vendor/three.module.min.js');
++const{oakRadicalBase,buildOakSlice,buildElderCrown}=await imp('assets/world/oak-slice.js');
++const{oakStorySurface}=await imp('assets/world/oak-narrative-layout.js');
++const{attachTerrainSupport}=await imp('assets/world/terrain-integration.js');
++const base=oakRadicalBase(),group=new T.Group(),terrain=attachTerrainSupport(group,base,{heightAware:true,minWalkY:-1.2}),slice=buildOakSlice([.97377,-.49367]),hero=new T.Group();hero.position.set(0,0,-.2);buildElderCrown(hero);hero.updateMatrixWorld(true);slice.updateMatrixWorld(true);
++const collar=hero.getObjectByName('AncientOakHollowCollar'),roots=slice.getObjectByName('AncientOakGroundRoots');
++assert.equal(collar.children.length,12);assert.equal(hero.userData.cutaway.length,12);assert(collar.children.every(o=>hero.userData.cutaway.includes(o)&&o.userData.terrainCameraSolid));
++let rays=0;for(let x=-.40;x<=.401;x+=.16)for(let y=.08;y<=1.58;y+=.15){const rc=new T.Raycaster(new T.Vector3(x,y,4),new T.Vector3(0,0,-1),0,3.16);assert(!rc.intersectObjects(collar.children,false).length,'front aperture blocked');rays++;}
++const box=new T.Box3().setFromObject(hero,true),rootBounds=new T.Box3().setFromObject(roots,true);
++let triangles=0,draws=0,rootTris=0,rootDepth=[Infinity,-Infinity],aboveRoad=0,rootVertices=0,roadClear=Infinity;roots.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;rootTris+=(o.geometry.index?.count??p.count)/3;for(let i=0;i<p.count;i++){const v=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld),h=terrain.surface(v.x,v.z);assert(h!=null);let depth=v.y-h;rootDepth[0]=Math.min(rootDepth[0],depth);rootDepth[1]=Math.max(rootDepth[1],depth);rootVertices++;if(depth>.12){const hit=oakStorySurface(v.x,v.z);if(hit){const margin=hit.d-hit.r.width*.5;roadClear=Math.min(roadClear,margin);if(margin<-.015)aboveRoad++;}}}});
++const drawVisit=o=>{if(o.isLOD){drawVisit(o.levels[0].object);return;}if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}o.children.forEach(drawVisit);};drawVisit(hero);
++const report={on,bounds:[box.min.toArray(),box.max.toArray()],rootBounds:[rootBounds.min.toArray(),rootBounds.max.toArray()],triangles,draws,rootTris,rootVertices,rootDepth,aboveRoad,roadClear,rays,cutaway:collar.children.length,colliders:slice.userData.colliders,collarColliders:collar.userData.colliders};
++if(on){
++ const {sculptPoint,sculptRadius,sculptLowerWedge,sculptUpperGeometry,sculptContract,aperture}=await imp('assets/world/oak-continuous-sculpt.js');
++ const a=sculptUpperGeometry(true),b=sculptUpperGeometry(false),P=a.attributes.position,N=a.attributes.normal,U=a.attributes.uv;
++ let maxGap=0,maxNorm=0,maxUv=0,farGap=0,count=0;
++ for(let j=0;j<12;j++){const q=sculptLowerWedge(j),p=q.attributes.position,n=q.attributes.normal,u=q.attributes.uv;for(let k=0;k<=6;k++){const i=15*7+k,t=j*6+k;const gap=Math.hypot(P.getX(t)-p.getX(i),P.getY(t)-p.getY(i),P.getZ(t)-p.getZ(i));maxGap=Math.max(maxGap,gap);maxNorm=Math.max(maxNorm,Math.hypot(N.getX(t)-n.getX(i),N.getY(t)-n.getY(i),N.getZ(t)-n.getZ(i)));maxUv=Math.max(maxUv,Math.hypot(U.getX(t)-u.getX(i),U.getY(t)-u.getY(i)));farGap=Math.max(farGap,new T.Vector3().fromBufferAttribute(P,t).distanceTo(new T.Vector3().fromBufferAttribute(b.attributes.position,t)));count++;}}
++ assert(maxGap<1e-6&&maxNorm<1e-6&&maxUv<1e-6&&farGap<1e-6,'visible seam discontinuity');
++ const radiusProfiles=[];for(const y of [-.16,.32,.87,1.32,1.65,2.35,2.94,3.5,5.35,7.5]){let sum=0,max=0,min=Infinity;for(let k=0;k<720;k++){const r=sculptRadius(y,k*2*Math.PI/720);sum+=r;max=Math.max(max,r);min=Math.min(min,r);}radiusProfiles.push({y,mean:sum/720,min,max,openingRadians:aperture(y)*2});}
++ assert(radiusProfiles.every((v,j)=>!j||v.mean<=radiusProfiles[j-1].mean+.02),'inflated collar mean profile');
++ // Aperture lined up to the original front door. Side buttresses remain
++ // off the proven walking ribbons; compare their support/ground overlap.
++ assert(!aboveRoad,'tall root enters a public road');
++ report.seam={count,maxGap,maxNorm,maxUv,farGap};report.radiusProfiles=radiusProfiles;
++}
++if(process.env.OAK_SCULPT_DIAGRAM){
++ function exportMeshes(obj){const arr=[];const visit=o=>{if(o.isLOD){visit(o.levels[0].object);return;}if(o.isMesh){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,c=g.attributes.color,i=g.index,v=new T.Vector3(),nor=new T.Vector3(),pos=[],norm=[],color=[];for(let k=0;k<(i?.count??p.count);k++){const j=i?i.getX(k):k;v.fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld);pos.push(...v.toArray());nor.fromBufferAttribute(n,j).transformDirection(o.matrixWorld);norm.push(...nor.toArray());if(c)color.push(c.getX(j),c.getY(j),c.getZ(j));else color.push(.4,.35,.25);}arr.push({name:o.name,pos,norm,color});}o.children.forEach(visit);};visit(obj);return arr;}
++ report.meshes=[...exportMeshes(hero),...exportMeshes(roots)];
++}
++console.log(JSON.stringify(report));
+diff --git a/scripts/test-oak-expanse.mjs b/scripts/test-oak-expanse.mjs
+index 4983125..c8c8157 100644
+--- a/scripts/test-oak-expanse.mjs
++++ b/scripts/test-oak-expanse.mjs
+@@ -1,3 +1,3 @@
+ import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
+-globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse='+process.env.OAK_EXPANSE+(process.env.OAK_ANCIENT?'&oakAncient=on':'')};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++globalThis.location={search:'?oakStory=rootwake&oakArt=lastblock&oakExpanse='+process.env.OAK_EXPANSE+(process.env.OAK_ANCIENT?'&oakAncient=on':'')+(process.env.OAK_SCULPT?'&oakSculpt=on':'')};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+ const no=()=>{},ctx=new Proxy({measureText:s=>({width:s.length*5}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),createLinearGradient:()=>({addColorStop:no}),createRadialGradient:()=>({addColorStop:no})},{get:(t,k)=>t[k]??no});globalThis.document={createElement:()=>({width:256,height:256,getContext:()=>ctx})};

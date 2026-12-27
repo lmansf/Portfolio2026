@@ -1,0 +1,614 @@
+diff --git a/assets/world/ai-slice.js b/assets/world/ai-slice.js
+index 56eda8d..1dffed8 100644
+--- a/assets/world/ai-slice.js
++++ b/assets/world/ai-slice.js
+@@ -1,2 +1,3 @@
+ import {spacingMode} from './signal-village-spacing.js';
++import {lightsOutEnabled,buildWatchStations,detachWatchOptic} from './lights-out-stations.js';
+ // AI & agents — Atlas of Ideas. Four authored precincts around the existing
+@@ -1073,3 +1074,3 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
+     if(!m.isMesh)continue;group.updateMatrix();m.updateMatrix();
+-    if(m.name.endsWith('light')){glow.push(m.geometry.clone().applyMatrix4(group.matrix).applyMatrix4(m.matrix));group.remove(m);}
++    if(m.name.endsWith('light')){if(lightsOutEnabled()&&group.name==='AiKnowledgeBeacon'&&m.name==='AiSliceDetailBeaconlight')detachWatchOptic(group,m);glow.push(m.geometry.clone().applyMatrix4(group.matrix).applyMatrix4(m.matrix));group.remove(m);}
+     else if(m.name.endsWith('Silhouette')&&group.name!=='AiObservatory'){exterior.push(m.geometry.clone().applyMatrix4(group.matrix).applyMatrix4(m.matrix));group.remove(m);}
+@@ -1083,2 +1084,3 @@ function build(legacy,entranceAngles,{phone=false,heightAt=null}={}){
+  if(nautilusArt())addNautilusEnvironment(legacy,heightAt);
++ if(lightsOutEnabled()&&heightAt)buildWatchStations(legacy,heightAt);
+  if(spatialStudy()&&!morphologyEnabled()&&new URLSearchParams(location.search).get('spatialRooms')!=='off')addSpatialRooms(legacy,heightAt);
+diff --git a/assets/world/lights-out-scene.js b/assets/world/lights-out-scene.js
+new file mode 100644
+index 0000000..6b0cd7e
+--- /dev/null
++++ b/assets/world/lights-out-scene.js
+@@ -0,0 +1,126 @@
++// Local, optional Keeper's Night Watch. Physical contact precedes each puzzle.
++// No real electrical instructions, globally dimmed scene, or Blackbird access.
++import * as T from './vendor/three.module.min.js';
++import {createKeeperWatch,WATCH_TILES,WATCH_LENSES,portsFor,DIRECTIONS} from './lights-out-state.js';
++const SVG='http://www.w3.org/2000/svg',turnIcon=t=>t==='left'?'↰':t==='right'?'↱':'↑';
++const traceWords=t=>t.map(v=>v[0].toUpperCase()+v.slice(1)).join(' · ');
++export function createLightsOutScene({root,beacon,wrap,reduced=()=>false,announce,requestDraw,onOpen,onClose,onEvent}){
++ const stations=Object.fromEntries(['relay','archive','beacon'].map(id=>[id,root.getObjectByName('AiLightsOut-'+id)]));
++ const optic=beacon?.children.find(o=>o.userData.lightsOutOptic);
++ if(!optic||Object.values(stations).some(v=>!v))return null;
++ let store=null;try{store=localStorage;}catch{}const progress=createKeeperWatch({store});
++ const full=optic.material.color.clone(),dim=new T.Color('#343B31'),mixed=new T.Color(),V=new T.Vector3();
++ let near=false,open=false,activeSite=null,feedback='',lastFocus=null,finishAge=2,wasBlackout=false,renderedBlackout=null;
++ const prompt=document.createElement('button');prompt.className='tw-lights-out-prompt';prompt.type='button';prompt.hidden=true;prompt.style.cssText='position:absolute;z-index:10;left:50%;bottom:max(92px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:44px;max-width:88%;padding:9px 14px;background:#203739f5;color:#f4e4bf;border:1px solid #bca477;border-radius:8px;white-space:nowrap;font:700 13px Georgia;cursor:pointer';wrap.append(prompt);
++ const overlay=document.createElement('div');overlay.className='tw-lights-out-overlay';overlay.hidden=true;overlay.style.cssText='position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:#10232b66;padding:8px;box-sizing:border-box';wrap.append(overlay);
++ const panel=document.createElement('section');panel.className='tw-lights-out-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',"Keeper’s Night Watch");panel.style.cssText='width:min(95%,395px);max-height:min(88%,570px);overflow:auto;background:#183239;color:#f3e7ca;padding:12px;border:1px solid #c0aa7e;border-radius:12px;box-shadow:0 15px 42px #07191faa;font:500 13px system-ui;line-height:1.38;box-sizing:border-box';overlay.append(panel);
++ function text(parent,tag,value,css=''){const el=document.createElement(tag);el.textContent=value;el.style.cssText=css;parent.append(el);return el;}
++ const BUTTON='min-height:44px;border:1px solid #a29778;border-radius:7px;background:#324e4d;color:#f4e5bd;font:700 12px system-ui;text-align:center;padding:6px 9px;cursor:pointer;box-sizing:border-box';
++ function button(parent,label,fn,key,style=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.style.cssText=BUTTON+';'+style;if(key)el.dataset.watchAction=key;el.addEventListener('click',fn);parent.append(el);return el;}
++ function status(parent,label){const el=text(parent,'p',label,'margin:8px 0;color:#e9d8b2;min-height:24px');el.setAttribute('role','status');el.setAttribute('aria-live','polite');return el;}
++ function setOpen(on){
++  if(open===on)return;open=on;overlay.hidden=!on;overlay.style.display=on?'flex':'none';
++  if(on){lastFocus=document.activeElement;onOpen?.();}else{activeSite=null;feedback='';onClose?.();if(lastFocus?.isConnected&&!lastFocus.hidden&&lastFocus!==document.body)lastFocus.focus({preventScroll:true});else wrap.focus({preventScroll:true});}
++  requestDraw?.();
++ }
++ function close(){setOpen(false);return true;}
++ function pause(reason='Watch paused. The beacon is back to its normal light.'){if(progress.pause()){feedback='';close();applyVisual(0,true);announce?.(reason);onEvent?.('lights-out-pause');return true;}return false;}
++ function finish(){if(!progress.restore())return;finishAge=reduced()?2:0;feedback='The keeper’s original light is restored.';onEvent?.('lights-out-restored',{completed:progress.state.completed,moves:progress.state.moves});announce?.('Beacon restored. Keeper’s Night Watch complete.');applyVisual(0,reduced());render();requestDraw?.();}
++ function start(){if(!progress.start())return;feedback='Only the beacon optic dims; the path lanterns remain lit.';onEvent?.('lights-out-start');applyVisual(0,true);render('route-0');requestDraw?.();}
++ function resume(){if(!progress.resume())return;feedback='Your watch is resumed. The route lanterns stay lit.';onEvent?.('lights-out-resume');applyVisual(0,true);render();requestDraw?.();}
++ function cancel(){if(progress.cancel()){feedback='Drill ended. Normal beacon restored.';applyVisual(0,true);onEvent?.('lights-out-reset');render();requestDraw?.();}}
++ function icon(el,t,lit,rotations){
++  const svg=document.createElementNS(SVG,'svg');svg.setAttribute('viewBox','0 0 52 52');svg.setAttribute('width','39');svg.setAttribute('height','39');svg.setAttribute('aria-hidden','true');svg.style.display='block';svg.style.margin='auto';
++  for(const n of portsFor(t,rotations)){const end=[[26,0],[52,26],[26,52],[0,26]][n],line=document.createElementNS(SVG,'line');line.setAttribute('x1','26');line.setAttribute('y1','26');line.setAttribute('x2',String(end[0]));line.setAttribute('y2',String(end[1]));line.setAttribute('stroke',lit?'#f5d68a':'#91aaa3');line.setAttribute('stroke-width','7');line.setAttribute('stroke-linecap','square');svg.append(line);}
++  const c=document.createElementNS(SVG,'circle');c.setAttribute('cx','26');c.setAttribute('cy','26');c.setAttribute('r','5');c.setAttribute('fill',lit?'#f6e5af':'#b5aa86');svg.append(c);el.append(svg);
++ }
++ function routeBoard(s){
++  text(panel,'p','Turn the three brass-framed bends. Follow the bright channel from SOURCE to RECEIVER. Fixed bends cannot move.','margin:7px 0;color:#dce9d7');
++  const frame=document.createElement('div');frame.style.cssText='border:1px solid #718b82;border-radius:8px;background:#12272c;padding:5px;margin:5px 0';panel.append(frame);
++  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:35px repeat(3,minmax(44px,54px)) 51px;grid-template-rows:repeat(3,54px);gap:2px;justify-content:center;align-items:center;max-width:100%';frame.append(grid);
++  for(let y=0;y<3;y++)for(let x=-1;x<=3;x++){
++   if(x===-1||x===3){
++    const label=x===-1&&y===1?'SOURCE →':x===3&&y===2?'→ RECEIVER':'';
++    text(grid,'span',label,'font:700 9px system-ui;color:#f5d28b;text-align:center;overflow-wrap:anywhere');continue;
++   }
++   const t=WATCH_TILES.find(q=>q.x===x&&q.y===y),movable=t.rot!=null,lit=s.trace.visited.includes(t.id);
++   const q=document.createElement(movable?'button':'div');if(movable)q.type='button';else q.setAttribute('role','img');
++   q.style.cssText='height:54px;min-width:44px;padding:1px;box-sizing:border-box;border:2px solid '+(movable?'#bfaa79':'#55756e')+';border-radius:5px;background:'+(lit?'#52644e':'#29464a')+';color:#f2e5b8;overflow:hidden;text-align:center';
++   q.setAttribute('aria-label',t.label+': joins '+portsFor(t,s.rotations).map(p=>DIRECTIONS[p]).join(' and ')+(movable?'. Rotate clockwise.':'. Fixed.'));
++   icon(q,t,lit,s.rotations);if(movable){q.dataset.watchAction='route-'+t.rot;text(q,'span','⟳ TURN','font:700 9px system-ui;display:block;margin-top:-1px');q.addEventListener('click',()=>{const v=progress.rotate(t.rot);if(!v.ok)return;feedback=v.trace.solved?'The receiver is lit. Carry the recorded turns to the archive.':v.trace.reason==='misaligned'?'The glow stops at a bend. Turn a brass-framed tile to continue.':'The channel has not reached the receiver yet. Try another visible connection.';onEvent?.('lights-out-turn',{tile:t.rot,stage:v.stage});applyVisual(0,reduced());render(v.trace.solved?'travel':'route-'+t.rot);requestDraw?.();});}
++   grid.append(q);
++  }
++  status(panel,feedback||'The pilot source is ready. Turn a bend to begin.');
++  text(panel,'p','No timer, no penalty. Lit pieces show the path you have built.','font-size:11px;color:#a8c6ba;margin:4px 0 8px');
++ }
++ function travel(s){
++  const to=s.required==='archive'?'Learning Labs. The keeper’s small bronze lens folio sits on the ascending route just beyond the library.':'The lighthouse headland. Find the keeper’s brass socket on the stone approach beside the tower.';
++  text(panel,'h3',s.required==='archive'?'The archive received the signal.':'The tuned lens is ready.','font:700 15px Georgia;color:#f2d69c;margin:12px 0 4px');
++  text(panel,'p',to,'margin:8px 0;color:#e2e9d9');
++  if(s.trace.solved)text(panel,'p','Recorded optical turns: '+traceWords(s.trace.turns)+'  '+s.trace.turns.map(turnIcon).join(' '),'margin:9px 0;padding:8px;background:#27474a;border-radius:6px;color:#f8e0a3');
++  button(panel,'Continue to '+(s.required==='archive'?'the archive':'the beacon'),close,'travel','display:block;width:100%;margin:8px 0');
++ }
++ function archive(s){
++  text(panel,'p','The relay recorded the three turning mirrors. Match that optical trace to the keeper’s lens engraving.','margin:7px 0;color:#dce9d7');
++  text(panel,'div',s.trace.turns.map(turnIcon).join('  ')+' · '+traceWords(s.trace.turns),'text-align:center;border:1px solid #7e9684;padding:9px;border-radius:6px;background:#294849;color:#f4d58e;font:700 14px Georgia;margin:8px 0');
++  for(const lens of WATCH_LENSES)button(panel,lens.name+'   '+lens.turns.map(turnIcon).join(' ')+'  ·  '+traceWords(lens.turns),()=>{
++   const q=progress.lens(lens.id);feedback=q.ok?'The shape matches. The tuned lens can restore the beacon.':'Not yet: turn '+(q.mismatch+1)+' needs '+q.expected+'. Compare the recorded trace and try again.';
++   if(q.ok)onEvent?.('lights-out-lens',{id:lens.id});applyVisual(0,reduced());render(q.ok?'travel':'lens-'+lens.id);requestDraw?.();
++  },'lens-'+lens.id,'display:block;width:100%;margin:5px 0;text-align:left');
++  status(panel,feedback||'The engraving uses turn shapes and words, not just color.');
++ }
++ function render(focusKey=null){
++  if(!open)return;panel.replaceChildren();const s=progress.state;
++  const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:5px';panel.append(head);
++  text(head,'strong',"KEEPER’S NIGHT WATCH",'font:700 14px Georgia;letter-spacing:.04em;color:#f2d69b');const x=button(head,'×',close,'close','min-width:44px;font-size:18px');x.setAttribute('aria-label','Close night watch');
++  if(s.stage==='complete'&&activeSite==='beacon'){
++    text(panel,'h2','Lights restored','font:700 22px Georgia;margin:10px 0;color:#f0d89a');
++    text(panel,'p','The visible relay, archive lens and beacon made one complete signal. The original light is back.','margin:8px 0;color:#dce8ce');
++    text(panel,'p','Keeper watches restored: '+s.completed+' · Best relay turns: '+s.bestMoves,'padding:9px;background:#2a4646;border-radius:6px;color:#f2dfae');
++    button(panel,'Finish the watch',close,'finish','width:100%;margin:8px 0');
++  }else if(s.stage==='idle'||s.stage==='complete'){
++    text(panel,'h2','Lights Out','font:700 21px Georgia;margin:8px 0;color:#f6deb0');
++    text(panel,'p','A keeper’s old practice drill: deliberately dim the beacon optic, guide a toy light through the Signal Loom, match the archived lens, then restore the lighthouse. Nothing else goes dark.','color:#dce9d8;margin:7px 0');
++    if(s.completed)text(panel,'p','Saved watches: '+s.completed+' · Best relay turns: '+s.bestMoves,'color:#b3cabe;font-size:12px');
++    button(panel,s.completed?'Replay night watch':'Begin night watch',start,'begin','width:100%;margin:7px 0');
++  }else if(s.paused){
++    text(panel,'p','Your watch is saved and the beacon has normal light. Resume only if you want to continue.','margin:8px 0;color:#dce9d8');
++    button(panel,'Resume watch',resume,'resume','width:100%;margin:6px 0');button(panel,'End saved drill',cancel,'reset','width:100%;margin:5px 0');
++  }else if(s.required!==activeSite)travel(s);
++  else if(s.stage==='relay')routeBoard(s);
++  else if(s.stage==='archive')archive(s);
++  else if(s.stage==='beacon'){
++    text(panel,'p','The physical keeper socket recognizes the tuned '+WATCH_LENSES.find(q=>q.id===s.lens).name+'. Fit it to restore only the lighthouse optic.','margin:8px 0;color:#dce9d7');
++    text(panel,'div',s.trace.turns.map(turnIcon).join('  ')+' · '+traceWords(s.trace.turns),'padding:10px;background:#294849;text-align:center;border-radius:8px;color:#f4d58e;font:700 14px Georgia');
++    button(panel,'Fit the lens and restore the light',finish,'restore','display:block;width:100%;margin:10px 0');
++  }
++  if(s.active){const foot=document.createElement('div');foot.style.cssText='display:flex;gap:6px;justify-content:center;margin-top:7px';panel.append(foot);button(foot,'Pause & relight',()=>pause(),'pause','flex:1');button(foot,'Close / explore',close,'explore','flex:1');}
++  if(focusKey){const target=panel.querySelector('[data-watch-action="'+focusKey+'"]');(target||x).focus({preventScroll:true});}
++ }
++ function interact(){if(!near)return false;if(open)return close();activeSite=progress.state.required;feedback='';setOpen(true);render('close');return true;}
++ prompt.addEventListener('click',interact);
++ panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}else if(e.key==='Tab'){const all=[...panel.querySelectorAll('button:not([disabled])')];if(!all.length)return;const first=all[0],last=all.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
++ function applyVisual(dt,instant=false){
++  const s=progress.state;if(s.blackout){if(!wasBlackout)optic.material.color.copy(dim);wasBlackout=true;finishAge=2;}
++  else if(finishAge<1.2&&!instant){finishAge=Math.min(1.2,finishAge+dt);mixed.copy(dim).lerp(full,T.MathUtils.smoothstep(finishAge,0,1.2));optic.material.color.copy(mixed);}
++  else{if(wasBlackout||finishAge<2)optic.material.color.copy(full);wasBlackout=false;finishAge=2;}
++  // Stage pilots use hue AND distinct physical instrument identity. No light
++  // objects are added and no existing path/lantern materials are modified.
++  const key=s.stage+':'+s.active+':'+s.completed+':'+s.rotations.join(',')+':'+s.lens;if(renderedBlackout!==key){renderedBlackout=key;for(const [id,g]of Object.entries(stations)){const m=g.userData.watchPilot;if(m){m.material.color.set(s.active&&id===s.required?'#e9c274':id==='beacon'&&s.stage==='complete'?'#dfbd74':'#756b50');}}
++   stations.relay.userData.watchTiles?.forEach((m,i)=>{m.rotation.z=-s.rotations[i]*Math.PI/2;const t=WATCH_TILES.find(q=>q.rot===i);m.material.color.set(s.trace.visited.includes(t.id)?'#F2D485':'#B6A17B');});
++   for(const [id,m]of Object.entries(stations.archive.userData.watchLenses||{}))m.visible=s.lens!==id;
++   if(stations.beacon.userData.watchSocket)stations.beacon.userData.watchSocket.visible=s.stage==='complete';
++  }
++ }
++ function sync({active,player,camera,allowed,blackbirdBusy=false}){
++  if(!active||blackbirdBusy){if(progress.state.active)pause(blackbirdBusy?'The knowledge guide needs the beacon. Your watch is paused.':'Keeper’s watch saved. Normal beacon light restored.');near=false;if(open)close();prompt.hidden=true;prompt.style.display='none';return;}
++  const s=progress.state,g=stations[open&&activeSite?activeSite:s.required];g.getWorldPosition(V);const d=Math.hypot(V.x-player.x,V.z-player.z);V.y+=.35;V.project(camera);
++  near=allowed&&d<1.27&&Math.abs(V.x)<1.13&&Math.abs(V.y)<1.15&&V.z>-1&&V.z<1;
++  if(open&&!near)close();
++  prompt.hidden=!near||open;prompt.style.display=prompt.hidden?'none':'block';
++  if(!prompt.hidden)prompt.textContent=s.paused?'Resume keeper’s watch · F':s.stage==='relay'?'Inspect optical relay · F':s.stage==='archive'?'Inspect archive lenses · F':s.stage==='beacon'?'Restore keeper’s beacon · F':s.completed?'Inspect keeper’s watch · F':'Inspect keeper’s relay · F';
++ }
++ function owns(object){for(let n=object;n;n=n.parent)if(n.userData?.lightsOutSite)return n.userData.lightsOutSite===progress.state.required;return false;}
++ function tick(dt){applyVisual(dt,reduced());}
++ return {sync,tick,interact,close,pause,owns,get modal(){return open;},get near(){return near;},get state(){return {...progress.state,near,open,activeSite,opticColor:optic.material.color.getHexString(),normalOptic:full.getHexString(),stationPositions:Object.fromEntries(Object.entries(stations).map(([id,g])=>[id,g.getWorldPosition(new T.Vector3()).toArray()])),finishAge};}};
++}
+diff --git a/assets/world/lights-out-state.js b/assets/world/lights-out-state.js
+new file mode 100644
+index 0000000..001404e
+--- /dev/null
++++ b/assets/world/lights-out-state.js
+@@ -0,0 +1,81 @@
++// Fictional optical toy: no real power systems, electronics, device access,
++// authentication, network or underlying Blackbird state. All symbols are
++// geometric optical channels; progress is local-only and always reopens paused.
++export const WATCH_KEY='wren.keeper-night-watch.v1';
++export const DIRECTIONS=['north','east','south','west'];
++const N=0,E=1,S=2,W=3;
++export const WATCH_TILES=Object.freeze([
++ {id:'b',x:0,y:0,ports:[S,E],rot:1,label:'Upper left bend'},
++ {id:'top',x:1,y:0,ports:[W,E],label:'Fixed upper channel'},
++ {id:'c',x:2,y:0,ports:[W,S],rot:2,label:'Upper right bend'},
++ {id:'a',x:0,y:1,ports:[W,N],rot:0,label:'First bend'},
++ {id:'middle',x:1,y:1,ports:[S,E],label:'Fixed return bend'},
++ {id:'side',x:2,y:1,ports:[N,S],label:'Fixed side channel'},
++ {id:'return',x:0,y:2,ports:[N,E],label:'Fixed return channel'},
++ {id:'low',x:1,y:2,ports:[W,N],label:'Fixed lower bend'},
++ {id:'final',x:2,y:2,ports:[N,E],label:'Fixed receiver bend'}
++].map(q=>Object.freeze({...q,ports:Object.freeze(q.ports)})));
++export const WATCH_INITIAL=Object.freeze([2,1,3]);
++export const WATCH_LENSES=Object.freeze([
++ {id:'gull',name:'Gull lens',turns:['right','left','right']},
++ {id:'tide',name:'Tide lens',turns:['left','right','right']},
++ {id:'star',name:'Star lens',turns:['left','right','left']}
++].map(q=>Object.freeze({...q,turns:Object.freeze(q.turns)})));
++export const portsFor=(tile,rotations)=>tile.ports.map(p=>(p+(tile.rot==null?0:rotations[tile.rot]))%4);
++export function traceWatch(rotations){
++ if(!Array.isArray(rotations)||rotations.length!==3||rotations.some(v=>!Number.isInteger(v)||v<0||v>3))return {solved:false,visited:[],turns:[],reason:'invalid'};
++ let x=0,y=1,entry=W;const visited=[],turns=[],seen=new Set();
++ const dirs=[[0,-1],[1,0],[0,1],[-1,0]];
++ for(let step=0;step<12;step++){
++  const t=WATCH_TILES.find(q=>q.x===x&&q.y===y);
++  if(!t)return {solved:false,visited,turns,reason:'open-edge'};
++  const ports=portsFor(t,rotations);
++  if(!ports.includes(entry))return {solved:false,visited,turns,reason:'misaligned',at:t.id};
++  if(seen.has(t.id))return {solved:false,visited,turns,reason:'loop',at:t.id};
++  seen.add(t.id);visited.push(t.id);
++  const out=ports.find(p=>p!==entry);
++  if(t.rot!=null){const travel=(entry+2)%4,turn=(out-travel+4)%4;turns.push(turn===1?'right':turn===3?'left':'straight');}
++  if(x===2&&y===2&&out===E)return {solved:true,visited,turns,reason:'receiver'};
++  x+=dirs[out][0];y+=dirs[out][1];entry=(out+2)%4;
++ }
++ return {solved:false,visited,turns,reason:'loop'};
++}
++const activeStages=new Set(['relay','archive','beacon']);
++const match=(a,b)=>a.length===b.length&&a.every((v,i)=>b[i]===v);
++const fresh=()=>({stage:'idle',active:false,rotations:[...WATCH_INITIAL],moves:0,lens:null,attempts:0,completed:0,bestMoves:null});
++export function createKeeperWatch({store=null}={}){
++ let s=fresh();
++ try{const raw=JSON.parse(store?.getItem(WATCH_KEY)||'null');if(raw&&raw.version===1){
++  if(Number.isInteger(raw.completed)&&raw.completed>=0&&raw.completed<100000)s.completed=raw.completed;
++  if(Number.isInteger(raw.bestMoves)&&raw.bestMoves>0&&raw.bestMoves<100000)s.bestMoves=raw.bestMoves;
++  // A saved completion is a badge, not a permanent changed world.
++  if(raw.stage==='complete'&&s.completed>0)s.stage='idle';
++  if(activeStages.has(raw.stage)&&Array.isArray(raw.rotations)&&raw.rotations.length===3&&raw.rotations.every(v=>Number.isInteger(v)&&v>=0&&v<=3)&&Number.isInteger(raw.moves)&&raw.moves>=0&&raw.moves<100000){
++   const trace=traceWatch(raw.rotations),lens=WATCH_LENSES.find(q=>q.id===raw.lens);
++   if(raw.stage==='relay'||trace.solved&&(raw.stage==='archive'||lens&&match(lens.turns,trace.turns))){
++    s.stage=raw.stage;s.rotations=raw.rotations.slice();s.moves=raw.moves;s.lens=raw.stage==='beacon'?raw.lens:null;s.attempts=Number.isInteger(raw.attempts)&&raw.attempts>=0&&raw.attempts<100000?raw.attempts:0;
++   }
++  }
++ }}catch{}
++ // Reload never restores a blackout. Only an explicit resume at the current
++ // physical station sets active. Store contains no player identity or timing.
++ function save(){try{store?.setItem(WATCH_KEY,JSON.stringify({version:1,stage:s.stage,rotations:s.rotations,moves:s.moves,lens:s.lens,attempts:s.attempts,completed:s.completed,bestMoves:s.bestMoves}));}catch{}}
++ function start(){if(!['idle','complete'].includes(s.stage))return false;const {completed,bestMoves}=s;s={...fresh(),stage:'relay',active:true,completed,bestMoves};save();return true;}
++ function resume(){if(!activeStages.has(s.stage)||s.active)return false;s.active=true;save();return true;}
++ function pause(){if(!s.active)return false;s.active=false;save();return true;}
++ function cancel(){if(!activeStages.has(s.stage))return false;const {completed,bestMoves}=s;s={...fresh(),completed,bestMoves};save();return true;}
++ function rotate(index){if(!s.active||s.stage!=='relay'||!Number.isInteger(index)||index<0||index>2)return {ok:false};
++  s.rotations[index]=(s.rotations[index]+1)%4;s.moves++;const trace=traceWatch(s.rotations);
++  if(trace.solved)s.stage='archive';save();return {ok:true,trace,stage:s.stage};
++ }
++ function lens(id){if(!s.active||s.stage!=='archive')return {ok:false};const choice=WATCH_LENSES.find(q=>q.id===id);if(!choice)return {ok:false};
++  const trace=traceWatch(s.rotations);s.attempts++;const mismatch=choice.turns.findIndex((v,i)=>v!==trace.turns[i]);
++  if(!trace.solved||mismatch>=0){save();return {ok:false,mismatch,expected:trace.turns[mismatch]};}
++  s.lens=id;s.stage='beacon';save();return {ok:true,stage:'beacon'};
++ }
++ function restore(){if(!s.active||s.stage!=='beacon'||!s.lens||!traceWatch(s.rotations).solved)return false;
++  s.active=false;s.stage='complete';s.completed++;s.bestMoves=s.bestMoves===null?s.moves:Math.min(s.bestMoves,s.moves);save();return true;
++ }
++ const required=()=>s.stage==='archive'?'archive':s.stage==='beacon'?'beacon':'relay';
++ return {start,resume,pause,cancel,rotate,lens,restore,get state(){return {...s,rotations:s.rotations.slice(),trace:traceWatch(s.rotations),blackout:s.active&&activeStages.has(s.stage),required:required(),paused:!s.active&&activeStages.has(s.stage)};}};
++}
+diff --git a/assets/world/lights-out-stations.js b/assets/world/lights-out-stations.js
+new file mode 100644
+index 0000000..7f1bdf9
+--- /dev/null
++++ b/assets/world/lights-out-stations.js
+@@ -0,0 +1,94 @@
++// Three tiny, original keeper service artifacts seated on measured native Fan
++// terrain. A fictional optical board / archive lens / keeper socket. Existing
++// route lighting and every actual project mesh remain independent.
++import * as T from './vendor/three.module.min.js';
++import {mergeGeometries} from './vendor/jsm/BufferGeometryUtils.js';
++import {spacingMode} from './signal-village-spacing.js';
++import {signalEmberstoneArt} from './nautilus-art-mode.js';
++import {WATCH_TILES,WATCH_LENSES} from './lights-out-state.js';
++export const lightsOutEnabled=()=>spacingMode==='fan'&&signalEmberstoneArt()&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('lightsOut')==='on';
++export const WATCH_SITES=Object.freeze([
++ {id:'relay',p:[1.5,3.5],face:[.1,3.18],approach:[.65,3.43],r:.30},
++ {id:'archive',p:[-1.5,-9],face:[-1.3,-8.03],approach:[-1.3,-8.03],r:.30},
++ {id:'beacon',p:[-5.2,-3.7],face:[-4.55,-4.45],approach:[-4.70,-4.26],r:.30}
++].map(q=>Object.freeze(q)));
++const mat=new T.MeshBasicMaterial({vertexColors:true});const light=new T.Vector3(-.6,.8,.45).normalize(),C=new T.Color(),V=new T.Vector3();
++export function buildWatchStations(parent,heightAt){
++ const roots=[];
++ for(const site of WATCH_SITES){
++  const [x,z]=site.p,y=heightAt(x,z);if(y==null||!Number.isFinite(y))continue;
++  const root=new T.Group();root.name='AiLightsOut-'+site.id;root.position.set(x,y-.02,z);root.rotation.y=Math.atan2(site.face[0]-x,site.face[1]-z);root.userData.colliders=[[0,0,site.r]];root.userData.lightsOutSite=site.id;
++  const parts=[];
++  function add(g,col,pos=[0,0,0],rot=[0,0,0]){
++   g.rotateX(rot[0]);g.rotateY(rot[1]);g.rotateZ(rot[2]);g.translate(...pos);const a=g.index?g.toNonIndexed():g;if(a!==g)g.dispose();
++   const N=a.attributes.normal,P=a.attributes.position,F=new Float32Array(P.count*3);C.set(col);
++   for(let j=0;j<P.count;j++){V.fromBufferAttribute(N,j).normalize();const q=.76+.24*Math.max(0,V.dot(light));F.set([C.r*q,C.g*q,C.b*q],j*3);}
++   for(const k of Object.keys(a.attributes))if(!['position','normal'].includes(k))a.deleteAttribute(k);a.setAttribute('color',new T.BufferAttribute(F,3));parts.push(a);
++  }
++  const box=(w,h,d,col,x0=0,y0=0,z0=0,rot=[0,0,0])=>add(new T.BoxGeometry(w,h,d),col,[x0,y0,z0],rot);
++  const cylinder=(r,h,col,x0=0,y0=0,z0=0,rot=[0,0,0],n=10)=>add(new T.CylinderGeometry(r,r,h,n),col,[x0,y0,z0],rot);
++  // Closed cut-stone courses share the lighthouse's chamfered masonry
++  // silhouette instead of using three disconnected box plinths.
++  function plinth(w,d,lo,hi,col,k=.035){const X=w/2,Z=d/2,ring=[[-X+k,-Z],[X-k,-Z],[X,-Z+k],[X,Z-k],[X-k,Z],[-X+k,Z],[-X,Z-k],[-X,-Z+k]],P=[],I=[];
++   for(const y of [lo,hi])for(const [x,z]of ring)P.push(x,y,z);
++   for(let i=0;i<8;i++){const j=(i+1)%8;I.push(i,i+8,j+8,i,j+8,j);}for(let i=1;i<7;i++)I.push(0,i,i+1,8,8+i+1,8+i);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();add(g,col);}
++  const S='#9D9075',F='#B8AC8F',D='#6F725F',B='#AD8F61',G='#395C5A',K='#273F40',wood='#776D53',amber='#D3B273';
++  // Deep footing reaches actual ground on both sides of the gentle grade.
++  plinth(.39,.39,-.10,.12,D);plinth(.37,.37,.111,.23,S);box(.42,.055,.42,F,0,.246,0);
++  for(const x0 of [-.12,.12])box(.045,.105,.36,F,x0,.17,0);
++  if(site.id==='relay'){
++   box(.36,.24,.30,wood,0,.37,0);plinth(.39,.32,.4825,.5375,B,.025);box(.34,.19,.02,K,0,.39,.163);
++   // Engraved short optical channels and three recognizable turning bends.
++   for(let i=0;i<3;i++){const X=(i-1)*.10;box(.074,.074,.025,B,X,.405,.18);box(.059,.059,.026,G,X,.405,.194);}
++   box(.07,.06,.022,B,0,.30,.18);box(.2,.02,.02,F,0,.50,.18);
++  }else if(site.id==='archive'){
++   box(.32,.30,.28,S,0,.41,0);box(.45,.05,.35,B,0,.58,0,[.30,0,0]);box(.40,.03,.29,K,0,.61,.013,[.30,0,0]);
++   for(let i=0;i<3;i++){const x0=(i-1)*.12;const n=6+i*2;cylinder(.046,.03,B,x0,.632,.025,[.30,0,0],n);}
++  }else{
++   box(.33,.29,.29,S,0,.418,0);box(.36,.05,.30,F,0,.58,0);box(.28,.22,.025,K,0,.45,.157);
++   add(new T.TorusGeometry(.081,.020,6,12),B,[0,.459,.185]);add(new T.CylinderGeometry(.053,.053,.012,8),D,[0,.459,.190],[Math.PI/2,0,0]);
++   box(.08,.035,.02,B,0,.33,.18);for(const dx of [-.09,.09])box(.018,.018,.02,F,dx,.535,.18);
++  }
++  const geo=mergeGeometries(parts);parts.forEach(g=>g.dispose());geo.computeBoundingSphere();const mesh=new T.Mesh(geo,mat);mesh.name='AiSliceDetailLightsOut-'+site.id;mesh.userData.noCollide=true;root.add(mesh);
++  const glow=new T.Mesh(new T.IcosahedronGeometry(.026,0),new T.MeshBasicMaterial({color:'#b49357',toneMapped:false}));glow.name='AiSliceDetailLightsOutPilot';glow.position.set(.115,.56,.15);glow.userData.noCollide=true;root.add(glow);root.userData.watchPilot=glow;
++  // Physical model echoes the same real interactive state as the accessible
++  // large board. Turning channels visibly rotate on the keeper's cabinet,
++  // choosing a lens removes it from the folio, restoring fits the socket.
++  if(site.id==='relay'){
++   root.userData.watchTiles=[];
++   for(let i=0;i<3;i++){
++    const t=WATCH_TILES.find(q=>q.rot===i),pieces=[];
++    for(const port of t.ports){const u=[[0,.022],[.022,0],[0,-.022],[-.022,0]][port],g=new T.BoxGeometry(.012,.045,.010);if(port%2)g.rotateZ(Math.PI/2);g.translate(u[0]*.55,u[1]*.55,0);pieces.push(g.toNonIndexed());g.dispose();}
++    const shape=mergeGeometries(pieces);pieces.forEach(q=>q.dispose());const m=new T.Mesh(shape,new T.MeshBasicMaterial({color:'#CDAE71',toneMapped:false}));m.name='AiSliceDetailLightsOutTile';m.position.set((i-1)*.10,.405,.216);m.userData.noCollide=true;root.add(m);root.userData.watchTiles.push(m);
++   }
++  }else if(site.id==='archive'){
++   root.userData.watchLenses={};for(let i=0;i<WATCH_LENSES.length;i++){const n=6+i*2,m=new T.Mesh(new T.CylinderGeometry(.034,.034,.032,n),new T.MeshBasicMaterial({color:['#6E9C91','#B5BC93','#8C9CBB'][i]}));m.name='AiSliceDetailLightsOutLens';m.rotation.x=.30;m.position.set((i-1)*.12,.654,.025);m.userData.noCollide=true;root.add(m);root.userData.watchLenses[WATCH_LENSES[i].id]=m;}
++  }else{
++   const m=new T.Mesh(new T.CylinderGeometry(.054,.054,.035,10),new T.MeshBasicMaterial({color:'#D6BC7B',toneMapped:false}));m.name='AiSliceDetailLightsOutSocketLens';m.rotation.x=Math.PI/2;m.position.set(0,.459,.209);m.visible=false;m.userData.noCollide=true;root.add(m);root.userData.watchSocket=m;
++  }
++  let triangles=0;root.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;});root.userData.watchGeometry={triangles,footprint:site.r,terrainY:y};
++  parent.add(root);roots.push(root);
++ }
++ return roots;
++}
++// Keep only the high actual optic luminous triangles independent of the
++// beacon's windows and other island lanterns; the rest still batch normally.
++export function splitWatchOptic(geometry,opticY){
++ const raw=geometry.index?geometry.toNonIndexed():geometry;const p=raw.attributes.position;if(!p)return null;
++ const lists=[[],[]];
++ for(let i=0;i<p.count;i+=3){
++  const y=(p.getY(i)+p.getY(i+1)+p.getY(i+2))/3;
++  const j=Math.abs(y-opticY)<.44?1:0;lists[j].push(i,i+1,i+2);
++ }
++ if(!lists[0].length||!lists[1].length){if(raw!==geometry)raw.dispose();return null;}
++ const subset=list=>{const g=new T.BufferGeometry();for(const [key,attr]of Object.entries(raw.attributes)){
++   const A=new attr.array.constructor(list.length*attr.itemSize);for(let i=0;i<list.length;i++)for(let j=0;j<attr.itemSize;j++)A[i*attr.itemSize+j]=attr.array[list[i]*attr.itemSize+j];
++   g.setAttribute(key,new T.BufferAttribute(A,attr.itemSize,attr.normalized));
++  }g.computeBoundingSphere();return g;};
++ const result={other:subset(lists[0]),optic:subset(lists[1]),total:raw.attributes.position.count};if(raw!==geometry)raw.dispose();return result;
++}
++export function detachWatchOptic(group,m){
++ const s=splitWatchOptic(m.geometry,group.userData.beaconOpticLocal?.[1]??2.98);if(!s)return null;
++ const optic=m.clone();optic.geometry=s.optic;optic.material=m.material.clone();optic.name='AiSliceDetailLightsOutOptic';optic.userData={...m.userData,lightsOutOptic:true,noCollide:true};
++ m.geometry=s.other;group.add(optic);return optic;
++}
+diff --git a/assets/world/signal-maze-grade.js b/assets/world/signal-maze-grade.js
+new file mode 100644
+index 0000000..c999095
+--- /dev/null
++++ b/assets/world/signal-maze-grade.js
+@@ -0,0 +1,10 @@
++// Narrow physical grade repair at the lower ascent shoulder. A real keyboard
++// arrival within .12u of the planner center hit native steep faces 3248–3251.
++// Change only the six shared native top points; retain adjacent deliberate
++// steep rock and the original slope/step/collision tests. No added floor.
++export const MAZE_GRADE_Y=Object.freeze({1901:.23232,1904:.391541,1935:.313680,1936:.426408,1937:.290262,1938:.399927});
++export function applySignalMazeGrade(positions){for(const [i,y]of Object.entries(MAZE_GRADE_Y))positions[Number(i)*3+1]=y;return positions;}
++
++// The two opt-in studies independently exposed this exact same physical lip.
++// Integrators pass both flags; the six absolute assignments execute at most once.
++export function applySignalShoulderGrade(positions,{maze=false,watch=false}={}){return maze||watch?applySignalMazeGrade(positions):positions;}
+diff --git a/assets/world/signal-morphology.js b/assets/world/signal-morphology.js
+index 943b423..76a4a1a 100644
+--- a/assets/world/signal-morphology.js
++++ b/assets/world/signal-morphology.js
+@@ -3,2 +3,4 @@
+ import * as T from './vendor/three.module.min.js';
++import {applySignalShoulderGrade} from './signal-maze-grade.js';
++import {lightsOutEnabled} from './lights-out-stations.js';
+ import {spreadMeshPoint,spacingMode,spacingRockFaces} from './signal-village-spacing.js';
+@@ -22,2 +24,3 @@ export function morphologyGreybox(base){
+  if(coastline)P.set(dec(coastData.positions,Float32Array),coastData.vertexStart*3);
++ applySignalShoulderGrade(P,{watch:lightsOutEnabled()});
+  const art=nautilusArt(),quay=signalQuayArt(),terrace=signalTerraceArt(),atlasH=terrace?1536:1024,uv=new Float32Array(I.length*2),p=new Float32Array(I.length*3),colors=new Float32Array(p.length),light=new T.Vector3(-.54,.75,.49).normalize();
+diff --git a/assets/world/world.js b/assets/world/world.js
+index 0bca205..f094c9b 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -28,2 +28,4 @@ import { createBlackbirdScene } from './blackbird-scene.js';
+ import { createLighthouseQuest } from './lighthouse-quest.js';
++import { lightsOutEnabled } from './lights-out-stations.js';
++import { createLightsOutScene } from './lights-out-scene.js';
+ import { blocksSweep, recoverSolid } from './solid-collision.js';
+@@ -494,3 +496,3 @@ export async function init(root) {
+   const breathe = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+-  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); let arcade=null,handheld=null; if (LAYOUT2) wrap.dataset.layout = 'v2';
++  const wrap = root.querySelector('.tw'), canvas = wrap.querySelector('canvas'); let arcade=null,handheld=null,lightsOut=null; if (LAYOUT2) wrap.dataset.layout = 'v2';
+   const card = wrap.querySelector('.tw-card'), list = wrap.querySelector('.tw-stops ol'), labelBox = wrap.querySelector('.tw-labels');
+@@ -1086,3 +1088,4 @@ export async function init(root) {
+   function takeQuestRing(){if(!quest.state.holding||tk.holding)return;ws.ring.visible=true;ws.ring.getWorldPosition(tv);tk.holding=true;pickupAt=clock.elapsedTime;scene.attach(ws.ring);emit('ring-pickup');audio.playPickup();emit('burst',{color:'#ffd27a',at:tv.toArray()});duckPanels(clock.elapsedTime,2.8);if(!reduce.matches)bursts.push(burst(scene,tv.clone(),'#ffd27a',36));anim.cheer();ringHud.classList.add('on');ringHud.querySelector('span').innerHTML='<b>Ring</b> Bring it to Owl OS';toastSay('You found the physical key. Bring it to Owl OS.');if(reduce.matches)draw();}
+-  const lighthouseQuest=beaconObject?createLighthouseQuest({scene,wrap,beacon:beaconObject,ring:ws.ring,progress:quest,reduced:()=>reduce.matches,onDetails:()=>{const e=ex.list.find(e=>e.id==='lighthouse');if(e)ex.open(e);},onReveal:()=>{ws.ring.visible=true;toastSay('The beam has found the Key Guild. Follow it to Tinkering.');},onCollect:takeQuestRing,onEvent:(...args)=>emit(...args),requestDraw:()=>{if(reduce.matches)draw();}}):null;
++  if(lightsOutEnabled()&&beaconObject)lightsOut=createLightsOutScene({root:isles[questAiIdx],beacon:beaconObject,wrap,reduced:()=>reduce.matches,announce:toastSay,requestDraw:()=>{if(reduce.matches)draw();},onOpen:()=>{keys.clear();clearTouchFlight();target=null;route=[];pendingEx=null;dockIntent=null;updateFlightControls();},onClose:()=>updateFlightControls(),onEvent:(...args)=>emit(...args)});
++  const lighthouseQuest=beaconObject?createLighthouseQuest({scene,wrap,beacon:beaconObject,ring:ws.ring,progress:quest,reduced:()=>reduce.matches,onDetails:()=>{const e=ex.list.find(e=>e.id==='lighthouse');if(e)ex.open(e);},onReveal:()=>{ws.ring.visible=true;toastSay('The beam has found the Key Guild. Follow it to Tinkering.');},onCollect:takeQuestRing,onEvent:(name,detail)=>{if(name==='lighthouse-beam-start')lightsOut?.pause('The Lighthouse guide needs the optic. Night watch saved and relit.');emit(name,detail);},requestDraw:()=>{if(reduce.matches)draw();}}):null;
+   function returnRing() { quest.returnRing();tk.holding = false; (ws.ringHomeParent || ws.desk).add(ws.ring); ws.ring.position.copy(ws.ringHome); ws.ring.rotation.copy(ws.ringRot); ringHud.classList.remove('on'); }
+@@ -1160,2 +1163,3 @@ export async function init(root) {
+     const arcadeKey=e.key.toLowerCase();if(arcade?.engaged||arcade?.modal){if(arcadeKey==='escape'){e.preventDefault();arcade.exit();return;}if(arcade.modal){if(arcadeKey===' '||WALK[arcadeKey])e.preventDefault();return;}if(!(WALK[arcadeKey]||arcadeKey==='q'||arcadeKey==='e'||arcadeKey==='shift')){e.preventDefault();return;}}
++    if(lightsOut?.modal){if(arcadeKey==='escape'){e.preventDefault();lightsOut.close();}return;}
+     if (menu.open || e.target.closest('input,textarea,select,[contenteditable],[role=dialog]') || e.metaKey || e.ctrlKey || e.altKey) return;
+@@ -1174,2 +1178,3 @@ export async function init(root) {
+       if(k==='f'&&arcade?.offer()){e.preventDefault();return;}
++      if(k==='f'&&lightsOut?.interact()){e.preventDefault();return;}
+       if(k==='f'&&lighthouseQuest?.collect()){e.preventDefault();return;}
+@@ -2093,3 +2098,3 @@ export async function init(root) {
+   function startFreeFlight(gate=null){
+-    if(arcade?.engaged||arcade?.modal)return;
++    if(arcade?.engaged||arcade?.modal||lightsOut?.modal)return;
+     if(!CRESCENT||fly<1||airborne||launchT>=0||mode!=='walk'||menu.open||ex.openEx)return;
+@@ -2102,3 +2107,3 @@ export async function init(root) {
+     if(!CRESCENT)return;
+-    if(arcade?.engaged||arcade?.modal){handheld?.setVisible(false);dockPrompt.hidden=true;freeFlightHud.hidden=true;flightHud.style.display='none';dockShown=null;dockIntent=null;return;}
++    if(arcade?.engaged||arcade?.modal||lightsOut?.modal){handheld?.setVisible(false);dockPrompt.hidden=true;freeFlightHud.hidden=true;flightHud.style.display='none';dockShown=null;dockIntent=null;return;}
+     const open=mode==='walk'&&fly>=1&&!menu.open&&!ex.openEx&&whereList.hidden&&!card.classList.contains('open');
+@@ -2132,3 +2137,3 @@ export async function init(root) {
+       touchDirection.set(x,y);if(x||y){dockIntent=null;if(guidance)clearGuidance(false);target=null;pendingEx=null;route=[];resumeReducedInput();}
+-    },onA:on=>{if(on&&(mode!=='walk'||fly<1||arcade?.engaged||arcade?.modal))return;touchFlapHeld=on;if(on){levelFlight.reset();shiftHeld=false;clearRoll();stopAirActions();flap();resumeReducedInput();}else if(!spaceHeld)levelFlight.reset();},onB:on=>{
++    },onA:on=>{if(on&&(mode!=='walk'||fly<1||arcade?.engaged||arcade?.modal||lightsOut?.modal))return;touchFlapHeld=on;if(on){levelFlight.reset();shiftHeld=false;clearRoll();stopAirActions();flap();resumeReducedInput();}else if(!spaceHeld)levelFlight.reset();},onB:on=>{
+       if(!on){shiftHeld=false;rollRequested=false;return;}if(airborne){if(dashAvailable)dashRequested=true;}else if(fly>=1&&launchT<0){shiftHeld=true;rollRequested=true;}resumeReducedInput();
+@@ -2611,3 +2616,3 @@ export async function init(root) {
+     if(arcade?.engaged){if(e.pointerType==='mouse'&&!arcade.modal&&e.button===0){const hit=pick(e),g=isles[cur],p=hit&&isleOf(hit.object)===g?g.worldToLocal(hit.point.clone()):null;arcade.fire(p?[p.x,p.z]:null);}return;}
+-    if(arcade?.modal)return;
++    if(arcade?.modal||lightsOut?.modal)return;
+     if(CRESCENT&&(guidance||airborne||launchT>=0))return;
+@@ -2623,3 +2628,3 @@ export async function init(root) {
+     if(arcade?.owns(h?.object)&&arcade.offer())return;
+-    if(mode==='walk'&&h?.object&&(!xh||h.distance<xh.distance-.05)){if(questScene.ownsOS(h.object)&&questScene.openOS())return;if(questScene.ownsScorer(h.object)&&questScene.inspect())return;for(let n=h.object;n;n=n.parent){if(n===ws.ring){if(lighthouseQuest?.collect())return;break;}if(n===beaconObject){if(lighthouseQuest?.toggle())return;break;}}}
++    if(mode==='walk'&&h?.object&&(!xh||h.distance<xh.distance-.05)){if(lightsOut?.owns(h.object)&&lightsOut.interact())return;if(questScene.ownsOS(h.object)&&questScene.openOS())return;if(questScene.ownsScorer(h.object)&&questScene.inspect())return;for(let n=h.object;n;n=n.parent){if(n===ws.ring){if(lighthouseQuest?.collect())return;break;}if(n===beaconObject){if(lighthouseQuest?.toggle())return;break;}}}
+     if(mode==='walk'&&cur===dataIdx&&attendancePark){const task=attendancePark.hit(h?.object);if(task){if(task.approach)approachAttendancePark();return;}}
+@@ -2756,3 +2761,4 @@ export async function init(root) {
+       const fraudTag=ex.list.find(e=>e.id==='fraud')?.tagEl;if(fraudTag)fraudTag.hidden=questScene.nearScorer;
+-      lighthouseQuest?.sync({active:cur===questAiIdx&&walk,atWorkshop:cur===wsI,player:owl.position,camera,allowed,walk});if(reduce.matches)lighthouseQuest?.tick(0,mode==='walk');
++      lightsOut?.sync({active:cur===questAiIdx&&walk,player:owl.position,camera,allowed,blackbirdBusy:quest.state.sweeping||(quest.state.revealed&&!quest.state.holding)});if(reduce.matches)lightsOut?.tick(0);
++      lighthouseQuest?.sync({active:cur===questAiIdx&&walk,atWorkshop:cur===wsI,player:owl.position,camera,allowed:allowed&&!lightsOut?.near&&!lightsOut?.modal,walk});if(reduce.matches)lighthouseQuest?.tick(0,mode==='walk');
+     }
+@@ -2896,3 +2902,3 @@ export async function init(root) {
+     if (ws && ws.shedIn && cur === wsI && screenDue) ws.shedIn.userData.drawScope(t);
+-    if (screenDue) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); questScene.tick(dt); lighthouseQuest?.tick(dt,mode==='walk'); blobTick();
++    if (screenDue) lastScreen = t; flies.forEach(f => tickFlies(f, t)); tinker(dt, t); questScene.tick(dt); lightsOut?.tick(dt); lighthouseQuest?.tick(dt,mode==='walk'); blobTick();
+     owlPush.value.copy(owl.position);
+@@ -3095,3 +3101,3 @@ export async function init(root) {
+   const DEBUG_MODE = /[?&]debug\b/.test(location.search);
+-  if (DEBUG_MODE) window.__world = { expanseSurvey:()=>EXPANSE_ON?surveyExpanseRoutes({THREE,isles,links:CRESCENT_LINKS,flightGates,scenicGates,gateWorld,camSolids,canopies,nativeRockMeshes,wingRuntime,scene,planner,ground,variant:EXPANSE_TINKER}):null, get expanseProfileCount(){return EXPANSE_ON?expanseProfileCount():0;}, get arcade(){return arcade?.state||null;},get handheld(){return arcade?.engaged?arcade.handheld:handheld?.state||null;},safari,wingRuntime,get renderStats(){const r=renderer.info.render;return {calls:r.calls,triangles:r.triangles,points:r.points,lines:r.lines,frame:r.frame,memory:{...renderer.info.memory}};},get homeCore(){return homeCoreMarker?{collected:homeCoreCollected,marker:homeCoreMarker.getWorldPosition(new THREE.Vector3()).toArray()}:null;},get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
++  if (DEBUG_MODE) window.__world = { expanseSurvey:()=>EXPANSE_ON?surveyExpanseRoutes({THREE,isles,links:CRESCENT_LINKS,flightGates,scenicGates,gateWorld,camSolids,canopies,nativeRockMeshes,wingRuntime,scene,planner,ground,variant:EXPANSE_TINKER}):null, get expanseProfileCount(){return EXPANSE_ON?expanseProfileCount():0;}, get arcade(){return arcade?.state||null;},get handheld(){return arcade?.engaged?arcade.handheld:handheld?.state||null;},safari,wingRuntime,get renderStats(){const r=renderer.info.render;return {calls:r.calls,triangles:r.triangles,points:r.points,lines:r.lines,frame:r.frame,memory:{...renderer.info.memory}};},get homeCore(){return homeCoreMarker?{collected:homeCoreCollected,marker:homeCoreMarker.getWorldPosition(new THREE.Vector3()).toArray()}:null;},get ticketStory(){return ticketStory?.state||null;},get blackbirdQuest(){return questScene.state;},get lighthouseQuest(){return lighthouseQuest?.state||null;},get lightsOut(){return lightsOut?.state||null;},get atlasBench(){return atlasBench?{...atlasBench.state,focus:atlasFocus}:null;},get quackSluice(){return quackSluice?{...quackSluice.state,focus:quackFocus}:null;},get tortoise(){return homeTortoise?.state||null;},get owlWalking(){return anim.walking;},get presentation(){return {island:presentation,stage:presentStage,age:presentAge};},get authoredArrivalFraming(){return !!authoredArrivalFraming;},get keyboardYaw(){return camYaw;},get viewKeys(){return [...viewKeys];},get levelAltitude(){return levelFlight.altitude;},get flightVerticalSpeed(){return vy;},get robotYard(){return robotYard?.state||null;},get attendancePark(){return attendancePark?.state||null;}, crescent:CRESCENT,flightGates,scenicGates,inviteRings,get invitePasses(){return routeInvites.passes;},get inviteGateState(){return routeInvites.active;},get inviteCatalog(){return routeInvites.catalog;},requestFlight,get guidance(){return guidance&&{phase:guidance.phase,from:guidance.from,to:guidance.to,scenic:guidance.scenic,t:guidance.t,duration:guidance.path?.duration,ringKickT:guidance.ringKickT,guidePasses:guidance.guidePasses};},course, THREE, owl, isles, ex, colliders, minis, startle, go, walkToExhibit, flap, rechargeAirDash, ground, insideShed, skyBridges: skyBr.curves, scene, trailPlanner: planner, get layout(){return ISLANDS.map(d=>({id:d.id,r:d.r,pos:d.pos,paths:d._paths,perch:d.id==='oak'&&OAK_SLICE?OAK_PERCH:d._slice?.perch,shape:d.id==='oak'&&OAK_SLICE?oakShape:d._slice?.shape}));}, shed: ws && ws.shed, get cur() { return cur; }, setTarget: p => { target = p; }, zoom: z => { camZoom = z; }, camera, captureGreyboxView(from,to,fov=40){camera.position.set(...from);camera.lookAt(new THREE.Vector3(...to));camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);renderer.render(scene,camera);}, crowM, geese, get time() { return clock.elapsedTime; }, step: n => { for (let i = 0; i < n; i++) frame(1 / 30, i < n - 1); }, look: (y, p) => { camYaw = y; if (p !== undefined) camPitch = p; snapCam = 3; }, get state() { return { fly, airborne, mode, holding: tk.holding, on: tk.on, crow: tk.crow, inShed: wasInShed, inOak: wasInOak, pending: pendingEx && pendingEx.id, target: !!target, route: route.length, rollPose, rolling: rollT >= 0, dashPose, dashing: dashT >= 0, dashAvailable, ringBumpT }; } };
+   size();
+diff --git a/scripts/test-lighthouse-spacious.mjs b/scripts/test-lighthouse-spacious.mjs
+index 2cd0482..bb36f86 100644
+--- a/scripts/test-lighthouse-spacious.mjs
++++ b/scripts/test-lighthouse-spacious.mjs
+@@ -11,6 +11,7 @@ import {makeTrailPlanner} from '../assets/world/archipelago-route.js';
+ import {CRESCENT_POS} from '../assets/world/crescent-travel.js';
+-const mode=process.argv[2]??'fan';globalThis.location={search:'?debug&spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace='+mode};
++const mode=process.argv[2]??'fan';globalThis.location={search:'?debug&spatial=B&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace='+mode+(process.env.LIGHTS_OUT_ART==='1'?'&lightsOut=on':'')};
+ // imports that evaluate flags at module load must use cache-busting/spatial dynamic actual before loading environment; run each mode in independent process with SIGNAL_SPACING_QUERY matching.
+ const d=D['nautilus-ridgewatch'],dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),P=dec(d.positions,Float32Array),I=dec(d.faces,Uint16Array),R=dec(d.role,Uint8Array);P.set(dec(A.positions,Float32Array),A.vertexStart*3);const Q=P.slice();
+-for(let k=0;k<Q.length;k+=3){const [x,z]=spreadMeshPoint(P[k],P[k+2],k/3,mode);Q[k]=x;Q[k+2]=z;}
++if(process.env.LIGHTS_OUT_ART==='1'){const {applySignalMazeGrade}=await import('../assets/world/signal-maze-grade.js');applySignalMazeGrade(Q);}
++for(let k=0;k<Q.length;k+=3){const [x,z]=spreadMeshPoint(Q[k],Q[k+2],k/3,mode);Q[k]=x;Q[k+2]=z;}
+ function geom(p){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(new T.BufferAttribute(I,1));return g;}
+@@ -26,5 +27,13 @@ cols.push([0,0,.32],[-.45*.96,-1.58*1.45,.19*.96],[.45*.96,-1.58*1.45,.19*.96]);
+ const {addNautilusEnvironment}=await import('../assets/world/nautilus-environment.js');const g=new T.Group();const env=addNautilusEnvironment(g,support.surface);if(!env)throw Error('native environment missing');cols.push(...env.userData.colliders);
++const {buildWatchStations,WATCH_SITES,lightsOutEnabled}=await import('../assets/world/lights-out-stations.js');
++const watchRoot=new T.Group(),watchStations=lightsOutEnabled()?buildWatchStations(watchRoot,support.surface):[];
++for(const site of watchStations)cols.push([site.position.x,site.position.z,site.userData.colliders[0][2]]);
++
+ const paths=l.villageRoutes.map(r=>r.p.map(v=>v.slice(0,2))),planner=process.env.QUICK==='1'?{clear:(x,z)=>support.height(x,z)!==null&&!cols.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.115),route:()=>true}:makeTrailPlanner({radius:l.villageRadius,shape:()=>1.1,paths,colliders:cols,terrain:support,maxStep:.12});
+ const goals=[...l.villageStations.map(s=>({id:s.id,at:s.ring})),...Object.entries(l.villageDocks).map(([k,v])=>({id:'direct-'+k,at:v})),...Object.entries(l.villageScenicDocks).map(([k,v])=>({id:'scenic-'+k,at:v})),{id:'robot',at:l.villageRobotApproach},{id:'quack',at:l.villageQuackApproach},{id:'relay',at:[1.8,.5,.15]},{id:'ridge',at:[1.9,-13.5,3.99]}].map(t=>({...t,support:support.height(...t.at),clear:planner.clear(...t.at),route:!!planner.route(l.villagePerch.slice(0,2),t.at.slice(0,2))}));
+-let samples=0,holes=0,blocked=0,steep=0,first=[],padErrors=[];for(const r of l.villageRoutes)for(let j=1;j<r.p.length;j++){let a=r.p[j-1],b=r.p[j],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.0001)continue;const N=Math.max(1,Math.ceil(len/.055));for(const side of [0,-.55,.55]){let prev=null;for(let n=0;n<=N;n++){const t=n/N,x=a[0]+dx*t-side*dz/len,z=a[1]+dz*t+side*dx/len,h=support.height(x,z);samples++;if(h===null){holes++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'hole'});}else if(prev!==null&&Math.abs(h-prev)/(len/N)>.65){steep++;}prev=h;if(side===0&&!planner.clear(x,z)){blocked++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'collision'});}}}}
++let samples=0,holes=0,blocked=0,steep=0,first=[],padErrors=[];
++const watchAudit=watchStations.map(root=>{const site=WATCH_SITES.find(s=>s.id===root.userData.lightsOutSite),[x,z]=site.p,h=support.height(x,z);root.updateMatrixWorld(true);const box=new T.Box3().setFromObject(root);let feet=0,missing=0,minGround=Infinity,maxGround=-Infinity;for(let k=0;k<40;k++){const a=k*Math.PI/20,q=support.height(x+.295*Math.cos(a),z+.295*Math.sin(a));feet++;if(q===null)missing++;else{minGround=Math.min(minGround,q);maxGround=Math.max(maxGround,q);}}
++let draws=0;root.traverse(o=>{if(o.isMesh)draws++;});
++return {id:site.id,at:site.p,approach:site.approach,feet,missing,groundRange:maxGround-minGround,baseBelow:minGround-box.min.y,triangles:root.userData.watchGeometry.triangles,draws,approachSupport:support.height(...site.approach),approachClear:planner.clear(...site.approach),route:!!planner.route(l.villagePerch.slice(0,2),site.approach),contact:Math.hypot(x-site.approach[0],z-site.approach[1])};});
++for(const r of l.villageRoutes)for(let j=1;j<r.p.length;j++){let a=r.p[j-1],b=r.p[j],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.0001)continue;const N=Math.max(1,Math.ceil(len/.055));for(const side of [0,-.55,.55]){let prev=null;for(let n=0;n<=N;n++){const t=n/N,x=a[0]+dx*t-side*dz/len,z=a[1]+dz*t+side*dx/len,h=support.height(x,z);samples++;if(h===null){holes++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'hole'});}else if(prev!==null&&Math.abs(h-prev)/(len/N)>.65){steep++;}prev=h;if(side===0&&!planner.clear(x,z)){blocked++;if(first.length<30)first.push({r:r.id,j,side,x,z,kind:'collision'});}}}}
+ for(const st of [...l.villageStations,{id:'robot',pos:l.villageRobot,scale:.82}]){let center=support.surface(...st.pos);for(let j=0;j<48;j++){const a=2*Math.PI*j/48,x=st.pos[0]+Math.cos(a)*1.05*st.scale,z=st.pos[1]+Math.sin(a)*1.05*st.scale,h=support.surface(x,z);if(h===null||Math.abs(h-center)>.15)padErrors.push({id:st.id,x,z,h,center});}}
+@@ -35,2 +44,2 @@ const ext={x:[Infinity,-Infinity],z:[Infinity,-Infinity]};for(let k=0;k<Q.length
+ let raster=0,supported=0,publicCount=0;for(let z=ext.z[0]+.10;z<=ext.z[1];z+=.20)for(let x=ext.x[0]+.10;x<=ext.x[1];x+=.20){raster++;if(support.height(x,z)===null)continue;supported++;if(!cols.some(([a,b,r])=>Math.hypot(a-x,b-z)<r+.115))publicCount++;}
+-console.log(JSON.stringify({mode,raster,supportedArea:supported*.04,publicArea:publicCount*.04,stations:l.villageStations,robot:l.villageRobot,perch:l.villagePerch,docks:l.villageDocks,sep,goals,samples,holes,blocked,steep,padErrors,first,upper,unchanged,flips,flipRoles,hidden,intentionalRock,walkCentres,topArea,baseArea,ext,extent:support.maxExtent,environment:env.userData.nautilusEnvironment,CRESCENT_POS}));
++console.log(JSON.stringify({mode,watchAudit,raster,supportedArea:supported*.04,publicArea:publicCount*.04,stations:l.villageStations,robot:l.villageRobot,perch:l.villagePerch,docks:l.villageDocks,sep,goals,samples,holes,blocked,steep,padErrors,first,upper,unchanged,flips,flipRoles,hidden,intentionalRock,walkCentres,topArea,baseArea,ext,extent:support.maxExtent,environment:env.userData.nautilusEnvironment,CRESCENT_POS}));
+diff --git a/scripts/test-lights-out-native.mjs b/scripts/test-lights-out-native.mjs
+new file mode 100644
+index 0000000..1a0ad46
+--- /dev/null
++++ b/scripts/test-lights-out-native.mjs
+@@ -0,0 +1,11 @@
++// Full real native Fan support and planner control vs watch artifact additions.
++// Actual model root geometry and old project/dock goal reachability.
++import assert from 'node:assert/strict';
++import {execFileSync} from 'node:child_process';
++const query='morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan';
++function run(flag){return JSON.parse(execFileSync(process.execPath,['scripts/test-lighthouse-spacious.mjs','fan'],{env:{...process.env,MORPHOLOGY:'nautilus',SIGNAL_SPACING_QUERY:query,LIGHTS_OUT_ART:flag?'1':'0',QUICK:'0'},encoding:'utf8',maxBuffer:4*1024*1024}));}
++const a=run(false),b=run(true),sites=b.watchAudit;assert.equal(a.watchAudit.length,0);assert.equal(sites.length,3);
++assert(sites.every(q=>q.feet===40&&q.missing===0&&q.baseBelow>0&&q.groundRange<.12&&q.approachClear&&q.route&&q.contact<1.27&&q.contact>.4));
++assert.equal(b.holes,0);assert.equal(b.blocked,0);assert.equal(b.padErrors.length,0);assert(b.goals.every(q=>q.clear&&q.route&&q.support!==null));for(const k of ['samples','topArea','upper','unchanged','stations','robot','perch','docks','sep','environment'])assert.deepEqual(b[k],a[k],k);
++assert(b.supportedArea>=a.supportedArea);assert(b.publicArea>=a.publicArea*.998);assert(sites.reduce((s,q)=>s+q.triangles,0)<1100);assert(sites.reduce((s,q)=>s+q.draws,0)<=14);
++console.log(JSON.stringify({sites,routeSamples:b.samples,originalGoals:b.goals.length,controlArea:a.publicArea,watchArea:b.publicArea,unchangedUpper:true,localRegradeArea:b.supportedArea-a.supportedArea},null,2));
+diff --git a/scripts/test-lights-out-scene.mjs b/scripts/test-lights-out-scene.mjs
+new file mode 100644
+index 0000000..d3187e8
+--- /dev/null
++++ b/scripts/test-lights-out-scene.mjs
+@@ -0,0 +1,39 @@
++// Headless DOM/state/real GLB geometry test without a browser renderer.
++// Provide JSDOM_PATH if jsdom isn't installed in the project.
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {createRequire} from 'node:module';
++import * as T from '../assets/world/vendor/three.module.min.js';
++import {buildWatchStations,WATCH_SITES,splitWatchOptic,detachWatchOptic} from '../assets/world/lights-out-stations.js';
++import {createLightsOutScene} from '../assets/world/lights-out-scene.js';
++const require=createRequire(import.meta.url),{JSDOM}=require(process.env.JSDOM_PATH||'jsdom');
++const dom=new JSDOM('<!doctype html><div id="world" tabindex="0"></div>',{url:'http://keeper.local'});globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;
++// Read the actual original Emberstone emissive geometry, not synthetic bounds.
++const glb=readFileSync('assets/world/models/emberstone-beacon.glb'),len=glb.readUInt32LE(12),gltf=JSON.parse(glb.subarray(20,20+len).toString()),binary=20+len+8,primitive=gltf.meshes.find(m=>m.name==='BeaconGlow').primitives[0],geom=new T.BufferGeometry();
++for(const [src,name]of [['POSITION','position'],['NORMAL','normal'],['TEXCOORD_0','uv'],['COLOR_0','color']]){const a=gltf.accessors[primitive.attributes[src]],v=gltf.bufferViews[a.bufferView],n=+a.type.slice(-1),offset=binary+(v.byteOffset||0)+(a.byteOffset||0),f=new Float32Array(a.count*n);assert.equal(a.componentType,5126);for(let i=0;i<f.length;i++)f[i]=glb.readFloatLE(offset+i*4);geom.setAttribute(name,new T.BufferAttribute(f,n));}
++const split=splitWatchOptic(geom,2.98);assert(split);assert.equal(split.optic.attributes.position.count,996);assert.equal(split.other.attributes.position.count,72);assert.equal(split.optic.attributes.position.count+split.other.attributes.position.count,geom.attributes.position.count);split.optic.dispose();split.other.dispose();
++const root=new T.Group(),beacon=new T.Group();beacon.userData.beaconOpticLocal=[0,2.98,-.25];beacon.position.set(-2.8,2.14,-4.5);root.add(beacon);const lamp=new T.Mesh(geom,new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff',toneMapped:false}));lamp.name='AiSliceDetailBeaconlight';beacon.add(lamp);const optic=detachWatchOptic(beacon,lamp);assert(optic&&optic.userData.lightsOutOptic);assert.notEqual(optic.material,lamp.material);
++const sites=buildWatchStations(root,(x,z)=>x>0?.17:z<-8?1.44958:2.14297);assert.equal(sites.length,3);const wrap=document.getElementById('world'),events=[],notices=[];
++let opened=0,closed=0;
++const watch=createLightsOutScene({root,beacon,wrap,reduced:()=>false,onOpen:()=>opened++,onClose:()=>closed++,onEvent:(n,v)=>events.push([n,v]),announce:t=>notices.push(t)});assert(watch);
++const normal=optic.material.color.getHexString(),pathLamp=lamp.material.color.getHexString(),camera=new T.PerspectiveCamera(60,320/710,.1,100);
++function near(id,{active=true,allowed=true,blackbirdBusy=false}={}){
++ const site=WATCH_SITES.find(s=>s.id===id),g=sites.find(s=>s.userData.lightsOutSite===id),p=new T.Vector3(site.approach[0],g.position.y,site.approach[1]);
++ camera.position.set(p.x,p.y+2.5,p.z+3);camera.lookAt(new T.Vector3(g.position.x,g.position.y+.35,g.position.z));camera.updateMatrixWorld();root.updateMatrixWorld(true);
++ watch.sync({active,player:p,camera,allowed,blackbirdBusy});
++}
++const click=id=>{const button=wrap.querySelector('[data-watch-action="'+id+'"]');assert(button,'missing button '+id);button.click();};
++near('archive');assert(!watch.near);assert(!watch.interact());
++near('relay');assert(watch.near);assert(watch.owns(sites[0]));assert(watch.interact());assert(watch.modal);assert(wrap.querySelector('[role=dialog]'));
++click('begin');assert(watch.state.blackout);assert.notEqual(optic.material.color.getHexString(),normal);assert.equal(lamp.material.color.getHexString(),pathLamp);
++click('route-0');click('route-0');click('route-1');click('route-1');click('route-1');click('route-2');assert.equal(watch.state.stage,'archive');
++near('relay');assert(watch.modal,'receiver success message remains open at its own physical station');assert(!wrap.querySelector('[data-watch-action="lens-tide"]'));click('travel');assert(!watch.modal);
++near('relay');assert(!watch.near,'next puzzle requires another physical station');
++near('archive');assert(watch.near);assert(watch.interact());click('lens-gull');assert.equal(watch.state.stage,'archive');assert(wrap.querySelector('[role=status]').textContent.includes('turn 1 needs left'));
++click('lens-tide');assert.equal(watch.state.stage,'beacon');assert(!sites[1].userData.watchLenses.tide.visible,'physical selected archive lens carried');near('archive');assert(watch.modal);click('travel');
++near('beacon',{blackbirdBusy:true});assert(watch.state.paused);assert(!watch.state.blackout);assert.equal(optic.material.color.getHexString(),normal);assert(!watch.near,'active knowledge beam wins');
++near('beacon');assert(watch.near);assert(watch.interact());click('resume');assert(watch.state.blackout);click('restore');assert.equal(watch.state.stage,'complete');assert.equal(watch.state.completed,1);assert(sites[2].userData.watchSocket.visible);watch.tick(.6);watch.tick(.75);assert.equal(optic.material.color.getHexString(),normal);assert.equal(lamp.material.color.getHexString(),pathLamp);near('beacon');assert(watch.modal);click('finish');
++near('relay');assert(watch.interact());click('begin');near('relay',{active:false});assert(!watch.state.blackout);assert(watch.state.paused);assert.equal(optic.material.color.getHexString(),normal);
++near('relay');assert(watch.interact());click('resume');const evt=new dom.window.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true});wrap.querySelector('[role=dialog]').dispatchEvent(evt);assert(!watch.modal);
++assert(opened>=5&&closed>=5);assert(events.some(([n])=>n==='lights-out-restored'));assert(notices.some(v=>v.includes('Beacon restored')));
++console.log(JSON.stringify({actualGlowVertices:geom.attributes.position.count,opticVertices:optic.geometry.attributes.position.count,otherLampVertices:lamp.geometry.attributes.position.count,opened,closed,events:events.map(([n])=>n),nativeDialogs:true,physicalState:true,restored:true,otherLightsUnchanged:true},null,2));
+diff --git a/scripts/test-lights-out-state.mjs b/scripts/test-lights-out-state.mjs
+new file mode 100644
+index 0000000..41548b6
+--- /dev/null
++++ b/scripts/test-lights-out-state.mjs
+@@ -0,0 +1,24 @@
++import assert from 'node:assert/strict';
++import {createKeeperWatch,traceWatch,WATCH_INITIAL,WATCH_LENSES,WATCH_KEY} from '../assets/world/lights-out-state.js';
++import {createBlackbirdQuest} from '../assets/world/blackbird-quest.js';
++// Exhaustive all 64 channel settings. Exactly one connected source→receiver;
++// its trace matches exactly one distinct archive lens.
++const solutions=[];for(let a=0;a<4;a++)for(let b=0;b<4;b++)for(let c=0;c<4;c++){const q=traceWatch([a,b,c]);if(q.solved)solutions.push({r:[a,b,c],q});}
++assert.equal(solutions.length,1);assert.deepEqual(solutions[0].r,[0,0,0]);assert.deepEqual(solutions[0].q.turns,['left','right','right']);
++assert.equal(WATCH_LENSES.filter(l=>l.turns.every((t,i)=>t===solutions[0].q.turns[i])).length,1);
++assert(!traceWatch(WATCH_INITIAL).solved);assert(!traceWatch([0,0,4]).solved);
++const data=new Map(),store={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
++const bb=createBlackbirdQuest(),bbBefore=bb.state;
++let w=createKeeperWatch({store});assert.equal(w.state.stage,'idle');assert(!w.restore());assert(!w.lens('tide').ok);
++assert(w.start());assert(w.state.blackout);assert(!w.rotate(5).ok);assert(!w.lens('tide').ok);
++w.rotate(0);assert(w.pause());assert(!w.state.blackout);
++w=createKeeperWatch({store});assert(w.state.paused);assert(!w.state.blackout);assert.equal(w.state.moves,1);assert(w.resume());
++w.rotate(0);w.rotate(1);w.rotate(1);w.rotate(1);w.rotate(2);assert.equal(w.state.stage,'archive');assert(w.state.trace.solved);
++assert(!w.restore());assert(!w.rotate(0).ok);const wrong=w.lens('gull');assert(!wrong.ok);assert.equal(wrong.mismatch,0);
++assert(w.lens('tide').ok);assert.equal(w.state.stage,'beacon');assert(w.pause());assert(!w.restore());
++w=createKeeperWatch({store});assert.equal(w.state.stage,'beacon');assert(w.state.paused);assert(!w.state.blackout);assert(w.resume());assert(w.restore());assert(!w.state.blackout);assert.equal(w.state.completed,1);assert.equal(w.state.bestMoves,6);
++assert.deepEqual(bb.state,bbBefore,'no Blackbird quest state changes');
++w=createKeeperWatch({store});assert.equal(w.state.stage,'idle');assert.equal(w.state.completed,1);assert(!w.state.blackout);assert(w.start());assert(w.cancel());assert.equal(w.state.completed,1);assert(!w.state.blackout);
++data.set(WATCH_KEY,JSON.stringify({version:1,stage:'beacon',rotations:[2,1,3],moves:1,lens:'tide',completed:1}));w=createKeeperWatch({store});assert.equal(w.state.stage,'idle');assert(!w.state.blackout);
++data.set(WATCH_KEY,'not JSON');assert.equal(createKeeperWatch({store}).state.stage,'idle');assert(createKeeperWatch({store:{getItem(){throw Error()},setItem(){throw Error()}}}).start());
++console.log('PASS all 64 toy route configurations, unique optical solution/lens, stage guard, trace feedback, pause/reload/replay/reset, storage failure/corruption, Blackbird state untouched.');
+diff --git a/scripts/test-watch-replay-grade.mjs b/scripts/test-watch-replay-grade.mjs
+new file mode 100644
+index 0000000..a5d7f1a
+--- /dev/null
++++ b/scripts/test-watch-replay-grade.mjs
+@@ -0,0 +1,49 @@
++// Actual keyboard failure replay, not a nominal centerline-only check.
++// Original role8 shoulder faces rendered terrain, but the exact .12u arrival
++// offset hit a narrow steep sliver. Repair native six vertices, no movement
++// relaxation; surrounding deliberate rock remains obstructive.
++import assert from 'node:assert/strict';
++import * as T from '../assets/world/vendor/three.module.min.js';
++import {SIGNAL_MORPHOLOGY_DATA as D} from '../assets/world/signal-morphology-data.js';
++import {COASTLINE_ART_DATA as A} from '../assets/world/signal-coastline-art-data.js';
++import {spreadMeshPoint} from '../assets/world/signal-village-spacing.js';
++import {applySignalMazeGrade,applySignalShoulderGrade,MAZE_GRADE_Y} from '../assets/world/signal-maze-grade.js';
++import {makeHomeTurfSupport} from '../assets/world/home-turf-support.js';
++const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),d=D['nautilus-ridgewatch'],P=dec(d.positions,Float32Array),I=dec(d.faces,Uint16Array),R=dec(d.role,Uint8Array);
++P.set(dec(A.positions,Float32Array),A.vertexStart*3);
++const Q=P.slice();for(let i=0;i<Q.length;i+=3){const [x,z]=spreadMeshPoint(P[i],P[i+2],i/3,'fan');Q[i]=x;Q[i+2]=z;}
++const G=applySignalMazeGrade(Q.slice()),ids=new Set(Object.keys(MAZE_GRADE_Y).map(Number)),changed=[];
++for(let i=0;i<Q.length;i++)if(Q[i]!==G[i]){assert(i%3===1&&ids.has(Math.floor(i/3)));changed.push(i/3-1/3);}
++assert.equal(changed.length,6);
++assert.deepEqual(applySignalShoulderGrade(Q.slice()),Q);
++for(const flags of [{maze:true},{watch:true},{maze:true,watch:true}]){const x=Q.slice();assert.deepEqual(applySignalShoulderGrade(x,flags),G);assert.deepEqual(applySignalShoulderGrade(x,flags),G);}
++const geom=P=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setIndex(new T.BufferAttribute(I,1));return g;};
++const old=makeHomeTurfSupport(geom(Q),{maxSlope:.65,worldEdgeTolerance:2e-6}),now=makeHomeTurfSupport(geom(G),{maxSlope:.65,worldEdgeTolerance:2e-6});
++function sample(A,B,terrain,step=.025){
++ let missing=0,jumps=0,maxJump=0,prev=null,N=Math.ceil(Math.hypot(A[0]-B[0],A[1]-B[1])/step);
++ for(let k=0;k<=N;k++){const t=k/N,h=terrain.height(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t);if(h===null)missing++;if(h!==null&&prev!==null){const d=Math.abs(h-prev);maxJump=Math.max(d,maxJump);if(d>.12)jumps++;}prev=h;}
++ return {missing,jumps,maxJump,samples:N+1};
++}
++const actual=[5.0730882386991825,-.9668232256169205],nominal=[5.170000000000002,-.9899999999999949],goal=[4.950000000000003,-2.309999999999995];
++const rejected=sample(actual,goal,old),repaired=sample(actual,goal,now);assert(rejected.missing>0);assert.equal(repaired.missing,0);assert.equal(repaired.jumps,0);
++const edge=[5.068529415043657,-1.0165705135570344];assert(old.surface(...edge)!==null&&old.height(...edge)===null);assert(now.height(...edge)!==null);
++const len=Math.hypot(nominal[0]-goal[0],nominal[1]-goal[1]),nx=(nominal[1]-goal[1])/len,nz=-(nominal[0]-goal[0])/len,shoulders=[];
++for(const q of [-.25,-.18,-.14,-.10,0,.10,.14,.18,.25]){const move=p=>[p[0]+nx*q,p[1]+nz*q],v=sample(move(nominal),move(goal),now);assert.equal(v.missing,0);assert.equal(v.jumps,0);shoulders.push({q,...v});}
++let actualOffsets=0;for(let j=0;j<32;j++){const a=j*Math.PI/16,p=[nominal[0]+.14*Math.cos(a),nominal[1]+.14*Math.sin(a)],q=sample(p,goal,now);assert.equal(q.missing,0);assert.equal(q.jumps,0);actualOffsets+=q.samples;}
++const affected=[];for(let j=0;j<I.length/3;j++)if([...I.subarray(j*3,j*3+3)].some(i=>ids.has(i)))affected.push(j);
++const face=(j,P)=>Array.from(I.subarray(j*3,j*3+3),i=>Array.from(P.subarray(i*3,i*3+3)));
++function slope(j,P){const [a,b,c]=face(j,P),u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),dd=u[0]*v[2]-v[0]*u[2];return Math.hypot((u[1]*v[2]-v[1]*u[2])/dd,(u[0]*v[1]-v[0]*u[1])/dd);}
++const regraded=[3248,3249,3250,3251].map(j=>({j,before:slope(j,Q),after:slope(j,G)}));for(const a of regraded){assert(a.before>.65&&a.after<.60);}
++const adjacentRock=[3193,3194,3195,3196].map(j=>{const p=face(j,G),x=p.reduce((a,b)=>a+b[0]/3,0),z=p.reduce((a,b)=>a+b[2]/3,0);return {j,before:slope(j,Q),after:slope(j,G),old:old.height(x,z),now:now.height(x,z),surface:now.surface(x,z)};});for(const f of adjacentRock){assert(f.before>.65&&f.after>.65);assert(f.old===null&&f.now===null&&f.surface!==null);}
++const coords=affected.flatMap(j=>face(j,Q));const X=coords.map(p=>p[0]),Z=coords.map(p=>p[2]),box=[Math.min(...X)-.06,Math.min(...Z)-.06,Math.max(...X)+.06,Math.max(...Z)+.06];
++let inside=0,outside=0,oldLost=0,newGain=0,awayChanged=0;
++for(let z=-20;z<52;z+=.2)for(let x=-33;x<34;x+=.2){const a=old.height(x,z),b=now.height(x,z),inBox=x>=box[0]&&x<=box[2]&&z>=box[1]&&z<=box[3];if(inBox)inside++;else outside++;if(a!==null&&b===null)oldLost++;if(a===null&&b!==null)newGain++;if(!inBox&&a!==b)awayChanged++;}
++assert.equal(oldLost,0);assert.equal(awayChanged,0);assert(newGain>0);
++console.log(JSON.stringify({changed,affected,box,rejected,repaired,shoulders,actualOffsets,regraded,adjacentRock,inside,outside,newGain,oldLost,awayChanged},null,2));
++
++const replayActual=[5.0520003356501375,-1.0484177076170482],replayNominal=[5.170000000000002,-.9899999999999949],replayGoal=[4.290000000000006,-.5499999999999972],replayBefore=sample(replayActual,replayGoal,old,.0125),replayAfter=sample(replayActual,replayGoal,now,.0125);
++assert(replayBefore.missing>0);assert.equal(replayAfter.missing,0);assert.equal(replayAfter.jumps,0);
++const Rlen=Math.hypot(replayNominal[0]-replayGoal[0],replayNominal[1]-replayGoal[1]),Rx=(replayNominal[1]-replayGoal[1])/Rlen,Rz=-(replayNominal[0]-replayGoal[0])/Rlen,Rshoulders=[];
++for(const offset of [-.25,-.18,-.14,-.10,0,.10,.14,.18,.25]){const move=p=>[p[0]+Rx*offset,p[1]+Rz*offset],a=move(replayNominal),b=move(replayGoal),f=sample(a,b,now,.0125),reverse=sample(b,a,now,.0125);assert.equal(f.missing,0);assert.equal(reverse.missing,0);assert.equal(f.jumps,0);assert.equal(reverse.jumps,0);Rshoulders.push({offset,forward:f,reverse});}
++let replayOffsets=0;for(let j=0;j<32;j++){const a=j*Math.PI/16,p=[replayNominal[0]+.14*Math.cos(a),replayNominal[1]+.14*Math.sin(a)],q=sample(p,replayGoal,now,.0125);assert.equal(q.missing,0);assert.equal(q.jumps,0);replayOffsets+=q.samples;}
++console.log(JSON.stringify({replayBefore,replayAfter,Rshoulders,replayOffsets},null,2));
