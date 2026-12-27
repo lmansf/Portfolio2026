@@ -1,15 +1,197 @@
 {
   "schema": 1,
-  "round":"2026-12-27-02",
-  "strict_leap_target":1.0,
-  "directional_meaningful_threshold":0.7,
-  "compact_max_regression_pct":10,
-  "scope":"matched scene-level evidence, not full-island milestone",
-  "tinker":{"candidate":"4c28aad98a1b1ea703c51c80c589a5fdbba4f221","control":"d71c65539be6bb1b7fd196dc25bdac8948a3f769","actual_each":8,"errors":0,"rated_roles":4,"max_matched_camera_delta_u":2.335770085156604e-10,"other_route_camera_delta_u":1.68206,"other_route_excluded_from_grade":true,"control_NCA":[4.720,4.325,4.100],"candidate_NCA":[5.655,4.965,4.765],"gain":[0.935,0.640,0.665],"status":"held"},
-  "safari":{"candidate":"b9206f31c27c41285de8290a9c97ffee0cf7a557","first_ABBA":{"elapsed_sec":126.222,"mean_delta_pct":{"shoebill":3.49,"okapi":5.55},"forest_p95_aggregate_delta_pct":11,"grounded_walks":8,"max_camera_delta_u":0.00924,"assets":"hero textures 200; local analytics404 only"},"long_ABBA":{"forest_mean_delta_pct":6.685,"forest_p95_delta_pct":24.89,"forest_p95_control_ms":[66.7,66.7],"forest_p95_candidate_ms":[83.3,83.3],"sample_count":[238,220,228,239]},"diagnostic":{"candidate":"c381952f5da91c0147de0a2b6eef73b5972a22a4","native_rays_per_role":21798,"hit_distance_privacy_difference":0,"code_archived":false},"status":"held"},
-  "data":{"candidate":"0d3d0fa7a4c5e6b1a567a5dd0877f697746b9fd9","native_water_vertices":1745,"native_rows":112,"missing_water_or_footings":0,"model_head_units":1.19,"native_triangle_increment":2552,"draw_delta":-1,"actual":"pending","status":"held"},
-  "maze":{"candidate":"68ee97ebb9c52fbfe56c57da3357010683028c03","protected_support_probes":124465,"paving_samples":3483,"atlas_px":[2048,2560],"estimated_full_mip_increment_mib":10.67,"actual":"unverified","status":"held"},
-  "arcade":{"candidate":"73cab734d5a874995da00235e0b2cab952b2f5fc","actual_functional":{"desktop":15,"touch320":18,"touch390":18,"errors":0,"stepped_only":true},"blocked_ABBA":{"complete":false,"first_pair_approach_mean_delta_pct":1.55,"first_pair_approach_p95_delta_pct":14.22,"first_pair_steady_mean_delta_pct":-2.85,"first_pair_steady_p95_delta_pct":16.58,"p99_ms":[450,133],"worst_ms":[500,217],"later_A_star_ms":[461.13,7.36],"second_arm_A_star_ms":7.27,"reverse_control":"timed out at 330s bound"},"normal_ABBA":{"complete":false,"first_pair_mean_delta_pct":-3.81,"first_pair_p95_ms":[33.4,33.4],"second_candidate_mean_ms":21.736,"second_candidate_p95_ms":33.4,"reverse_control":"timed out/browser closed"},"status":"held"},
-  "primary":{"elapsed_sec":335.327,"job_elapsed_sec":335.237,"jobs":[{"name":"tinker","elapsed_sec":114.929,"load_sec":33.617},{"name":"hero_ABBA","elapsed_sec":126.222,"load_sec":33.709},{"name":"arcade_functional","elapsed_sec":94.086}],"prior_round_sec":2411,"prior_primary_sec":1228.437,"comparable_scope":false},
-  "off_machine":{"data_route_pairs_passed":182,"data_route_pairs_total":182,"owl_compute_displaced_sec_reported":160,"hosted_native_fixture_run":52107328319,"hosted_state":"queued at 12:33 UTC","local_fixture_time_sec":0.17}
+  "round": "2026-12-27-02",
+  "strict_leap_target": 1.0,
+  "directional_meaningful_threshold": 0.7,
+  "compact_max_regression_pct": 10,
+  "scope": "matched scene-level evidence, not full-island milestone",
+  "tinker": {
+    "candidate": "4c28aad98a1b1ea703c51c80c589a5fdbba4f221",
+    "control": "d71c65539be6bb1b7fd196dc25bdac8948a3f769",
+    "actual_each": 8,
+    "errors": 0,
+    "rated_roles": 4,
+    "max_matched_camera_delta_u": 2.335770085156604e-10,
+    "other_route_camera_delta_u": 1.68206,
+    "other_route_excluded_from_grade": true,
+    "control_NCA": [
+      4.72,
+      4.325,
+      4.1
+    ],
+    "candidate_NCA": [
+      5.655,
+      4.965,
+      4.765
+    ],
+    "gain": [
+      0.935,
+      0.64,
+      0.665
+    ],
+    "status": "held"
+  },
+  "safari": {
+    "candidate": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+    "first_ABBA": {
+      "elapsed_sec": 126.222,
+      "mean_delta_pct": {
+        "shoebill": 3.49,
+        "okapi": 5.55
+      },
+      "forest_p95_aggregate_delta_pct": 11,
+      "grounded_walks": 8,
+      "max_camera_delta_u": 0.00924,
+      "assets": "hero textures 200; local analytics404 only"
+    },
+    "long_ABBA": {
+      "forest_mean_delta_pct": 6.685,
+      "forest_p95_delta_pct": 24.89,
+      "forest_p95_control_ms": [
+        66.7,
+        66.7
+      ],
+      "forest_p95_candidate_ms": [
+        83.3,
+        83.3
+      ],
+      "sample_count": [
+        238,
+        220,
+        228,
+        239
+      ]
+    },
+    "diagnostic": {
+      "candidate": "c381952f5da91c0147de0a2b6eef73b5972a22a4",
+      "native_rays_per_role": 21798,
+      "hit_distance_privacy_difference": 0,
+      "code_archived": false
+    },
+    "status": "held"
+  },
+  "data": {
+    "candidate": "0d3d0fa7a4c5e6b1a567a5dd0877f697746b9fd9",
+    "native_water_vertices": 1745,
+    "native_rows": 112,
+    "missing_water_or_footings": 0,
+    "model_head_units": 1.19,
+    "native_triangle_increment": 2552,
+    "draw_delta": -1,
+    "actual": {
+      "bluff_checks": 10,
+      "civil_checks": 12,
+      "nine_normal_walking_bridge_roles": true,
+      "errors": 0,
+      "faults": 0,
+      "atlas_px": [
+        2048,
+        1024
+      ],
+      "upper_keyboard_value_model_units": 0.91,
+      "lower_touch_value_model_units": -0.28,
+      "gauge_completed": true,
+      "elapsed_sec": 129,
+      "blind_grade": "pending outside renderer window",
+      "pacing": "unverified"
+    },
+    "status": "held"
+  },
+  "maze": {
+    "candidate": "68ee97ebb9c52fbfe56c57da3357010683028c03",
+    "protected_support_probes": 124465,
+    "paving_samples": 3483,
+    "atlas_px": [
+      2048,
+      2560
+    ],
+    "estimated_full_mip_increment_mib": 10.67,
+    "actual": "unverified",
+    "status": "held"
+  },
+  "arcade": {
+    "candidate": "73cab734d5a874995da00235e0b2cab952b2f5fc",
+    "actual_functional": {
+      "desktop": 15,
+      "touch320": 18,
+      "touch390": 18,
+      "errors": 0,
+      "stepped_only": true
+    },
+    "blocked_ABBA": {
+      "complete": false,
+      "first_pair_approach_mean_delta_pct": 1.55,
+      "first_pair_approach_p95_delta_pct": 14.22,
+      "first_pair_steady_mean_delta_pct": -2.85,
+      "first_pair_steady_p95_delta_pct": 16.58,
+      "p99_ms": [
+        450,
+        133
+      ],
+      "worst_ms": [
+        500,
+        217
+      ],
+      "later_A_star_ms": [
+        461.13,
+        7.36
+      ],
+      "second_arm_A_star_ms": 7.27,
+      "reverse_control": "timed out at 330s bound"
+    },
+    "normal_ABBA": {
+      "complete": false,
+      "first_pair_mean_delta_pct": -3.81,
+      "first_pair_p95_ms": [
+        33.4,
+        33.4
+      ],
+      "second_candidate_mean_ms": 21.736,
+      "second_candidate_p95_ms": 33.4,
+      "reverse_control": "timed out/browser closed"
+    },
+    "status": "held"
+  },
+  "primary": {
+    "elapsed_sec": 335.327,
+    "job_elapsed_sec": 335.237,
+    "jobs": [
+      {
+        "name": "tinker",
+        "elapsed_sec": 114.929,
+        "load_sec": 33.617
+      },
+      {
+        "name": "hero_ABBA",
+        "elapsed_sec": 126.222,
+        "load_sec": 33.709
+      },
+      {
+        "name": "arcade_functional",
+        "elapsed_sec": 94.086
+      }
+    ],
+    "prior_round_sec": 2411,
+    "prior_primary_sec": 1228.437,
+    "comparable_scope": false
+  },
+  "off_machine": {
+    "data_route_pairs_passed": 182,
+    "data_route_pairs_total": 182,
+    "owl_compute_displaced_sec_reported": 160,
+    "hosted_native_fixture_run": 52107328319,
+    "hosted_state": "queued at 12:33 UTC",
+    "local_fixture_time_sec": 0.17
+  },
+  "renderer_round": {
+    "started_utc": "2026-12-27T12:16:46Z",
+    "released_utc": "2026-12-27T12:37:07Z",
+    "wall_sec": 1221,
+    "hard_bound_min": 23,
+    "stretch_min": 20,
+    "stretch_missed_by_sec": 21,
+    "hard_bound_met": true,
+    "comparable_equal_coverage": false,
+    "full_point_leap_confirmed_at_close": false
+  }
 }
