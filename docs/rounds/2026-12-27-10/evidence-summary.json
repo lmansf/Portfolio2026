@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-10",
+  "control": "f1974e649d33a10305a83e56014c1439bcf483d4",
+  "exact_candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+  "control_bundle_sha256": "7c2e9262f6623656fbefd4fdf86ee453793f09dfb117820ab04629a9421719fe",
+  "bundle_sha256": "18ef0d5bf6fac86c6f606824713307a7fb5e1840a504c0ed787839fc2ba0b8b5",
+  "source_flags": {
+    "control": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined",
+    "candidate": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined&oxbowArt=continuum&watershedScene=bluff&watershedWorks=spillway&watershedPavilion=on&dataRealm=watershed&watershedOutflow=on&watershedValley=on&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on&keeperVillage=C&wingRealm=expedition&wingExpeditionCareer=on"
+  },
+  "targeted_manifest_sha256": "43b7f48de9b05a170e27624c995d95238d5f3767c20bfb667eea659aa2570038",
+  "functional": {
+    "targeted_validator_pass": false,
+    "panel_unique_confirmed": 20,
+    "panel_unique_required": 23,
+    "safari_23_of_23": true,
+    "data_14_of_14": true,
+    "lighthouse_13_of_13": true,
+    "oak_3_of_3": true,
+    "tinkering_5_of_5": true,
+    "home_6_of_8": true,
+    "home_hold": true,
+    "home_failed_checks": [
+      "contact physical path",
+      "itpos exact panel facts"
+    ],
+    "contact_failed_node": [
+      21.009999999999998,
+      21.67000000000001
+    ],
+    "contact_distance_to_node": 2.004923104970517,
+    "contact_remaining_goal_distance": 7.1719383229060485,
+    "home_native_dry_route_correction_actual_tested": false,
+    "all20_flights_this_exact_candidate": false,
+    "home_native_dry_route_candidate": "92936d6758a84659a17d5699a50463b33f2c177f",
+    "home_native_dry_route_samples": [
+      600,
+      792
+    ],
+    "home_native_colliders_preserved": 11238,
+    "home_native_pools_preserved": true
+  },
+  "process": {
+    "time_based_objectives_removed": true,
+    "elapsed_seconds_audit_only": 564.953,
+    "launch_utc": "2026-12-27T16:48:33.926798Z",
+    "end_utc": "2026-12-27T16:57:58.880227Z",
+    "resource_authorized_window_min": 32,
+    "renderer_retests": 0,
+    "job_seconds_audit_only": {
+      "safari": 118.956,
+      "data": 145.537,
+      "lighthouse": 82.63,
+      "home": 107.86,
+      "oak": 43.595,
+      "tinkering": 66.189
+    }
+  },
+  "quality": {
+    "absolute_scene_views": 26,
+    "matched_role_pairs": 10,
+    "attempted_role_pairs": 13,
+    "unmatched_absolute_only": [
+      "data observation",
+      "lighthouse query-court",
+      "lighthouse beacon-lookout"
+    ],
+    "independent_readers": 2,
+    "uncertainty_nonstatistical": [
+      [
+        0.6,
+        0.7
+      ],
+      [
+        0.35,
+        0.5
+      ]
+    ],
+    "scores": {
+      "lighthouse": {
+        "prior": [
+          [
+            6.08,
+            5.46,
+            4.94
+          ],
+          [
+            5.1,
+            4.65,
+            4.6
+          ]
+        ],
+        "candidate": [
+          [
+            6.51,
+            5.73,
+            5.33
+          ],
+          [
+            5.4,
+            4.9,
+            5.1
+          ]
+        ],
+        "matched_delta": [
+          [
+            0.43,
+            0.28,
+            0.45
+          ],
+          [
+            0.25,
+            0.2,
+            0.49
+          ]
+        ],
+        "prior_mean": [
+          5.59,
+          5.055,
+          4.77
+        ],
+        "candidate_mean": [
+          5.955,
+          5.315,
+          5.215
+        ],
+        "matched_delta_mean": [
+          0.34,
+          0.24,
+          0.47
+        ],
+        "absolute_mean_gain": [
+          0.365,
+          0.26,
+          0.445
+        ],
+        "candidate_floor_by_mean": true
+      },
+      "data": {
+        "prior": [
+          [
+            6.45,
+            5.81,
+            4.78
+          ],
+          [
+            4.35,
+            4.75,
+            3.75
+          ]
+        ],
+        "candidate": [
+          [
+            6.89,
+            6.12,
+            5.46
+          ],
+          [
+            4.85,
+            5.0,
+            4.6
+          ]
+        ],
+        "matched_delta": [
+          [
+            0.52,
+            0.34,
+            0.76
+          ],
+          [
+            0.4,
+            0.2,
+            0.77
+          ]
+        ],
+        "prior_mean": [
+          5.4,
+          5.28,
+          4.265
+        ],
+        "candidate_mean": [
+          5.87,
+          5.56,
+          5.03
+        ],
+        "matched_delta_mean": [
+          0.46,
+          0.27,
+          0.765
+        ],
+        "absolute_mean_gain": [
+          0.47,
+          0.28,
+          0.765
+        ],
+        "candidate_floor_by_mean": true
+      }
+    },
+    "distinct_realm_recognition_strict_reader1": 8,
+    "recognition_broader_landscape_reader2": 10,
+    "recognition_views": 20,
+    "strict_identity_stretch_met": false,
+    "all_five_floor_certified": false,
+    "major_art_and_narrative_gain_target": 1,
+    "meaningful_directional_gain": 0.7,
+    "major_gain_met": false,
+    "meaningful_data_art_gain": true,
+    "oak_tinkering_prior_mean_floor_provisional_not_regraded": true,
+    "home_new_grade": null
+  },
+  "phase_B": {
+    "executed": false,
+    "reason": "Home exact ordinary walking/panel hold; all-five art certification incomplete"
+  },
+  "physical_iphone_verified": false,
+  "release_certificate": false
+}

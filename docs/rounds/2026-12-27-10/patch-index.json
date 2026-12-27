@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "integrated-corrective-runtime-sources",
+      "base": "f1974e649d33a10305a83e56014c1439bcf483d4",
+      "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+      "status": "held-home-functional-failure-data-lighthouse-floor-only",
+      "patch": "patches/integrated-corrective-runtime-sources.patch",
+      "sha256": "aa3ce0a0c2814ea5f14fc1cf0fe1d4afd0a1d7906e29ad59eaf4d102620b16e8",
+      "bytes": 6040281,
+      "all_source_changes": {
+        "files": 132,
+        "insertions": 4355,
+        "deletions": 46,
+        "binary_files": 11
+      },
+      "archived_changes": {
+        "files": 57,
+        "insertions": 1926,
+        "deletions": 41,
+        "binary_files": 11
+      },
+      "archived_files": [
+        "assets/world/archipelago-route.js",
+        "assets/world/data-civil-spillway.js",
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-continuum-atlas.webp",
+        "assets/world/data-oxbow-continuum-bank.js",
+        "assets/world/data-oxbow-continuum-material.js",
+        "assets/world/data-oxbow-realm-atlas.webp",
+        "assets/world/data-oxbow-scene-canopy.js",
+        "assets/world/data-oxbow-scene-sculpt.js",
+        "assets/world/data-oxbow-scene-shape-data.js",
+        "assets/world/data-oxbow-scene-survey.js",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-oxbow-tideline.js",
+        "assets/world/data-oxbow-valley-atlas.webp",
+        "assets/world/data-rain-pavilion.js",
+        "assets/world/data-realm-groves.js",
+        "assets/world/data-realm-mode.js",
+        "assets/world/data-realm-outflow.js",
+        "assets/world/data-realm-shape-data.js",
+        "assets/world/data-realm-shape.js",
+        "assets/world/data-slice.js",
+        "assets/world/data-valley-ecology.js",
+        "assets/world/data-valley-mode.js",
+        "assets/world/data-valley-native-data.js",
+        "assets/world/data-valley-native.js",
+        "assets/world/home-wing-botany-light.js",
+        "assets/world/home-wing-career-terrain.js",
+        "assets/world/home-wing-config.js",
+        "assets/world/home-wing-expedition-landscape.js",
+        "assets/world/home-wing-expedition-relief.js",
+        "assets/world/home-wing-hero-habitats.js",
+        "assets/world/home-wing-hero-mesh.js",
+        "assets/world/home-wing-okapi-hero.js",
+        "assets/world/home-wing-roads.js",
+        "assets/world/home-wing-shoebill-hero.js",
+        "assets/world/home-wing-terrain.js",
+        "assets/world/home-wing-watershed.js",
+        "assets/world/nautilus-environment.js",
+        "assets/world/okapi-hero-albedo.png",
+        "assets/world/okapi-hero-normal.png",
+        "assets/world/shoebill-hero-albedo.png",
+        "assets/world/shoebill-hero-normal.png",
+        "assets/world/signal-full-maze-metric-bake.webp",
+        "assets/world/signal-keeper-village-grade.js",
+        "assets/world/signal-keeper-work-courts.js",
+        "assets/world/signal-maze-grade.js",
+        "assets/world/signal-maze-layout.js",
+        "assets/world/signal-maze-mask.png",
+        "assets/world/signal-maze-material.js",
+        "assets/world/signal-maze-metric-bake.js",
+        "assets/world/signal-maze-stone.webp",
+        "assets/world/signal-morphology.js",
+        "assets/world/signal-weather-commons-bake.webp",
+        "assets/world/signal-weather-commons-grade.js",
+        "assets/world/signal-weather-commons.js",
+        "assets/world/spatial-village-layout.js",
+        "assets/world/world.js"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true entry bundle; rebuild"
+        },
+        {
+          "path": "scripts/board-full-maze-metric-bake.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/board-signal-maze-built.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/board-signal-maze.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/board-weather-commons.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/data-realm-protected-colliders.json",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/data-valley-protected-colliders.json",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/export-full-maze-metric-bake.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/export-weather-commons-board.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/generate-realm-native-relief.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/generate-valley-native.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/oxbow-scene-sculpt-generator.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/paint-full-maze-metric-bake.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/paint-oxbow-continuum.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/paint-oxbow-realm.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/paint-oxbow-valley.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/paint-signal-maze.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/survey-signal-maze.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/survey-weather-commons.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-civil-gauge.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-civil-spillway-physical.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-civil-spillway-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-corrective-career-expedition-native.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-corrective-expedition-career-native.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-corrective-expedition-water-native.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-full-maze-metric-bake.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-keeper-village-premises.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-keeper-village-structural.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-lighthouse-spacious.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-atlas.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum-flight.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-continuum.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-flight.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-landform.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-paired.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-scene-view-study.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-tideline-pair.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-oxbow-tideline.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-rain-pavilion-physical.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-rain-pavilion-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-realm-native-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-realm-native-survey.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-realm-outflow-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-realm-outflow-shape.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-river-valley-runtime.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-signal-court-gardens.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-signal-maze-grade.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-signal-maze-mask.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-signal-maze-material.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-signal-maze.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-valley-native-flight.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-weather-commons-native.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-weather-commons-view.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-baked-botany.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-expedition-final.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-expedition-integration.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-expedition-spatial-methods.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-expedition-station-camera.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-hero-habitats.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-hero-pacing-lod.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-hero-reveal.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-hero-species.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-hero-world-integration.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-marsh-reveal.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-ranger-integration.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/test-wing-ranger-watershed.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/verify-full-maze-metric-entry.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/verify-weather-commons-entry.mjs",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/wing-hero-materials/BAKED-BOTANY.md",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/wing-hero-materials/HABITAT.md",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/wing-hero-materials/PACING-LOD.md",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/wing-hero-materials/REFERENCE.md",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/wing-hero-materials/bake.py",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        },
+        {
+          "path": "scripts/wing-hero-materials/report.json",
+          "reason": "test or authoring source not required for runtime; omitted from public-safe integration delta"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true,
+      "bundle_sha256": "18ef0d5bf6fac86c6f606824713307a7fb5e1840a504c0ed787839fc2ba0b8b5",
+      "lineage": [
+        "f4adf3aa555d314bc7480b6ef288db633f2829d9",
+        "e257dc443e582dc3b128a23a8ed5bed65628cb44",
+        "784a5a8ce26f32440634787a19b587231541e603",
+        "94137655136fadd5cec1758019a6024095074f2f",
+        "c0840c371dfdd5aaf8259b01e923f31ec8fb5260",
+        "9ec42cb047049791b885bc9861edca578966a2cf"
+      ],
+      "binary_asset_audit": [
+        {
+          "name": "assets/world/data-oxbow-continuum-atlas.webp",
+          "sha256": "047b83eb3bf11d2cc74488695deddd47720c539873d2b2f460bffc7a2bce254c",
+          "decoded_dimensions": [
+            2048,
+            1024
+          ],
+          "metadata_keys": [
+            "loop",
+            "background"
+          ]
+        },
+        {
+          "name": "assets/world/data-oxbow-realm-atlas.webp",
+          "sha256": "d876e8464326a8ed6d22ccdc069343134680e23502fdf18a1663afa1c88b8a4a",
+          "decoded_dimensions": [
+            2048,
+            1024
+          ],
+          "metadata_keys": [
+            "loop",
+            "background"
+          ]
+        },
+        {
+          "name": "assets/world/data-oxbow-valley-atlas.webp",
+          "sha256": "c40022fa6cbb4e93e0819497c84b7eb2a5d2da74b90acb85d57c8103d9d55103",
+          "decoded_dimensions": [
+            2048,
+            1024
+          ],
+          "metadata_keys": [
+            "loop",
+            "background"
+          ]
+        },
+        {
+          "name": "assets/world/okapi-hero-albedo.png",
+          "sha256": "f588438df4efa35ae573d4ad46eb163c21d5ea9cba2aec6a6455efd69eccb0f2",
+          "decoded_dimensions": [
+            256,
+            256
+          ],
+          "metadata_keys": []
+        },
+        {
+          "name": "assets/world/okapi-hero-normal.png",
+          "sha256": "72cf9e7ec95683a581cb4661444ba9d282342f809f6ce4039f944fa7c9906bd8",
+          "decoded_dimensions": [
+            256,
+            256
+          ],
+          "metadata_keys": []
+        },
+        {
+          "name": "assets/world/shoebill-hero-albedo.png",
+          "sha256": "3f8a74693a4e24b7a62370577106f7337023419d8168717a716e0d00b8a8452f",
+          "decoded_dimensions": [
+            256,
+            256
+          ],
+          "metadata_keys": []
+        },
+        {
+          "name": "assets/world/shoebill-hero-normal.png",
+          "sha256": "9884640a96acf913bbcdaf2707a0489962d8d5457740eff3e9e8a6c3861f4eda",
+          "decoded_dimensions": [
+            256,
+            256
+          ],
+          "metadata_keys": []
+        },
+        {
+          "name": "assets/world/signal-full-maze-metric-bake.webp",
+          "sha256": "96f51807e961fd114892541b9de1fae0a36d7ce5af43251a59dac6658ff67389",
+          "decoded_dimensions": [
+            2048,
+            2560
+          ],
+          "metadata_keys": [
+            "loop",
+            "background"
+          ]
+        },
+        {
+          "name": "assets/world/signal-maze-mask.png",
+          "sha256": "aae95252cf586d1b4d64907cccaaee798dd1181be8a667ced8397bae5992aeec",
+          "decoded_dimensions": [
+            512,
+            512
+          ],
+          "metadata_keys": []
+        },
+        {
+          "name": "assets/world/signal-maze-stone.webp",
+          "sha256": "158cf2a04f694731a5d5f19c871f7e562f515059cd0a1edce581cce1cc4972e7",
+          "decoded_dimensions": [
+            512,
+            512
+          ],
+          "metadata_keys": [
+            "loop",
+            "background"
+          ]
+        },
+        {
+          "name": "assets/world/signal-weather-commons-bake.webp",
+          "sha256": "6c4dc09011aa114690369922521e2feb4c969439d009f4ff8d6eaf8bf13adddf",
+          "decoded_dimensions": [
+            2048,
+            2560
+          ],
+          "metadata_keys": [
+            "loop",
+            "background"
+          ]
+        }
+      ]
+    }
+  ],
+  "source_lineage_reference": [
+    {
+      "source_candidate": "d706ef8574f7857ad4a2c9757c571ed4c958a177",
+      "incorporated": "Data connected outflow valley with prior dependencies; shared cloud fix already present"
+    },
+    {
+      "source_candidate": "744f04e2c37756083aaffe5798e7c578f3112d5d",
+      "incorporated": "optional baked Keeper Village and inherited maze prerequisites"
+    },
+    {
+      "source_candidate": "7ea781f42b0304e8b8891e946450686ad7eb394e",
+      "incorporated": "station-clear expedition with career grade merge dry transition correction c0840c3; still held on Home contact approach and panel"
+    }
+  ],
+  "prior_archive_dependency": {
+    "candidate": "f1974e649d33a10305a83e56014c1439bcf483d4",
+    "patch": "../2026-12-27-09/patches/integrated-phase-A-runtime-sources.patch",
+    "sha256": "988168c2a2793486f491b089b841403cfa696bd5ce47b4566933480c93ac2098"
+  }
+}

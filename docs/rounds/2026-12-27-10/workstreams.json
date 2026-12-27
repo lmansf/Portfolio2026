@@ -1,0 +1,278 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-10",
+  "public_parent": "1247395fb083fd74914ea07fbbb7f65dc2a01066",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "actual-local-floor-gain-integrated-held",
+      "phase_A_status": "integrated-test-only; no activation or whole-world release",
+      "round_10_candidates": [
+        {
+          "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+          "base": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "archive": "patches/integrated-corrective-runtime-sources.patch",
+          "status": "held-no-all-five-release",
+          "score": {
+            "prior": [
+              [
+                6.08,
+                5.46,
+                4.94
+              ],
+              [
+                5.1,
+                4.65,
+                4.6
+              ]
+            ],
+            "candidate": [
+              [
+                6.51,
+                5.73,
+                5.33
+              ],
+              [
+                5.4,
+                4.9,
+                5.1
+              ]
+            ],
+            "matched_delta": [
+              [
+                0.43,
+                0.28,
+                0.45
+              ],
+              [
+                0.25,
+                0.2,
+                0.49
+              ]
+            ],
+            "prior_mean": [
+              5.59,
+              5.055,
+              4.77
+            ],
+            "candidate_mean": [
+              5.955,
+              5.315,
+              5.215
+            ],
+            "matched_delta_mean": [
+              0.34,
+              0.24,
+              0.47
+            ],
+            "absolute_mean_gain": [
+              0.365,
+              0.26,
+              0.445
+            ],
+            "candidate_floor_by_mean": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "ordinary-home-route-panel-hold; baseline preserved",
+      "phase_A_status": "existing baseline preserved; actual project panel and/or route verified; no new workstream promotion",
+      "round_10_candidates": [],
+      "native_followup_candidate": "92936d6758a84659a17d5699a50463b33f2c177f",
+      "native_followup_actual_tested": false
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "actual-both-laps-pass-home-ordinary-hold",
+      "phase_A_status": "integrated-test-only; no activation or whole-world release",
+      "round_10_candidates": [
+        {
+          "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+          "base": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "archive": "patches/integrated-corrective-runtime-sources.patch",
+          "status": "held-no-all-five-release"
+        }
+      ],
+      "native_followup_candidate": "92936d6758a84659a17d5699a50463b33f2c177f",
+      "native_followup_actual_tested": false
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "regression-pass-prior-grade-provisional",
+      "phase_A_status": "integrated-test-only; no activation or whole-world release",
+      "round_10_candidates": [
+        {
+          "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+          "base": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "archive": "patches/integrated-corrective-runtime-sources.patch",
+          "status": "held-no-all-five-release"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "actual-meaningful-art-gain-integrated-held",
+      "phase_A_status": "integrated-test-only; no activation or whole-world release",
+      "round_10_candidates": [
+        {
+          "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+          "base": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "archive": "patches/integrated-corrective-runtime-sources.patch",
+          "status": "held-no-all-five-release",
+          "score": {
+            "prior": [
+              [
+                6.45,
+                5.81,
+                4.78
+              ],
+              [
+                4.35,
+                4.75,
+                3.75
+              ]
+            ],
+            "candidate": [
+              [
+                6.89,
+                6.12,
+                5.46
+              ],
+              [
+                4.85,
+                5.0,
+                4.6
+              ]
+            ],
+            "matched_delta": [
+              [
+                0.52,
+                0.34,
+                0.76
+              ],
+              [
+                0.4,
+                0.2,
+                0.77
+              ]
+            ],
+            "prior_mean": [
+              5.4,
+              5.28,
+              4.265
+            ],
+            "candidate_mean": [
+              5.87,
+              5.56,
+              5.03
+            ],
+            "matched_delta_mean": [
+              0.46,
+              0.27,
+              0.765
+            ],
+            "absolute_mean_gain": [
+              0.47,
+              0.28,
+              0.765
+            ],
+            "candidate_floor_by_mean": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "regression-pass-prior-grade-provisional",
+      "phase_A_status": "integrated-test-only; no activation or whole-world release",
+      "round_10_candidates": [
+        {
+          "candidate": "9ec42cb047049791b885bc9861edca578966a2cf",
+          "base": "f1974e649d33a10305a83e56014c1439bcf483d4",
+          "archive": "patches/integrated-corrective-runtime-sources.patch",
+          "status": "held-no-all-five-release"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "round_10_candidates": []
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "round_10_candidates": []
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "accepted-baseline",
+      "phase_A_status": "existing baseline preserved; actual project panel and/or route verified; no new workstream promotion",
+      "round_10_candidates": []
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "phase_A_status": "existing automatic refill and desktop arcade baseline function passed; new manual reload/cache excluded; phase B not run",
+      "round_10_candidates": []
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "round_10_candidates": []
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "round_10_candidates": []
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "round_10_candidates": []
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "design-only",
+      "round_10_candidates": []
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-09/workstreams.json",
+      "status": "held-studies",
+      "round_10_candidates": []
+    }
+  ]
+}
