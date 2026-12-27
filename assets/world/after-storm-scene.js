@@ -63,7 +63,7 @@ export function createAfterStormScene({THREE,island,wrap,adapter,mobile=false}){
   refresh();
  }
  prompt.onclick=offer;$('[data-exit]').onclick=exit;
- const heldMoves=new Set();const handheld=mobile?createHandheldControls(wrap,{mode:'arcade',onDirection:(x,y)=>{const want=new Set();if(x<0)want.add('l');if(x>0)want.add('r');if(y>0)want.add('f');if(y<0)want.add('b');for(const k of heldMoves)if(!want.has(k))adapter.input(k,false);for(const k of want)if(!heldMoves.has(k))adapter.input(k,true);heldMoves.clear();for(const k of want)heldMoves.add(k);},onA:on=>{if(on)fire();},onB:on=>adapter.input('roll',on)}):null;
+ const heldMoves=new Set();const handheld=mobile?createHandheldControls(wrap,{mode:'arcade',onDirection:(x,y)=>{if(adapter.direction){adapter.direction(x,y);return;}const want=new Set();if(x<0)want.add('l');if(x>0)want.add('r');if(y>0)want.add('f');if(y<0)want.add('b');for(const k of heldMoves)if(!want.has(k))adapter.input(k,false);for(const k of want)if(!heldMoves.has(k))adapter.input(k,true);heldMoves.clear();for(const k of want)heldMoves.add(k);},onA:on=>{if(on)fire();},onB:on=>adapter.input('roll',on)}):null;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});window.addEventListener('blur',()=>{if(can()){handheld?.clear();heldMoves.clear();adapter.clearInput();}});
  return{get handheld(){return handheld?.state||null;},get state(){return {...s,wave,best,positions:[...meshes.values()].map(e=>[...e.p])};},get engaged(){return can();},get modal(){return s.mode==='offered'||s.mode==='paused'||s.mode==='ended';},latch,owns,offer,near,fire,tick,exit,pause,beginGlide};
 }

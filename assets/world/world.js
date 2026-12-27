@@ -1203,7 +1203,7 @@ export async function init(root) {
   // Reduced motion retains intentional keyboard locomotion, without restarting the scenic animation loop.
   function reducedWalkTick(now) {
     reducedWalkRaf = 0;
-    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && touchDirection.lengthSq()<.01 && !touchFlapHeld && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
+    if (!reduce.matches || (!arcade?.engaged&&!keys.size && !viewKeys.size && touchDirection.lengthSq()<.000001 && !touchFlapHeld && !airborne && launchT<0) || mode !== 'walk' || menu.open || ex.openEx || document.hidden) { walkV = 0; clearRoll(); clearDash(); return; }
     const dt = Math.min(.05, Math.max(.001, (now - reducedWalkLast) / 1000)); reducedWalkLast = now;
     if(!arcade?.modal){advanceKeyboardOrbit(dt);walk(dt, clock.elapsedTime);}arcade?.tick(dt);if(CRESCENT)updateFlightControls();anim.update(dt, clock.elapsedTime, { onGround: !airborne }); draw(dt);
     reducedWalkRaf = requestAnimationFrame(reducedWalkTick);
@@ -2096,7 +2096,7 @@ export async function init(root) {
     clearGuidance(false);target=null;route=[];pendingEx=null;dockIntent=null;keys.clear();clearTouchFlight();closeGuide();whereOpen(false);
     if(gate){const dest=(gate.scenic?scenicGates:flightGates).find(f=>f.from===gate.to&&f.to===gate.from),q=dest?flightRoutePoint(gateWorld(gate),gateWorld(dest),gate.scenic?.20:.24,gate.scenic?'scenic':'direct',ISLANDS[gate.from].id,ISLANDS[gate.to].id):isles[gate.to].position,dx=q.x-owl.position.x,dz=q.z-owl.position.z;camYaw=Math.atan2(-dx,-dz);camSwing=null;}
     flap();if(reduce.matches&&!STEPPED&&!reducedWalkRaf){reducedWalkLast=performance.now();reducedWalkRaf=requestAnimationFrame(reducedWalkTick);}
-    updateFlightControls();toastSay(phone?'Hold A with centered D-pad to climb; steer while holding A to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
+    updateFlightControls();toastSay(phone?'Hold A with centered joystick to climb; steer while holding A to stay level. Release to glide.':'Hold Space alone to climb; steer while holding to stay level. Q/E look. Release to glide.');
   }
   function updateFlightControls(){
     if(!CRESCENT)return;
@@ -2320,26 +2320,27 @@ export async function init(root) {
     if (keys.has('f')) { moveDir.x += fx; moveDir.z += fz; } if (keys.has('b')) { moveDir.x -= fx; moveDir.z -= fz; }
     if (keys.has('r')) { moveDir.x += -fz; moveDir.z += fx; } if (keys.has('l')) { moveDir.x -= -fz; moveDir.z -= fx; }
     if (!moveDir.lengthSq() && target) { moveDir.set(target.x - owl.position.x, 0, target.z - owl.position.z); if (moveDir.length() < .08 || (moveDir.length() < .45 && catAt.i === cur && Math.hypot(target.x - catAt.x, target.z - catAt.z) < .32)) target = null; } // a waypoint the stopped cat sits on counts as reached
-    if(CRESCENT&&touchDirection.lengthSq()>.01){
+    if(CRESCENT&&touchDirection.lengthSq()>.000001){
       moveDir.x+=fx*touchDirection.y-fz*touchDirection.x;moveDir.z+=fz*touchDirection.y+fx*touchDirection.x;
     }
     if(safari?.boarding){
-      if(keys.size||target||pendingEx||touchDirection.lengthSq()>.01||menu.open||ex.openEx)safari.cancelBoard();
+      if(keys.size||target||pendingEx||touchDirection.lengthSq()>.000001||menu.open||ex.openEx)safari.cancelBoard();
       else {safari.boardWorld(safariV);moveDir.set(safariV.x-owl.position.x,0,safariV.z-owl.position.z);if(moveDir.length()<.115)moveDir.set(0,0,0);}
     }
     const moving = moveDir.lengthSq() > 0;
+    const stickMagnitude=CRESCENT&&!keys.size&&!target&&!safari?.boarding&&touchDirection.lengthSq()>.000001?Math.min(1,touchDirection.length()):1;
     for (const m of minis) { m.o.getWorldPosition(v); if (Math.hypot(v.x - owl.position.x, v.z - owl.position.z) < 1.1 && v.y - owl.position.y < 3) startle(m, t); } // ground distance: a mini perched on a roof still sees the owl come near
     if (airborne) {
       clearRoll(); shiftHeld = false;
       if(arcade?.engaged){ // no upward power, launch or cross-island landing in this local game
         arcade.beginGlide();vy=Math.min(0,Math.max(-1.7,vy-4.4*dt));owl.position.y+=vy*dt;flapT=0;
-        if(moving){moveDir.normalize();const x=owl.position.x+moveDir.x*1.7*dt,z=owl.position.z+moveDir.z*1.7*dt,rock=terracedFlightFloor(x,z);if(rock===null||owl.position.y>=rock+.04){owl.position.x=x;owl.position.z=z;}const a=Math.atan2(moveDir.x,moveDir.z);turnTo(owl,a,dt*8);}
+        if(moving){moveDir.normalize();const x=owl.position.x+moveDir.x*1.7*dt*stickMagnitude,z=owl.position.z+moveDir.z*1.7*dt*stickMagnitude,rock=terracedFlightFloor(x,z);if(rock===null||owl.position.y>=rock+.04){owl.position.x=x;owl.position.z=z;}const a=Math.atan2(moveDir.x,moveDir.z);turnTo(owl,a,dt*8);}
         return;
       }
       // Gliding: steer with the same keys, flap with Space, sink slowly.
       const oldAirY=owl.position.y,oldAirX=owl.position.x,oldAirZ=owl.position.z;
       const manual=!guidance&&!target&&!pendingEx&&!menu.open&&!ex.openEx&&!safari?.boarding&&fly>=1;
-      const manualMoving=moving&&(keys.size>0||(CRESCENT&&touchDirection.lengthSq()>.01));
+      const manualMoving=moving&&(keys.size>0||(CRESCENT&&touchDirection.lengthSq()>.000001));
       const hold=levelFlight.step(dt,{held:spaceHeld||touchFlapHeld,moving:manualMoving,eligible:manual,y:oldAirY,vy});
       if(hold.climb||hold.pulse){flapT=Math.max(flapT,hold.climb?.35:.30);audio.playFlap(false);}
       vy = hold.mode==='level'?hold.vy:Math.max(hold.vy-5*dt,-1.7);
@@ -2347,14 +2348,14 @@ export async function init(root) {
       if(wingRuntime&&vy>0){const g=isles[aboutIdx],ceil=wingRuntime.support.ceiling(owl.position.x-g.position.x,owl.position.z-g.position.z,oldAirY-g.position.y,owl.position.y-g.position.y);if(ceil!==null){owl.position.y=ceil+g.position.y;vy=0;levelFlight.reset();}}
       let wantBank = 0;
       // A fresh Shift press in manual flight is one short, non-teleporting burst.
-      const canDash = moving && (keys.size || (CRESCENT&&touchDirection.lengthSq()>.01)) && !target && !pendingEx && !menu.open && !ex.openEx;
+      const canDash = moving && (keys.size || (CRESCENT&&touchDirection.lengthSq()>.000001)) && !target && !pendingEx && !menu.open && !ex.openEx;
       if (!canDash) clearDash();
       if (canDash && dashRequested && dashT < 0 && dashAvailable) { dashT = 0; dashRequested = false; dashAvailable=false; }
       if (moving) { moveDir.normalize();
         const activeDash = dashT >= 0;
         const p = activeDash ? Math.min(1,(dashT+dt*.5)/DASH_DURATION) : 0;
         const bump = canDash && ringBumpT>0 ? ringKickSpeed(ringBumpT,dt) : 0;
-        const speed = 3.4 + Math.max(activeDash ? DASH_EXTRA*Math.sin(Math.PI*p) : 0,bump);
+        const speed = 3.4*stickMagnitude + Math.max(activeDash ? DASH_EXTRA*Math.sin(Math.PI*p) : 0,bump);
         if (activeDash || bump>0) {
           // Sweep the whole boosted path in short probes. Stop the burst at a
           // solid ground footprint or impending landing rather than tunnelling.
@@ -2365,7 +2366,7 @@ export async function init(root) {
             if(wingVolumeAt(x,z,owl.position.y)||gr?.blocked || (rock!==null&&oldAirY<rock+.04) || (gr && (CRESCENT?oldAirY<gr.y-.03:vy<=0 && owl.position.y<=gr.y+.025))){blocked=true;break;}owl.position.x=x;owl.position.z=z;}
           if (blocked) stopAirActions();
           else if(activeDash) {dashT+=dt;dashPose=Math.sin(Math.PI*Math.min(1,dashT/DASH_DURATION));if(dashT>=DASH_DURATION)clearDash();}
-        } else {const x=owl.position.x+moveDir.x*3.4*dt,z=owl.position.z+moveDir.z*3.4*dt,gr=ground(x,z),rock=terracedFlightFloor(x,z);if(!wingVolumeAt(x,z,owl.position.y)&&(rock===null||oldAirY>=rock+.04)&&(!CRESCENT||!gr||oldAirY>=gr.y-.03)){owl.position.x=x;owl.position.z=z;}}
+        } else {const x=owl.position.x+moveDir.x*3.4*dt*stickMagnitude,z=owl.position.z+moveDir.z*3.4*dt*stickMagnitude,gr=ground(x,z),rock=terracedFlightFloor(x,z);if(!wingVolumeAt(x,z,owl.position.y)&&(rock===null||oldAirY>=rock+.04)&&(!CRESCENT||!gr||oldAirY>=gr.y-.03)){owl.position.x=x;owl.position.z=z;}}
 
         const yaw = Math.atan2(moveDir.x, moveDir.z); let dy = yaw - owl.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         wantBank = THREE.MathUtils.clamp(-dy * .45, -.28, .28);
@@ -2393,7 +2394,7 @@ export async function init(root) {
     levelFlight.reset();stopAirActions();
     airH = 0;
     const prevY = owl.position.y;
-    const canRoll = moving && !safari?.riding && (keys.size > 0 || (CRESCENT&&touchDirection.lengthSq()>.01)) && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
+    const canRoll = moving && !safari?.riding && (keys.size > 0 || (CRESCENT&&touchDirection.lengthSq()>.000001)) && !target && !pendingEx && !menu.open && !ex.openEx && launchT < 0;
     if (!canRoll) { rollRequested = false; stopRoll(); }
     settleRoll(dt);
     if (canRoll && (shiftHeld || rollRequested) && rollT < 0 && !rollRecover && !rollBlocked && walkV > .15) { rollT = 0; rollPose = 0; rollRequested = false; }
@@ -2408,7 +2409,7 @@ export async function init(root) {
       moveDir.normalize();
       { const yawTo = Math.atan2(moveDir.x, moveDir.z); let dy0 = yawTo - owl.rotation.y; dy0 = Math.atan2(Math.sin(dy0), Math.cos(dy0));
         const turnK = THREE.MathUtils.clamp(1.25 - Math.abs(dy0) / 1.6, .3, 1);
-        walkV = Math.min(WALK_SPEED * turnK, walkV + WALK_ACCEL * dt); if (walkV > WALK_SPEED * turnK) walkV = WALK_SPEED * turnK; }
+        walkV = Math.min(WALK_SPEED * turnK * stickMagnitude, walkV + WALK_ACCEL * dt); if (walkV > WALK_SPEED * turnK * stickMagnitude) walkV = WALK_SPEED * turnK * stickMagnitude; }
       const rolling = rollT >= 0;
       const u = rolling ? Math.min(1, (rollT + dt*.5) / ROLL_DURATION) : 0;
       const step = walkV * dt * (rolling ? 1 + ROLL_BOOST * Math.pow(Math.sin(Math.PI*u), .65) : 1);
@@ -3087,6 +3088,7 @@ export async function init(root) {
       enter:()=>{clearGuidance(false);clearMoveKeys();target=null;route=[];pendingEx=null;dockIntent=null;closeGuide();whereOpen(false);authoredArrivalFraming=null;authoredStationFraming=null;oakArrivalFraming=false;wrap.focus({preventScroll:true});resumeReducedInput();},
       restore:(q)=>{clearMoveKeys();target=null;route=[];pendingEx=null;dockIntent=null;airborne=false;vy=0;launchT=-1;flapT=0;fly=1;owl.position.copy(g.localToWorld(q.p.clone()));owl.rotation.copy(q.rot);camYaw=q.camYaw;camPitch=q.camPitch;camSwing=q.camSwing;camZoom=q.camZoom;yawOff=q.yawOff;authoredArrivalFraming=q.authoredArrivalFraming;authoredStationFraming=q.authoredStationFraming;oakArrivalFraming=q.oakArrivalFraming;wrap.focus({preventScroll:true});updateFlightControls();},
       safeReturn:(q)=>{clearMoveKeys();airborne=false;vy=0;launchT=-1;flapT=0;const p=world(q.p,q.y);const h=ground(p.x,p.z);if(h?.isle===oakIdx&&!h.blocked)p.y=h.y;owl.position.copy(p);owl.rotation.set(0,q.yaw,0);},
+      direction:(x,y)=>{if(!arcade?.engaged||arcade.modal){if(!x&&!y)touchDirection.set(0,0);return;}touchDirection.set(x,y);if(x||y){target=null;route=[];pendingEx=null;resumeReducedInput();}},
       input:(k,on)=>{if(!arcade?.engaged||arcade.modal)return;if(k==='roll'){shiftHeld=on;rollRequested=on;}else if(on)keys.add(k);else keys.delete(k);target=null;route=[];pendingEx=null;resumeReducedInput();}
     };
     arcade=createAfterStormScene({THREE,island:g,wrap,adapter,mobile:phone});
