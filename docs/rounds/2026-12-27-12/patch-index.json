@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "ranger-campus-ordinary-native",
+      "base": "92936d6758a84659a17d5699a50463b33f2c177f",
+      "candidate": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+      "status": "actual-functional-pass-art-floor-fail-held",
+      "patch": "patches/ranger-campus-native-source.patch",
+      "sha256": "938d4791c111e01cf275a9b1bc988cfbb581161e9d67c81f483d83eb09afc96f",
+      "bytes": 206535,
+      "archived_files": [
+        {
+          "path": "assets/world/about-slice.js",
+          "git_blob": "e4b6efa3b47554b6110aa7a640fb705bc391c6af",
+          "sha256": "a4439d30347809697b86e4e8728433aa805c0b873d8eb990b97e3209c97c4e87"
+        },
+        {
+          "path": "assets/world/home-wing-campus.js",
+          "git_blob": "317b5d0177735d44773ac8fe286e572251b98a6f",
+          "sha256": "df6bcf767b308527c648f256ed2f439cd8d37a68db69c1fe7b4579d319adfc43"
+        },
+        {
+          "path": "assets/world/home-wing-roads.js",
+          "git_blob": "5e3addf3162b8c455d064eb48db09da2405f531d",
+          "sha256": "8f31b64e2868223aa04f6ce5c2b27ca683b118d054fc5739e1270c44e808ba9b"
+        },
+        {
+          "path": "assets/world/ranger-campus-ground.webp",
+          "git_blob": "c17840e95cb8421fd7a50ca043bb2a055d0876c1",
+          "sha256": "7123b168f19b612b5341347107601e8c0f772d6b817e60b35fec9821640777f8"
+        },
+        {
+          "path": "assets/world/world.js",
+          "git_blob": "4be3dd05d5eaa96d796345cc0e05250ad3ffc230",
+          "sha256": "606d3535d95bd921ec93740211cd52e021f561a3617506bcf141ce9e6d00b947"
+        },
+        {
+          "path": "docs/ranger-campus-ordinary-scene.md",
+          "git_blob": "4934d8c51227e7a70592fdfdc12a489645d7f393",
+          "sha256": "87ba1947a86f50d319bf130f49ac19091989de8d1337a7fcc6845ada8446609d"
+        },
+        {
+          "path": "scripts/bake-wing-campus-ground.mjs",
+          "git_blob": "3297eb5d98522d60fa3826b6d5bc88e8a7da8e4a",
+          "sha256": "6bdd7e7a01c8212dd73371eb91695c4e92b31bf2aacd36ceb8268d4660623e50"
+        },
+        {
+          "path": "scripts/test-wing-campus-native.mjs",
+          "git_blob": "7f93609c881f6ad6ba7dc151219c03971b69fdda",
+          "sha256": "104ef4cb1ce8c7035c8999e8c23e8a5db2b4f4b51748f7c6fb348835b8b4202d"
+        }
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated true entry; rebuild"
+        }
+      ],
+      "all_source_changes": {
+        "files": 8,
+        "insertions": 133,
+        "deletions": 11,
+        "binary_files": 1
+      },
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true,
+      "bundle_sha256": "d68352bdc2ade2b9704610d0994bdf5e38e2f14c9d22de9a5c6d31c3d1b2311f"
+    }
+  ],
+  "prior_archive_dependency": {
+    "candidate": "92936d6758a84659a17d5699a50463b33f2c177f",
+    "patch": "../2026-12-27-11/patches/home-dry-return-grade-lock.patch",
+    "sha256": "9661383dd5849f69d22ed0e89ab0ea809dc394e7bfe0a27933f6cf33bc15779b"
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-12",
+  "public_parent": "77c232ab56a1a6b5e2023075d780c1cc95c0f0e8",
+  "playable_source": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "actual-local-floor-gain-integrated-held",
+      "acceptance": "no release promotion in this round"
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "ranger-campus-targeted-functional-pass-art-4.99165-floor-fail-held",
+      "acceptance": "no release promotion in this round",
+      "candidate": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+      "source_patch": "patches/ranger-campus-native-source.patch",
+      "score": {
+        "control_mean_exact_decimal": [
+          "4.825",
+          "4.975",
+          "4.58335"
+        ],
+        "candidate_mean_exact_decimal": [
+          "5.075",
+          "5.1",
+          "4.99165"
+        ]
+      },
+      "actual_functional": [
+        43,
+        43
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "ranger-campus-targeted-functional-pass-art-4.99165-floor-fail-held",
+      "acceptance": "no release promotion in this round",
+      "candidate": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+      "source_patch": "patches/ranger-campus-native-source.patch",
+      "score": {
+        "control_mean_exact_decimal": [
+          "4.825",
+          "4.975",
+          "4.58335"
+        ],
+        "candidate_mean_exact_decimal": [
+          "5.075",
+          "5.1",
+          "4.99165"
+        ]
+      },
+      "actual_functional": [
+        43,
+        43
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "regression-pass-prior-grade-provisional",
+      "acceptance": "no release promotion in this round"
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "actual-meaningful-art-gain-integrated-held",
+      "acceptance": "no release promotion in this round"
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "regression-pass-prior-grade-provisional",
+      "acceptance": "no release promotion in this round"
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "research-no-renderer-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "cherry-no-renderer-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "accepted-baseline",
+      "acceptance": "no release promotion in this round"
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "arcade-reload-cache-instancing-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "keeper-optical-watch-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "crow-owl-park-story-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "character-continuity-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete",
+      "round12_extra_evidence": "targeted actual penguin one-lap 7/7 both arms; other character continuity separate"
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "shared-geology-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-11/workstreams.json",
+      "status": "feedback-private-disabled-native-stage",
+      "acceptance": "separate private source work; exact merged actual gate not complete"
+    }
+  ],
+  "all15_gate": "all individually approved/verified, all five absolute art means >=5, functional/proof/pacing on exact integrated source; pending"
+}

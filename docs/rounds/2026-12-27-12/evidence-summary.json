@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-12",
+  "source_base": "92936d6758a84659a17d5699a50463b33f2c177f",
+  "art_reference": "92936d6758a84659a17d5699a50463b33f2c177f",
+  "exact_candidate": "03da1346406e76f6b6d2e872f395c1da9f986eb7",
+  "candidate_bundle_sha256": "d68352bdc2ade2b9704610d0994bdf5e38e2f14c9d22de9a5c6d31c3d1b2311f",
+  "art_reference_bundle_sha256": "d1d02c55fa26e90f073d7fbd2ad180164f216ab6d67c904bb3f810eb13990cd9",
+  "source_flags": {
+    "round11-control": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined&oxbowArt=continuum&watershedScene=bluff&watershedWorks=spillway&watershedPavilion=on&dataRealm=watershed&watershedOutflow=on&watershedValley=on&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on&keeperVillage=C&wingRealm=expedition&wingExpeditionCareer=on",
+    "ranger-campus": "worldScale=expanse&spatial=B&livingWing=C&oakStory=rootwake&oakArt=lastblock&oakExpanse=grove&oakAncient=on&afterStorm=on&morph=nautilus&nautilusArt=on&quay=on&terrace=on&panorama=on&ridgewatch=on&rimcraft=on&beaconDetail=on&fieldwork=on&windward=on&emberstone=on&coastline=on&villageSpace=fan&tinkeringTerrain=N&workshopSpace=B&dataEstuary=G&dataArt=municipal&dataExpansion=oxbow&homeCareer=chapters&workshopCircuit=field&crewCamera=on&realmCloudClearance=on&oakRealm=rootrain&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopExcavation=on&workshopScrapRealm=harbor&workshopWaterfront=docks&workshopInlet=joined&oxbowArt=continuum&watershedScene=bluff&watershedWorks=spillway&watershedPavilion=on&dataRealm=watershed&watershedOutflow=on&watershedValley=on&signalCourts=on&signalMaze=on&signalMazeBake=on&weatherCommons=on&keeperVillage=C&wingRealm=expedition&wingExpeditionCareer=on&wingCampus=on"
+  },
+  "manifest_sha256": "08f923f9177848613fc9b9c5afc22bc1dd715f94470442d76a467064408de692",
+  "functional": {
+    "control_total": [
+      40,
+      40
+    ],
+    "candidate_total": [
+      43,
+      43
+    ],
+    "jobs": [
+      {
+        "id": "ordinary",
+        "arms": [
+          {
+            "id": "round11-control",
+            "checks": 10,
+            "passed": 10
+          },
+          {
+            "id": "ranger-campus",
+            "checks": 13,
+            "passed": 13
+          }
+        ],
+        "elapsed_sec_audit_only": 165.802
+      },
+      {
+        "id": "safari-both-laps",
+        "arms": [
+          {
+            "id": "round11-control",
+            "checks": 23,
+            "passed": 23
+          },
+          {
+            "id": "ranger-campus",
+            "checks": 23,
+            "passed": 23
+          }
+        ],
+        "elapsed_sec_audit_only": 246.823
+      },
+      {
+        "id": "penguin-one-lap",
+        "arms": [
+          {
+            "id": "round11-control",
+            "checks": 7,
+            "passed": 7
+          },
+          {
+            "id": "ranger-campus",
+            "checks": 7,
+            "passed": 7
+          }
+        ],
+        "elapsed_sec_audit_only": 172.867
+      }
+    ],
+    "distinct_five_home_panel_proof": true,
+    "whole_world_fresh_regression": false
+  },
+  "quality": {
+    "roles": [
+      "public-arrival",
+      "esports",
+      "guest",
+      "it",
+      "archive",
+      "contact"
+    ],
+    "matched_roles": 6,
+    "strict_identity_views": 12,
+    "strict_identity_recognitions": 0,
+    "raw_control": [
+      [
+        5,
+        5.2,
+        4.5
+      ],
+      [
+        4.65,
+        4.75,
+        4.6667
+      ]
+    ],
+    "raw_candidate": [
+      [
+        5.2,
+        5.3,
+        4.9
+      ],
+      [
+        4.95,
+        4.9,
+        5.0833
+      ]
+    ],
+    "control_mean_exact_decimal": [
+      "4.825",
+      "4.975",
+      "4.58335"
+    ],
+    "candidate_mean_exact_decimal": [
+      "5.075",
+      "5.1",
+      "4.99165"
+    ],
+    "absolute_delta_exact_decimal": [
+      "0.250",
+      "0.125",
+      "0.40830"
+    ],
+    "minimum_art": 5,
+    "candidate_art_floor_pass": false,
+    "rounding_up_forbidden": true,
+    "review_scope": "ordinary Home matched visual roles only",
+    "identity_stretch_pass": false
+  },
+  "timing_audit_only": {
+    "started_utc": "2026-12-27T17:30:03.954260+00:00",
+    "ended_utc": "2026-12-27T17:39:49.451265+00:00",
+    "elapsed_sec": 585.497,
+    "time_okr": false
+  },
+  "release": {
+    "phase_b_run": false,
+    "publish": false,
+    "release_certificate": false,
+    "physical_iphone": false,
+    "all15_completion": false
+  }
+}
