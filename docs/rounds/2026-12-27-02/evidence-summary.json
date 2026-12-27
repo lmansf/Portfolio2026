@@ -92,10 +92,64 @@
       "lower_touch_value_model_units": -0.28,
       "gauge_completed": true,
       "elapsed_sec": 129,
-      "blind_grade": "pending outside renderer window",
+      "blind_grade": "locked, two independent reviewers; held",
       "pacing": "unverified"
     },
-    "status": "held"
+    "status": "held",
+    "matched_scores": {
+      "control": "12473b144bd1e254a7b84c66edd8afc2abd598d3",
+      "candidate": "0d3d0fa7a4c5e6b1a567a5dd0877f697746b9fd9",
+      "reviewer_1": {
+        "control_NCA": [
+          6.32,
+          5.9,
+          5.7
+        ],
+        "candidate_NCA": [
+          7.09,
+          6.55,
+          5.75
+        ],
+        "uncertainty": 0.65
+      },
+      "reviewer_2": {
+        "control_NCA": [
+          6.83,
+          6.32,
+          5.94
+        ],
+        "candidate_NCA": [
+          7.52,
+          6.8,
+          5.98
+        ],
+        "uncertainty_range": [
+          0.55,
+          0.7
+        ]
+      },
+      "control_mean_NCA": [
+        6.575,
+        6.11,
+        5.82
+      ],
+      "candidate_mean_NCA": [
+        7.305,
+        6.64,
+        5.865
+      ],
+      "reported_candidate_creativity_mean": 6.64,
+      "reported_creativity_gain": 0.53,
+      "gain_NCA": [
+        0.73,
+        0.53,
+        0.045
+      ],
+      "art": "practical tie",
+      "status": "held",
+      "corrective_action": "One visible physical reservoir lip/headwall and discharge/drop readable from normal route camera; integrated upper/lower markings and contrasting material silhouette. No more tiny props or overlays. Repeat actual comprehension, broader QA, matched art/pacing.",
+      "note": "Reported locked aggregate retained as supplied; rounded individual creativity scores average 6.675, discrepancy noted rather than silently changing locked score; either result below leap threshold."
+    }
   },
   "maze": {
     "candidate": "68ee97ebb9c52fbfe56c57da3357010683028c03",
@@ -192,6 +246,7 @@
     "stretch_missed_by_sec": 21,
     "hard_bound_met": true,
     "comparable_equal_coverage": false,
-    "full_point_leap_confirmed_at_close": false
+    "full_point_leap_confirmed_at_close": false,
+    "full_point_leap_confirmed_after_blind_grade": false
   }
 }
