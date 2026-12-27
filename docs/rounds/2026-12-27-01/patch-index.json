@@ -295,6 +295,76 @@
       "reproduce_runtime": true
     },
     {
+      "id": "04-tinker-field-school",
+      "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+      "candidate": "4c28aad98a1b1ea703c51c80c589a5fdbba4f221",
+      "status": "held-next-round",
+      "patch": "patches/04-tinker-field-school.patch",
+      "sha256": "998747bbc1153cb7ffb197f39a35c0aafce11dfebee44dc42076dfc9e7757807",
+      "bytes": 67999,
+      "all_source_changes": {
+        "files": 18,
+        "insertions": 726,
+        "deletions": 34,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 11,
+        "insertions": 486,
+        "deletions": 26,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-calibration-shelter.js",
+        "assets/world/workshop-living-precincts.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-working-cut.js",
+        "scripts/test-workshop-calibration-shelter.mjs",
+        "scripts/test-workshop-living-precincts.mjs",
+        "scripts/test-workshop-open-field-school.mjs",
+        "scripts/test-workshop-receiver.mjs",
+        "scripts/test-workshop-weathered-field.mjs",
+        "scripts/test-workshop-working-cut.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/workshop-b-field-circuit-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-calibration-shelter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-living-precincts.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-open-field-school.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-weathered-field-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "docs/workshop-working-cut-chapter.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-spacious.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
       "id": "05-data-continuum",
       "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
       "candidate": "d21f854c6d9a40fc30c7942f6e511bab95a76eea",
@@ -615,6 +685,57 @@
         {
           "path": "assets/world/world.min.js",
           "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/published-arcade-cache-study.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "10-manual-reload",
+      "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+      "candidate": "36bab4008cfe6226729dd6731536907efc5456f9",
+      "status": "held-next-round",
+      "patch": "patches/10-manual-reload.patch",
+      "sha256": "65770c5b77f82b650dc2a3fce5e7dfe0adc077a9d19af2669f2509354b915087",
+      "bytes": 41847,
+      "all_source_changes": {
+        "files": 10,
+        "insertions": 123,
+        "deletions": 23,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 8,
+        "insertions": 112,
+        "deletions": 23,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/after-storm-round.js",
+        "assets/world/after-storm-scene.js",
+        "assets/world/archipelago-route.js",
+        "assets/world/handheld-controls.js",
+        "assets/world/world.css",
+        "assets/world/world.js",
+        "scripts/test-after-storm-manual-reload.mjs",
+        "scripts/test-published-arcade-cache.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.css",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/arcade-manual-reload.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
         },
         {
           "path": "docs/published-arcade-cache-study.md",

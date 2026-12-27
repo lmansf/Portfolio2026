@@ -171,6 +171,18 @@
           },
           "archive": "patches/04-tinker-lived.patch",
           "status": "held"
+        },
+        {
+          "candidate": "4c28aad98a1b1ea703c51c80c589a5fdbba4f221",
+          "base": "d4ff2addfe2d7d86600ae6f5ab78ff612e2a753d",
+          "source_changes": {
+            "files": 18,
+            "insertions": 726,
+            "deletions": 34,
+            "binary_files": 0
+          },
+          "archive": "patches/04-tinker-field-school.patch",
+          "status": "held-next-round"
         }
       ],
       "status": "held-studies"
@@ -323,6 +335,18 @@
           },
           "archive": "patches/10-arcade-cache.patch",
           "status": "held"
+        },
+        {
+          "candidate": "36bab4008cfe6226729dd6731536907efc5456f9",
+          "base": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+          "source_changes": {
+            "files": 10,
+            "insertions": 123,
+            "deletions": 23,
+            "binary_files": 0
+          },
+          "archive": "patches/10-manual-reload.patch",
+          "status": "held-next-round"
         }
       ],
       "status": "held-studies"

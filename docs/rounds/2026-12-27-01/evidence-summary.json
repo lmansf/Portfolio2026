@@ -6,13 +6,201 @@
   "directional_meaningful_threshold": 0.7,
   "compact_max_regression_pct": 10,
   "matched_scores": [
-    {"workstream":4,"role":"working cut","control":"82bb4e12952678d6701e0a9f9928f4d680de3cf2","candidate":"f78e09c8af8df9ed9e5fad7e47c454c80686b419","control_NCA":[6.58,6.025,4.815],"candidate_NCA":[6.815,6.215,5.39],"status":"held"},
-    {"workstream":4,"role":"published B / lived repair and Atlas roles","control":"78b77c3a608a84f0a075c4b1e36057985bc3757f","candidate":"d71c65539be6bb1b7fd196dc25bdac8948a3f769","control_NCA":[3.52,3.825,2.975],"candidate_NCA":[4.39,4.475,3.76],"uncertainty_range":[0.75,0.85],"actual_checks_each":8,"errors":0,"pacing":"unverified","status":"held"},
-    {"workstream":5,"role":"continuum","candidate":"d21f854c6d9a40fc30c7942f6e511bab95a76eea","control_NCA":[6.34,5.99,5.08],"candidate_NCA":[6.58,6.125,5.68],"status":"held"},
-    {"workstream":5,"role":"continuum / authored bluff roles","control":"d21f854c6d9a40fc30c7942f6e511bab95a76eea","candidate":"12473b144bd1e254a7b84c66edd8afc2abd598d3","control_NCA":[6.37,5.885,5.365],"candidate_NCA":[6.805,6.24,5.915],"uncertainty_range":[0.55,0.7],"actual_checks_each":9,"errors":0,"pacing":"unverified","status":"held"},
-    {"workstream":6,"role":"continuous native trunk","candidate":"02ebe82e31e61fe54113ea95e6ff5920f47f85f4","control_NCA":[6.78,6.38,5.2],"candidate_NCA":[7.025,6.415,5.765],"status":"held"}
+    {
+      "workstream": 4,
+      "role": "working cut",
+      "control": "82bb4e12952678d6701e0a9f9928f4d680de3cf2",
+      "candidate": "f78e09c8af8df9ed9e5fad7e47c454c80686b419",
+      "control_NCA": [
+        6.58,
+        6.025,
+        4.815
+      ],
+      "candidate_NCA": [
+        6.815,
+        6.215,
+        5.39
+      ],
+      "status": "held"
+    },
+    {
+      "workstream": 4,
+      "role": "published B / lived repair and Atlas roles",
+      "control": "78b77c3a608a84f0a075c4b1e36057985bc3757f",
+      "candidate": "d71c65539be6bb1b7fd196dc25bdac8948a3f769",
+      "control_NCA": [
+        3.52,
+        3.825,
+        2.975
+      ],
+      "candidate_NCA": [
+        4.39,
+        4.475,
+        3.76
+      ],
+      "uncertainty_range": [
+        0.75,
+        0.85
+      ],
+      "actual_checks_each": 8,
+      "errors": 0,
+      "pacing": "unverified",
+      "status": "held"
+    },
+    {
+      "workstream": 5,
+      "role": "continuum",
+      "candidate": "d21f854c6d9a40fc30c7942f6e511bab95a76eea",
+      "control_NCA": [
+        6.34,
+        5.99,
+        5.08
+      ],
+      "candidate_NCA": [
+        6.58,
+        6.125,
+        5.68
+      ],
+      "status": "held"
+    },
+    {
+      "workstream": 5,
+      "role": "continuum / authored bluff roles",
+      "control": "d21f854c6d9a40fc30c7942f6e511bab95a76eea",
+      "candidate": "12473b144bd1e254a7b84c66edd8afc2abd598d3",
+      "control_NCA": [
+        6.37,
+        5.885,
+        5.365
+      ],
+      "candidate_NCA": [
+        6.805,
+        6.24,
+        5.915
+      ],
+      "uncertainty_range": [
+        0.55,
+        0.7
+      ],
+      "actual_checks_each": 9,
+      "errors": 0,
+      "pacing": "unverified",
+      "status": "held"
+    },
+    {
+      "workstream": 6,
+      "role": "continuous native trunk",
+      "candidate": "02ebe82e31e61fe54113ea95e6ff5920f47f85f4",
+      "control_NCA": [
+        6.78,
+        6.38,
+        5.2
+      ],
+      "candidate_NCA": [
+        7.025,
+        6.415,
+        5.765
+      ],
+      "status": "held"
+    }
   ],
-  "joystick": {"candidate":"b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9","prior_failed_mean_delta_pct":17.7,"mean_ms_control":21.60101,"mean_ms_candidate":21.63661,"mean_delta_pct":0.16481,"pair_delta_pct":[0.06182,0.26829],"p95_ms_both":33.4,"actual_compact_checks":[13,13],"reduced_checks":[3,3],"errors":0,"physical_iphone":"unverified","status":"accepted-review"},
-  "arcade_fps": {"candidate":"3b591b088137065176a930461d8af217ec94d482","blocked_mean_delta_pct":[-22.08,-25.35],"blocked_p95_delta_pct":[-0.2,0],"matched_route_events":[7,8],"touch_score":0,"desktop":"timeout; candidate aborted","replay_best_save":"unverified","status":"held"},
-  "fast_batch":{"wall_sec":1228.437,"jobs":7,"old_broad_round_min":85,"target_min":45,"comparable_scope":false}
+  "joystick": {
+    "candidate": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+    "prior_failed_mean_delta_pct": 17.7,
+    "mean_ms_control": 21.60101,
+    "mean_ms_candidate": 21.63661,
+    "mean_delta_pct": 0.16481,
+    "pair_delta_pct": [
+      0.06182,
+      0.26829
+    ],
+    "p95_ms_both": 33.4,
+    "actual_compact_checks": [
+      13,
+      13
+    ],
+    "reduced_checks": [
+      3,
+      3
+    ],
+    "errors": 0,
+    "physical_iphone": "unverified",
+    "status": "accepted-review"
+  },
+  "arcade_fps": {
+    "candidate": "3b591b088137065176a930461d8af217ec94d482",
+    "blocked_mean_delta_pct": [
+      -22.08,
+      -25.35
+    ],
+    "blocked_p95_delta_pct": [
+      -0.2,
+      0
+    ],
+    "matched_route_events": [
+      7,
+      8
+    ],
+    "touch_score": 0,
+    "desktop": "timeout; candidate aborted",
+    "replay_best_save": "unverified",
+    "status": "held"
+  },
+  "fast_batch": {
+    "wall_sec": 1228.437,
+    "jobs": 7,
+    "old_broad_round_min": 85,
+    "target_min": 45,
+    "comparable_scope": false
+  },
+  "maze_corrected_diagnostic": {
+    "candidate": "73533072a7f2863d71fb4496b6a8d17532b4b90e",
+    "runs": 6,
+    "faults": 0,
+    "garden_mean_ms": [
+      36.25,
+      37.34
+    ],
+    "full_mean_ms": [
+      41.73,
+      42.98
+    ],
+    "geometry_only_mean_ms": [
+      38.37,
+      35.87
+    ],
+    "full_delta_pct": 15.1,
+    "geometry_only_delta_pct": 0.88,
+    "garden_p95_ms": [
+      66.6,
+      66.6
+    ],
+    "full_p95_ms": [
+      83.3,
+      66.8
+    ],
+    "geometry_only_p95_ms": [
+      66.6,
+      66.6
+    ],
+    "camera_match": "slight drift, not exact",
+    "interpretation": "shader-associated cost, not GPU proof",
+    "status": "held; stripped states never shipped",
+    "next_experiment": "intact one-sample baked atlas and geometry"
+  },
+  "next_round_prep": {
+    "tinker": {
+      "candidate": "4c28aad98a1b1ea703c51c80c589a5fdbba4f221",
+      "native_clear_rays": 108,
+      "actual": "unverified"
+    },
+    "data": {
+      "selected": "civil stepped spillway",
+      "actual": "unimplemented"
+    },
+    "manual_reload": {
+      "candidate": "36bab4008cfe6226729dd6731536907efc5456f9",
+      "actual": "unverified"
+    }
+  }
 }
