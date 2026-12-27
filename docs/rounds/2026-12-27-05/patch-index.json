@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "01-keepers-headland",
+      "base": "9dc6391620881b1685cd53cb7eb1221070312e66",
+      "candidate": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+      "status": "held-unrendered",
+      "patch": "patches/01-keepers-headland.patch",
+      "sha256": "4e14208d51e60f3ae74fd38d5205566b72db3e25205eea954576a838cb6a2e22",
+      "bytes": 3255047,
+      "all_source_changes": {
+        "files": 7,
+        "insertions": 109,
+        "deletions": 3,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 6,
+        "insertions": 79,
+        "deletions": 3,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/nautilus-environment.js",
+        "assets/world/signal-keepers-headland-bake.webp",
+        "assets/world/signal-keepers-headland.js",
+        "assets/world/signal-morphology.js",
+        "scripts/test-keepers-headland.mjs",
+        "scripts/test-lighthouse-spacious.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "scripts/paint-keepers-headland.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "03-ranger-watershed-realm",
+      "base": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+      "candidate": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+      "status": "held-native-only",
+      "patch": "patches/03-ranger-watershed-realm.patch",
+      "sha256": "e5d0aef896fef11fa346089073d9e5d21c66e75291924982aa0ec508ebad27d5",
+      "bytes": 28816,
+      "all_source_changes": {
+        "files": 8,
+        "insertions": 191,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 7,
+        "insertions": 184,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/home-wing-hero-habitats.js",
+        "assets/world/home-wing-roads.js",
+        "assets/world/home-wing-terrain.js",
+        "assets/world/home-wing-watershed.js",
+        "assets/world/world.js",
+        "scripts/test-wing-ranger-integration.mjs",
+        "scripts/test-wing-ranger-watershed.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/ranger-watershed-realm.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "04-baltimore-harbor-scrap",
+      "base": "30d847be7c742c14b87429a1122a0b8912987525",
+      "candidate": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+      "status": "held-identity-art-pacing",
+      "patch": "patches/04-baltimore-harbor-scrap.patch",
+      "sha256": "b687e2e92a0b268f726cd1d1dd00b7d132b2cf9518c073a0f95b7bab080bdc83",
+      "bytes": 23674,
+      "all_source_changes": {
+        "files": 8,
+        "insertions": 204,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 6,
+        "insertions": 170,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-scrap-realm.js",
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "scripts/test-workshop-field-signal.mjs",
+        "scripts/test-workshop-open-field-school.mjs",
+        "scripts/test-workshop-spacious.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/workshop-scrap-realm.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-scrap-realm.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "05-sky-watershed-realm",
+      "base": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+      "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+      "status": "held-native-only",
+      "patch": "patches/05-sky-watershed-realm.patch",
+      "sha256": "813f65984dbd0c103875e73aa2aefca26bb1619115319623fad50a0c19c44ce9",
+      "bytes": 1403959,
+      "all_source_changes": {
+        "files": 16,
+        "insertions": 368,
+        "deletions": 7,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 11,
+        "insertions": 124,
+        "deletions": 7,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/archipelago-route.js",
+        "assets/world/data-estuary-terrain.js",
+        "assets/world/data-oxbow-realm-atlas.webp",
+        "assets/world/data-oxbow-terrain.js",
+        "assets/world/data-realm-groves.js",
+        "assets/world/data-realm-mode.js",
+        "assets/world/data-realm-shape-data.js",
+        "assets/world/data-realm-shape.js",
+        "assets/world/data-slice.js",
+        "assets/world/world.js",
+        "scripts/test-realm-native-runtime.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/data-sky-watershed-stage-a.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/data-realm-protected-colliders.json",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/generate-realm-native-relief.mjs",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/paint-oxbow-realm.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-realm-native-survey.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "06-root-rain-realm",
+      "base": "a3534d5478ea36b66881b25cd228355bcead3c40",
+      "candidate": "2614993ab24d916e99a1653b057406b9b9b2e798",
+      "status": "held-camera-regression",
+      "patch": "patches/06-root-rain-realm.patch",
+      "sha256": "a47033489bffb2f522f85277a08daf90caf63581a5b888c916acdd9fe22fb010",
+      "bytes": 188583,
+      "all_source_changes": {
+        "files": 5,
+        "insertions": 145,
+        "deletions": 3,
+        "binary_files": 1
+      },
+      "archived_changes": {
+        "files": 4,
+        "insertions": 99,
+        "deletions": 3,
+        "binary_files": 1
+      },
+      "archived_files": [
+        "assets/world/oak-root-rain-realm.js",
+        "assets/world/oak-root-rain-surface.webp",
+        "assets/world/oak-slice.js",
+        "scripts/test-oak-root-rain.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "scripts/bake-oak-root-rain.py",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ]
+}

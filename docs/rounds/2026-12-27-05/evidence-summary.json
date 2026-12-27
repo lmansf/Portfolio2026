@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-05",
+  "quality": {
+    "theme_identity_required": [
+      4,
+      5
+    ],
+    "score_gain_target": 1,
+    "meta_accepted_gain_multiplier_target": 2,
+    "comparable_gain_per_hour_target": 4,
+    "accepted": false,
+    "whole_island_score": null,
+    "physical_iphone_verified": false
+  },
+  "tinker": {
+    "control": "30d847be7c742c14b87429a1122a0b8912987525",
+    "candidate": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+    "physical_steps_each": 14,
+    "matched_primary_roles": 7,
+    "all_role_pose_deltas_zero": true,
+    "identity_roles_each": 5,
+    "identity_control_by_reviewer": [
+      0,
+      0
+    ],
+    "identity_candidate_by_reviewer": [
+      0,
+      0
+    ],
+    "raw_scores": {
+      "control": [
+        [
+          "6.11",
+          "5.71",
+          "5.36"
+        ],
+        [
+          "6.30",
+          "5.46",
+          "5.05"
+        ]
+      ],
+      "candidate": [
+        [
+          "6.43",
+          "5.96",
+          "5.40"
+        ],
+        [
+          "6.66",
+          "5.98",
+          "5.40"
+        ]
+      ]
+    },
+    "mean_scores": {
+      "control": [
+        "6.205",
+        "5.585",
+        "5.205"
+      ],
+      "candidate": [
+        "6.545",
+        "5.97",
+        "5.40"
+      ]
+    },
+    "gains": [
+      "0.340",
+      "0.385",
+      "0.195"
+    ],
+    "initial_extra_panel_test": "invalid scope selector, common both arms",
+    "corrected_panel_checks_each": 2,
+    "corrected_panels": [
+      "roku-takeover",
+      "cat-finder"
+    ],
+    "corrected_errors": 0,
+    "scope_toy_verified": false,
+    "aquarium_extra_physically_reached": true,
+    "aquarium_included_in_score": false,
+    "status": "held"
+  },
+  "oak": {
+    "control": "a3534d5478ea36b66881b25cd228355bcead3c40",
+    "candidate": "2614993ab24d916e99a1653b057406b9b9b2e798",
+    "native_route_segments": 39,
+    "native_samples_each": 6918,
+    "native_failures_each": 0,
+    "actual_checks_each": 8,
+    "actual_errors": 0,
+    "actual_identity_roles_matching": 2,
+    "actual_identity_roles_planned": 5,
+    "camera_mismatch": {
+      "sanctuary": {
+        "distance": 0.8557960439920815,
+        "rotation_deg": 5.541115912013794
+      },
+      "civic": {
+        "distance": 1.0961218929699454,
+        "rotation_deg": 5.843658869082722
+      },
+      "archive": {
+        "distance": 2.6758765013596104,
+        "rotation_deg": 21.434183292554977
+      }
+    },
+    "identity_score": null,
+    "art_score": null,
+    "status": "held-camera-regression"
+  },
+  "prepared": {
+    "lighthouse": {
+      "sha": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+      "actual_round05": false,
+      "score": null,
+      "true_entry_rebuilt_at_candidate": true,
+      "bundle_note": "runnable follow-up rebuild only, same source delta d9ad",
+      "runnable_sha": "d239ed14f24ac4ab919a0e5ccc1adcf5ed8c5406",
+      "bundle_sha256": "ad51c55874c41551cf7f81b6fb69f3a6b05f677ee90153e76a159cde5e82e421",
+      "native_added_triangles": 2644,
+      "native_added_draws": 1,
+      "native_rooted_feet": 936,
+      "native_route_goals": [
+        15,
+        15
+      ],
+      "native_projected_role_count": 5,
+      "native_roles_new_geometry": 4,
+      "atlas_compressed_bytes": 2510328,
+      "previous_atlas_compressed_approx_kb": 437
+    },
+    "safari": {
+      "sha": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+      "native_only": true,
+      "actual_round05": false,
+      "score": null
+    },
+    "data": {
+      "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+      "base": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+      "native_only": true,
+      "true_entry_built": true,
+      "districts": 4,
+      "groves": 47,
+      "native_relief_u2": 590,
+      "native_route_checks": [
+        182,
+        182
+      ],
+      "distributed_forward_reverse_roles": 7,
+      "outflow": "actual rim rises >1u, unresolved; no fabricated waterfall",
+      "actual_round05": false,
+      "score": null
+    }
+  },
+  "process": {
+    "grant_start_utc": "2026-12-27T14:25:39Z",
+    "last_actual_utc": "2026-12-27T14:31:29.061Z",
+    "elapsed_sec": 350.061,
+    "primary_wall_sec": 250.376,
+    "primary_jobs_sec": [
+      155.302,
+      94.98
+    ],
+    "primary_load_ms": {
+      "tinker": [
+        17762,
+        15549
+      ],
+      "oak": [
+        17524,
+        15733
+      ]
+    },
+    "primary_variant_elapsed_ms": {
+      "tinker": [
+        77336,
+        77226
+      ],
+      "oak": [
+        47646,
+        46759
+      ]
+    },
+    "corrected_panel_load_ms": [
+      17685,
+      15425
+    ],
+    "corrected_panel_variant_elapsed_ms": [
+      31173,
+      27757
+    ],
+    "stretch_sec": 310,
+    "stretch_miss_sec": 40.061,
+    "practical_sec": 600,
+    "hard_sec": 1380,
+    "previous_elapsed_sec": 619.292,
+    "elapsed_reduction_pct": 43.474,
+    "comparable_scope": false,
+    "claimed_accepted_quality_gain_multiplier": false,
+    "round06_renderer_authorized": false
+  }
+}

@@ -1,0 +1,254 @@
+diff --git a/assets/world/home-wing-hero-habitats.js b/assets/world/home-wing-hero-habitats.js
+index 07704bd..997170f 100644
+--- a/assets/world/home-wing-hero-habitats.js
++++ b/assets/world/home-wing-hero-habitats.js
+@@ -27,3 +27,3 @@ function distSeg(x,z,a,b){let dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,
+ function makeSafe(terrain,roads){const route=[];for(const r of Object.values(roads.routes))for(let i=1;i<r.points.length;i++)route.push([[r.points[i-1][0],r.points[i-1][2]],[r.points[i][0],r.points[i][2]]]);const paths=[];for(const r of WING_PATHS)for(let i=1;i<r.length;i++)paths.push([r[i-1],r[i]]);const road=(x,z)=>route.reduce((q,[a,b])=>Math.min(q,distSeg(x,z,a,b)),99),path=(x,z)=>paths.reduce((q,[a,b])=>Math.min(q,distSeg(x,z,a,b)),99);return{road,path,ground:(x,z,r=.05)=>terrain.surface(x,z)!==null&&road(x,z)>1.43+r&&path(x,z)>.78+r};}
+-function makeWater(terrain){const g=terrain.sourceGeometry,p=g.attributes.position,I=g.index,components=[],links=new Map();let seed=-1,seedD=99;
++export function makeWater(terrain){const g=terrain.sourceGeometry,p=g.attributes.position,I=g.index,components=[],links=new Map();let seed=-1,seedD=99;
+  const clip=V=>{let out=[];for(let i=0;i<V.length;i++){let a=V[i],b=V[(i+1)%V.length],ad=a[1]-WATER,bd=b[1]-WATER;if(ad<=0)out.push(a);if((ad<=0)!==(bd<=0)){let t=ad/(ad-bd);out.push([a[0]+(b[0]-a[0])*t,WATER,a[2]+(b[2]-a[2])*t]);}}return out;};
+diff --git a/assets/world/home-wing-roads.js b/assets/world/home-wing-roads.js
+index 8a16c82..141e610 100644
+--- a/assets/world/home-wing-roads.js
++++ b/assets/world/home-wing-roads.js
+@@ -6,2 +6,3 @@ import {wingPath} from './home-wing-switch.js';
+ import {canopySupport,archShell,indexFaces} from './home-canopy-exchange.js';
++import {wingWatershedOn,roadRealmColor} from './home-wing-watershed.js';
+ const W=.78,APRON=3,COMMON_CUT=.35;const col=new T.Color();
+@@ -10,4 +11,4 @@ const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+ function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const lo=[],hi=[];for(const p of pts){while(lo.length>1&&cross(lo.at(-2),lo.at(-1),p)<=1e-9)lo.pop();lo.push(p);}for(const p of pts.slice().reverse()){while(hi.length>1&&cross(hi.at(-2),hi.at(-1),p)<=1e-9)hi.pop();hi.push(p);}return lo.slice(0,-1).concat(hi.slice(0,-1));}
+-export function buildWingRoads(){const common=wingPath(DATA.shared),A=wingPath(DATA.canopy),B=wingPath(DATA.estuary),V=[],I=[],C=[];function put(x,y,z,c){const i=V.length/3;V.push(x,y,z);col.set(c);C.push(col.r,col.g,col.b);return i;}
+- function lane(p,lo,hi){const N=Math.ceil((hi-lo)/.15),Wids=[-W,-.37,.37,W],pal=['#879675','#b2a17a','#b2a17a','#879675'];let prev;for(let i=0;i<=N;i++){const d=lo+(hi-lo)*i/N,{q,nx,nz}=frame(p,d),row=Wids.map((w,j)=>put(q[0]+nx*w,q[1],q[2]+nz*w,pal[j]));if(prev)for(let j=0;j<3;j++)I.push(prev[j],row[j],prev[j+1],row[j],row[j+1],prev[j+1]);prev=row;}}
++export function buildWingRoads({realm=wingWatershedOn()}={}){const common=wingPath(DATA.shared),A=wingPath(DATA.canopy),B=wingPath(DATA.estuary),V=[],I=[],C=[];function put(x,y,z,c){const i=V.length/3;V.push(x,y,z);col.set(c);C.push(col.r,col.g,col.b);return i;}
++ function lane(p,lo,hi){const N=Math.ceil((hi-lo)/.15),Wids=[-W,-.37,.37,W],pal=['#879675','#b2a17a','#b2a17a','#879675'];let prev;for(let i=0;i<=N;i++){const d=lo+(hi-lo)*i/N,{q,nx,nz}=frame(p,d),row=Wids.map((w,j)=>put(q[0]+nx*w,q[1],q[2]+nz*w,realm?roadRealmColor(q[0]+nx*w,q[1],q[2]+nz*w,j===0||j===3):pal[j]));if(prev)for(let j=0;j<3;j++)I.push(prev[j],row[j],prev[j+1],row[j],row[j+1],prev[j+1]);prev=row;}}
+  function apron(spans){const P=[];for(const [path,lo,hi]of spans)for(let k=0;k<=40;k++){const d=lo+(hi-lo)*k/40,{q,nx,nz}=frame(path,d);for(const w of [-W,W])P.push([q[0]+nx*w,q[2]+nz*w]);}const H=hull(P),center=H.reduce((s,p)=>[s[0]+p[0]/H.length,s[1]+p[1]/H.length],[0,0]),c=put(center[0],1.27,center[1],'#b7a07c'),ix=H.map(p=>put(p[0],1.27,p[1],'#a99c78'));for(let k=0;k<ix.length;k++)I.push(c,ix[(k+1)%ix.length],ix[k]);}
+diff --git a/assets/world/home-wing-terrain.js b/assets/world/home-wing-terrain.js
+index 15234e2..faf15e9 100644
+--- a/assets/world/home-wing-terrain.js
++++ b/assets/world/home-wing-terrain.js
+@@ -9,2 +9,3 @@ import {makeHomeTurfSupport} from './home-turf-support.js';
+ import {wingHeroesOn,WING_PATHS} from './home-wing-config.js';
++import {wingWatershedOn,terrainRealmColors} from './home-wing-watershed.js';
+ const TAU=2*Math.PI,BASE=.02,N=192;const clamp=a=>Math.max(0,Math.min(1,a));const sm=a=>{const t=clamp(a);return t*t*(3-2*t);};
+@@ -22,3 +23,3 @@ export function wingTerrainHeight(x,z){const {height,best}=routeHeight(x,z);let
+ // the actual render/collision mesh, no hidden flat island or fake lip support.
+-export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn()}={}){const fractions=[...Array.from({length:31},(_,i)=>(i+1)*.90/31),.93,.96,.984,.997,1.004],V=[0,wingTerrainHeight(0,0),0],I=[],C=[.99,1,.92],sector=[];const grass=new T.Color('#81946a'),rock=new T.Color('#655e64');
++export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn(),realm=wingWatershedOn()}={}){const fractions=[...Array.from({length:31},(_,i)=>(i+1)*.90/31),.93,.96,.984,.997,1.004],V=[0,wingTerrainHeight(0,0),0],I=[],C=[.99,1,.92],sector=[];const grass=new T.Color('#81946a'),rock=new T.Color('#655e64');
+  for(let j=0;j<fractions.length;j++){const f=fractions[j];for(let i=0;i<N;i++){const a=-Math.PI+i*TAU/N,r=wingRadius(a)*f,x=Math.cos(a)*r,z=Math.sin(a)*r;const lip=f>.96?sm((f-.96)/.044)*-.12:0;V.push(x,wingTerrainHeight(x,z)+lip,z);const c=grass.clone().lerp(rock,sm((f-.93)/.075));C.push(c.r,c.g,c.b);if(j===0)I.push(0,1+j*N+(i+1)%N,1+j*N+i);else{const a=1+(j-1)*N+i,b=1+(j-1)*N+(i+1)%N,d=1+j*N+i,e=1+j*N+(i+1)%N;I.push(a,b,d,b,e,d);}}}
+@@ -46,3 +47,3 @@ export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn()}={})
+  // mesh and collision surface. No road, project, or outer footprint edits.
+- if(heroes){const wetCenter=[7.55,1.15],rx=1.68,rz=1.15,before=Array.from({length:V.length/3},(_,i)=>V[3*i+1]);
++ if(heroes||realm){const wetCenter=[7.55,1.15],rx=1.68,rz=1.15,before=Array.from({length:V.length/3},(_,i)=>V[3*i+1]);
+  for(let i=0;i<V.length/3;i++){const x=V[3*i],z=V[3*i+2],a=Math.atan2((z-wetCenter[1])/rz,(x-wetCenter[0])/rx),d=Math.hypot((x-wetCenter[0])/rx,(z-wetCenter[1])/rz)/(1+.065*Math.sin(3*a+.55)+.035*Math.cos(5*a));if(d<1.32){const road=routeHeight(x,z).best;if(road>1.70){const lift=.072*Math.exp(-(((d-.80)/.31)**2)),cut=.029*(1-sm(d/.75)),blend=(1-sm((d-.90)/.42))*sm((road-1.70)/.65);V[3*i+1]=Math.max(-.038,V[3*i+1]+(lift-cut)*blend);const col=new T.Color().setRGB(C[3*i],C[3*i+1],C[3*i+2]),mud=new T.Color('#778167').lerp(new T.Color('#a79b75'),.35+.18*Math.sin(x*5+z*8));col.lerp(mud,blend*.74);C[3*i]=col.r;C[3*i+1]=col.g;C[3*i+2]=col.b;}}
+@@ -59,2 +60,3 @@ export function buildWingTerrain({fit=true,grade=true,heroes=wingHeroesOn()}={})
+  }
++ if(realm)terrainRealmColors(V,C,{radius:wingRadius,routeHeight,heroes});
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(V,3));geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setIndex(I);geo.computeVertexNormals();geo.computeBoundingSphere();const top=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));top.userData.ground=true;top.name='LivingWingPersistentTerrain';return {top,support:makeHomeTurfSupport(geo,{maxSlope:.65}),routeHeight};}
+diff --git a/assets/world/home-wing-watershed.js b/assets/world/home-wing-watershed.js
+new file mode 100644
+index 0000000..6220d48
+--- /dev/null
++++ b/assets/world/home-wing-watershed.js
+@@ -0,0 +1,106 @@
++// Macro sanctuary landscape: existing land/road vertex buffers carry a continuous
++// ecological gradient, not disconnected exhibit discs. Optional, immutable support.
++import * as T from './vendor/three.module.min.js';
++import {wingSites} from './home-wing-outline-data.js';
++import {WING_PATHS} from './home-wing-config.js';
++const smooth=(a,b,v)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q)};
++const mix=(a,b,t)=>a.clone().lerp(b,t), col=s=>new T.Color(s);
++const wet=col('#507b71'), reed=col('#889b67'), forest=col('#385a43'), humus=col('#736a4d'), dry=col('#c0a06c'), grass=col('#aa9c61'), shore=col('#b4b397'), rock=col('#928e7c'), base=col('#87976d');
++const reserve=(x,z,p,r)=>Math.hypot(x-p[0],z-p[1])-r;
++const rhino=wingSites.find(s=>s.id==='rhino');
++const heroSites=wingSites.filter(s=>s.id==='okapi'||s.id==='shoebill');
++export const wingWatershedOn=()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('wingRealm')==='watershed';
++export function realmField(x,y,z){
++  // West's ridge and east's rain shadow are contiguous gradients. Drainage
++  // and height shape the colors; no hard circled species or checkerboard edges.
++  const warp=Math.sin(z*.32)*1.25+Math.sin(x*.24+z*.16)*1.8;
++  const east=smooth(10,25,x+z*.30+warp);
++  const canopy=(1-east)*smooth(3.8,10,z+warp)*(.72+.28*smooth(.15,1.6,y));
++  const moisture=(1-east)*(.6+.4*(1-smooth(.0,1.7,y)))*(1-canopy*.62);
++  const salt=east*smooth(31,43,z+warp)*(.5+.5*(1-smooth(.1,1.0,y)))*smooth(23,35,x);
++  const rainShadow=east*smooth(17,43,z+warp);
++  const noise=.5+.22*Math.sin(x*1.08+z*.71)+.14*Math.sin(x*2.41-z*1.21)+.09*Math.sin(x*5.7+z*4.1);
++  let c=mix(base,mix(wet,reed,noise),moisture);
++  c.lerp(mix(forest,humus,noise*.48),canopy);
++  c.lerp(mix(grass,dry,noise*.65+.17),east*.80+rainShadow*.17);
++  c.lerp(mix(shore,rock,noise*.52),salt*.72);
++  return {c,east,canopy,moisture,salt,rainShadow};
++}
++export function terrainRealmColors(V,C,{radius,routeHeight,heroes=false}){
++  for(let i=0;i<V.length/3;i++){
++    const x=V[i*3],y=V[i*3+1],z=V[i*3+2],r=Math.hypot(x,z)/radius(Math.atan2(z,x));
++    const old=new T.Color().fromArray(C,i*3);
++    const keepRhino=smooth(.0,1.6,reserve(x,z,rhino.p,4.1));
++    const keepHeroes=heroes?Math.min(...heroSites.map(s=>smooth(.1,1.25,reserve(x,z,s.p,s.r+1.2)))):1;
++    const station=1-smooth(1.8,4.0,Math.hypot(x-17.2,z-13));
++    const edge=1-smooth(.91,.985,r);
++    const lane=smooth(.80,2.3,routeHeight(x,z).best);
++    const oldKeep=Math.min(keepRhino,keepHeroes)*edge*lane*(1-station*.72);
++    const c=realmField(x,y,z).c; old.lerp(c,oldKeep*.94);old.toArray(C,i*3);
++  }
++}
++export function roadRealmColor(x,y,z,edge){
++  const r=realmField(x,y,z),fine=.5+.25*Math.sin(x*2.7-z*.8)+.22*Math.cos(z*1.6+x*.75);
++  const clay=mix(col('#a79168'),col('#8c846c'),r.moisture*.6).lerp(col('#b59c6f'),r.east*.65);
++  clay.lerp(col('#d0bc93'),fine*.19);
++  return edge?clay.lerp(r.c,.68):clay;
++}
++// Separate low vegetation screens + a few compact shade forms, always outside
++// public paths/vehicle envelope and outside the protected animal habitat sites.
++// No large opaque wall at a viewing window. Every blade has a native root.
++const segments=[
++ {id:'station-rush',p:[[12.2,11.0],[10.9,10.0],[10.1,9.2]],mode:'rush'},
++ {id:'marsh-fringe',p:[[6,-1.25],[7,-1.45],[8.5,-1.5],[9.7,-1.0],[10.5,-.35]],mode:'rush'},
++ {id:'west-forest-edge',p:[[-11.0,8.15],[-10.3,8.5],[-9.8,8.5],[-9.3,8.4]],mode:'fern'},
++ {id:'estuary-wild-grass',p:[[24.4,21.7],[25.6,22.0],[26.7,22.3],[27.5,22.8]],mode:'grass'},
++ {id:'dry-valley-grass',p:[[13.7,51.9],[15.1,52.35],[16.6,52.5],[18.0,51.8],[19.5,51.0]],mode:'grass'},
++ {id:'rhino-grass-edge',p:[[31.8,18.25],[32.5,17.85],[33.3,17.15],[34.4,16.5]],mode:'grass'},
++ {id:'hippo-rush',p:[[5.6,25.1],[6.0,26.8],[7.0,28.2],[8.0,28.7]],mode:'rush'},
++ {id:'coast-scrub',p:[[35.7,31.8],[35.6,32.5],[35.3,33.2],[34.8,33.25]],mode:'fern'}
++];
++const distLine=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],q=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*q,z-a[1]-dz*q)};
++function pathDist(x,z){return Math.min(...WING_PATHS.flatMap(l=>l.slice(1).map((b,i)=>distLine(x,z,l[i],b))));}
++export function makeWatershedFringe(terrain,roads){
++ const V=[],C=[],I=[],roots=[],counts={},treeRoots=[];const add=(x,y,z,c)=>{const i=V.length/3;V.push(x,y,z);c.toArray(C,i*3);return i};
++ const protectedSites=wingSites.map(s=>({...s,r:s.r+(.75)}));
++ function clearance(x,z){const rm=Math.min(...Object.values(roads.routes).flatMap(r=>r.points.map(p=>Math.hypot(x-p[0],z-p[2]))));return Math.min(rm-1.50,pathDist(x,z)-.90,...protectedSites.map(s=>reserve(x,z,s.p,s.r)));}
++ for(let k=0;k<segments.length;k++){
++  const s=segments[k], used=[];counts[s.id]=0;
++  for(let j=1;j<s.p.length;j++){
++   const a=s.p[j-1],b=s.p[j],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.34);
++   for(let h=0;h<n;h++){
++    const t=(h+.5)/n,x=a[0]+(b[0]-a[0])*t+.12*Math.sin(h*2.3+j),z=a[1]+(b[1]-a[1])*t+.12*Math.cos(h*3.7+j);
++    const y=terrain.height(x,z),margin=clearance(x,z);if(y==null||margin<.38||used.some(p=>Math.hypot(x-p[0],z-p[1])<.23))continue;
++    used.push([x,z]);roots.push({id:s.id,x,y,z,margin});counts[s.id]++;
++    const height=s.mode==='rush'?.58:s.mode==='fern'?.33:.24;
++    for(let q=0;q<4;q++){
++      const a=(q/4+.2*Math.sin(h+j+k))*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),w=s.mode==='fern'?.08:.032,g=height*(.68+.32*Math.sin(q*2.3+h*1.4)**2),l=s.mode==='fern'?.30:.15;
++      const c=col(s.mode==='rush'?'#59784f':s.mode==='fern'?'#496344':'#a39b60').lerp(col('#d0b882'),.16+.16*Math.sin(q+h)**2);
++      const ids=[add(x-dz*w,y-.008,z+dx*w,c),add(x+dz*w,y-.008,z-dx*w,c),add(x+dx*l*.55-dz*w*.55,y+g*.65,z+dz*l*.55+dx*w*.55,c),add(x+dx*l*.55+dz*w*.55,y+g*.65,z+dz*l*.55-dx*w*.55,c),add(x+dx*l,y+g,z+dz*l,c.clone().multiplyScalar(1.1))];
++      I.push(ids[0],ids[1],ids[2],ids[1],ids[3],ids[2],ids[2],ids[3],ids[4]);
++      // Papyrus caps shaped by a pair of crossed blades, not a new material.
++      if(s.mode==='rush'){const tip=[x+dx*l,y+g,z+dz*l],r=.065;I.push(add(tip[0]-r,tip[1]-.018,tip[2],c),add(tip[0]+r,tip[1]-.018,tip[2],c),add(tip[0],tip[1]+.027,tip[2]+r,c));}
++    }
++   }
++  }
++ }
++ // Four distinct shade-tree silhouettes supply visual anchors on the route,
++ // including a broad, drought-adapted crown. Connected branches, not spheres.
++ const trees=[['station-shade',10.3,9.2,1.75,.64,false],['marsh-willow',7.50,-1.85,1.65,.64,false],['forest-canopy',-3.30,13.0,2.35,.55,false],['dry-acacia',16.05,52.45,2.05,.95,true]];
++ for(const [id,x,z,h,r,flat] of trees){
++   const y=terrain.height(x,z),m=clearance(x,z);if(y===null||m<r+.07)continue;
++   treeRoots.push({id,x,y,z,r:.11,margin:m});const bark=col(flat?'#7d6949':'#685744'),leaf=col(flat?'#859257':'#4f7252');
++   function stem(A,B,ra,rb){const a=new T.Vector3(...A),b=new T.Vector3(...B),v=b.clone().sub(a).normalize(),u=new T.Vector3(1,0,0).addScaledVector(v,-v.x).normalize(),w=v.clone().cross(u),rings=[];
++    for(const [p,R] of [[a,ra],[b,rb]]){const ids=[];for(let j=0;j<5;j++){const t=j*Math.PI*2/5,q=p.clone().addScaledVector(u,R*Math.cos(t)).addScaledVector(w,R*Math.sin(t));ids.push(add(q.x,q.y,q.z,bark));}rings.push(ids);}
++    for(let j=0;j<5;j++){const k=(j+1)%5;I.push(rings[0][j],rings[1][j],rings[0][k],rings[0][k],rings[1][j],rings[1][k]);}I.push(rings[1][0],rings[1][2],rings[1][1],rings[1][0],rings[1][3],rings[1][2],rings[1][0],rings[1][4],rings[1][3]);
++   }
++   const trunk=[x,y+h*.50,z],top=[x+.06,y+h*.86,z-.03];stem([x,y-.018,z],trunk,.11,.075);stem(trunk,top,.075,.028);
++   for(let j=0;j<3;j++){const a=j*2.399+.8,dx=Math.cos(a),dz=Math.sin(a),cx=x+dx*r*.43,cz=z+dz*r*.43,cy=y+h*(.84+.05*Math.sin(j*3.3));
++     stem(trunk,[cx,cy-.08,cz],.045,.019);const ring=[],n=7,rr=r*.53,hh=flat?.18:.34;const upper=add(cx,cy+hh,cz,leaf.clone().lerp(col('#b1aa74'),.16)),lower=add(cx,cy-hh*.47,cz,leaf.clone().multiplyScalar(.82));
++     for(let k=0;k<n;k++){const t=k*2*Math.PI/n,rad=rr*(.84+.13*Math.sin(k*2.7+j));ring.push(add(cx+Math.cos(t)*rad,cy+hh*.11*Math.sin(k*3+j),cz+Math.sin(t)*rad,leaf.clone().lerp(col('#a8ab6d'),.08+.09*Math.sin(k+j)**2)));}
++     for(let k=0;k<n;k++){I.push(upper,ring[k],ring[(k+1)%n],lower,ring[(k+1)%n],ring[k]);}
++   }
++ }
++ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(V,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();g.computeBoundingSphere();
++ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}));mesh.name='WingRangerEcotoneFringes';mesh.userData.colliders=treeRoots.map(q=>[q.x,q.z,q.r]);return{mesh,roots,counts,clearance,treeRoots};
++}
+diff --git a/assets/world/world.js b/assets/world/world.js
+index ac8ac25..99d75f3 100644
+--- a/assets/world/world.js
++++ b/assets/world/world.js
+@@ -63,4 +63,5 @@ import {createWingSpatialDraw} from './home-wing-spatial-draw.js';
+ import {createRhinoHabitat} from './home-wing-rhino-habitat.js';
+-import {createWingHeroHabitats} from './home-wing-hero-habitats.js';
++import {createWingHeroHabitats,makeWater} from './home-wing-hero-habitats.js';
+ import {buildWingStation} from './home-wing-station.js';
++import {wingWatershedOn,makeWatershedFringe} from './home-wing-watershed.js';
+ import {createWingSupport} from './home-wing-support.js';
+@@ -704,3 +705,3 @@ export async function init(root) {
+ 
+-      slice.build(g,angles,{phone,heightAt:slice.heightAware?grp.userData.turfSupport.surface:null});if(def.id==='about'&&wingRuntime){g.add(wingRuntime.rhino.group);if(wingRuntime.heroes)g.add(wingRuntime.heroes.group);}
++      slice.build(g,angles,{phone,heightAt:slice.heightAware?grp.userData.turfSupport.surface:null});if(def.id==='about'&&wingRuntime){g.add(wingRuntime.rhino.group);if(wingRuntime.heroes)g.add(wingRuntime.heroes.group);if(wingWatershedOn()){wingRuntime.realm=makeWatershedFringe(grp.userData.turfSupport,wingRuntime.roads);g.add(wingRuntime.realm.mesh);if(!wingRuntime.heroes){wingRuntime.realm.water=makeWater(grp.userData.turfSupport);g.add(wingRuntime.realm.water.mesh);}}}
+       if(def.id==='data')attendancePark=createAttendancePark(g,wrap,{reduced:()=>reduce.matches,draw:()=>draw()});
+diff --git a/scripts/test-wing-ranger-integration.mjs b/scripts/test-wing-ranger-integration.mjs
+new file mode 100644
+index 0000000..d57df71
+--- /dev/null
++++ b/scripts/test-wing-ranger-integration.mjs
+@@ -0,0 +1,10 @@
++import fs from 'node:fs';import assert from 'node:assert/strict';
++globalThis.location={search:'?nomodels&livingWing=C&wingRealm=watershed'};globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
++const ctx=new Proxy({measureText:()=>({width:20}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),getImageData:()=>({data:new Uint8ClampedArray(4)})},{get:(o,k)=>k in o?o[k]:(()=>{})});
++globalThis.document={createElement:()=>({style:{},getContext(){return ctx},setAttribute(){},addEventListener(){}})};
++const {THREE:T}=await import('../assets/world/kit.js'),{islandBase,withTwilightSeed}=await import('../assets/world/twilight.js'),
++ {ABOUT_SLICE}=await import('../assets/world/about-slice.js'),{makeHomeTurfSupport}=await import('../assets/world/home-turf-support.js'),
++ {makeTrailPlanner}=await import('../assets/world/archipelago-route.js'),{createSafariTruck}=await import('../assets/world/safari-truck.js'),
++ {EXPEDITION_SCENES,CHERRY_MARKER,SCREENS,fieldCoreState,collectHomeCore}=await import('../assets/world/home-safari-expedition.js'),
++ {HOME_R,homeShape,HOME_DOCKS,HOME_SCENIC_DOCKS}=await import('../assets/world/home-headland.js');
++const angles=[Math.atan2(-22.1,4.3),Math.atan2(-10.1,-20.5)],paths=ABOUT_SLICE.paths(angles),clear=ABOUT_SLICE.clearings(angles);const t=performance.now();const base=withTwilightSeed(19091+4*827,()=>islandBase(HOME_R,4,'grass',{footprint:ABOUT_SLICE.shape,clear,lawn:true,meadow:false,nativeDetail:.40,nativeFarSpacing:.72,nativeNearSpacing:.40}));ABOUT_SLICE.terrain(base);const top=base.children.find(o=>o.isMesh&&o.userData.ground),support=makeHomeTurfSupport(top.geometry,{maxSlope:.65}),dress=new T.Group();ABOUT_SLICE.build(dress,angles,{heightAt:support.surface});const {buildWingRoads}=await import('../assets/world/home-wing-roads.js'),{makeWatershedFringe}=await import('../assets/world/home-wing-watershed.js'),{makeWater}=await import('../assets/world/home-wing-hero-habitats.js');const habitat=makeWatershedFringe(support,buildWingRoads());dress.add(habitat.mesh,makeWater(support).mesh);dress.updateMatrixWorld(true);const colliders=[];dress.traverse(o=>{if(o.userData.colliders)colliders.push(...o.userData.colliders);});const P=makeTrailPlanner({radius:HOME_R,shape:ABOUT_SLICE.shape,paths,colliders,terrain:support});const goals=[...Object.entries(ABOUT_SLICE.spots).map(([id,p])=>[id,p]),...Object.entries(HOME_DOCKS),...Object.entries(ABOUT_SLICE.fixedScenicDocks).map(([k,p])=>['scenic '+k,p]),['cherry',[12.25,14.2]],['lever',[15.8,13]]];const result=goals.map(([id,p])=>({id,p,clear:P.clear(...p),reachable:!!P.route(ABOUT_SLICE.perch,p),support:support.height(...p)}));let tris=0;dress.traverse(o=>{if(o.isMesh)tris+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;});const {wingRouteData}=await import('../assets/world/home-wing-route-data.js');const roadPts=Object.values(wingRouteData).flat();const roadMargins=colliders.map(([x,z,r])=>({x,z,r,min:Math.min(...roadPts.map(p=>Math.hypot(x-p[0],z-p[2])))-r-.76}));console.log(JSON.stringify({roadMargin:Math.min(...roadMargins.map(q=>q.min)),badRoad:roadMargins.filter(q=>q.min<0),ms:performance.now()-t,colliders:colliders.length,dressTris:tris,goals:result},null,2));assert(result.every(q=>q.clear&&q.reachable));assert(habitat.treeRoots.length===4);assert(roadMargins.every(q=>q.min>0));
+\ No newline at end of file
+diff --git a/scripts/test-wing-ranger-watershed.mjs b/scripts/test-wing-ranger-watershed.mjs
+new file mode 100644
+index 0000000..12c3bb9
+--- /dev/null
++++ b/scripts/test-wing-ranger-watershed.mjs
+@@ -0,0 +1,57 @@
++import assert from 'node:assert/strict';
++import * as T from '../assets/world/vendor/three.module.min.js';
++import {buildWingTerrain} from '../assets/world/home-wing-terrain.js';
++import {buildWingRoads} from '../assets/world/home-wing-roads.js';
++import {wingSites} from '../assets/world/home-wing-outline-data.js';
++import {makeWatershedFringe,realmField} from '../assets/world/home-wing-watershed.js';
++import {makeWater} from '../assets/world/home-wing-hero-habitats.js';
++import {WING_PATHS} from '../assets/world/home-wing-config.js';
++const base=buildWingTerrain({realm:false,heroes:false}),candidate=buildWingTerrain({realm:true,heroes:false}),hero=buildWingTerrain({realm:false,heroes:true}),both=buildWingTerrain({realm:true,heroes:true});
++const roads=buildWingRoads({realm:true}),oldRoads=buildWingRoads({realm:false}),fringe=makeWatershedFringe(candidate.support,roads),water=makeWater(candidate.support);
++const geo=x=>x.top.geometry;
++assert.deepEqual(geo(base).index.array,geo(candidate).index.array);
++assert.deepEqual(geo(candidate).attributes.position.array,geo(hero).attributes.position.array,'only the previously tested hero grade is reused');
++assert.deepEqual(geo(both).attributes.position.array,geo(hero).attributes.position.array);
++assert.deepEqual(roads.road.geometry.attributes.position.array,oldRoads.road.geometry.attributes.position.array);
++assert.deepEqual(roads.road.geometry.index.array,oldRoads.road.geometry.index.array);
++let probes=0,changed=0,roadsCount=0,paths=0,missing=0;
++for(let x=-18;x<=44;x+=.12)for(let z=-14;z<=55;z+=.12){
++ const a=base.support.surface(x,z),b=candidate.support.surface(x,z);if(a===null&&b===null)continue;
++ assert(a!==null&&b!==null);probes++;
++ if(Math.abs(a-b)>1e-5){changed++;assert(x>3.8&&x<12.9&&z>-1.2&&z<4.7);}
++ if(base.support.height(x,z)!==null&&candidate.support.height(x,z)===null)missing++;
++}
++assert.equal(missing,0);
++for(const p of Object.values(roads.routes)){const N=Math.ceil(p.length/.027);for(let i=0;i<=N;i++){const d=p.length*i/N,{q,nx,nz}=roads.frame(p,d);for(const w of[-.755,-.57,-.38,-.19,0,.19,.38,.57,.755]){const x=q[0]+nx*w,z=q[2]+nz*w,L=roads.support.layers(x,z);if(!L.length)continue;assert.equal(candidate.support.surface(x,z),base.support.surface(x,z));assert.equal(roads.support.layers(x,z).length,oldRoads.support.layers(x,z).length);assert(candidate.support.height(x,z)!==null);roadsCount++;}}}
++for(const line of WING_PATHS)for(let i=1;i<line.length;i++){const a=line[i-1],b=line[i],n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.04);for(let j=0;j<=n;j++){const v=j/n,x=a[0]+(b[0]-a[0])*v,z=a[1]+(b[1]-a[1])*v;assert.equal(candidate.support.surface(x,z),base.support.surface(x,z));assert(candidate.support.height(x,z)!==null);paths++;}}
++assert(Object.values(fringe.counts).every(n=>n>=3));let minMargin=Infinity;
++for(const p of fringe.roots){assert.equal(candidate.support.height(p.x,p.z),p.y);minMargin=Math.min(minMargin,p.margin);}
++assert(minMargin>.38);assert(fringe.mesh.geometry.index.count/3<=1500);
++const fP=fringe.mesh.geometry.attributes.position;for(let i=0;i<fP.count;i++){const x=fP.getX(i),z=fP.getZ(i);assert(fringe.clearance(x,z)>0,'fringe mesh crosses reserve');}
++const wp=water.mesh.geometry.attributes.position,wi=water.mesh.geometry.index;let waterMin=Infinity,waterMax=-Infinity,waterProbes=0;
++for(let i=0;i<wi.count;i+=3){const a=new T.Vector3().fromBufferAttribute(wp,wi.getX(i)),b=new T.Vector3().fromBufferAttribute(wp,wi.getX(i+1)),c=new T.Vector3().fromBufferAttribute(wp,wi.getX(i+2));for(let j=0;j<=6;j++)for(let k=0;k<=6-j;k++){const p=a.clone().multiplyScalar(1-(j+k)/6).addScaledVector(b,j/6).addScaledVector(c,k/6),y=candidate.support.surface(p.x,p.z);assert(y!==null);waterMin=Math.min(waterMin,p.y-y);waterMax=Math.max(waterMax,p.y-y);waterProbes++;}}
++assert(water.area>1.3&&water.area<2&&waterMin>.0005&&waterMax<.08);
++const G=geo(candidate),old=geo(base),Gcolor=G.attributes.color.array,Bcolor=old.attributes.color.array;
++let diff=0;for(let i=0;i<Gcolor.length;i+=3)if(Math.hypot(Gcolor[i]-Bcolor[i],Gcolor[i+1]-Bcolor[i+1],Gcolor[i+2]-Bcolor[i+2])>.05)diff++;
++assert(diff>3000);
++// Five fixed, unposed route datum viewpoints. Native visibility only, not actual
++// player camera or art scoring. Cast into terrain and sample ecotone palette.
++const roles=[
++ {name:'station',from:[14,1.27,13],aim:[9.4,.9,10.2]},
++ {name:'Canopy marsh',from:roads.routes.A.sample(7.7),aim:[7.55,.23,1.15]},
++ {name:'Canopy forest',from:roads.routes.A.sample(40.25),aim:[-8.3,.95,13]},
++ {name:'Estuary savanna',from:roads.routes.B.sample(29.75),aim:[37,.8,21.7]},
++ {name:'Estuary dry valley',from:roads.routes.B.sample(57.05),aim:[15.6,.4,46.8]}
++];
++for(const x of [base.top,candidate.top,fringe.mesh,water.mesh])x.updateMatrixWorld(true);
++const ray=new T.Raycaster(), v=new T.Vector3(),col=new T.Color(),oldCol=new T.Color();
++function faceColor(mesh,hit,out){const p=mesh.geometry.attributes.position,c=mesh.geometry.attributes.color,face=hit.face,tri=new T.Triangle(new T.Vector3().fromBufferAttribute(p,face.a),new T.Vector3().fromBufferAttribute(p,face.b),new T.Vector3().fromBufferAttribute(p,face.c));tri.getBarycoord(hit.point,v);out.setRGB(c.getX(face.a)*v.x+c.getX(face.b)*v.y+c.getX(face.c)*v.z,c.getY(face.a)*v.x+c.getY(face.b)*v.y+c.getY(face.c)*v.z,c.getZ(face.a)*v.x+c.getZ(face.b)*v.y+c.getZ(face.c)*v.z);}
++const views=[];
++for(const role of roles){
++ const cam=new T.PerspectiveCamera(54,320/710,.05,100);cam.position.set(role.from[0],role.from[1]+1.2,role.from[2]);cam.lookAt(...role.aim);cam.updateMatrixWorld(true);
++ let ground=0,paint=0,scenery=0,waterHit=0;const sum=new T.Color(0,0,0);
++ for(let i=0;i<21;i++)for(let j=0;j<29;j++){ray.setFromCamera(new T.Vector2(-.98+i*1.96/20,-.98+j*1.96/28),cam);const a=ray.intersectObject(base.top)[0],b=ray.intersectObjects([candidate.top,fringe.mesh,water.mesh])[0];if(!b)continue;if(b.object===fringe.mesh){scenery++;continue;}if(b.object===water.mesh){waterHit++;continue;}ground++;faceColor(candidate.top,b,col);sum.add(col);if(a){faceColor(base.top,a,oldCol);if(Math.hypot(col.r-oldCol.r,col.g-oldCol.g,col.b-oldCol.b)>.05)paint++;}}
++ assert(ground>50,role.name+' insufficient terrain visible');
++ views.push({name:role.name,from:role.from,aim:role.aim,ground,paint,paintShare:paint/ground,scenery,waterHit,meanColor:sum.multiplyScalar(1/ground).getHexString()});
++}
++assert(views.filter(v=>v.paintShare>.25).length>=4);assert.equal(views.find(v=>v.name==='Estuary savanna').paint,0,'retain the existing protected rhino habitat');assert(fringe.treeRoots.length>=3);console.log(JSON.stringify({treeRoots:fringe.treeRoots,probes,changed,missing,roadsCount,paths,vertices:geo(candidate).attributes.position.count,terrainTriangles:G.index.count/3,coloredVertices:diff,fringeRoots:fringe.roots.length,fringeCounts:fringe.counts,fringeTriangles:fringe.mesh.geometry.index.count/3,minMargin,waterArea:water.area,waterTriangles:water.triangles,waterProbes,waterMin,waterMax,views},null,2));

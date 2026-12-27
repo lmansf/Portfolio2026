@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-05",
+  "public_parent": "8ca2d3c483fa8c6eba7dec193d0036ed758c6492",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-unrendered-macro",
+      "round_05_candidates": [
+        {
+          "candidate": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+          "base": "9dc6391620881b1685cd53cb7eb1221070312e66",
+          "status": "held-unrendered",
+          "all_source_changes": {
+            "files": 7,
+            "insertions": 109,
+            "deletions": 3,
+            "binary_files": 1
+          },
+          "archive": "patches/01-keepers-headland.patch",
+          "runnable_sha": "d239ed14f24ac4ab919a0e5ccc1adcf5ed8c5406"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "accepted-baseline",
+      "round_05_candidates": []
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-native-only-macro",
+      "round_05_candidates": [
+        {
+          "candidate": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+          "base": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+          "status": "held-native-only",
+          "all_source_changes": {
+            "files": 8,
+            "insertions": 191,
+            "deletions": 7,
+            "binary_files": 0
+          },
+          "archive": "patches/03-ranger-watershed-realm.patch"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_05_candidates": [
+        {
+          "candidate": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+          "base": "30d847be7c742c14b87429a1122a0b8912987525",
+          "status": "held-identity-art-pacing",
+          "all_source_changes": {
+            "files": 8,
+            "insertions": 204,
+            "deletions": 7,
+            "binary_files": 0
+          },
+          "archive": "patches/04-baltimore-harbor-scrap.patch"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-native-only-macro",
+      "round_05_candidates": [
+        {
+          "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+          "base": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+          "status": "held-native-only",
+          "all_source_changes": {
+            "files": 16,
+            "insertions": 368,
+            "deletions": 7,
+            "binary_files": 1
+          },
+          "archive": "patches/05-sky-watershed-realm.patch"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-actual-camera-regression",
+      "round_05_candidates": [
+        {
+          "candidate": "2614993ab24d916e99a1653b057406b9b9b2e798",
+          "base": "a3534d5478ea36b66881b25cd228355bcead3c40",
+          "status": "held-camera-regression",
+          "all_source_changes": {
+            "files": 5,
+            "insertions": 145,
+            "deletions": 3,
+            "binary_files": 1
+          },
+          "archive": "patches/06-root-rain-realm.patch"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "accepted-baseline",
+      "round_05_candidates": []
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "design-only",
+      "round_05_candidates": []
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-04/workstreams.json",
+      "status": "held-studies",
+      "round_05_candidates": []
+    }
+  ]
+}

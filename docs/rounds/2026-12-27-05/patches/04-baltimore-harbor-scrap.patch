@@ -1,0 +1,244 @@
+diff --git a/assets/world/workshop-scrap-realm.js b/assets/world/workshop-scrap-realm.js
+new file mode 100644
+index 0000000..a0084e2
+--- /dev/null
++++ b/assets/world/workshop-scrap-realm.js
+@@ -0,0 +1,56 @@
++// Three original scrapyard realm studies. No real-city replica, real
++// business name, story linkage, or claim a project operates this scenery.
++const Q=typeof location!=='undefined'?new URLSearchParams(location.search):null;
++const req=Q?.get('workshopScrapRealm')??(typeof process!=='undefined'?process.env.WORKSHOP_SCRAP_REALM:null);
++export const SCRAP_REALM=['harbor','metro','market'].includes(req)?req:null;
++const d=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
++export const scraps={
++ harbor:{ground:'#5b6254',courts:['#776a5b','#88614f','#626f65','#77675f','#70716a'],road:'#817c70',edge:'#4b514c',accent:'#70c8b9',kinds:['dockframe','warehouse','dockframe','bulkhead','warehouse','bulkhead','dockframe']},
++ metro:{ground:'#686b61',courts:['#a09683','#7d796d','#747d6a','#947a60','#92928a'],road:'#9d9683',edge:'#5b6059',accent:'#d0b56f',kinds:['metroframe','metroframe','depot','depot','metroframe','depot','metroframe']},
++ market:{ground:'#554f58',courts:['#71666d','#765a51','#536c68','#6b5969','#736b65'],road:'#767581',edge:'#4d4a56',accent:'#dd8ba9',kinds:['market','market','market','stack','market','stack','market']}
++};
++export const scrapColors={
++ stone:'#777a74',lime:'#a59a87',slate:'#384b50',shadow:'#3d4e49',wood:'#606a6b',dark:'#34424a',gold:'#b99962',copper:'#b3694c',patina:'#468e8b',rust:'#985842',ink:'#26343b',cream:'#e7c7a1',teal:'#83d5cd',light:'#ffd3a0',blue:'#84d3df',green:'#6c865d',
++ fieldOak:'#786450',fieldCharred:'#424848',fieldRoof:'#3c585a',fieldPlaster:'#a5725b',fieldStone:'#747d79',fieldEnamel:'#3a6469',fieldIron:'#687e7c',fieldPCB:'#426d5d',fieldRubber:'#28343c',fieldPeg:'#776454',fieldCloth:'#586962',fieldBronze:'#a38158'
++};
++// Design vocabulary: vacant salvage facilities are scenic only. Existing
++// working project interactions remain exactly as before.
++const targets=[[-13.5,13.1],[-24.9,1.0],[-14.5,-15.8],[-2.8,1.6],[11.1,10.3],[22.0,1.1],[12.2,-19.8]];
++export function planScrapRealm(paths,W,surface,variant=SCRAP_REALM){
++ if(!scraps[variant])return [];
++ const segs=paths.flatMap(l=>l.slice(1).map((b,i)=>[l[i],b])),all=[...Object.values(W.docks),...Object.values(W.scenic)],out=[];
++ const trees=[];for(const [i,c]of Object.values(W.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r;trees.push([x,z]);}
++ for(const [i,t]of targets.entries()){
++  const kind=scraps[variant].kinds[i],radius=kind==='dockframe'||kind==='warehouse'?1.27:kind==='bulkhead'?1.10:kind==='metroframe'?1.16:kind==='depot'?1.20:kind==='stack'?1.04:.98;
++  const desired=variant==='market'?[t[0]+(i%2?.6:-.6),t[1]+.4]:variant==='metro'?[t[0],t[1]+(i%2?1:-.5)]:t;
++  let best=null;
++  for(let ring=0;ring<=7&&!best;ring++)for(let k=0;k<(ring===0?1:16);k++){
++   const a=k*Math.PI/8,x=desired[0]+ring*.52*Math.cos(a),z=desired[1]+ring*.52*Math.sin(a),h=surface(x,z);if(!Number.isFinite(h))continue;
++   const route=Math.min(...segs.map(([a,b])=>d(x,z,a,b)));if(route<radius+1.40)continue;
++   if(Object.values(W.courts).some(c=>Math.hypot(x-c.point[0],z-c.point[1])<c.r+radius+.28)||all.some(p=>Math.hypot(x-p[0],z-p[1])<radius+1.5)||Math.hypot(x-W.arch.new[0],z-W.arch.new[1])<radius+4.4||trees.some(p=>Math.hypot(x-p[0],z-p[1])<radius+.35)||out.some(p=>Math.hypot(x-p.x,z-p.z)<radius+p.radius+.65))continue;
++   const contacts=[h];for(let j=0;j<12;j++){const u=j*Math.PI/6;contacts.push(surface(x+radius*Math.cos(u),z+radius*Math.sin(u)));}
++   if(contacts.some(y=>!Number.isFinite(y))||Math.max(...contacts)-Math.min(...contacts)>.31)continue;
++   best={id:i,kind,x,z,y:Math.min(...contacts),topY:Math.max(...contacts),radius,route,contacts:contacts.length};
++  }
++  if(best)out.push(best);
++ }
++ return out;
++}
++export function paintScrapGround(q,S,R,X,Y,U,rand,courts,variant){
++ const p=scraps[variant],names=Object.keys(courts);q.fillStyle=p.ground;q.fillRect(0,0,S,S);
++ // District-scale soot, red/brown masonry rubble, oxidized steel and resilient
++ // native scrub. These are broad coherent working parcels, not speckled lawns.
++ const patches=variant==='harbor'?['#654f46','#786755','#53625c','#455d5a','#8a755e']:variant==='metro'?['#898477','#696c66','#786859','#58645e','#a69a84']:['#61505d','#7a5f62','#4c6564','#695861','#87766d'];
++ for(let j=0;j<90;j++){const x=rand()*S,z=rand()*S,r=U(2.8+rand()*5.2),g=q.createRadialGradient(x,z,0,x,z,r);g.addColorStop(0,patches[j%5]+'cd');g.addColorStop(.56,patches[j%5]+'60');g.addColorStop(1,patches[j%5]+'00');q.fillStyle=g;q.fillRect(x-r,z-r,r*2,r*2);}
++ for(const [i,n]of names.entries()){const c=courts[n],[x,z]=c.point,r=U(c.r),k=p.courts[i];const g=q.createRadialGradient(X(x),Y(z),r*.2,X(x),Y(z),r*1.05);g.addColorStop(0,k);g.addColorStop(.72,k);g.addColorStop(1,k+'00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),r*1.05,0,6.283);q.fill();
++  // Worn perpendicular utility slab joints within work yards, no drawn fake signal.
++  q.lineWidth=U(.018);q.strokeStyle=variant==='harbor'?'#453f397d':'#49464c75';for(let a=-3;a<=3;a++){const off=a*r*.22,len=Math.sqrt(Math.max(0,r*r*.68-off*off));q.beginPath();q.moveTo(X(x)+off,Y(z)-len);q.lineTo(X(x)+off,Y(z)+len);q.stroke();}}
++}
++// Quiet optional harbor discovery beside existing scenic landing (not a
++// project, teleport target, brand/logo, or real aquarium exhibit).
++export function planHarborAquarium(surface,sites,variant=SCRAP_REALM){
++ if(variant!=='harbor')return null;const x=10.8,z=16.8,radius=1.65,h=[surface(x,z)];
++ for(let j=0;j<16;j++){const a=j*Math.PI/8;h.push(surface(x+radius*Math.cos(a),z+radius*Math.sin(a)));}
++ if(h.some(y=>!Number.isFinite(y))||Math.max(...h)-Math.min(...h)>.075||sites.some(p=>Math.hypot(x-p.x,z-p.z)<radius+p.radius+.60))throw Error('Harbor discovery footing/clearance');
++ return {x,z,radius,y:Math.min(...h),topY:Math.max(...h),contacts:h.length,view:[12.8,16.88],existingDockApproach:[14,17]};
++}
+diff --git a/assets/world/workshop-slice.js b/assets/world/workshop-slice.js
+index 53c9dad..9b9fc05 100644
+--- a/assets/world/workshop-slice.js
++++ b/assets/world/workshop-slice.js
+@@ -9,3 +9,4 @@ import {workshopFieldMaterial} from './workshop-field-material.js';
+ import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCENIC,WS_PATHS,WS_PADS,WS_OUTLOOK,WS_BENCH,WS_TOWER,workshopSwitchbackTerrain} from './workshop-switchback.js';
+-import {WS_SPACE,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject,spacePaths,WEATHERED_FIELD,WORKING_CUT,CALIBRATION_SHELTER,LIVING_PRECINCTS,FIELD_CROSS_LINK} from './workshop-spacious.js';
++import {WS_SPACE,spaceMesh,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject,spacePaths,WEATHERED_FIELD,WORKING_CUT,CALIBRATION_SHELTER,LIVING_PRECINCTS,FIELD_CROSS_LINK} from './workshop-spacious.js';
++import {SCRAP_REALM,scraps,scrapColors,planScrapRealm,planHarborAquarium} from './workshop-scrap-realm.js';
+ import {fieldCutPlan} from './workshop-working-cut.js';
+@@ -230,3 +231,3 @@ function pathMaterial(){if(!clayMap){
+ 
+-function tint(n){return new THREE.Color(P[n]||n);}
++function tint(n){return new THREE.Color((OPEN_SCHOOL&&SCRAP_REALM?scrapColors[n]:null)||P[n]||n);}
+ class Batch {
+@@ -379,2 +380,6 @@ export function signalGarden(dress,open=OPEN_SCHOOL){
+  for(const x of [-1,1]){d.box(.18,.19,.14,'ink',x*.59,.36,.22);l.box(.11,.035,.015,'teal',x*.59,.37,.295);d.cyl(.08,.09,.035,'gold',x*.59,.48,.22,8);}
++ if(OPEN_SCHOOL&&SCRAP_REALM){
++  for(const x of [-.64,.64]){d.box(.22,.087,.38,'fieldIron',x,.215,.06);d.beam([x,.24,-.05],[x,.54,-.36],.045,'rust');}
++  d.box(.72,.065,.052,'fieldEnamel',0,.40,-.18);l.box(.50,.017,.018,'teal',0,.42,-.149);
++ }
+  finish(a,'LISTENING GARDEN','04  /  CAT FINDER',.63,.78,1.16);return g;
+@@ -720,2 +725,10 @@ export function fieldSignalShed(shed){
+  for(let j=0;j<5;j++)d.box(.018,.015,.155,'fieldIron',.601,.50+j*.029,.15,0,0,.18);
++ if(OPEN_SCHOOL&&SCRAP_REALM){
++  // Reclaimed corrugated side panels and metal salvage fascia share the
++  // exact existing shell/door envelope. Keep front door and window free.
++  for(const x of [-.568,.568]){d.box(.018,.35,.65,'fieldEnamel',x,.435,-.017);for(let j=0;j<8;j++)d.box(.025,.35,.024,'fieldIron',x,.435,-.30+j*.082);}
++  for(const x of [-.43,.03])d.box(.028,.52,.020,'fieldIron',x,.34,.463);
++  d.box(.46,.035,.028,'fieldEnamel',-.20,.704,.476);d.box(.38,.012,.020,'teal',-.20,.709,.496);
++  d.box(.86,.075,.028,'rust',0,.704,-.410);
++ }
+  const primary=b.finish(shed,m);primary.name='WorkshopShedGabled';const trim=d.finish(shed,m);trim.name='WorkshopShedGabledTrim';
+@@ -1192,2 +1205,9 @@ export function buildLivingPrecincts(dress,heightAt){
+   }
++  if(OPEN_SCHOOL&&SCRAP_REALM){
++   // A fitted reclaimed steel backplate inside each existing rack's solid
++   // envelope; no added props, roofs, or changed inspection entry.
++   const W=p.id==='repair'?1.65:1.21,Z=p.id==='repair'?-.927:-.935,Y=p.id==='repair'?.74:.82,H=p.id==='repair'?.26:.27;
++   b.box(W,H,.018,'fieldEnamel',0,Y,Z);for(let j=0;j<6;j++)b.box(.023,H,.020,'fieldIron',-W*.42+j*W*.168,Y,Z+.012);
++   b.box(W,.035,.020,'rust',0,Y+H*.5,Z+.014);b.box(W*.72,.016,.020,'teal',0,Y+H*.48,Z+.027);
++  }
+   b.finish(g);f.finish(g,groundMat);groups.push({g,audit});
+@@ -1239,2 +1259,77 @@ export function buildWorkingCut(dress,heightAt){
+ }
++
++// Salvage architecture uses the prior shared atlas. Merged authored near
++// meshes, no particle effects, shadow lights, video or animated screens.
++export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
++ const native=spaceMesh(),firm=makeHomeTurfSupport(native.geometry,{maxSlope:.65}).height,sites=planScrapRealm(spacePaths(),WS_SPACE,firm,variant),aquarium=planHarborAquarium(firm,sites,variant),root=new THREE.Group();root.name='WorkshopScrapRealm';root.userData.colliders=sites.map(s=>[s.x,s.z,s.radius]);if(aquarium)root.userData.colliders.push([aquarium.x,aquarium.z,aquarium.radius]);dress.add(root);
++ const b=new Batch('WorkshopSliceDetailScrapDistrict'),l=new Batch('WorkshopSliceDetailScrapDistrictLamp'),accent=scraps[variant].accent,add=(s,q,at,yaw)=>{for(const g of s.parts){g.rotateY(yaw);g.translate(at.x,at.y,at.z);q.parts.push(g);}s.parts=[];};
++ for(const s of sites){
++  const t=new Batch('SalvageStructure'),u=new Batch('SalvageLight'),H=s.topY-s.y+.09,rail='fieldIron',rust='rust';
++  const yaw=Math.atan2(s.x,s.z)+Math.PI/2;
++  if(s.kind==='dockframe'){
++   // Grounded reclaimed dry-dock lifting-frame silhouette, not an operational crane.
++   t.box(1.82,H,1.42,'stone',0,H/2,0);
++   for(const x of [-.73,.73]){t.box(.24,.18,1.08,rust,x,H+.09,0);for(const z of [-.45,.45])t.box(.14,1.89,.15,rail,x,H+.945,z);
++    t.beam([x,H+.2,-.45],[x,H+1.8,.45],.085,rust);t.beam([x,H+.2,.45],[x,H+1.8,-.45],.085,rail);}
++   t.box(1.77,.20,.40,rust,0,H+1.98,0);t.beam([-.73,H+1.55,0],[.73,H+1.55,0],.095,rail);
++   for(let j=0;j<4;j++){const x=-.55+j*.36;t.box(.25,.08,.79,j%2?'patina':'fieldIron',x,H+.14,-.12);t.box(.235,.065,.65,j%2?'rust':'fieldEnamel',x,H+.215,-.08);}
++   for(const x of [-.73,.73])u.box(.06,.38,.035,accent,x,H+1.62,.54);
++   t.box(.22,.20,.28,'fieldBronze',.43,H+1.10,.51);t.beam([.43,H+.28,.51],[.43,H+1.1,.51],.035,'fieldRubber',true);
++  }else if(s.kind==='warehouse'||s.kind==='depot'){
++   const w=1.8,h=1.38,z=.58;t.box(w,H,1.16,'stone',0,H/2,0);t.box(w,h,1.13,rust,0,H+h/2,0);
++   for(const sign of [-1,1]){t.box(.13,h,.12,'fieldIron',sign*.81,H+h/2,.61);t.box(.13,h,.12,'fieldIron',sign*.81,H+h/2,-.61);}
++   for(let row=0;row<6;row++){const y=H+.13+row*.198;t.box(1.72,.025,.022,row%2?'#66493e':'#8d6750',0,y,.584);}
++   // Service shutters and clerestory windows, lit interior implied, never a fake door prompt.
++   t.box(.83,.81,.060,'fieldCharred',-.30,H+.48,.62);for(let j=0;j<8;j++)t.box(.78,.048,.065,'fieldIron',-.30,H+.15+j*.09,.66);
++   t.box(.39,.53,.055,'ink',.48,H+.59,.62);u.box(.31,.36,.01,'#e4b782',.48,H+.63,.653);
++   t.box(1.92,.11,1.23,'fieldRoof',0,H+h+.04,0);t.box(1.56,.18,.91,'fieldIron',-.05,H+h+.13,-.01);
++   for(let j=0;j<5;j++)t.box(.055,.20,1.02,'fieldEnamel',-.70+j*.34,H+h+.15,0);
++   t.box(.31,.38,.28,'fieldCharred',.55,H+h+.30,.10);for(let j=0;j<4;j++)t.box(.31,.045,.04,'fieldIron',.55,H+h+.18+j*.08,.255);
++   u.box(.60,.045,.015,accent,-.30,H+.97,.66);
++  }else if(s.kind==='metroframe'){
++   t.box(1.62,H,1.38,'stone',0,H/2,0);
++   for(const x of [-.60,.60]){t.box(.20,1.6,.22,rust,x,H+.80,0);t.box(.30,.18,.37,'stone',x,H+.09,0);}
++   t.beam([-.6,H+1.6,0],[0,H+1.94,0],.16,'fieldIron');t.beam([0,H+1.94,0],[.60,H+1.6,0],.16,'fieldIron');
++   t.box(1.52,.13,.56,'fieldCharred',0,H+1.47,0);for(let j=0;j<4;j++)t.box(.26,.06,.94,'fieldIron',-.48+j*.32,H+.08,0);
++   u.box(.94,.046,.035,accent,0,H+1.43,.30);
++  }else if(s.kind==='market'||s.kind==='stack'){
++   t.box(1.38,H,1.15,'stone',0,H/2,0);
++   t.box(1.34,.86,1.08,'fieldEnamel',0,H+.43,0);t.box(1.06,.65,.94,rust,.04,H+1.21,-.07);
++   for(const x of [-.58,.58])for(const z of [-.50,.50])t.box(.07,1.54,.07,'fieldIron',x,H+.77,z);
++   for(let j=0;j<6;j++)t.box(.03,.62,1.11,'fieldIron',-.48+j*.19,H+.44,0);
++   t.box(1.38,.13,.59,'fieldRoof',0,H+.89,.36);t.box(.72,.44,.07,'ink',.08,H+.48,.59);
++   u.box(.54,.24,.025,'#f9c59d',.08,H+.52,.633);u.box(.84,.055,.025,accent,0,H+.94,.66);
++   t.box(.25,.31,.20,'fieldCharred',-.40,H+1.70,-.08);
++  }else{
++   t.box(1.50,H,1.10,'stone',0,H/2,0);
++   t.box(1.55,.88,.48,'fieldIron',0,H+.44,-.19);for(let j=0;j<4;j++)t.box(.30,.66,.055,j%2?'rust':'fieldEnamel',-.56+j*.37,H+.45,.08);
++   for(const x of [-.66,.66])t.beam([x,H+.07,.42],[x,H+.76,-.10],.11,'rust');
++   t.box(1.58,.09,.60,'fieldCharred',0,H+.91,-.12);u.box(.32,.055,.02,accent,.30,H+.84,.21);
++  }
++  add(t,b,s,yaw);add(u,l,s,yaw);
++ }
++ if(aquarium){
++  // Original miniature homage to the documented iconic glass pyramids and
++  // angular concrete waterfront architecture. Opaque tinted pane geometry
++  // avoids mobile transparent sorting. No logo, live exhibit or destination.
++  const s=aquarium,t=new Batch('HarborGlassPavilion'),u=new Batch('HarborGlassAccent'),H=s.topY-s.y+.065;
++  t.box(2.42,H,2.02,'stone',0,H/2,0);t.box(2.26,.30,1.84,'fieldStone',0,H+.15,0);
++  t.box(2.05,.64,1.67,'fieldPlaster',0,H+.62,0);t.box(.30,.72,1.70,'rust',-.92,H+.66,0);t.box(.29,.62,1.68,'fieldStone',.91,H+.62,0);
++  t.box(1.72,.20,1.47,'fieldCharred',-.10,H+1.02,0);t.box(1.73,.085,1.48,'fieldIron',-.10,H+1.12,0);
++  // Four distinct sloping panes and narrow steel ribs; a second offset
++  // glass pavilion gives the asymmetrical harbor silhouette.
++  const pyramid=(cx,cz,w,d,y,h)=>{
++   const corners=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([x,z])=>[cx+x,y,cz+z]),tip=[cx,y+h,cz];
++   for(let f=0;f<4;f++){const A=corners[f],B=corners[(f+1)%4],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...B,...A,...tip],3));g.computeVertexNormals();t.add(g,f%2?'fieldEnamel':'patina');
++    t.beam(A,tip,.045,'fieldIron');t.beam(A,B,.044,'fieldIron');for(let k=1;k<4;k++){const q=k/4,lerp=(a,b)=>a.map((v,j)=>v+(b[j]-v)*q);t.beam(lerp(A,tip),lerp(B,tip),.018,'fieldIron');}
++    t.beam(A.map((v,j)=>(v+B[j])/2),tip,.019,'fieldIron');u.beam(A,tip,.012,'#83d9e4');
++   }
++  };
++  pyramid(-.20,-.04,1.43,1.39,H+1.165,.95);pyramid(.64,.28,.70,.78,H+.91,.55);
++  t.box(1.48,.42,.052,'ink',-.04,H+.64,.864);u.box(1.23,.20,.024,'#62b9ca',-.04,H+.65,.895);for(let j=0;j<5;j++)t.box(.025,.36,.037,'fieldIron',-.62+j*.28,H+.64,.91);
++  t.box(2.24,.085,.15,'fieldStone',0,H+.32,.93);
++  add(t,b,s,Math.PI/2);add(u,l,s,Math.PI/2);
++ }
++ const body=b.finish(root),glow=l.finish(root,hot);native.geometry.dispose();native.sideGeometry.dispose();native.native.rock.dispose();return {root,sites,aquarium,body,glow};
++}
+ function build(dress,angles=[],opts={}){
+@@ -1257,3 +1352,3 @@ function build(dress,angles=[],opts={}){
+  w.ringHome=w.ring.position.clone();w.catOrbit=[...spaceOffset('atlas',centers.cat),.54];archSpaceObject(dress.getObjectByName('WorkshopNativeCalibration'));if(CALIBRATION_SHELTER)addCalibrationShelter(dress.getObjectByName('WorkshopNativeCalibration'),opts.heightAt);
+- spaciousPlanting(dress,opts.heightAt);if(WORKING_CUT)buildWorkingCut(dress,opts.heightAt);if(LIVING_PRECINCTS)buildLivingPrecincts(dress,opts.heightAt);farArt(dress,[tv,code,key,sig],angles,opts.heightAt);
++ spaciousPlanting(dress,opts.heightAt);if(WORKING_CUT)buildWorkingCut(dress,opts.heightAt);if(LIVING_PRECINCTS)buildLivingPrecincts(dress,opts.heightAt);if(OPEN_SCHOOL&&SCRAP_REALM)buildScrapRealm(dress,opts.heightAt);farArt(dress,[tv,code,key,sig],angles,opts.heightAt);
+  }else{farArt(dress,[tv,code,key,sig],angles,heightAt);nativeRootPlanting(dress,heightAt);}const geology=buildWorkshopGeode(WS_FORM,heightAt);if(geology)dress.add(geology);legacyTextures(ws);legacyTextures(old.roku);
+diff --git a/assets/world/workshop-spacious.js b/assets/world/workshop-spacious.js
+index 135788a..e82c3fc 100644
+--- a/assets/world/workshop-spacious.js
++++ b/assets/world/workshop-spacious.js
+@@ -4,2 +4,3 @@ import * as T from './vendor/three.module.min.js';
+ import {PRECINCTS,precinctXZ,OPEN_SCHOOL} from './workshop-living-precincts.js';
++import {SCRAP_REALM,scraps,paintScrapGround} from './workshop-scrap-realm.js';
+ import {EXCAVATED_FIELD,excavateField} from './workshop-excavation.js';
+@@ -72,3 +73,3 @@ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.u
+  // Subtle continuous land cover, no per-acre foliage allocation.
+- let seed=4387,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};if(WEATHERED_FIELD)weatheredGround(q,S,R,X,Y,U,rand,WS_SPACE.courts);else{q.fillStyle='#78896d';q.fillRect(0,0,S,S);for(let i=0;i<48000;i++){q.fillStyle=i%3?'#b3b28c0d':'#324b3b12';q.fillRect(rand()*S,rand()*S,1+rand()*3,1+rand()*2);}}
++ let seed=4387,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};if(OPEN_SCHOOL&&SCRAP_REALM)paintScrapGround(q,S,R,X,Y,U,rand,WS_SPACE.courts,SCRAP_REALM);else if(WEATHERED_FIELD)weatheredGround(q,S,R,X,Y,U,rand,WS_SPACE.courts);else{q.fillStyle='#78896d';q.fillRect(0,0,S,S);for(let i=0;i<48000;i++){q.fillStyle=i%3?'#b3b28c0d':'#324b3b12';q.fillRect(rand()*S,rand()*S,1+rand()*3,1+rand()*2);}}
+  if(!WEATHERED_FIELD)for(const [name,k] of Object.entries(WS_SPACE.courts)){const [x,z]=k.point,g=q.createRadialGradient(X(x),Y(z),U(k.r*.70),X(x),Y(z),U(k.r));g.addColorStop(0,name==='survey'?'#a9a795':'#b8ad8f');g.addColorStop(.86,name==='survey'?'#a5a392':'#b6a98c');g.addColorStop(1,'#78896d00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),U(k.r),0,Math.PI*2);q.fill();}
+@@ -91,4 +92,5 @@ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.u
+  ]:WS_SPACE.paths.map((line,i)=>({line,w:i===0?1.4:1.06,col:i===0?'#cbbb98':'#b7af90',edge:'#777666'}));
++ if(OPEN_SCHOOL&&SCRAP_REALM)for(const p of paint){p.col=scraps[SCRAP_REALM].road;p.edge=scraps[SCRAP_REALM].edge;}
+  q.lineCap=q.lineJoin='round';for(const pass of [0,1])for(const {line,w,col,edge} of paint){q.beginPath();for(const [j,[x,z]] of line.entries())j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z));q.lineWidth=U(w+(pass?0:.19));q.strokeStyle=pass?col:edge;q.stroke();}
+- if(WEATHERED_FIELD)weatheredTrack(q,paint,U,X,Y,rand);
++ if(WEATHERED_FIELD&&!(OPEN_SCHOOL&&SCRAP_REALM))weatheredTrack(q,paint,U,X,Y,rand);
+  if(FIELD_CIRCUIT){
+diff --git a/scripts/test-workshop-field-signal.mjs b/scripts/test-workshop-field-signal.mjs
+index b53ab07..2513722 100644
+--- a/scripts/test-workshop-field-signal.mjs
++++ b/scripts/test-workshop-field-signal.mjs
+@@ -7,3 +7,3 @@ const atlas=bakeWorkshopFieldMaterial();assert.equal(atlas.size,512);assert.equa
+ const grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});
+-globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};globalThis.matchMedia=()=>({matches:false});globalThis.location={search:'?codeowl'};
++globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};globalThis.matchMedia=()=>({matches:false});globalThis.location={search:process.env.WORKSHOP_SCRAP_REALM?'?workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on&workshopScrapRealm='+process.env.WORKSHOP_SCRAP_REALM:'?codeowl'};
+ const {fieldSignalShed}=await import('../assets/world/workshop-slice.js');const {buildShedInterior}=await import('../assets/world/twilight.js');
+diff --git a/scripts/test-workshop-open-field-school.mjs b/scripts/test-workshop-open-field-school.mjs
+index ef6e9cc..61d2f1c 100644
+--- a/scripts/test-workshop-open-field-school.mjs
++++ b/scripts/test-workshop-open-field-school.mjs
+@@ -1,3 +1,3 @@
+ import assert from 'node:assert/strict';import * as T from '../assets/world/vendor/three.module.min.js';
+-globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on'};globalThis.matchMedia=()=>({matches:false});
++globalThis.location={search:'?nomodels&workshopSpace=B&workshopCircuit=field&workshopFieldArt=weathered&workshopCut=on&workshopShelter=on&workshopPrecincts=on&workshopOpenCourt=on'+(process.env.WORKSHOP_SCRAP_REALM?'&workshopScrapRealm='+process.env.WORKSHOP_SCRAP_REALM:'')};globalThis.matchMedia=()=>({matches:false});
+ const grad={addColorStop(){}};const ctx=new Proxy({}, {get(o,k){if(k in o)return o[k];return k.includes('Gradient')?()=>grad:()=>{};}});globalThis.document={createElement(){return {width:128,height:80,getContext(){return ctx}}}};
+diff --git a/scripts/test-workshop-spacious.mjs b/scripts/test-workshop-spacious.mjs
+index 6e6beba..a5ed233 100644
+--- a/scripts/test-workshop-spacious.mjs
++++ b/scripts/test-workshop-spacious.mjs
+@@ -39,3 +39,13 @@ if(FIELD_CIRCUIT)assert.deepEqual(currentGroves,originalGroves);
+ if(LIVING_PRECINCTS){const garden=makeTrailPlanner({radius:D.radius,shape:spaceShape,paths:activePaths,colliders:[...col,...currentGroves],terrain:s,maxStep:.045,spacing:.30});for(const p of PRECINCTS){assert(garden.clear(...p.entry)&&garden.clear(...p.look));assert(garden.segmentClear(p.entry,p.look));assert(garden.route(D.courts[p.id].point,p.entry)&&garden.route(p.look,D.courts[p.id].point));}}
++const {SCRAP_REALM,planScrapRealm,planHarborAquarium}=await import('../assets/world/workshop-scrap-realm.js');
++let harborDiscovery=null;
++if(SCRAP_REALM){
++ const sites=planScrapRealm(activePaths,D,s.height,SCRAP_REALM);harborDiscovery=planHarborAquarium(s.height,sites,SCRAP_REALM);
++ for(const p of [...sites,...(harborDiscovery?[harborDiscovery]:[])]){
++  assert([...col,...currentGroves].every(([x,z,r])=>Math.hypot(p.x-x,p.z-z)>p.radius+r),'scrap overlaps original collider');
++  col.push([p.x,p.z,p.radius]);
++ }
++}
+ const start=performance.now();const planner=makeTrailPlanner({radius:D.radius,shape:spaceShape,paths:activePaths,colliders:col,terrain:s,maxStep:.045,spacing:.30});const buildMs=performance.now()-start;
++if(harborDiscovery){assert(planner.clear(...harborDiscovery.view));assert(planner.segmentClear(harborDiscovery.existingDockApproach,harborDiscovery.view));assert(planner.route(D.perch,harborDiscovery.view));}
+ if(process.env.REPAIR_PATHS){const repaired=[];let repairs=0;
