@@ -1,0 +1,250 @@
+diff --git a/assets/world/workshop-slice.js b/assets/world/workshop-slice.js
+index 9b9fc05..96e7060 100644
+--- a/assets/world/workshop-slice.js
++++ b/assets/world/workshop-slice.js
+@@ -10,2 +10,3 @@ import {WS_FORM,WS_RADIUS,WS_SHAPE,WS_PERCH,WS_CENTERS,WS_SPOTS,WS_DOCKS,WS_SCEN
+ import {WS_SPACE,spaceMesh,spaceShape,spaceSpots,spaceClearings,spaceTerrain,spaceOffset,translateSpaceObject,archSpaceObject,spacePaths,WEATHERED_FIELD,WORKING_CUT,CALIBRATION_SHELTER,LIVING_PRECINCTS,FIELD_CROSS_LINK} from './workshop-spacious.js';
++import {WATERFRONT,BASINS,basinQ,planWaterfrontFrontage} from './workshop-waterfront.js';
+ import {SCRAP_REALM,scraps,scrapColors,planScrapRealm,planHarborAquarium} from './workshop-scrap-realm.js';
+@@ -1226,2 +1227,3 @@ export function spaciousPlanting(dress,heightAt,weathered=WEATHERED_FIELD){if(!W
+  for(const [i,c] of Object.values(WS_SPACE.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=heightAt?.(x,z);if(y==null||lane(x,z)||Object.values(WS_SPACE.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
++ if(WATERFRONT==='docks'&&SCRAP_REALM==='harbor'&&BASINS.docks.some(b=>basinQ(x,z,b)<1.08))continue;
+  const h=.95+.16*Math.sin(i+j);if([heightAt(x+.23,z),heightAt(x-.23,z),heightAt(x,z+.23),heightAt(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
+@@ -1263,3 +1265,3 @@ export function buildWorkingCut(dress,heightAt){
+ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+- const native=spaceMesh(),firm=makeHomeTurfSupport(native.geometry,{maxSlope:.65}).height,sites=planScrapRealm(spacePaths(),WS_SPACE,firm,variant),aquarium=planHarborAquarium(firm,sites,variant),root=new THREE.Group();root.name='WorkshopScrapRealm';root.userData.colliders=sites.map(s=>[s.x,s.z,s.radius]);if(aquarium)root.userData.colliders.push([aquarium.x,aquarium.z,aquarium.radius]);dress.add(root);
++ const native=spaceMesh(),firm=makeHomeTurfSupport(native.geometry,{maxSlope:.65}).height,sites=WATERFRONT==='docks'&&variant==='harbor'?planWaterfrontFrontage(firm,WS_SPACE):planScrapRealm(spacePaths(),WS_SPACE,firm,variant),aquarium=planHarborAquarium(firm,sites,variant),root=new THREE.Group();root.name='WorkshopScrapRealm';root.userData.colliders=sites.map(s=>[s.x,s.z,s.radius]);if(aquarium)root.userData.colliders.push([aquarium.x,aquarium.z,aquarium.radius]);dress.add(root);
+  const b=new Batch('WorkshopSliceDetailScrapDistrict'),l=new Batch('WorkshopSliceDetailScrapDistrictLamp'),accent=scraps[variant].accent,add=(s,q,at,yaw)=>{for(const g of s.parts){g.rotateY(yaw);g.translate(at.x,at.y,at.z);q.parts.push(g);}s.parts=[];};
+@@ -1267,4 +1269,36 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+   const t=new Batch('SalvageStructure'),u=new Batch('SalvageLight'),H=s.topY-s.y+.09,rail='fieldIron',rust='rust';
+-  const yaw=Math.atan2(s.x,s.z)+Math.PI/2;
+-  if(s.kind==='dockframe'){
++  const yaw=s.yaw??Math.atan2(s.x,s.z)+Math.PI/2;
++  if(s.kind==='waterfrontBay'){
++   // Three abutting bays form a single masonry warehouse frontage, not
++   // three spaced scenery props. Front faces the actual wet loading harbor.
++   const h=s.row==='receiving'?1.73+.08*(s.bay===1):1.56+.10*(s.bay===0),d=.88;
++   t.box(1.48,H,.94,'stone',0,H/2,0);t.box(1.47,h,d,'rust',0,H+h/2,0);
++   t.box(1.48,.13,.91,'fieldStone',0,H+.15,0);t.box(1.47,.11,.91,'fieldIron',0,H+h-.03,0);
++   for(const x of [-.67,.67])t.box(.09,h,.08,'fieldStone',x,H+h/2,.445);
++   for(let row=0;row<4;row++){let y=H+.20+row*.34;if(y<H+h-.10)t.box(1.44,.018,.012,row%2?'#744c40':'#9b705b',0,y,.451);}
++   // Ground-facing salvage loading door; noninteractive scenery.
++   t.box(.83,1.03,.065,'fieldCharred',-.16,H+.58,.46);for(let j=0;j<6;j++)t.box(.79,.052,.027,'fieldIron',-.16,H+.13+j*.16,.50);
++   t.box(.27,.56,.051,'ink',.49,H+.78,.46);u.box(.21,.45,.014,'#e7ba84',.49,H+.78,.494);for(const y of [.59,.81,.99])t.box(.24,.026,.014,'fieldIron',.49,H+y,.513);
++   t.box(1.46,.09,.92,'fieldRoof',0,H+h+.055,0);t.box(1.40,.17,.78,'fieldIron',0,H+h+.15,-.025);for(let j=0;j<5;j++)t.box(.025,.12,.83,'fieldEnamel',-.59+j*.295,H+h+.19,-.025);
++   t.box(.37,.22,.32,'fieldCharred',.40,H+h+.32,-.10);for(let j=0;j<3;j++)t.box(.35,.035,.023,'fieldIron',.40,H+h+.26+j*.07,.075);
++   t.box(.89,.10,.12,'fieldIron',-.16,H+1.19,.49);u.box(.69,.028,.018,accent,-.16,H+1.21,.555);
++  }else if(s.kind==='waterfrontWall'){
++   // Stepped brick quay frontage on the exact dry far bank, visible from
++   // the natural low repair view even when the water itself is concealed.
++   t.box(.49,H,.23,'stone',0,H/2,0);t.box(.485,.68,.19,'rust',0,H+.34,0);t.box(.49,.08,.24,'fieldStone',0,H+.72,0);
++   for(let j=0;j<2;j++)t.box(.46,.012,.018,'#76584d',0,H+.20+j*.30,.10);
++   t.box(.35,.34,.019,'fieldEnamel',0,H+.35,.112);t.box(.38,.044,.025,'fieldIron',0,H+.55,.124);
++   if(s.bay%2===0)u.box(.27,.027,.016,accent,0,H+.55,.142);
++  }else if(s.kind==='waterfrontCrane'){
++   // Crane base firmly on receiving quay; the lattice boom extends over
++   // the actual contained berth, not a public footpath. Scenic, unpowered.
++   t.cyl(.48,.52,H+.08,'fieldStone',0,(H+.08)/2,0,8);t.cyl(.35,.39,.12,'rust',0,H+.13,0,8);
++   for(const x of [-.24,.24])for(const z of [-.24,.24])t.box(.096,2.05,.096,'rust',x,H+1.10,z);
++   for(let j=0;j<4;j++){let y=H+.16+j*.49;t.box(.56,.06,.55,'fieldIron',0,y,0);for(const x of [-.24,.24])t.beam([x,y,-.24],[x,y+.46,.24],.046,'fieldIron');}
++   t.box(.53,.18,.51,'fieldIron',0,H+2.17,0);t.box(.53,.53,.44,'fieldEnamel',0,H+2.48,.18);u.box(.37,.28,.017,'#efca92',0,H+2.50,.408);
++   for(const x of [-.22,.22]){t.beam([x,H+2.20,0],[x,H+2.20,2.35],.085,'rust');t.beam([x,H+2.60,0],[x,H+2.26,2.35],.065,'fieldIron');
++    for(let j=0;j<5;j++){const z=j*.47;t.beam([x,H+2.20,z],[x,H+2.60-.34*(j+1)/5,z+.47],.038,'fieldIron');}}
++   t.beam([-.22,H+2.20,2.35],[.22,H+2.20,2.35],.075,'fieldIron');t.beam([0,H+2.19,2.27],[0,H+1.70,2.27],.023,'fieldRubber',true);t.box(.15,.12,.15,'rust',0,H+1.63,2.27);
++   u.box(.18,.05,.026,accent,0,H+2.20,2.385);
++  }else if(s.kind==='dockframe'){
+    // Grounded reclaimed dry-dock lifting-frame silhouette, not an operational crane.
+@@ -1310,2 +1344,11 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+  }
++ if(WATERFRONT==='docks'&&variant==='harbor'){
++  // Continuous native-founded cap stones along the dry top of each actual
++  // cut. Bank surface and wet interior are physically the native mesh.
++  for(const B of BASINS.docks){const at=(a,r)=>[B.x+r*B.rx*Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**(2/B.p),B.z+r*B.rz*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**(2/B.p)];
++   for(let j=0;j<64;j++){const a=j*Math.PI/32,e=(j+1)*Math.PI/32,pts=[at(a,.99),at(e,.99),at(e,1.035),at(a,1.035)],h=pts.map(p=>firm(...p));if(h.some(v=>!Number.isFinite(v))||Math.max(...h)-Math.min(...h)>.20)continue;
++    const p=pts.flatMap(([x,z],i)=>[x,h[i]+.022,z]),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();if(g.attributes.normal.getY(0)<0){g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();}b.add(g,j%3?'#c6af8f':'#b29a80');
++   }
++  }
++ }
+  if(aquarium){
+@@ -1332,3 +1375,19 @@ export function buildScrapRealm(dress,surface,variant=SCRAP_REALM){
+  }
+- const body=b.finish(root),glow=l.finish(root,hot);native.geometry.dispose();native.sideGeometry.dispose();native.native.rock.dispose();return {root,sites,aquarium,body,glow};
++ const body=b.finish(root),glow=l.finish(root,hot);
++ let cameraEnvelope=null;
++ if(WATERFRONT==='docks'&&variant==='harbor'){
++  // Existing keepCamOut sees these tight, low-poly camera-only solids; no
++  // visible draw or heavy merged-architecture raycast. Open gaps preserved.
++  cameraEnvelope=new THREE.Group();cameraEnvelope.name='WorkshopWaterfrontCameraEnvelope';root.add(cameraEnvelope);
++  const material=new THREE.MeshBasicMaterial({visible:false,side:THREE.DoubleSide});
++  const proxy=(s,geo,x,y,z,yaw=0)=>{const m=new THREE.Mesh(geo,material),a=s.yaw??Math.PI/2;m.position.set(s.x+Math.cos(a)*x+Math.sin(a)*z,s.y+y,s.z-Math.sin(a)*x+Math.cos(a)*z);m.rotation.y=a+yaw;m.name='WorkshopWaterfrontCameraSolid';m.userData.terrainCameraSolid=true;m.userData.noCollide=true;cameraEnvelope.add(m);};
++  const box=(s,w,h,d,x,y,z)=>proxy(s,new THREE.BoxGeometry(w,h,d),x,y,z);
++  for(const s of sites){const H=s.topY-s.y+.09;
++   if(s.kind==='waterfrontBay'){const h=s.row==='receiving'?1.73+.08*(s.bay===1):1.56+.10*(s.bay===0);box(s,1.48,H+h+.24,.94,0,(H+h+.24)/2,0);}
++   else if(s.kind==='waterfrontWall')box(s,.49,H+.76,.24,0,(H+.76)/2,0);
++   else {box(s,.55,H+2.18,.55,0,(H+2.18)/2,0);box(s,.53,.53,.44,0,H+2.48,.18);box(s,.52,.40,2.35,0,H+2.40,1.18);}
++  }
++  if(aquarium){const s=aquarium,H=s.topY-s.y+.065;box(s,2.42,H+1.18,2.02,0,(H+1.18)/2,0);proxy(s,new THREE.ConeGeometry(1.01,.95,4,1),-.20,H+1.165+.95/2,-.04,Math.PI/4);proxy(s,new THREE.ConeGeometry(.52,.55,4,1),.64,H+.91+.55/2,.28,Math.PI/4);}
++ }
++ native.geometry.dispose();native.sideGeometry.dispose();native.native.rock.dispose();return {root,sites,aquarium,body,glow,cameraEnvelope};
+ }
+diff --git a/assets/world/workshop-spacious.js b/assets/world/workshop-spacious.js
+index e82c3fc..2e9a547 100644
+--- a/assets/world/workshop-spacious.js
++++ b/assets/world/workshop-spacious.js
+@@ -4,2 +4,3 @@ import * as T from './vendor/three.module.min.js';
+ import {PRECINCTS,precinctXZ,OPEN_SCHOOL} from './workshop-living-precincts.js';
++import {WATERFRONT,cutWaterfront,basinQ,WATER_Y,paintWaterfrontQuay,makeWaterfrontWater} from './workshop-waterfront.js';
+ import {SCRAP_REALM,scraps,paintScrapGround} from './workshop-scrap-realm.js';
+@@ -26,6 +27,7 @@ export function spaceClearings(){if(!WS_SPACE)return [];const out=Object.values(
+ const dec=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+-export function spaceMesh(){const D=WS_SPACE;if(!D)throw Error('space not chosen');const pos=dec(D.positions,Float32Array),top=dec(D.topIndices,Uint16Array),side=dec(D.sideIndices,Uint16Array),rock=dec(D.rockIndices,Uint16Array),R=D.radius*1.04;
++export function spaceMesh(){const D=WS_SPACE;if(!D)throw Error('space not chosen');let pos=dec(D.positions,Float32Array),top=dec(D.topIndices,Uint16Array);const side=dec(D.sideIndices,Uint16Array),rock=dec(D.rockIndices,Uint16Array),R=D.radius*1.04;
+  const excavation=OPEN_SCHOOL&&EXCAVATED_FIELD?excavateField(pos,top,side,rock,spacePaths(),D.courts,D.arch):null;
++ const waterfront=OPEN_SCHOOL&&SCRAP_REALM==='harbor'&&WATERFRONT?cutWaterfront(pos,top,side,rock,spacePaths(),D,PRECINCTS):null;if(waterfront){pos=waterfront.pos;top=waterfront.top;}
+  function geom(idx,uv=false,compact=false){const g=new T.BufferGeometry();let pp=pos,ii=idx;if(compact){const seen=new Map(),v=[],f=[];for(const i of idx){if(!seen.has(i)){seen.set(i,v.length/3);v.push(pos[i*3],pos[i*3+1],pos[i*3+2]);}f.push(seen.get(i));}pp=new Float32Array(v);ii=new Uint16Array(f);}g.setAttribute('position',new T.BufferAttribute(pp,3));g.setIndex(new T.BufferAttribute(ii,1));const col=new Float32Array(pp.length),tex=[];for(let i=0;i<pp.length;i+=3){col[i]=col[i+1]=col[i+2]=1;if(uv)tex.push(.5+pp[i]/(2*R),.5+pp[i+2]/(2*R));}g.setAttribute('color',new T.BufferAttribute(col,3));if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(tex,2));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();return g;}
+- const geometry=geom(top,true);if(excavation){const c=geometry.attributes.color;for(let j=0;j<excavation.length;j++){const t=Math.min(1,excavation[j]/.48);c.setXYZ(j,1-.21*t,1-.10*t,1-.36*t);}}const sideGeometry=geom(side),nativeRock=geom(rock,false,true);ridgeUV(sideGeometry,'I');ridgeUV(nativeRock,'I');return {geometry,sideGeometry,excavation,native:{rock:nativeRock,rawPos:pos,rawRockIndices:rock},R,triangles:top.length/3,rimTriangles:side.length/3,samples:pos.length/3};}
++ const geometry=geom(top,true);if(excavation){const c=geometry.attributes.color;for(let j=0;j<excavation.length;j++){const t=Math.min(1,excavation[j]/.48);c.setXYZ(j,1-.21*t,1-.10*t,1-.36*t);}}const sideGeometry=geom(side),nativeRock=geom(rock,false,true);ridgeUV(sideGeometry,'I');ridgeUV(nativeRock,'I');return {geometry,sideGeometry,excavation,waterfront,native:{rock:nativeRock,rawPos:pos,rawRockIndices:rock},R,triangles:top.length/3,rimTriangles:side.length/3,samples:pos.length/3};}
+ // Material-led field study: world-scale weathering, not additional scenery
+@@ -74,2 +76,3 @@ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.u
+  let seed=4387,rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};if(OPEN_SCHOOL&&SCRAP_REALM)paintScrapGround(q,S,R,X,Y,U,rand,WS_SPACE.courts,SCRAP_REALM);else if(WEATHERED_FIELD)weatheredGround(q,S,R,X,Y,U,rand,WS_SPACE.courts);else{q.fillStyle='#78896d';q.fillRect(0,0,S,S);for(let i=0;i<48000;i++){q.fillStyle=i%3?'#b3b28c0d':'#324b3b12';q.fillRect(rand()*S,rand()*S,1+rand()*3,1+rand()*2);}}
++ if(m.waterfront)paintWaterfrontQuay(q,X,Y,U,m.waterfront.basins);
+  if(!WEATHERED_FIELD)for(const [name,k] of Object.entries(WS_SPACE.courts)){const [x,z]=k.point,g=q.createRadialGradient(X(x),Y(z),U(k.r*.70),X(x),Y(z),U(k.r));g.addColorStop(0,name==='survey'?'#a9a795':'#b8ad8f');g.addColorStop(.86,name==='survey'?'#a5a392':'#b6a98c');g.addColorStop(1,'#78896d00');q.fillStyle=g;q.beginPath();q.arc(X(x),Y(z),U(k.r),0,Math.PI*2);q.fill();}
+@@ -107,5 +110,5 @@ export function spaceTerrain(base){const top=base.children.find(o=>o.isMesh&&o.u
+  // the lane and court colors.  Same support thresholds, no invisible green.
+- const a=m.geometry.attributes.position,i=m.geometry.index;for(let k=0;k<i.count;k+=3){const f=[i.getX(k),i.getX(k+1),i.getX(k+2)].map(j=>[a.getX(j),a.getY(j),a.getZ(j)]),[p,b,d]=f,u=[b[0]-p[0],b[1]-p[1],b[2]-p[2]],v=[d[0]-p[0],d[1]-p[1],d[2]-p[2]],det=u[0]*v[2]-u[2]*v[0];if(Math.abs(det)<1e-10)continue;const grade=Math.hypot((u[1]*v[2]-v[1]*u[2])/det,(u[0]*v[1]-v[0]*u[1])/det);if(grade<=.65-1e-6)continue;const p0=f.reduce((acc,r)=>acc.map((v,j)=>v+r[j]/3),[0,0,0]),col=WEATHERED_FIELD?weatheredStone(...p0):ridgeColor(...p0,'I');q.fillStyle=q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();f.forEach(([x,y,z],j)=>j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.closePath();q.fill();q.lineWidth=U(.10);q.stroke();}
++ const a=m.geometry.attributes.position,i=m.geometry.index;for(let k=0;k<i.count;k+=3){const f=[i.getX(k),i.getX(k+1),i.getX(k+2)].map(j=>[a.getX(j),a.getY(j),a.getZ(j)]),[p,b,d]=f,u=[b[0]-p[0],b[1]-p[1],b[2]-p[2]],v=[d[0]-p[0],d[1]-p[1],d[2]-p[2]],det=u[0]*v[2]-u[2]*v[0];if(Math.abs(det)<1e-10)continue;const grade=Math.hypot((u[1]*v[2]-v[1]*u[2])/det,(u[0]*v[1]-v[0]*u[1])/det);if(grade<=.65-1e-6)continue;const p0=f.reduce((acc,r)=>acc.map((v,j)=>v+r[j]/3),[0,0,0]),col=m.waterfront&&m.waterfront.basins.some(b=>basinQ(p0[0],p0[2],b)<1.03)?[134,101,80]:WEATHERED_FIELD?weatheredStone(...p0):ridgeColor(...p0,'I');q.fillStyle=q.strokeStyle='rgb('+col.join(',')+')';q.beginPath();f.forEach(([x,y,z],j)=>j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z)));q.closePath();q.fill();q.lineWidth=U(.10);q.stroke();}
+  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=2;top.material=new T.MeshStandardMaterial({map:tx,color:'#fff',vertexColors:true,roughness:1});top.name='WorkshopSwitchbackTerrain';
+- for(const ch of [...base.children])if(ch!==top)base.remove(ch);delete base.userData.underLod;delete base.userData.underFar;if(WEATHERED_FIELD)for(const g of [m.sideGeometry,m.native.rock]){const p=g.attributes.position,c=g.attributes.color,u=g.attributes.uv;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),rgb=weatheredStone(x,y,z),v=new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace);c.setXYZ(j,v.r,v.g,v.b);u.setXY(j,x*.10+z*.08,y*.095);}c.needsUpdate=u.needsUpdate=true;}const side=new T.Mesh(m.sideGeometry,ridgeMaterial('I'));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.add(nativeRidgeMesh(m.native.rock,'I'));}
++ for(const ch of [...base.children])if(ch!==top)base.remove(ch);delete base.userData.underLod;delete base.userData.underFar;if(WEATHERED_FIELD)for(const g of [m.sideGeometry,m.native.rock]){const p=g.attributes.position,c=g.attributes.color,u=g.attributes.uv;for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),rgb=weatheredStone(x,y,z),v=new T.Color().setRGB(...rgb.map(v=>v/255),T.SRGBColorSpace);c.setXYZ(j,v.r,v.g,v.b);u.setXY(j,x*.10+z*.08,y*.095);}c.needsUpdate=u.needsUpdate=true;}const side=new T.Mesh(m.sideGeometry,ridgeMaterial('I'));side.name='WorkshopSwitchbackRim';side.userData.noCollide=true;base.add(side);base.add(nativeRidgeMesh(m.native.rock,'I'));if(m.waterfront)base.add(makeWaterfrontWater(m.waterfront,T));}
+ export function translateSpaceObject(o,name){if(!o||!WS_SPACE)return;const [x,y,z]=WS_SPACE.courts[name].delta;o.position.add(new T.Vector3(x,y,z));}
+diff --git a/assets/world/workshop-waterfront.js b/assets/world/workshop-waterfront.js
+new file mode 100644
+index 0000000..026de54
+--- /dev/null
++++ b/assets/world/workshop-waterfront.js
+@@ -0,0 +1,86 @@
++// Optional actual cut-and-contained dock basins. All water is clipped to
++// physically lowered native top faces, never a plane across a sky void.
++const Q=typeof location!=='undefined'?new URLSearchParams(location.search):null;
++const req=Q?.get('workshopWaterfront')??(typeof process!=='undefined'?process.env.WORKSHOP_WATERFRONT:null);
++export const WATERFRONT=['docks','canals','single'].includes(req)?req:null;
++export const WATER_Y=-.085;
++export const BASINS={
++ docks:[{id:'receiving',x:-13,z:10.5,rx:3.80,rz:3.80,p:4},{id:'repair',x:-24.5,z:-5.5,rx:1.15,rz:2.85,p:4},{id:'aquarium',x:9,z:11.5,rx:3.80,rz:3.30,p:4}],
++ canals:[{id:'receiving',x:-13.5,z:10.5,rx:1.65,rz:4.10,p:4},{id:'repair',x:-24.5,z:-5.5,rx:1.05,rz:2.85,p:4},{id:'aquarium',x:9.5,z:11,rx:1.65,rz:4.0,p:4}],
++ single:[{id:'aquarium',x:9,z:11.5,rx:4.0,rz:3.5,p:4}]
++};
++export const basinQ=(x,z,b)=>(Math.abs((x-b.x)/b.rx)**b.p+Math.abs((z-b.z)/b.rz)**b.p)**(1/b.p);
++const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
++const dist=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);};
++const edge=(a,b)=>a<b?a+','+b:b+','+a;
++export function cutWaterfront(pos,top,side,rock,paths,W,precincts,scheme=WATERFRONT){
++ const basins=BASINS[scheme];if(!basins)return null;
++ const fixed=new Set([...side,...rock]),segs=paths.flatMap(l=>l.slice(1).map((b,i)=>[l[i],b])),dock=[...Object.values(W.docks),...Object.values(W.scenic),W.perch,[12.8,16.88],[14,17]],trees=[];
++ // Same original grove positions / optional court-shelter footprint reserved.
++ for(const [i,c]of Object.values(W.courts).entries())for(let j=0;j<5;j++){const a=i*.73+j*1.27,r=c.r+1.1;trees.push([c.point[0]+Math.cos(a)*r,c.point[1]+Math.sin(a)*r]);}
++ const safe=(x,y,z)=>y>.008&&y<.78&&segs.every(([a,b])=>dist(x,z,a,b)>1.45)&&Object.values(W.courts).every(c=>Math.hypot(x-c.point[0],z-c.point[1])>2.85)&&precincts.every(p=>Math.hypot(x-p.center[0],z-p.center[1])>1.88)&&dock.every(p=>Math.hypot(x-p[0],z-p[1])>1.30)&&Math.hypot(x-W.arch.new[0],z-W.arch.new[1])>4.4&&Math.hypot(x-10.8,z-16.8)>2.10&&trees.every(p=>basins.some(b=>basinQ(p[0],p[1],b)<1.08)||Math.hypot(x-p[0],z-p[1])>.40);
++ // Conforming one-level local refinement. No existing external/rock seam
++ // edge split. Unchanged points are exact original positions/interpolation.
++ const p=Array.from(pos),counts=new Map(),mark=new Set();
++ for(let i=0;i<top.length;i+=3)for(let k=0;k<3;k++){const e=edge(top[i+k],top[i+(k+1)%3]);counts.set(e,(counts.get(e)||0)+1);}
++ for(let i=0;i<top.length;i+=3){
++  const t=[top[i],top[i+1],top[i+2]],x=t.reduce((a,k)=>a+p[k*3]/3,0),z=t.reduce((a,k)=>a+p[k*3+2]/3,0);
++  if(!basins.some(b=>basinQ(x,z,b)<1.24||t.some(k=>basinQ(p[k*3],p[k*3+2],b)<1.14)))continue;
++  for(let j=0;j<3;j++){const a=t[j],b=t[(j+1)%3],e=edge(a,b);if(counts.get(e)===2&&!fixed.has(a)&&!fixed.has(b))mark.add(e);}
++ }
++ const mids=new Map();for(const e of mark){const [a,b]=e.split(',').map(Number),j=p.length/3;mids.set(e,j);p.push((p[a*3]+p[b*3])/2,(p[a*3+1]+p[b*3+1])/2,(p[a*3+2]+p[b*3+2])/2);}
++ const out=[];for(let i=0;i<top.length;i+=3){
++  let a=top[i],b=top[i+1],c=top[i+2],ab=mids.get(edge(a,b)),bc=mids.get(edge(b,c)),ca=mids.get(edge(c,a)),n=[ab,bc,ca].filter(x=>x!==undefined).length;
++  if(!n)out.push(a,b,c);
++  else if(n===3)out.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);
++  else if(n===1){if(ab!==undefined)out.push(a,ab,c,ab,b,c);else if(bc!==undefined)out.push(b,bc,a,bc,c,a);else out.push(c,ca,b,ca,a,b);}
++  else {if(ab===undefined)out.push(c,ca,bc,ca,a,b,ca,b,bc);else if(bc===undefined)out.push(a,ab,ca,ab,b,c,ab,c,ca);else out.push(b,bc,ab,bc,c,a,bc,a,ab);}
++ }
++ const original=p.slice(),delta=new Float32Array(p.length/3),owner=new Int8Array(p.length/3);owner.fill(-1);
++ for(let j=0;j<p.length/3;j++){if(fixed.has(j))continue;const [x,y,z]=p.slice(j*3,j*3+3);if(!safe(x,y,z))continue;
++  let best=1,idx=-1;for(let k=0;k<basins.length;k++){const q=basinQ(x,z,basins[k]);if(q<best){best=q;idx=k;}}
++  if(idx<0)continue;const t=1-smooth(.64,.96,best);if(t<.00001)continue;p[j*3+1]=y+(-.49-y)*t;delta[j]=p[j*3+1]-y;owner[j]=idx;
++ }
++ // Exact intersection with each physically lowered native triangle.
++ // No independent rectangular water plane or clipping against phantom land.
++ const water=[],waterOwner=[],shore=[],stats=basins.map(b=>({id:b.id,area:0,faces:0,shore:0,minFloor:Infinity}));
++ const addWater=(poly,idx)=>{if(poly.length<3)return;for(let k=1;k<poly.length-1;k++){let [a,b,c]=[poly[0],poly[k],poly[k+1]],area=(b[0]-a[0])*(c[2]-a[2])-(b[2]-a[2])*(c[0]-a[0]);if(Math.abs(area)<1e-8)continue;if(area>0)[b,c]=[c,b];water.push(a[0],WATER_Y+.003,a[2],b[0],WATER_Y+.003,b[2],c[0],WATER_Y+.003,c[2]);waterOwner.push(idx);stats[idx].area+=Math.abs(area)*.5;stats[idx].faces++;}};
++ for(let t=0;t<out.length;t+=3){const ids=out.slice(t,t+3),o=ids.map(i=>owner[i]).filter(k=>k>=0);if(!o.length)continue;const idx=o[0],poly=ids.map(j=>p.slice(j*3,j*3+3));if(!poly.some(v=>v[1]<WATER_Y))continue;
++  const projected=[],cross=[];for(let j=0;j<3;j++){const a=poly[j],b=poly[(j+1)%3],inA=a[1]<WATER_Y,inB=b[1]<WATER_Y;if(inA)projected.push([a[0],WATER_Y,a[2]]);if(inA!==inB){const f=(WATER_Y-a[1])/(b[1]-a[1]),q=[a[0]+f*(b[0]-a[0]),WATER_Y,a[2]+f*(b[2]-a[2])];projected.push(q);cross.push(q);}}
++  if(cross.length===2){shore.push({idx,a:cross[0],b:cross[1]});stats[idx].shore+=Math.hypot(cross[1][0]-cross[0][0],cross[1][2]-cross[0][2]);}addWater(projected,idx);stats[idx].minFloor=Math.min(stats[idx].minFloor,...poly.map(v=>v[1]));
++ }
++ if(p.length/3>65535)throw Error('waterfront exceeds native index budget');
++ return {pos:new Float32Array(p),top:new Uint16Array(out),water:new Float32Array(water),waterOwner,shore,stats,basins,delta,owner,original:new Float32Array(original),addedVerts:mids.size,addedTriangles:out.length/3-top.length/3};
++}
++// Broad authored masonry apron and wet stone banks on the actual native
++// deformed mesh. This is its terrain material, not a visual support overlay.
++export function paintWaterfrontQuay(q,X,Y,U,basins){
++ const poly=(b,r)=>{q.beginPath();for(let j=0;j<64;j++){const a=j*Math.PI/32,x=b.x+r*b.rx*Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**(2/b.p),z=b.z+r*b.rz*Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**(2/b.p);j?q.lineTo(X(x),Y(z)):q.moveTo(X(x),Y(z));}q.closePath();};
++ for(const b of basins){
++  // Generous warm loading apron, red/brindle retaining band, wet stone.
++  poly(b,1.27);q.fillStyle='#aea18a';q.fill();poly(b,1.17);q.fillStyle='#93897a';q.fill();poly(b,1.06);q.fillStyle='#806153';q.fill();poly(b,.97);q.fillStyle='#927b68';q.fill();poly(b,.79);q.fillStyle='#465a5b';q.fill();
++  // Material joints follow the berth's actual axis; clip to the apron.
++  q.save();poly(b,1.26);q.clip();q.lineWidth=U(.025);q.strokeStyle='#534d486d';
++  for(let z=b.z-b.rz*1.31;z<=b.z+b.rz*1.31;z+=.57){q.beginPath();q.moveTo(X(b.x-b.rx*1.31),Y(z));q.lineTo(X(b.x+b.rx*1.31),Y(z));q.stroke();}
++  for(let x=b.x-b.rx*1.31;x<=b.x+b.rx*1.31;x+=.79){q.beginPath();q.moveTo(X(x),Y(b.z-b.rz*1.31));q.lineTo(X(x),Y(b.z+b.rz*1.31));q.stroke();}q.restore();
++  poly(b,1.09);q.strokeStyle='#c0ab8c';q.lineWidth=U(.09);q.stroke();
++ }
++}
++export function makeWaterfrontWater(w,T){
++ const g=new T.BufferGeometry(),p=w.water,c=new Float32Array(p.length);
++ g.setAttribute('position',new T.BufferAttribute(p,3));
++ for(let i=0;i<p.length;i+=3){const x=p[i],z=p[i+2],wave=.5+.5*Math.sin(z*2.9+x*.33+.23*Math.sin(x*1.15)),deep=.5+.5*Math.cos(x*.49+z*.29);
++  const v=new T.Color().setRGB(.05+.035*wave+.012*deep,.32+.115*wave+.022*deep,.37+.125*wave+.028*deep);c.set([v.r,v.g,v.b],i);}
++ g.setAttribute('color',new T.BufferAttribute(c,3));g.computeVertexNormals();g.computeBoundingSphere();const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});const mesh=new T.Mesh(g,mat);mesh.name='WorkshopPhysicallyContainedHarborWater';mesh.userData.noCollide=true;return mesh;
++}
++// Actual structure foundations beside the selected basins. Contiguous
++// warehouse rows, one stepped industrial bulkhead, one quay-mounted crane.
++export function planWaterfrontFrontage(surface,W,scheme=WATERFRONT){
++ if(scheme!=='docks')return [];
++ const out=[],put=(id,kind,x,z,radius,yaw,extra={})=>{const h=[surface(x,z)];if(kind==='waterfrontWall'){for(const dx of [-.12,0,.12])for(const dz of [-.245,0,.245])h.push(surface(x+dx,z+dz));}else for(let j=0;j<12;j++){let a=j*Math.PI/6;h.push(surface(x+radius*Math.cos(a),z+radius*Math.sin(a)));}if(h.some(v=>!Number.isFinite(v))||Math.max(...h)-Math.min(...h)>.26)throw Error('waterfront unsupported '+id);out.push({id,kind,x,z,radius,yaw,y:Math.min(...h),topY:Math.max(...h),contacts:h.length,...extra});};
++ for(let i=0;i<3;i++)put('receiving-bay-'+i,'waterfrontBay',-8.55,9.02+1.48*i,.88,-Math.PI/2,{row:'receiving',bay:i});
++ for(let i=0;i<3;i++)put('aquarium-bay-'+i,'waterfrontBay',7.52+1.48*i,7.55,.88,0,{row:'aquarium',bay:i});
++ for(let i=0;i<8;i++)put('repair-wall-'+i,'waterfrontWall',-25.8,-7.28+i*.49,.28,Math.PI/2,{row:'repair',bay:i});
++ put('receiving-crane','waterfrontCrane',-13.0,15.35,.57,Math.PI,{row:'receiving'});
++ return out;
++}
+diff --git a/scripts/test-workshop-spacious.mjs b/scripts/test-workshop-spacious.mjs
+index a5ed233..83892c2 100644
+--- a/scripts/test-workshop-spacious.mjs
++++ b/scripts/test-workshop-spacious.mjs
+@@ -3,2 +3,3 @@ import {WS_SPACE,spaceMesh,spaceShape,spaceOffset,spaceSpots,spacePaths,FIELD_CI
+ import {SURVEY_WALL_COLLIDERS,SURVEY_M_BENCH_COLS,SURVEY_INSTRUMENT} from '../assets/world/workshop-survey-court.js';
++const {WATERFRONT,BASINS,basinQ,planWaterfrontFrontage}=await import('../assets/world/workshop-waterfront.js');
+ const D=WS_SPACE;assert(D);const activePaths=spacePaths();const mesh=spaceMesh(),s=makeHomeTurfSupport(mesh.geometry,{maxSlope:.65}),rock=nativeRidgeMesh(mesh.native.rock,'I');rock.updateMatrixWorld(true);
+@@ -6,3 +7,3 @@ const edges=new Map(),ori=new Map();for(const p of [mesh.geometry.index.array,me
+ const routeRows=[];for(const [i,line] of activePaths.entries()){let n=0,missing=0,grade=0,rockBlocked=0;let peakAt=null;const bad=[];for(let j=1;j<line.length;j++){const a=line[j-1],b=line[j],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),count=Math.ceil(L/.06);if(L<1e-8)continue;for(const side of [-.67,-.33,0,.33,.67]){let prev=null;for(let k=0;k<=count;k++){const u=k/count,x=a[0]+dx*u-dz/L*side,z=a[1]+dz*u+dx/L*side,h=s.height(x,z);n++;if(h==null){missing++;if(bad.length<6)bad.push([x,z]);prev=null;continue;}const v=new T.Vector3(x,h+.02,z);if(prev){const g=Math.abs(v.y-prev.y)/(L/count);if(g>grade){grade=g;peakAt=[x,z,side];}if(side===0&&workshopRockHit([rock],prev,v))rockBlocked++;}prev=v;}}}routeRows.push({i,n,missing,grade,rockBlocked,bad,peakAt});}
+-const courts=[];for(const [name,c]of Object.entries(D.courts)){let n=0,missing=0,max=0;for(let x=-c.r+.25;x<=c.r-.25;x+=.20)for(let z=-c.r+.25;z<=c.r-.25;z+=.20){if(x*x+z*z>(c.r-.35)**2)continue;n++;const h=s.height(c.point[0]+x,c.point[1]+z);if(h==null)missing++;else max=Math.max(max,Math.abs(h-c.h));}courts.push({name,n,missing,max});}
++const courts=[];for(const [name,c]of Object.entries(D.courts)){let n=0,missing=0,max=0;const radius=WATERFRONT==='docks'?2.70:c.r;for(let x=-radius+.25;x<=radius-.25;x+=.20)for(let z=-radius+.25;z<=radius-.25;z+=.20){if(x*x+z*z>(radius-.35)**2)continue;n++;const h=s.height(c.point[0]+x,c.point[1]+z);if(h==null)missing++;else max=Math.max(max,Math.abs(h-c.h));}courts.push({name,n,missing,max});}
+ function local(center,spot,ps,name){const yaw=Math.atan2(spot[0]-center[0],spot[1]-center[1]),c=Math.cos(yaw),d=Math.sin(yaw);return ps.map(([x,z,r])=>[...spaceOffset(name,[center[0]+c*x+d*z,center[1]-d*x+c*z]),r]);}
+@@ -28,3 +29,3 @@ const groveCols=paths=>{
+   const a=i*.73+j*1.27,r=c.r+1.1,x=c.point[0]+Math.cos(a)*r,z=c.point[1]+Math.sin(a)*r,y=s.surface(x,z);
+-  if(y==null||lane(x,z)||Object.values(D.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
++  if((WATERFRONT==='docks'&&BASINS.docks.some(b=>basinQ(x,z,b)<1.08))||y==null||lane(x,z)||Object.values(D.courts).some(t=>Math.hypot(x-t.point[0],z-t.point[1])<t.r+.35))continue;
+   if([s.surface(x+.23,z),s.surface(x-.23,z),s.surface(x,z+.23),s.surface(x,z-.23)].some(v=>v==null||Math.abs(v-y)>.13))continue;
+@@ -40,7 +41,12 @@ if(LIVING_PRECINCTS){const garden=makeTrailPlanner({radius:D.radius,shape:spaceS
+ const {SCRAP_REALM,planScrapRealm,planHarborAquarium}=await import('../assets/world/workshop-scrap-realm.js');
+-let harborDiscovery=null;
++let harborDiscovery=null,waterfrontFootingProof=null;
+ if(SCRAP_REALM){
+- const sites=planScrapRealm(activePaths,D,s.height,SCRAP_REALM);harborDiscovery=planHarborAquarium(s.height,sites,SCRAP_REALM);
++ const sites=WATERFRONT==='docks'?planWaterfrontFrontage(s.height,D):planScrapRealm(activePaths,D,s.height,SCRAP_REALM);harborDiscovery=planHarborAquarium(s.height,sites,SCRAP_REALM);
++ const originalCollision=[...col,...currentGroves];
++ if(WATERFRONT==='docks'){const old=mesh.geometry.clone();old.attributes.position.array.set(mesh.waterfront.original);const previous=makeHomeTurfSupport(old,{maxSlope:.65});let footing=0,worst=0;
++  for(const [x,z,r]of originalCollision)for(let i=0;i<9;i++){const a=i*Math.PI/4,xx=x+(i===8?0:r*Math.cos(a)),zz=z+(i===8?0:r*Math.sin(a)),h=previous.surface(xx,zz),n=s.surface(xx,zz);assert(Number.isFinite(h)&&Number.isFinite(n),'original footing unsupported');footing++;worst=Math.max(worst,Math.abs(h-n));}
++  assert(worst<1e-5,'original project/collision footing changed '+worst);waterfrontFootingProof={waterfrontOriginalFootingProbes:footing,maxHeightDelta:worst};
++ }
+  for(const p of [...sites,...(harborDiscovery?[harborDiscovery]:[])]){
+-  assert([...col,...currentGroves].every(([x,z,r])=>Math.hypot(p.x-x,p.z-z)>p.radius+r),'scrap overlaps original collider');
++  assert(originalCollision.every(([x,z,r])=>Math.hypot(p.x-x,p.z-z)>p.radius+r),'scrap overlaps original collider '+p.id);
+   col.push([p.x,p.z,p.radius]);
+@@ -87,3 +93,3 @@ if(FIELD_CIRCUIT){
+ }
+-console.log(JSON.stringify({id:D.form,fieldCircuit:FIELD_CIRCUIT,activePathCount:activePaths.length,fieldEvidence,edges:edges.size,triangles:mesh.triangles,routeRows,courts,routes,centerBlocked,raster:{area,usable},buildMs},null,2));
++console.log(JSON.stringify({id:D.form,waterfrontFootingProof,fieldCircuit:FIELD_CIRCUIT,activePathCount:activePaths.length,fieldEvidence,edges:edges.size,triangles:mesh.triangles,routeRows,courts,routes,centerBlocked,raster:{area,usable},buildMs},null,2));
+ assert(routes.every(q=>q.clear&&q.path),'unreachable station');assert(routeRows.every(q=>!q.missing&&!q.rockBlocked),'unsupported lane');assert(courts.every(k=>!k.missing&&k.max<.00001),'court not flat');assert(usable>=1200);assert(centerBlocked.length===0,'solid overlaps painted path');

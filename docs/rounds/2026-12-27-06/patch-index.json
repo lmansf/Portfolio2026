@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "patches": [
+    {
+      "id": "04-baltimore-waterfront",
+      "base": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+      "candidate": "a903aa04ff830c487f6badb89a2616576de3d81c",
+      "status": "held-identity-art-pacing",
+      "patch": "patches/04-baltimore-waterfront.patch",
+      "sha256": "72c971f43ad914119ecf711e99adccce96d35c2e547e3f44b72aa214ff3faa04",
+      "bytes": 32086,
+      "all_source_changes": {
+        "files": 6,
+        "insertions": 210,
+        "deletions": 14,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 4,
+        "insertions": 168,
+        "deletions": 14,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/workshop-slice.js",
+        "assets/world/workshop-spacious.js",
+        "assets/world/workshop-waterfront.js",
+        "scripts/test-workshop-spacious.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        },
+        {
+          "path": "docs/workshop-waterfront.md",
+          "reason": "study report, authoring tool or local-only evidence; not runtime dependency"
+        },
+        {
+          "path": "scripts/test-workshop-waterfront.mjs",
+          "reason": "public-safety pattern review: private-computer-path"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    },
+    {
+      "id": "06-oak-camera-clear",
+      "base": "2614993ab24d916e99a1653b057406b9b9b2e798",
+      "candidate": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+      "status": "held-identity-art-pacing",
+      "patch": "patches/06-oak-camera-clear.patch",
+      "sha256": "dce69cfdf0be14e2cb56eefb8844da760785b93d13e5b3f19c43e45a5b4e2dac",
+      "bytes": 7902,
+      "all_source_changes": {
+        "files": 3,
+        "insertions": 22,
+        "deletions": 3,
+        "binary_files": 0
+      },
+      "archived_changes": {
+        "files": 3,
+        "insertions": 22,
+        "deletions": 3,
+        "binary_files": 0
+      },
+      "archived_files": [
+        "assets/world/oak-root-rain-realm.js",
+        "scripts/test-oak-root-rain-camera.mjs",
+        "scripts/test-oak-root-rain.mjs"
+      ],
+      "omissions": [
+        {
+          "path": "assets/world/world.min.js",
+          "reason": "generated entry artifact; rebuild"
+        }
+      ],
+      "verified_exact_blobs": true,
+      "reproduce_runtime": true
+    }
+  ],
+  "prior_archive_dependencies": [
+    {
+      "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+      "base": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+      "patch": "../2026-12-27-05/patches/05-sky-watershed-realm.patch",
+      "sha256": "813f65984dbd0c103875e73aa2aefca26bb1619115319623fad50a0c19c44ce9",
+      "status": "same-exact-source-actual-reviewed-held"
+    },
+    {
+      "candidate": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+      "patch": "../2026-12-27-05/patches/04-baltimore-harbor-scrap.patch"
+    },
+    {
+      "candidate": "2614993ab24d916e99a1653b057406b9b9b2e798",
+      "patch": "../2026-12-27-05/patches/06-root-rain-realm.patch"
+    }
+  ]
+}

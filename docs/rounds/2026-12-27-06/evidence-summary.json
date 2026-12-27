@@ -1,0 +1,296 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-06",
+  "quality": {
+    "theme_identity_required": [
+      4,
+      5
+    ],
+    "meaningful_directional_gain": 0.7,
+    "full_point_target": 1,
+    "meta_comparable_accepted_gain_multiplier": 2,
+    "meta_comparable_gain_per_hour_target": 4,
+    "accepted_runtime": false,
+    "whole_island_score": null,
+    "physical_iphone_verified": false,
+    "scored_islands": 3,
+    "independent_identity_threshold_met": false,
+    "full_point_target_met": false,
+    "meaningful_directional_gain_met": false
+  },
+  "tinker": {
+    "control": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+    "candidate": "a903aa04ff830c487f6badb89a2616576de3d81c",
+    "actual_checks_each": 17,
+    "actual_errors": 0,
+    "actual_physical_steps_each": 14,
+    "candidate_water_mesh_faces": 1486,
+    "control_water_mesh_absent": true,
+    "actual_matched_primary_roles": 7,
+    "max_position_delta": 0,
+    "max_camera_delta": 0,
+    "max_camera_rotation_deg": 1.70755e-06,
+    "identity_roles_each": 5,
+    "identity_candidate_strict": [
+      1,
+      1
+    ],
+    "identity_control_strict": [
+      0,
+      0
+    ],
+    "aquarium_discovery_extra_not_scored": true,
+    "native_basins": 3,
+    "native_route_probes": 16240,
+    "native_old_footings": 945,
+    "native_camera_envelope_rays": 225,
+    "native_wet_floor_probes": 1486,
+    "status": "held",
+    "raw_scores": {
+      "control": [
+        [
+          "6.43",
+          "5.96",
+          "5.40"
+        ],
+        [
+          "6.66",
+          "5.98",
+          "5.40"
+        ]
+      ],
+      "candidate": [
+        [
+          "7.04",
+          "6.40",
+          "5.71"
+        ],
+        [
+          "7.43",
+          "6.60",
+          "6.15"
+        ]
+      ]
+    },
+    "mean_scores": {
+      "control": [
+        "6.545",
+        "5.97",
+        "5.40"
+      ],
+      "candidate": [
+        "7.235",
+        "6.50",
+        "5.93"
+      ]
+    },
+    "gains": [
+      "0.690",
+      "0.53",
+      "0.53"
+    ]
+  },
+  "oak": {
+    "control": "a3534d5478ea36b66881b25cd228355bcead3c40",
+    "candidate": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+    "source_parent": "2614993ab24d916e99a1653b057406b9b9b2e798",
+    "native_camera_swept_rays": 1191,
+    "native_camera_obstructions": 0,
+    "native_tree_count": 18,
+    "native_triangles": 1728,
+    "native_draws": 1,
+    "native_directed_routes": 72,
+    "actual_checks_each": 9,
+    "actual_errors": 0,
+    "actual_matched_primary_roles": 5,
+    "max_position_delta": 0,
+    "max_camera_delta": 2.204872865003524e-05,
+    "max_camera_rotation_deg": 0.00017416145330433454,
+    "atlas_resolution": [
+      1536,
+      1536
+    ],
+    "identity_roles_each": 5,
+    "identity_candidate_strict": [
+      0,
+      0
+    ],
+    "identity_control_strict": [
+      0,
+      0
+    ],
+    "status": "held",
+    "raw_scores": {
+      "control": [
+        [
+          "6.30",
+          "5.96",
+          "5.53"
+        ],
+        [
+          "6.65",
+          "6.05",
+          "5.55"
+        ]
+      ],
+      "candidate": [
+        [
+          "6.46",
+          "6.04",
+          "5.60"
+        ],
+        [
+          "6.85",
+          "6.18",
+          "5.70"
+        ]
+      ]
+    },
+    "mean_scores": {
+      "control": [
+        "6.475",
+        "6.005",
+        "5.54"
+      ],
+      "candidate": [
+        "6.655",
+        "6.11",
+        "5.65"
+      ]
+    },
+    "gains": [
+      "0.180",
+      "0.105",
+      "0.11"
+    ]
+  },
+  "data": {
+    "control": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+    "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+    "native_shared_segments": 126,
+    "native_support_samples_each": 21978,
+    "native_failed_each": 0,
+    "actual_checks_each": 10,
+    "actual_errors": 0,
+    "actual_matched_primary_roles": 7,
+    "max_position_delta": 0,
+    "max_camera_delta": 0,
+    "max_camera_rotation_deg": 1.70755e-06,
+    "atlas_resolution": [
+      2048,
+      1024
+    ],
+    "identity_roles_each": 5,
+    "prior_decision_view_occluded_both": true,
+    "terminal_outflow_unresolved": true,
+    "status": "held-identity-art-pacing",
+    "raw_scores": {
+      "control": [
+        [
+          "6.03",
+          "5.88",
+          "5.28"
+        ],
+        [
+          "6.42",
+          "6.27",
+          "5.46"
+        ]
+      ],
+      "candidate": [
+        [
+          "6.19",
+          "6.02",
+          "5.49"
+        ],
+        [
+          "6.56",
+          "6.38",
+          "5.71"
+        ]
+      ]
+    },
+    "mean_scores": {
+      "control": [
+        "6.225",
+        "6.075",
+        "5.37"
+      ],
+      "candidate": [
+        "6.375",
+        "6.20",
+        "5.60"
+      ]
+    },
+    "gains": [
+      "0.150",
+      "0.125",
+      "0.23"
+    ],
+    "identity_candidate_by_reviewer": [
+      2,
+      3
+    ],
+    "identity_control_by_reviewer": [
+      2,
+      3
+    ],
+    "identity_strict_intersection_candidate": 2,
+    "identity_strict_intersection_control": 2
+  },
+  "process": {
+    "grant_start_utc": "2026-12-27T14:53:32Z",
+    "last_actual_utc": "2026-12-27T15:01:23.700Z",
+    "renderer_wall_sec": 471.13,
+    "executed_jobs_sec": 470.988,
+    "job_elapsed_sec": {
+      "tinker": 149.732,
+      "oak": 93.557,
+      "data": 227.699
+    },
+    "load_ms": {
+      "tinker": [
+        17359,
+        19839
+      ],
+      "oak": [
+        17387,
+        15792
+      ],
+      "data": [
+        17496,
+        23631
+      ]
+    },
+    "variant_elapsed_ms": {
+      "tinker": [
+        73252,
+        75938
+      ],
+      "oak": [
+        46489,
+        46541
+      ],
+      "data": [
+        111597,
+        115404
+      ]
+    },
+    "actual_assertions": 72,
+    "actual_matched_primary_roles": 19,
+    "complete_role_pairs": 3,
+    "renderer_retests": 0,
+    "harness_errors": 0,
+    "previous_round05_elapsed_sec": 350.061,
+    "previous_round05_matched_primary_roles": 7,
+    "stretch_sec_comparable_only": 175,
+    "practical_range_sec": [
+      480,
+      600
+    ],
+    "hard_sec": 1380,
+    "comparable_scope": false,
+    "claim_half_time_or_4x": false,
+    "next_renderer_authorized": false
+  }
+}

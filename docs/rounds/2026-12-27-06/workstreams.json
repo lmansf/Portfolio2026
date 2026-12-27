@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-06",
+  "public_parent": "8ade98cd3b75fb6b24525873bd5dae6de2390720",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-unrendered-macro",
+      "round_06_candidates": []
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "accepted-baseline",
+      "round_06_candidates": []
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-native-only-macro",
+      "round_06_candidates": []
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_06_candidates": [
+        {
+          "candidate": "a903aa04ff830c487f6badb89a2616576de3d81c",
+          "base": "11b92d19d22058eb96db8cd9057299a0dbe10eb9",
+          "status": "held-identity-art-pacing",
+          "all_source_changes": {
+            "files": 6,
+            "insertions": 210,
+            "deletions": 14,
+            "binary_files": 0
+          },
+          "archive": "patches/04-baltimore-waterfront.patch"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_06_candidates": [
+        {
+          "candidate": "cc4729e95bb6e6533a7811fb8993dc2cb2afbbce",
+          "base": "981d64a6ab4053777ff32fdf5bb32830c092435d",
+          "status": "same-exact-source-actual-reviewed-held",
+          "all_source_changes": {
+            "files": 16,
+            "insertions": 368,
+            "deletions": 7,
+            "binary_files": 1
+          },
+          "archive": "../2026-12-27-05/patches/05-sky-watershed-realm.patch"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_06_candidates": [
+        {
+          "candidate": "accec9fae5dd0cc759ba4697cd33ecddfb355cfc",
+          "base": "2614993ab24d916e99a1653b057406b9b9b2e798",
+          "status": "held-identity-art-pacing",
+          "all_source_changes": {
+            "files": 3,
+            "insertions": 22,
+            "deletions": 3,
+            "binary_files": 0
+          },
+          "archive": "patches/06-oak-camera-clear.patch"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "accepted-baseline",
+      "round_06_candidates": []
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "design-only",
+      "round_06_candidates": []
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-05/workstreams.json",
+      "status": "held-studies",
+      "round_06_candidates": []
+    }
+  ]
+}
