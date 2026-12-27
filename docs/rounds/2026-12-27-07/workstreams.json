@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-07",
+  "public_parent": "8fbc5e4c65f2b249790af5972cf9c9128690f927",
+  "playable_source": "b2ff8a1a55b5f0637b0ab0f370d31f4c6ab053c9",
+  "workstreams": [
+    {
+      "id": 1,
+      "name": "Lighthouse maze and precinct",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_07_candidates": [
+        {
+          "candidate": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+          "base": "9dc6391620881b1685cd53cb7eb1221070312e66",
+          "all_source_changes": {
+            "files": 7,
+            "insertions": 109,
+            "deletions": 3,
+            "binary_files": 1
+          },
+          "runnable_sha": "d239ed14f24ac4ab919a0e5ccc1adcf5ed8c5406",
+          "archive": "../2026-12-27-05/patches/01-keepers-headland.patch",
+          "status": "held-identity-art-pacing"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Safari career",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "accepted-baseline",
+      "round_07_candidates": []
+    },
+    {
+      "id": 3,
+      "name": "Safari habitats",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_07_candidates": [
+        {
+          "candidate": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+          "base": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+          "all_source_changes": {
+            "files": 8,
+            "insertions": 191,
+            "deletions": 7,
+            "binary_files": 0
+          },
+          "runnable_sha": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+          "archive": "../2026-12-27-05/patches/03-ranger-watershed-realm.patch",
+          "status": "held-identity-art-pacing"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Tinkering",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_07_candidates": []
+    },
+    {
+      "id": 5,
+      "name": "Data",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_07_candidates": []
+    },
+    {
+      "id": 6,
+      "name": "Hollow Oak and tree",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-identity-art-pacing",
+      "round_07_candidates": []
+    },
+    {
+      "id": 7,
+      "name": "Research station",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    },
+    {
+      "id": 8,
+      "name": "Cherry ecological quest",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    },
+    {
+      "id": 9,
+      "name": "Crew engineering",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "accepted-baseline",
+      "round_07_candidates": []
+    },
+    {
+      "id": 10,
+      "name": "Zombie arcade / FPS / reload",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    },
+    {
+      "id": 11,
+      "name": "Lights Out",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    },
+    {
+      "id": 12,
+      "name": "Crow and Owl Park stories",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    },
+    {
+      "id": 13,
+      "name": "Character continuity",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    },
+    {
+      "id": 14,
+      "name": "Undersides",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "design-only",
+      "round_07_candidates": []
+    },
+    {
+      "id": 15,
+      "name": "Visitor feedback",
+      "prior_round_reference": "../2026-12-27-06/workstreams.json",
+      "status": "held-studies",
+      "round_07_candidates": []
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "patches": [],
+  "prior_archive_dependencies": [
+    {
+      "id": "01-keepers-headland",
+      "candidate": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+      "base": "9dc6391620881b1685cd53cb7eb1221070312e66",
+      "sha256": "4e14208d51e60f3ae74fd38d5205566b72db3e25205eea954576a838cb6a2e22",
+      "all_source_changes": {
+        "files": 7,
+        "insertions": 109,
+        "deletions": 3,
+        "binary_files": 1
+      },
+      "patch": "../2026-12-27-05/patches/01-keepers-headland.patch",
+      "status": "exact-source-reused-inert",
+      "runnable_sha": "d239ed14f24ac4ab919a0e5ccc1adcf5ed8c5406",
+      "bundle_sha256": "ad51c55874c41551cf7f81b6fb69f3a6b05f677ee90153e76a159cde5e82e421",
+      "source_only_delta": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4"
+    },
+    {
+      "id": "03-ranger-watershed-realm",
+      "candidate": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+      "base": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+      "sha256": "e5d0aef896fef11fa346089073d9e5d21c66e75291924982aa0ec508ebad27d5",
+      "all_source_changes": {
+        "files": 8,
+        "insertions": 191,
+        "deletions": 7,
+        "binary_files": 0
+      },
+      "patch": "../2026-12-27-05/patches/03-ranger-watershed-realm.patch",
+      "status": "exact-source-reused-inert"
+    }
+  ]
+}

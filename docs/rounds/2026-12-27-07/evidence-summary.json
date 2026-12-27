@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "round": "2026-12-27-07",
+  "quality": {
+    "identity_threshold": [
+      4,
+      5
+    ],
+    "meaningful_directional_gain": 0.7,
+    "full_point_target": 1,
+    "meta_comparable_accepted_gain_multiplier": 2,
+    "meta_comparable_gain_per_hour_target": 4,
+    "accepted_runtime": false,
+    "whole_island_score": null,
+    "physical_iphone_verified": false,
+    "full_point_met": false,
+    "identity_met": false,
+    "scored_islands_this_round": 2
+  },
+  "lighthouse": {
+    "control": "9dc6391620881b1685cd53cb7eb1221070312e66",
+    "source_candidate": "d9ad221900213b2b1d4f8d7c383b9a7bab5a00d4",
+    "runnable_candidate": "d239ed14f24ac4ab919a0e5ccc1adcf5ed8c5406",
+    "native_route_samples_each": 12081,
+    "native_goals": [
+      15,
+      15
+    ],
+    "actual_checks_each": 9,
+    "actual_errors": 0,
+    "actual_atlas_resolution": [
+      2048,
+      2560
+    ],
+    "actual_matched_primary_roles": 5,
+    "max_pose_delta": 0,
+    "max_camera_delta": 0,
+    "max_camera_rotation_deg": 1.70755e-06,
+    "identity_candidate_each": [
+      2,
+      2
+    ],
+    "identity_control_each": [
+      2,
+      2
+    ],
+    "reviewer_limitation": "reviewer 1 disclosed prior Headland prototype contribution; blind to mapping but not concept-naive; not independent external human panel",
+    "status": "held",
+    "raw_scores": {
+      "control": [
+        [
+          "6.21",
+          "5.65",
+          "5.47"
+        ],
+        [
+          "6.00",
+          "5.28",
+          "5.34"
+        ]
+      ],
+      "candidate": [
+        [
+          "6.43",
+          "5.83",
+          "5.33"
+        ],
+        [
+          "6.23",
+          "5.39",
+          "5.43"
+        ]
+      ]
+    },
+    "mean_scores": {
+      "control": [
+        "6.105",
+        "5.465",
+        "5.405"
+      ],
+      "candidate": [
+        "6.33",
+        "5.61",
+        "5.38"
+      ]
+    },
+    "gains": [
+      "0.225",
+      "0.145",
+      "-0.025"
+    ],
+    "reviewer_uncertainty": [
+      [
+        0.75,
+        0.75
+      ],
+      [
+        0.65,
+        0.75
+      ]
+    ]
+  },
+  "safari": {
+    "control": "b9206f31c27c41285de8290a9c97ffee0cf7a557",
+    "candidate": "4a8d4e8ca4deaa187ecfc798094dabb5f15a44db",
+    "heroes_off_both": true,
+    "actual_checks_each": 20,
+    "actual_errors": 0,
+    "actual_matched_primary_roles": 5,
+    "actual_fringe_faces": 1344,
+    "actual_water_faces": 56,
+    "actual_water_no_collide": true,
+    "canopy_length": 85.5580982731366,
+    "estuary_length": 98.59942965632438,
+    "canopy_max_drift": 0.0003558809238235368,
+    "estuary_max_drift": 7.73818967860813e-05,
+    "max_pose_delta": 0,
+    "max_camera_delta": 0.02028241019693537,
+    "max_camera_rotation_deg": 0.3057422891070017,
+    "identity_candidate_each": [
+      1,
+      1
+    ],
+    "identity_control_each": [
+      1,
+      1
+    ],
+    "unchanged_rhino_only": true,
+    "status": "held",
+    "raw_scores": {
+      "control": [
+        [
+          "6.18",
+          "5.73",
+          "5.41"
+        ],
+        [
+          "6.76",
+          "6.29",
+          "5.56"
+        ]
+      ],
+      "candidate": [
+        [
+          "6.47",
+          "5.91",
+          "5.68"
+        ],
+        [
+          "6.95",
+          "6.40",
+          "5.85"
+        ]
+      ]
+    },
+    "mean_scores": {
+      "control": [
+        "6.47",
+        "6.01",
+        "5.485"
+      ],
+      "candidate": [
+        "6.71",
+        "6.155",
+        "5.765"
+      ]
+    },
+    "gains": [
+      "0.24",
+      "0.145",
+      "0.280"
+    ],
+    "reviewer_uncertainty": [
+      [
+        0.65,
+        0.65
+      ],
+      [
+        0.65,
+        0.75
+      ]
+    ]
+  },
+  "five_local_samples": {
+    "round06_round07_latest_held_means": {
+      "tinker": [
+        "7.235",
+        "6.500",
+        "5.930"
+      ],
+      "oak": [
+        "6.655",
+        "6.110",
+        "5.650"
+      ],
+      "data": [
+        "6.375",
+        "6.200",
+        "5.600"
+      ],
+      "lighthouse": [
+        "6.330",
+        "5.610",
+        "5.380"
+      ],
+      "safari": [
+        "6.710",
+        "6.155",
+        "5.765"
+      ]
+    },
+    "descriptive_sample_mean": [
+      "6.661",
+      "6.115",
+      "5.665"
+    ],
+    "all_components_above_5": true,
+    "integrated_world_certificate": false,
+    "separate_candidate_branches": true,
+    "identity_pacing_quality_incomplete": true
+  },
+  "process": {
+    "grant_start_utc": "2026-12-27T15:09:07Z",
+    "last_actual_utc": "2026-12-27T15:13:44.588Z",
+    "renderer_wall_sec": 277.5468639599858,
+    "executed_job_sec": 277.46000000000004,
+    "job_elapsed_sec": {
+      "lighthouse": 129.464,
+      "safari": 147.996
+    },
+    "load_ms": {
+      "lighthouse": [
+        18498,
+        17224
+      ],
+      "safari": [
+        7407,
+        5596
+      ]
+    },
+    "variant_elapsed_ms": {
+      "lighthouse": [
+        64425,
+        64476
+      ],
+      "safari": [
+        75217,
+        72177
+      ]
+    },
+    "actual_assertions": 58,
+    "actual_matched_primary_roles": 10,
+    "complete_role_pairs": 2,
+    "renderer_retests": 0,
+    "harness_errors": 0,
+    "hard_guard_sec": 1140,
+    "previous_round06_renderer_sec": 471.13,
+    "previous_round06_roles": 19,
+    "previous_round06_pairs": 3,
+    "comparable_scope": false,
+    "claim_half_time_or_4x": false,
+    "total_design_build_qa_elapsed_measured": false,
+    "next_process_correction": "stop halving renderer cap until comparable accepted gain recovers; track end-to-end design/build/native/QA/review and meaningful accepted gain per total hour separately from renderer time",
+    "next_renderer_authorized": false,
+    "user_agreed_prospective_correction": true,
+    "next_round_design_agreed_after_scoring": true
+  }
+}
